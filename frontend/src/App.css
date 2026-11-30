@@ -5889,9 +5889,32 @@ ul li:hover {
 
 .inspection-image-sort-layer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 6px;
   align-items: center;
+}
+
+/* Accessible name for each sort select; visually hidden so it does not take a grid cell. */
+.inspection-image-sort-layer > .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+}
+
+.inspection-image-sort-direction {
+  min-width: 44px;
+  min-height: 28px;
+  padding: 0 6px;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .inspection-image-sort-select {
@@ -11676,6 +11699,34 @@ ul li:hover {
   }
 }
 
+.annotation-list-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 8px 0 6px;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.annotation-list-tab {
+  margin-bottom: -1px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: #57606a;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.annotation-list-tab:hover {
+  color: #1f2328;
+}
+
+.annotation-list-tab.active {
+  border-color: #d0d7de;
+  background: #fff;
+  color: #1a56db;
 /* Inspection NCR (nonconformance report) tab */
 .ncr-pane {
   display: flex;
