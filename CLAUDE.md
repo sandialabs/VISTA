@@ -143,6 +143,7 @@ Key models and their relationships:
   - **MLArtifact**: Binary outputs stored in S3 (visualizations, processed images)
 - **ImageReview**: Review verification records for images (statuses: pass, reject_pending, reject_confirmed)
 - **ProjectMetadata**: Key-value metadata for projects
+- **InspectionNcr** / **InspectionNcrHistory**: Nonconformance reports on inspection parts and their append-only change history (see "Inspection Nonconformance Reports")
 - **ApiKey**: API key authentication for programmatic access
 
 ### Frontend Structure
@@ -440,6 +441,8 @@ The UI uses `react-router-dom` 7.x (imports come only from `react-router-dom`; t
 
 `scripts/scan_image.sh IMAGE` exports an image's filesystem and scans it with Syft and Grype (run as containers), printing severity counts and the unfixed Critical and High total. `--compare PREVIOUS_grype.json` shows the change from an earlier scan, `--fail-on high` makes it exit non-zero, `--verbose` lists the worst packages. On networks that inspect TLS, point `SCAN_CA_BUNDLE` at a PEM bundle that includes the proxy's CA (verification is never disabled). Directory scans are used because Syft rejects the PyTorch layers of a full image archive as a decompression bomb. Test: `backend/tests/test_container_build_config.py`.
 
+The repository workflow `.github/workflows/security.yml` keeps the Syft SPDX SBOM as an artifact but runs Grype on the checkout (`path: "."`), not on the SBOM: SPDX drops package file locations, and Code Scanning rejects SARIF results without them (`locationFromSarifResult: expected artifact location`).
+
 ## Container OpenCV Build (No FFmpeg)
 
 The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel from `vendor/opencv/` (offline, `--require-hashes`), compiled from the hash-pinned PyPI source distribution with `-DWITH_FFMPEG=OFF`, because the PyPI wheels bundle FFmpeg libraries (and OpenSSL 1.1.1k) that carry unpatched CVEs. The image build no longer compiles OpenCV. Things to keep in mind:
@@ -479,6 +482,26 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - Renderers (`renderAnnotationOverlay`, `renderTileAnnotationEditingTargets`, `FullscreenMeasurementLines`, `FullscreenBoxHandles`, `MprSliceEditHandles`) take a `frame` prop and project image coordinates with `projectAnnotationLine` / `projectAnnotationBox` / the `*ViewBoxPosition(geometry, ..., frame)` helpers. Square images render exactly as before.
 - Do not reintroduce a non-uniform `scale(w/1000 h/1000)` group or per-text counter-scaling; that squished endpoint/corner dots into ovals, changed line thickness by orientation, and changed text size with image aspect ratio.
 
+## Inspection Nonconformance Reports (NCRs)
+
+- **Configuration:** failure and disposition codes are `{code, description}` lists in the project config under `ncr_configuration` (`InspectionProjectNcrConfiguration` in `schemas/inspection_workspace.py`). Codes are trimmed, case-insensitively unique, at most 64 characters, and contain no control characters. They are edited in Project Configuration > NCR Configuration (`components/projectConfiguration/NcrConfigurationPanel.js`; helpers in `features/projectConfiguration/ncrConfiguration.js`). Config clone copies them because it copies the whole config. Configs stored before NCRs get empty lists on GET.
+- **Data:** NCRs live in `inspection_ncrs` and their append-only change history in `inspection_ncr_history` (migration `20261113_0013`).
+  - NCRs are numbered per project (`NCR-0001`; numbers are never reused, including after soft delete). The project row is locked `FOR NO KEY UPDATE` while a number is assigned, with the unique constraint as a backstop.
+  - Each NCR stores a copy (snapshot) of the code and description chosen, so later config edits never change a recorded NCR. Only a newly chosen code must currently be configured.
+  - Every mutation bumps `version` and writes one history row (`created`/`updated`/`approved`/`deleted`) with `{field: {from, to}}` changes in the same transaction. Clients send `expected_version`; a stale version returns 409.
+  - Editing an approved NCR revokes the approval (status back to `open`, recorded as `approval_revoked`). Delete is a soft delete.
+  - Deleting a part sets `part_id` to null (explicitly in `repositories/inspection.py`, because not every database enforces foreign keys); `part_serial_number` keeps traceability. `GET /projects/{id}/ncrs/{ncr_id}` still reaches such NCRs.
+  - NCRs never change the part `review_state`.
+- **API:** `routers/inspection_ncrs.py` (`/projects/{id}/parts/{part_id}/ncrs[...]`, `/approve`, `/projects/{id}/ncrs`). Identity always comes from `current_user.email`; schemas forbid extra fields. Approval authorization is the single hook `ensure_can_approve_ncr` in `services/inspection/ncrs.py` (today: any user with write access); add role checks there.
+- **UI:** the Inspection right column has an `NCR` tab next to Annotations (`INSPECTION_NCR_TAB`, `NcrPane`, `NcrEditorModal`, `NcrHistory`, wired by `useInspectionNcrPane`/`useInspectionNcrs`). PT3 shows it as a side tab in `Pt3FocusedWorkbench`. The tab is hidden with the `inspection.ncrs` ui_section. Right-tab selection is read through a ref in `useInspectionLayoutModel`; do not add it to the model `useMemo` deps, because rebuilding the flexlayout model resets dragged splitter widths.
+- **Reports and exports:**
+  - Report JSON v3 has an additive `ncrs` list (live NCRs only), and the PDF adds NCR pages (`services/export/report_ncrs.py`). `ProjectReportNcrTable` renders the NCR section of the report.
+  - Export bundles carry a `bundle_summary.ncrs` summary, `ncrs.toml` (gated by `include_metadata`), and all NCRs, including deleted ones, with full history in `project-backup.json`.
+  - Backup import restores them (`services/export/ncr_import.py`). Records are validated, and appending into a project that already has NCRs renumbers the imported ones after the existing numbers.
+- **ui_sections persistence:** `InspectionProjectConfiguration` now declares `ui_sections` (strict booleans). Before this change Pydantic silently dropped UI Configuration toggles on every save. The editor does not persist the PT1-forced hidden keys (`features/projectConfiguration/persistedConfiguration.js`).
+- **TOML export strings:** `toml_basic_string` (`services/export/bundles.py`) writes Unicode directly. `json.dumps` surrogate-pair escapes made any sidecar containing an emoji unparseable.
+- **Configuration autosave and validation:** `useProjectConfigurationEditor` keeps validation problems (`validationError`, shown above the editor) separate from load/save failures (`error`, which replaces the editor). Background autosave waits while the config is invalid, for example right after "Add" creates a blank row, instead of failing. Explicit Save and tab-leave flushes still report the problems. Before this, any Add button (NCR codes, defect types) blanked the whole editor about 500 ms later. Do not route validation messages through `setError`.
+
 ## Local Services, OpenCV Adapter, and E2E Notes
 
 - **MinIO image:** the compose files and `deployment-test/minio.yaml` use `cgr.dev/chainguard/minio:latest` because pulls of `minio/minio` were denied on Docker Hub and Quay. It runs as uid 65532 (host bind mounts need `:U` or `chown 65532`), has no `curl`, and is health-checked with `mc ready local`. `test_container_build_config.py` guards against reverting.
@@ -493,6 +516,7 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - Fix TLS errors by adding CAs, never with `--trusted-host`, `--insecure`, or `strict-ssl=false`. `backend/tests/test_dev_container_ca_config.py` guards this. The production `Dockerfile` does not consume `certs/`.
 - Compose files and `deployment-test/` use fully qualified image names (`docker.io/library/postgres:15`); Podman without unqualified-search registries rejects short names. `test_container_build_config.py` guards this.
 - `scripts/dev.sh` works with podman-compose 1.0.6: it starts `DEV_SERVICES` / builds `DEV_BUILD_SERVICES` explicitly (old podman-compose ignores `profiles:`, which would start the GPU `toolbox-models` service), and waits for health via `podman|docker inspect` on the `com.docker.compose.service` label, running `podman healthcheck run` each poll because Podman healthcheck timers need systemd (often absent in WSL2).
+- `scripts/dev.sh` calls `podman-compose` directly when the runtime is podman and it is installed, because `podman compose` delegates to the first provider it finds (often `/usr/bin/docker-compose`), and docker-compose rejects networks podman-compose created (`network ... has incorrect label com.docker.compose.network`). Set `COMPOSE_CMD` (for example `COMPOSE_CMD="docker compose"`) to choose explicitly. Use one compose tool per checkout.
 - Podman passes host `http_proxy`/`no_proxy` into containers by default, which sends `http://minio:9000` to a corporate proxy (`RemoteDisconnected`). `backend-dev`, `frontend-dev`, and `backend-test` set `NO_PROXY`/`no_proxy` listing the compose hostnames; add new service hostnames there.
 
 ## Claude Code Agents
