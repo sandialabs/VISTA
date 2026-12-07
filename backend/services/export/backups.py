@@ -526,7 +526,7 @@ def load_dashboard_folders(archive) -> list[dict]:
         return []
     try:
         data = json.loads(archive.read("folders.json").decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         return []
     folders = data.get("folders") if isinstance(data, dict) else None
     return [f for f in folders or [] if isinstance(f, dict)]
