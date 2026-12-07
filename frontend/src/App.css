@@ -11727,6 +11727,8 @@ ul li:hover {
   border-color: #d0d7de;
   background: #fff;
   color: #1a56db;
+}
+
 /* Inspection NCR (nonconformance report) tab */
 .ncr-pane {
   display: flex;
