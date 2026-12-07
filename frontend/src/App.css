@@ -11727,6 +11727,8 @@ ul li:hover {
   border-color: #d0d7de;
   background: #fff;
   color: #1a56db;
+}
+
 /* Inspection NCR (nonconformance report) tab */
 .ncr-pane {
   display: flex;
@@ -13155,4 +13157,416 @@ ul li:hover {
 
 .dash-breadcrumb .breadcrumb {
   align-items: center;
+}
+
+/* Image Classes: section card in Project Configuration > General.
+   Sized like the other General cards; each entry stacks name + actions
+   over the definition so it fits a single grid column. */
+.configuration-image-classes-section {
+  min-width: 0;
+}
+
+.configuration-image-classes-section > p {
+  margin: 6px 0 10px;
+}
+
+.configuration-image-classes-section .ncr-code-table {
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.image-class-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name actions"
+    "definition definition";
+  gap: 6px;
+  align-items: start;
+}
+
+.image-class-row > [role="cell"] {
+  min-width: 0;
+}
+
+.image-class-row > [role="cell"]:nth-child(1) {
+  grid-area: name;
+}
+
+.image-class-row > [role="cell"]:nth-child(2) {
+  grid-area: definition;
+}
+
+.image-class-row > [role="cell"]:nth-child(3) {
+  grid-area: actions;
+}
+
+/* Column headers don't fit the stacked layout; keep them for screen readers. */
+.image-class-row.ncr-code-row-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.image-class-row-group {
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.image-class-row-group:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.image-class-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.image-class-action.btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.ncr-code-input.form-control.image-class-definition-input {
+  height: auto;
+  min-height: 32px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.35;
+}
+
+.image-class-status {
+  margin: 4px 0 8px;
+  font-size: 0.82rem;
+  color: #166534;
+}
+
+.image-class-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.image-class-add-field {
+  display: grid;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.image-class-add-field .form-control {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  color: inherit;
+}
+
+.image-class-add-button.btn {
+  justify-self: start;
+}
+
+.image-class-add-problem {
+  margin: 0;
+}
+
+/* Image Classes: whole-image labels in Inspection */
+.view-cell-classes {
+  position: relative;
+  padding: 2px 6px;
+  background: #fbfcfe;
+  border-bottom: 1px solid #e5eaf1;
+  cursor: default;
+}
+
+.image-class-labels {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.image-class-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image-class-chips > .image-class-chip,
+.image-class-chips > .image-class-chip:hover {
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #dbeafe;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.image-class-chips > .image-class-chip.image-class-chip-empty,
+.image-class-chips > .image-class-chip.image-class-chip-empty:hover {
+  padding-left: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.image-class-chip {
+  max-width: 100%;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dbeafe;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-class-chip.image-class-chip-empty {
+  background: transparent;
+  border-color: transparent;
+  color: #94a3b8;
+  font-weight: 500;
+  padding-left: 0;
+}
+
+.image-class-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.image-class-menu-button:hover,
+.image-class-menu-button[aria-expanded="true"] {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+/* Let the class popover extend past a short tile instead of being clipped. */
+.view-cell:has(.image-class-popover) {
+  position: relative;
+  overflow: visible;
+  z-index: 5;
+}
+
+.image-class-menu-anchor {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+
+.image-class-popover {
+  position: absolute;
+  z-index: 30;
+  /* Directly under the "Classes" button, right edges aligned. */
+  top: calc(100% + 2px);
+  right: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: max(100%, 160px);
+  max-width: 260px;
+  max-height: 220px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* No card: just a tight plain backing so rows stay readable over images. */
+  padding: 3px 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: 0 1px 0 #e2e8f0, 0 0 0 1px #e2e8f0;
+  text-align: left;
+}
+
+.image-class-popover .image-class-check {
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 0;
+}
+
+.image-class-popover .image-class-check input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+}
+
+.image-class-empty {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+}
+
+.image-class-error {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.78rem;
+}
+
+.inspection-fullscreen-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inspection-fullscreen-sidebar > .inspection-fullscreen-annotations {
+  flex: 1;
+}
+
+.image-class-panel {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  padding: 5px 8px;
+  background: #f8fafc;
+  border-left: 1px solid #dbe2ea;
+  border-bottom: 1px solid #dbe2ea;
+}
+
+.image-class-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.image-class-panel h4 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.85rem;
+}
+
+.image-class-panel-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.image-class-panel-note {
+  margin-left: auto;
+  font-size: 0.72rem;
+}
+
+.image-class-panel .image-class-empty {
+  margin: 0;
+}
+
+.image-class-checklist {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Undo the global `ul li` card styling (padding, border, shadow, hover lift)
+   so each row is just a checkbox and a name. */
+.image-class-checklist > li,
+.image-class-checklist > li:hover {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.image-class-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.image-class-check:hover {
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.image-class-check.selected {
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+.image-class-check input[type="checkbox"] {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.image-class-check:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.image-class-check:has(input:disabled) input {
+  cursor: not-allowed;
+}
+
+.image-class-check.pending {
+  cursor: progress;
+}
+
+.image-class-check-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .image-class-panel {
+    max-height: 20vh;
+    border-left: 0;
+  }
 }

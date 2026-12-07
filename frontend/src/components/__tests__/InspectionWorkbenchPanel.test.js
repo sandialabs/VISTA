@@ -994,6 +994,13 @@ function mockWorkbenchFetch({
         }),
       });
     }
+    // Whole-image class labels: no classes defined by default.
+    if (/\/api\/projects\/[^/]+\/classes$/.test(url)) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
+    if (url.includes('/classifications:query')) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
     if (url.includes('/parts')) {
       return Promise.resolve({ ok: true, json: async () => mutableParts });
     }
@@ -4344,6 +4351,9 @@ describe('InspectionWorkbenchPanel', () => {
     fireEvent.change(screen.getByLabelText('Inspection tile columns value'), { target: { value: '10' } });
     expect(screen.getByLabelText('Inspection tile columns')).toHaveValue('4');
     expect(viewBoard.style.getPropertyValue('--inspection-tile-columns')).toBe('4');
+    // Let the image class list (loaded once tiles exist) settle inside act.
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => /\/projects\/proj-1\/classes$/.test(String(url)))).toBe(true));
+    await act(async () => {});
   });
 
 
@@ -4609,6 +4619,103 @@ describe('InspectionWorkbenchPanel', () => {
         imageHeight: 200,
       }));
     });
+  });
+
+  test('applies whole-image classes from a tile and the single image view, sharing state', async () => {
+    mockWorkbenchFetch(makeImageOrderScenario());
+    const baseFetch = global.fetch;
+    const classes = [
+      { id: 'cls-por', name: 'Porosity', description: 'Gas pockets' },
+      { id: 'cls-crk', name: 'Crack', description: null },
+    ];
+    const classifications = [
+      { id: 'r-1', image_id: 'order-back-id', class_id: 'cls-crk', created_by_id: 'u1' },
+    ];
+    let seq = 0;
+    const json = (payload, status = 200) => Promise.resolve({
+      ok: status < 400, status, json: async () => payload, clone() { return this; },
+    });
+    global.fetch = jest.fn((url, options = {}) => {
+      const method = options.method || 'GET';
+      if (/\/api\/projects\/proj-1\/classes$/.test(url) && method === 'GET') return json(classes);
+      if (url.endsWith('/api/projects/proj-1/classifications:query')) {
+        const ids = JSON.parse(options.body).image_ids;
+        return json(classifications.filter((entry) => ids.includes(entry.image_id)));
+      }
+      const create = url.match(/\/api\/images\/([^/]+)\/classifications$/);
+      if (create && method === 'POST') {
+        const body = JSON.parse(options.body);
+        seq += 1;
+        const created = { id: `new-${seq}`, image_id: body.image_id, class_id: body.class_id, created_by_id: 'u1' };
+        classifications.push(created);
+        return json(created, 201);
+      }
+      const remove = url.match(/\/api\/classifications\/([^/]+)$/);
+      if (remove && method === 'DELETE') {
+        const index = classifications.findIndex((entry) => entry.id === remove[1]);
+        if (index >= 0) classifications.splice(index, 1);
+        return Promise.resolve({ ok: true, status: 204, json: async () => null, clone() { return this; } });
+      }
+      return baseFetch(url, options);
+    });
+
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getAllByTestId('tile-image-classes').length).toBeGreaterThanOrEqual(2));
+
+    // Existing label on the back image is shown as a chip; front has none.
+    const backChips = await screen.findByRole('list', { name: /Image classes applied to .*order-back/ });
+    await waitFor(() => expect(within(backChips).getByText('Crack')).toBeInTheDocument());
+    const frontChips = screen.getByRole('list', { name: /Image classes applied to .*order-front/ });
+    await waitFor(() => expect(within(frontChips).getByText('No classes')).toBeInTheDocument());
+    // One batched query covers every visible tile.
+    const queryCalls = global.fetch.mock.calls.filter(([url]) => String(url).includes('classifications:query'));
+    expect(queryCalls).toHaveLength(1);
+    expect(JSON.parse(queryCalls[0][1].body).image_ids).toEqual(expect.arrayContaining(['order-front-id', 'order-back-id']));
+
+    // Apply Porosity to the front image from the tile dropdown, without selecting or opening the tile.
+    fireEvent.click(screen.getByRole('button', { name: /Edit image classes for .*order-front/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Porosity image class for .*order-front/ }));
+    await waitFor(() => expect(within(frontChips).getByText('Porosity')).toBeInTheDocument());
+    expect(screen.queryByLabelText('Close fullscreen image')).not.toBeInTheDocument();
+    const createCall = global.fetch.mock.calls.find(([url, o = {}]) => String(url).endsWith('/api/images/order-front-id/classifications') && o.method === 'POST');
+    expect(JSON.parse(createCall[1].body)).toEqual({ image_id: 'order-front-id', class_id: 'cls-por' });
+
+    // Add a second class to the same image: multiple classes per image.
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Crack image class for .*order-front/ }));
+    await waitFor(() => expect(within(frontChips).getByText('Crack')).toBeInTheDocument());
+    expect(within(frontChips).getByText('Porosity')).toBeInTheDocument();
+
+    // Open the single image view: it shows the same labels and can remove one.
+    fireEvent.click(screen.getByAltText('order-front.png view'));
+    const panel = await screen.findByTestId('fullscreen-image-classes');
+    expect(within(panel).getByLabelText('2 applied')).toBeInTheDocument();
+    expect(within(panel).getByRole('checkbox', { name: /^Porosity/ })).toBeChecked();
+    expect(within(panel).getByRole('checkbox', { name: /^Crack/ })).toBeChecked();
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Porosity/ }));
+    await waitFor(() => expect(within(panel).getByRole('checkbox', { name: /^Porosity/ })).not.toBeChecked());
+    expect(within(panel).getByLabelText('1 applied')).toBeInTheDocument();
+    // Clicking inside the panel keeps the modal open.
+    expect(screen.getByLabelText('Close fullscreen image')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some(([url, o = {}]) => String(url).endsWith('/api/classifications/new-1') && o.method === 'DELETE')).toBe(true);
+
+    // Close the modal: the tile reflects the removal.
+    fireEvent.click(screen.getByLabelText('Close fullscreen image'));
+    await waitFor(() => expect(within(frontChips).queryByText('Porosity')).not.toBeInTheDocument());
+    expect(within(frontChips).getByText('Crack')).toBeInTheDocument();
+  });
+
+  test('hides whole-image class labels when inspection.image_classes is disabled', async () => {
+    mockWorkbenchFetch({
+      ...makeImageOrderScenario(),
+      projectConfiguration: { ui_sections: { 'inspection.image_classes': false } },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('tile-image-classes')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByAltText('order-front.png view'));
+    expect(await screen.findByTestId('fullscreen-annotation-list')).toBeInTheDocument();
+    expect(screen.queryByTestId('fullscreen-image-classes')).not.toBeInTheDocument();
+    expect(global.fetch.mock.calls.some(([url]) => /\/classes$|classifications:query/.test(String(url)))).toBe(false);
   });
 
   test('resets fullscreen zoom and closes the fullscreen image from the backdrop only', async () => {

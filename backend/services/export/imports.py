@@ -16,6 +16,7 @@ from core import models
 from repositories import users as user_repository
 from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
+from services.export import image_class_import as image_class_import_service
 from services.export import ncr_import as ncr_import_service
 from services.export import storage as export_storage_service
 from utils import cache_manager
@@ -392,33 +393,22 @@ async def import_project_backup_payload(
         db.add(db_image)
         image_map[str(source_image.get("image_id"))] = new_image_id
 
-    class_map: dict[str, uuid.UUID] = {}
-    for source_class in payload.get("image_classes", []):
-        db_class = models.ImageClass(
-            project_id=db_project.id,
-            name=source_class.get("name") or "Imported Class",
-            description=source_class.get("description") or None,
-        )
-        db.add(db_class)
-        await db.flush()
-        class_map[str(source_class.get("id"))] = db_class.id
+    class_map = await image_class_import_service.restore_image_classes(
+        db, db_project.id, payload.get("image_classes")
+    )
 
-    for source_classification in payload.get("classifications", []):
-        image_id = image_map.get(str(source_classification.get("image_id")))
-        class_id = class_map.get(str(source_classification.get("class_id")))
-        if not image_id or not class_id:
-            continue
-        actor = await ensure_import_user(
-            db,
-            source_classification.get("created_by_id"),
-            source_user_by_id,
-            current_user,
+    async def _classification_actor(created_by_id):
+        return await ensure_import_user(
+            db, created_by_id, source_user_by_id, current_user
         )
-        db.add(
-            models.ImageClassification(
-                image_id=image_id, class_id=class_id, created_by_id=actor.id
-            )
-        )
+
+    await image_class_import_service.restore_image_classifications(
+        db,
+        payload.get("classifications"),
+        image_map=image_map,
+        class_map=class_map,
+        resolve_actor=_classification_actor,
+    )
 
     for source_comment in payload.get("comments", []):
         image_id = image_map.get(str(source_comment.get("image_id")))

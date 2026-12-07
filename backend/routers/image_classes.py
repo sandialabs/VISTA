@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
@@ -21,6 +22,21 @@ from utils.dependencies import (
 router = APIRouter(
     tags=["Image Classes"],
 )
+
+
+def _duplicate_name_error(name: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail=f"An image class named '{name}' already exists in this project",
+    )
+
+
+async def _ensure_unique_name(db, project_id, name, exclude_id=None) -> None:
+    existing = await image_class_repository.find_image_class_by_name(
+        db, project_id, name, exclude_id=exclude_id
+    )
+    if existing is not None:
+        raise _duplicate_name_error(existing.name)
 
 
 # Image Classes endpoints
@@ -45,10 +61,14 @@ async def create_image_class(
             detail="Project ID in the path must match the project_id in the request body",
         )
 
-    # Create the image class
-    return await image_class_repository.create_image_class(
-        db=db, image_class=image_class
-    )
+    await _ensure_unique_name(db, project_id, image_class.name)
+    try:
+        return await image_class_repository.create_image_class(
+            db=db, image_class=image_class, created_by=current_user.email
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        raise _duplicate_name_error(image_class.name) from exc
 
 
 @router.get(
@@ -91,7 +111,7 @@ async def get_image_class(
 @router.patch("/classes/{class_id}", response_model=image_class_schemas.ImageClass)
 async def update_image_class(
     class_id: uuid.UUID,
-    image_class_data: image_class_schemas.ImageClassBase,
+    image_class_data: image_class_schemas.ImageClassUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
@@ -105,14 +125,23 @@ async def update_image_class(
     # Check if the user has access to the project (and that it's not archived)
     await get_project_or_403_writable(db_class.project_id, db, current_user)
 
-    # Update the image class
-    updated_class = await image_class_repository.update_image_class(
-        db=db,
-        class_id=class_id,
-        image_class_data=image_class_data.model_dump(exclude_unset=True),
-    )
-
-    return updated_class
+    changes = image_class_data.model_dump(exclude_unset=True)
+    if "name" in changes:
+        await _ensure_unique_name(
+            db, db_class.project_id, changes["name"], exclude_id=class_id
+        )
+    if not changes:
+        return db_class
+    try:
+        return await image_class_repository.update_image_class(
+            db=db,
+            class_id=class_id,
+            image_class_data=changes,
+            updated_by=current_user.email,
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        raise _duplicate_name_error(changes.get("name", db_class.name)) from exc
 
 
 @router.delete("/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -132,7 +161,9 @@ async def delete_image_class(
     await get_project_or_403_writable(db_class.project_id, db, current_user)
 
     # Delete the image class
-    success = await image_class_repository.delete_image_class(db=db, class_id=class_id)
+    success = await image_class_repository.delete_image_class(
+        db=db, class_id=class_id, deleted_by=current_user.email
+    )
     if not success:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -203,9 +234,9 @@ async def classify_image(
 
         classification.created_by_id = db_user.id
 
-    # Create the classification
+    # Create the classification (idempotent: an applied class is returned as is)
     return await image_class_repository.create_image_classification(
-        db=db, classification=classification
+        db=db, classification=classification, created_by=current_user.email
     )
 
 
@@ -224,6 +255,27 @@ async def list_image_classifications(
     # Get all classifications for the image
     return await image_class_repository.get_classifications_for_image(
         db=db, image_id=image_id
+    )
+
+
+@router.post(
+    "/projects/{project_id}/classifications:query",
+    response_model=list[image_class_schemas.ImageClassification],
+)
+async def query_project_classifications(
+    project_id: uuid.UUID,
+    query: image_class_schemas.ImageClassificationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: user_schemas.User = Depends(get_current_user),
+):
+    """Return the classifications of up to 500 images in one project.
+
+    Image IDs from other projects (or unknown IDs) are ignored.
+    """
+    await get_project_or_403(project_id, db, current_user)
+    image_ids = list(dict.fromkeys(query.image_ids))
+    return await image_class_repository.get_classifications_for_project_images(
+        db=db, project_id=project_id, image_ids=image_ids
     )
 
 

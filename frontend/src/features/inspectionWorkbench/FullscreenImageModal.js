@@ -3,6 +3,7 @@ import { FullscreenModalHeader } from './FullscreenModalHeader';
 import { FullscreenCalibrationPrompt } from './FullscreenCalibrationPrompt';
 import { FullscreenImageStage } from './FullscreenImageStage';
 import { FullscreenAnnotationList } from './FullscreenAnnotationList';
+import { ImageClassLabels } from './ImageClassLabels';
 
 export function FullscreenImageModal({ readOnly, projectId, projectType, modal, tools, display, annotations, navigation, volume, tileView, selection, fullscreenHandlers, handlers }) {
   if (!modal.fullscreenBackingImageId) return null;
@@ -31,6 +32,9 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
   const {
     closeFullscreenImageModal,
   } = fullscreenHandlers;
+  // Whole-image labels apply to real images, not MPR slices.
+  const imageClasses = tileView?.imageClasses;
+  const showImageClasses = Boolean(imageClasses?.enabled) && modal.fullscreenImageModal?.sourceKind !== 'mpr';
   return (
       <div className="modal inspection-fullscreen-modal" style={{ display: 'flex' }} onClick={closeFullscreenImageModal}>
         <div className="modal-content inspection-fullscreen-modal-content" onClick={(event) => event.stopPropagation()}>
@@ -72,15 +76,25 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
                 volume={volume}
                 fullscreenHandlers={fullscreenHandlers}
               />
-              <FullscreenAnnotationList
-                readOnly={readOnly}
-                projectType={projectType}
-                model={model}
-                tools={tools}
-                annotations={annotations}
-                fullscreenHandlers={fullscreenHandlers}
-                handlers={handlers}
-              />
+              <div className="inspection-fullscreen-sidebar">
+                {showImageClasses && (
+                  <ImageClassLabels
+                    imageId={modal.fullscreenBackingImageId}
+                    imageLabel={String(modal.fullscreenImageModal?.label || '')}
+                    imageClasses={imageClasses}
+                    variant="panel"
+                  />
+                )}
+                <FullscreenAnnotationList
+                  readOnly={readOnly}
+                  projectType={projectType}
+                  model={model}
+                  tools={tools}
+                  annotations={annotations}
+                  fullscreenHandlers={fullscreenHandlers}
+                  handlers={handlers}
+                />
+              </div>
             </div>
           </div>
         </div>

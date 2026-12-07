@@ -304,6 +304,11 @@ function mockFetch(config, projectType, mockOptions = {}) {
       return Promise.resolve({ ok: true, json: async () => ({}) });
     }
 
+    // General > Image Classes section: none defined unless a test provides some.
+    if (/\/api\/projects\/[^/]+\/classes$/.test(url) && !requestOptions.method) {
+      return Promise.resolve({ ok: true, json: async () => mockOptions.imageClasses || [] });
+    }
+
     return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
   });
 }
@@ -533,6 +538,7 @@ describe('ProjectConfigurationPanel', () => {
         'project_configuration.serial_scheme': false,
         'project_configuration.project_phase_settings': false,
         'project_configuration.defect_types': false,
+        'project_configuration.image_classes': false,
         'project_configuration.view_options': false,
         'project_configuration.display_options': false,
         'project_configuration.copy_configuration': false,

@@ -4,6 +4,7 @@ import { getProjectImageRecord, getInspectionTileFilename, getImageMetadataOverl
 import { safeDecodeFilename } from './inspectionUtils';
 import { renderAnnotationOverlay, renderTileAnnotationEditingTargets } from './annotationOverlayRendering';
 import { AnnotationOverlaySvg } from './AnnotationOverlaySvg';
+import { ImageClassLabels } from './ImageClassLabels';
 
 export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = false, selection, tileView, handlers }) {
   const {
@@ -24,6 +25,7 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
     suppressNextTileClickRef,
     getBoxWithDerivedDimensions,
     getUnitForImage,
+    imageClasses = null,
   } = tileView;
   const {
     setSelectedImageRef,
@@ -188,6 +190,16 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                         </button>
                       )}
                     </div>
+                    {imageClasses?.enabled && imageId && (
+                      <div className="view-cell-classes">
+                        <ImageClassLabels
+                          imageId={imageId}
+                          imageLabel={safeDecodeFilename(imageDisplayName || tileLabel)}
+                          imageClasses={imageClasses}
+                          variant="compact"
+                        />
+                      </div>
+                    )}
                     <div className="view-cell-body">
                       {!imageEnabled ? (
                         <span className="view-cell-empty">Image hidden</span>
