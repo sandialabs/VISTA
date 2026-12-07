@@ -62,11 +62,13 @@ def _audit(db: AsyncSession, commit: bool, *args) -> None:
 
 
 def flush_audit(db: AsyncSession) -> None:
+    """Write the audit lines queued on the session, after a successful commit."""
     for args in db.sync_session.info.pop(_PENDING_AUDIT, []):
         log_db_operation(*args)
 
 
 def discard_audit(db: AsyncSession) -> None:
+    """Drop the audit lines queued on the session, after a rollback."""
     db.sync_session.info.pop(_PENDING_AUDIT, None)
 
 
@@ -78,6 +80,7 @@ def name_key(name: str) -> str:
 
 
 def delete_confirmation_phrase(folder: models.DashboardFolder) -> str:
+    """Return the phrase a user must type to delete ``folder``."""
     return f"DELETE {folder.name}"
 
 
@@ -98,7 +101,7 @@ def _folder_locked_detail(name: str) -> str:
 async def get_folder(
     db: AsyncSession, folder_id: uuid.UUID, *, accessible_groups: Iterable[str]
 ) -> models.DashboardFolder:
-    """A folder the caller may see; 404 when missing or in another group.
+    """Return a folder the caller may see; 404 if missing or in another group.
 
     Folders in groups the caller cannot access are reported as missing so their
     IDs cannot be probed.
@@ -229,6 +232,7 @@ def serialize_folders(
     *,
     include_archived: bool,
 ) -> list[folder_schemas.Folder]:
+    """Build folder responses with direct and total project counts."""
     locked = index.effectively_archived()
     direct: dict[uuid.UUID | None, int] = {}
     newest: dict[uuid.UUID | None, datetime | None] = {}
@@ -303,6 +307,7 @@ def _sort_folders(folders: list[folder_schemas.Folder]) -> list[folder_schemas.F
 async def folder_response(
     db: AsyncSession, folder: models.DashboardFolder
 ) -> folder_schemas.Folder:
+    """Return the response schema for one folder, with its project counts."""
     index = await locks.load_folder_index(db, [folder.meta_group_id])
     stats = await _project_stats(db, folder.meta_group_id, include_archived=True)
     # Inside a locked folder everything is archived; count it rather than
@@ -316,6 +321,7 @@ async def folder_response(
 async def folder_tree(
     db: AsyncSession, meta_group_id: str, *, include_archived: bool
 ) -> folder_schemas.FolderTree:
+    """Return the folder tree of one access group."""
     index = await locks.load_folder_index(db, [meta_group_id])
     locked = index.effectively_archived()
     ids = [fid for fid in index.folders if include_archived or fid not in locked]
@@ -388,10 +394,12 @@ async def create_folder(
     user_email: str,
     accessible_groups: Iterable[str],
 ) -> models.DashboardFolder:
+    """Create a folder in an access group the user can reach."""
     accessible_groups = list(accessible_groups)
     if payload.meta_group_id not in accessible_groups:
         raise ForbiddenError(
-            f"User '{user_email}' cannot create folders in group '{payload.meta_group_id}'."
+            f"User '{user_email}' cannot create folders in group "
+            f"'{payload.meta_group_id}'."
         )
     await lock_folder_tree(db, payload.meta_group_id)
     if payload.parent_id is not None:
@@ -457,6 +465,7 @@ async def update_folder(
     *,
     user_email: str,
 ) -> models.DashboardFolder:
+    """Rename or redescribe a folder that is not archived or locked."""
     updates = payload.model_dump(exclude_unset=True)
     if not updates:
         return folder
@@ -616,7 +625,8 @@ async def set_folder_archived(
     # the ancestor restores exactly the earlier state.
     if await locks.is_folder_or_ancestor_archived(db, folder.parent_id):
         raise ForbiddenError(
-            "This folder is inside an archived folder. Unarchive the parent folder first."
+            "This folder is inside an archived folder. "
+            "Unarchive the parent folder first."
         )
     folder.is_archived = archived
     folder.archived_at = _now() if archived else None
@@ -656,7 +666,8 @@ async def create_project(
             )
         if await locks.is_folder_or_ancestor_archived(db, folder.id):
             raise ForbiddenError(
-                f"The folder '{folder.name}' is archived and locked. Unarchive it first."
+                f"The folder '{folder.name}' is archived and locked. "
+                "Unarchive it first."
             )
     now = _now()
     project = models.Project(
@@ -700,7 +711,8 @@ async def set_project_archived(
     """
     if project.created_by and project.created_by != user_email:
         raise ForbiddenError(
-            f"Only the project creator can {'archive' if archived else 'unarchive'} this project."
+            "Only the project creator can "
+            f"{'archive' if archived else 'unarchive'} this project."
         )
     if bool(project.is_archived) == archived:
         return project
@@ -728,6 +740,7 @@ async def set_project_archived(
 async def delete_preview(
     db: AsyncSession, folder: models.DashboardFolder
 ) -> folder_schemas.FolderDeletePreview:
+    """Count what deleting ``folder`` would remove: subfolders, projects, images."""
     index = await locks.load_folder_index(db, [folder.meta_group_id])
     subtree = index.subtree(folder.id)
     project_ids = [
@@ -970,7 +983,10 @@ async def list_items(
     current = None
     if folder_id is not None:
         current = serialize_folders(
-            index, [folder_id], stats, include_archived=folder_id in locked or include_archived
+            index,
+            [folder_id],
+            stats,
+            include_archived=folder_id in locked or include_archived,
         )[0]
     return folder_schemas.DashboardItems(
         meta_group_id=meta_group_id,

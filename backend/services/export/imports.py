@@ -170,7 +170,7 @@ async def existing_value_counts(
 def _restored_folder_for_group(
     folder_map: dict | None, source_folder_id, target_group: str
 ) -> uuid.UUID | None:
-    """The restored folder for a project, only if it is in the project's group.
+    """Return the restored folder for a project, if it is in the project's group.
 
     ``folder_map`` values are ``(new_folder_id, meta_group_id)``; a folder in a
     different access group is ignored (the project lands at the group root), so

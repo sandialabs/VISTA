@@ -208,7 +208,7 @@ async def restore_dashboard_folders(
 
     folder_map: dict[str, tuple[uuid.UUID, str]] = {}
     created = 0
-    for row in folders[: 10_000]:
+    for row in folders[:10_000]:
         old_id = str(row.get("id") or "")
         group = str(row.get("meta_group_id") or "").strip()
         try:
