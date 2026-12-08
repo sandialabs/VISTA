@@ -62,6 +62,8 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
     clearStatus,
     exampleImageId,
     setExampleImageId,
+    selectionQuery,
+    applySelectionQuery,
     loadedImages,
     processImageSet,
     stagedImages,
@@ -319,6 +321,7 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
           setActiveCheckpointScope={setActiveCheckpointScope}
           stagedImages={stagedImages}
           loadedImages={loadedImages}
+          selectionQuery={selectionQuery}
           exampleImageId={exampleImageId}
           updateSelectedParameter={updateSelectedParameter}
           onSelectImages={() => setInputModalOpen(true)}
@@ -338,6 +341,12 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
           availableImages={availableImages}
           stagedImages={stagedImages}
           exampleImageId={exampleImageId}
+          selectionQuery={selectionQuery}
+          onApplyQuery={(query) => {
+            const result = applySelectionQuery(query);
+            if (result.ok) setSourceExample(result.exampleImageId);
+            return result;
+          }}
           onChooseExample={(value) => {
             setExampleImageId(value);
             setSourceExample(value);

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from typing import Any
 
@@ -19,6 +20,31 @@ from schemas.analyze import (
 )
 from services.analyze import execution as analyze_execution_service
 from services.analyze import overlays as analyze_overlay_service
+
+# Image metadata keys that are internal bookkeeping, not selection criteria.
+_INTERNAL_IMAGE_METADATA_KEYS = frozenset(
+    {"measurements", "calibration_override", "analysis_inline_image_base64"}
+)
+_IMAGE_METADATA_VALUE_MAX_LENGTH = 512
+
+
+def selectable_image_metadata(metadata: Any) -> dict[str, str | int | float | bool]:
+    """Return the scalar, user-facing entries of an image's metadata."""
+    if not isinstance(metadata, dict):
+        return {}
+    selectable: dict[str, str | int | float | bool] = {}
+    for key, value in metadata.items():
+        if not isinstance(key, str) or not key or key in _INTERNAL_IMAGE_METADATA_KEYS:
+            continue
+        if key.startswith("analysis_") or key.startswith("_"):
+            continue
+        if isinstance(value, bool | int):
+            selectable[key] = value
+        elif isinstance(value, float) and math.isfinite(value):
+            selectable[key] = value
+        elif isinstance(value, str) and len(value) <= _IMAGE_METADATA_VALUE_MAX_LENGTH:
+            selectable[key] = value
+    return selectable
 
 
 def source_images_for_part(part: models.InspectionPart) -> list[dict[str, Any]]:
@@ -123,6 +149,7 @@ async def load_default_part_images(
                 content_type=image.content_type,
                 size_bytes=image.size_bytes,
                 metadata=record,
+                image_metadata=selectable_image_metadata(image_metadata),
             )
         part_records.append(
             AnalyzePartSourceRecord(

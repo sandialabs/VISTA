@@ -11,7 +11,7 @@ OFF_THE_SHELF_CHECKPOINTS_PATH = Path(__file__).with_name(
 def off_the_shelf_checkpoints(model_family):
     try:
         catalog = json.loads(OFF_THE_SHELF_CHECKPOINTS_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return []
     checkpoints = catalog.get("checkpoints") if isinstance(catalog, dict) else []
     return [
@@ -87,9 +87,13 @@ FASTAPI_SEGMENTATION_PARAMETERS = [
 TOOLBOX_METHODS = [
     MethodSpec(
         id="source.project_part_images",
-        name="Project Part Image Source",
+        name="Input Images",
         category="Input",
-        description="Provides all images assigned to loaded inspection parts in the current VISTA project.",
+        description=(
+            "Provides images assigned to loaded inspection parts in the current VISTA "
+            "project: all of them, or a subset chosen by a metadata query in the "
+            "block settings."
+        ),
         input_types=["any"],
         output_types=["image"],
         parameters=[
