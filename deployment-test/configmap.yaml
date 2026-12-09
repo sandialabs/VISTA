@@ -9,6 +9,9 @@ data:
   SKIP_HEADER_CHECK: "true"
   MOCK_USER_EMAIL: "user@example.com"
   MOCK_USER_GROUPS_JSON: '["admin-group", "data-scientists", "project-alpha-group"]'
+  # Comma-separated bootstrap Administrator emails, set by the deployer. Move it
+  # to secret.yaml if the addresses should not live in a ConfigMap.
+  ROLE_BOOTSTRAP_ADMINS: ""
   POSTGRES_USER: "postgres"
   POSTGRES_DB: "datamanagement"
   POSTGRES_SERVER: "postgres"

@@ -73,6 +73,10 @@ X_USER_GROUPS_HEADER=X-Forwarded-Groups
 GROUPS_SNAPSHOT_TTL_SECONDS=604800
 GROUPS_SNAPSHOT_REFRESH_SECONDS=60
 
+# --- User roles (the only way to create the first Administrator) ---
+# Comma-separated emails; Administrators in every group they belong to.
+ROLE_BOOTSTRAP_ADMINS=admin@example.com
+
 # --- ML analysis (optional) ---
 ML_ANALYSIS_ENABLED=true
 ML_ALLOWED_MODELS=yolo_v8,resnet50
@@ -87,6 +91,20 @@ openssl rand -hex 32
 
 Store this value in the backend `.env` as `PROXY_SHARED_SECRET` **and** in
 your reverse proxy config.  Never commit it to version control.
+
+### 3. Bootstrap Administrators
+
+Roles are per access group and stored in the database; a user with no
+assigned role is an Engineer. `ROLE_BOOTSTRAP_ADMINS` lists the emails (as the
+proxy sends them in `X-User-Email`) that are Administrators in every group they
+belong to. They assign everyone else's roles from the dashboard. The value is
+read at startup and never stored, so removing an address revokes it on the
+next restart; the startup log reports only how many are configured. Supply it
+through the deployment environment, not the repository.
+
+The browser sends `X-Simulate-Role` when an Administrator previews the app as
+another role. The proxy should pass it through unchanged; the backend honors it
+only for Administrators, and only to reduce their permissions.
 
 ## Nginx
 

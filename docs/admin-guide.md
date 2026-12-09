@@ -71,6 +71,7 @@ Essential steps for production deployment:
 - [ ] Install and configure PostgreSQL 15+
 - [ ] Set up S3-compatible storage (MinIO or AWS S3)
 - [ ] Generate secure secrets (PROXY_SHARED_SECRET, ML_CALLBACK_HMAC_SECRET)
+- [ ] Set `ROLE_BOOTSTRAP_ADMINS` to the first Administrators' emails (the only way to create one; see [User Roles](admin/configuration.md#user-roles-and-bootstrap-administrators))
 - [ ] Configure environment variables
 - [ ] Set up reverse proxy with authentication
 - [ ] Configure firewall rules
@@ -110,6 +111,7 @@ Essential steps for production deployment:
 - **Hard Delete** - Permanent deletion after retention period
 - **API Key** - Authentication token for programmatic access
 - **ML Analysis** - Machine learning results integrated via API
+- **Role** - A user's permission level in one group (Administrator, Engineer, Technologist, Operator, Viewer). Unassigned users are Engineers. The first Administrators come only from `ROLE_BOOTSTRAP_ADMINS` (comma-separated emails, read at startup, never stored); they assign other roles from the dashboard. See [Configuration](admin/configuration.md#user-roles-and-bootstrap-administrators).
 
 ## Quick Reference
 

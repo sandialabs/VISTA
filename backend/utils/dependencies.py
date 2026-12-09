@@ -21,6 +21,7 @@ from repositories import images as image_repository
 from repositories import projects as project_repository
 from repositories import users as user_repository
 from schemas.users import User, UserCreate
+from services.roles import SIMULATE_ROLE_HEADER
 
 logger = logging.getLogger(__name__)
 security = HTTPBearer(auto_error=False)
@@ -135,7 +136,22 @@ async def get_current_user(
     1. Bearer token (API key)
     2. Debug / test mode -- header email or MOCK_USER_EMAIL fallback
     3. Production proxy headers (X-User-Email + X-Proxy-Secret)
+
+    An ``X-Simulate-Role`` header is carried on the user; services.roles honors
+    it only where the caller's real role is Administrator.
     """
+    user = await _authenticate(request, db, credentials)
+    simulate = (request.headers.get(SIMULATE_ROLE_HEADER) or "").strip()
+    if simulate and isinstance(user, User):
+        user.simulate_role = simulate
+    return user
+
+
+async def _authenticate(
+    request: Request,
+    db: AsyncSession,
+    credentials: HTTPAuthorizationCredentials | None,
+) -> User:
     # 1. Bearer token -> API key
     if credentials:
         user = await _resolve_from_api_key(credentials, db)
