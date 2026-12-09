@@ -233,7 +233,7 @@ jest.mock('../components/UnloadPartsTab', () => {
   };
 });
 jest.mock('../components/RemoveImagesTab', () => () => <div>Remove images</div>);
-jest.mock('../components/ProjectDataMetadataTab', () => () => <div>Project data metadata</div>);
+jest.mock('../features/metadataManager/MetadataManagerTab', () => () => <div>Project data metadata</div>);
 
 beforeEach(() => {
   mockProjectId = 'proj-1';

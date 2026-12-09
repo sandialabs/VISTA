@@ -39,7 +39,7 @@ export const UI_SECTION_GROUPS = [
           { key: 'project_data.load_images', label: 'Load Images subtab' },
           { key: 'project_data.images_to_parts', label: 'Images to Parts subtab' },
           { key: 'project_data.overlays', label: 'Overlays subtab' },
-          { key: 'project_data.metadata', label: 'Metadata subtab' },
+          { key: 'project_data.metadata', label: 'Metadata Manager subtab' },
           { key: 'project_data.batches', label: 'Batches subtab' },
           { key: 'project_data.unload_parts', label: 'Unload Parts subtab' },
           { key: 'project_data.remove_images', label: 'Unload Images subtab' },
