@@ -19,3 +19,7 @@ export function fetchMetadataKeys(projectId, options = {}) {
 export function evaluateSelection(projectId, selection, options = {}) {
   return post(`${base(projectId)}/selection`, { selection }, options);
 }
+
+export function previewImageChanges(projectId, body, options = {}) {
+  return post(`${base(projectId)}/preview`, body, options);
+}

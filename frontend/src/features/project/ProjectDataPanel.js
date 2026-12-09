@@ -183,6 +183,7 @@ function ProjectDataPanel({
       {activeProjectDataTab === 'metadata' && projectPartsReady && (
         <MetadataManagerTab
           projectId={projectId}
+          projectConfiguration={projectConfiguration}
           metadata={metadata}
           parts={projectParts}
           onAssociationsChanged={handleMetadataAssociationsChanged}

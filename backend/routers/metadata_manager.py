@@ -1,4 +1,4 @@
-"""Metadata Manager endpoints: key summaries and image selection."""
+"""Metadata Manager endpoints: key summaries, image selection and previews."""
 
 import uuid
 
@@ -8,12 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.roles import Capability as C
 from schemas import metadata_manager as schemas
+from schemas import metadata_manager_ops as op_schemas
 from schemas import users as user_schemas
 from services.metadata_manager import keys as key_service
+from services.metadata_manager import preview as preview_service
 from services.metadata_manager import rows as row_service
 from services.metadata_manager import selection as selection_service
 from utils.capabilities import require_capability
-from utils.dependencies import get_current_user, get_project_or_403
+from utils.dependencies import (
+    get_current_user,
+    get_project_or_403,
+    raise_if_project_locked,
+)
 
 router = APIRouter(tags=["Metadata Manager"])
 PREFIX = "/projects/{project_id}/metadata-manager"
@@ -58,3 +64,20 @@ async def evaluate_selection(
             for row in matched[: payload.sample_limit]
         ],
     )
+
+
+@router.post(
+    f"{PREFIX}/preview",
+    response_model=op_schemas.PreviewResult,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
+)
+async def preview_image_changes(
+    project_id: uuid.UUID,
+    payload: op_schemas.PreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: user_schemas.User = Depends(get_current_user),
+):
+    """Dry run: what the operations would change, without writing anything."""
+    project = await get_project_or_403(project_id, db, current_user)
+    await raise_if_project_locked(db, project)
+    return await preview_service.preview_image_changes(db, project, payload)

@@ -203,3 +203,188 @@
     flex: 1 1 100%;
   }
 }
+
+.mm-operations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-op-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-op {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  box-shadow: none;
+}
+
+.mm-op-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.mm-op-fields,
+.mm-op-add,
+.mm-actions,
+.mm-preview-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-op-fields .form-control,
+.mm-op-add .form-control {
+  width: auto;
+  min-width: 8rem;
+}
+
+.mm-op-key {
+  flex: 0 1 12rem;
+}
+
+.mm-extract-slots {
+  margin: 6px 0;
+  padding-left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mm-extract-slots li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.mm-extract-slots .form-control {
+  flex: 0 1 16rem;
+  width: auto;
+}
+
+.mm-extract-value {
+  min-width: 8rem;
+  font-size: 0.8rem;
+}
+
+.mm-note {
+  border-left: 3px solid var(--warning-color);
+  background: #fffbeb;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  margin: 8px 0 0;
+}
+
+.mm-readonly {
+  border-left: 3px solid var(--secondary-color);
+  padding: 6px 10px;
+}
+
+.mm-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.mm-counts div {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  min-width: 7rem;
+}
+
+.mm-counts dt {
+  font-size: 0.75rem;
+  color: var(--secondary-color);
+}
+
+.mm-counts dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.mm-key-totals {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.mm-key-totals th,
+.mm-key-totals td {
+  border-bottom: 1px solid var(--border-light);
+  padding: 3px 12px 3px 0;
+  text-align: left;
+}
+
+.mm-key-totals tr.active td {
+  background: var(--primary-light);
+}
+
+.mm-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary-color);
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}
+
+.mm-virtual {
+  overflow-y: auto;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  margin-top: 8px;
+}
+
+.mm-virtual-row {
+  border-bottom: 1px solid var(--border-light);
+  box-sizing: border-box;
+}
+
+.mm-diff-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mm-diff-file {
+  flex: 0 0 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-family-mono);
+}
+
+.mm-diff-changes {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mm-conflict {
+  color: #b45309;
+}
