@@ -112,6 +112,18 @@ With `VISTA_AUTH_BACKEND=custom`, group membership comes from the groups the rev
 - `utils/boto3_client.py` uses boto3's default credential chain when `S3_ACCESS_KEY` or `S3_SECRET_KEY` is empty.
 - Docs: `docs/production/proxy-setup.md`. Tests: `backend/tests/test_group_snapshot.py`.
 
+## User Roles (Per Metagroup)
+
+- **Roles:** Administrator, Engineer, Technologist, Operator, Viewer (`core/roles.py`). A role applies only in the metagroup (`meta_group_id`) where it was assigned; a group member with no assignment is an Engineer. Group membership is still required first: roles narrow access, they never grant it.
+- **Capabilities, not role names:** `ROLE_CAPABILITIES` maps each role to capabilities (`project.create`, `config.edit`, `data.upload`, `data.unload`, `metadata.manager`, `inspection.work`, `annotations.delete`, `reviews.reset`, `roles.manage`, ...). Backend and UI check capabilities only. Change the matrix there and in `frontend/src/features/roles/capabilities.js` (Jest and pytest fixtures mirror it).
+- **Resolution** (`services/roles.py`): bootstrap admin from `ROLE_BOOTSTRAP_ADMINS`, then the debug mock user (Administrator everywhere), then a `user_roles` row, then Engineer. API keys and MCP calls act with their owner's role.
+- **Storage:** `user_roles` (one row per group and email) and append-only `user_role_history` (migration `20261117_0015`). API: `GET /api/me/roles`, `GET|PUT|DELETE /api/metagroups/{id}/roles` (Administrator of that group, proxy users only).
+- **Enforcement:** every mutating route declares `require_capability(...)` (`utils/capabilities.py`); the declaration is checked against the target project's group inside `get_project_or_403` / `get_image_or_403` and the writable variants (which also refuse read-only roles). `backend/tests/test_role_route_audit.py` fails for any new mutating route without a declaration or an `EXEMPT` entry. Services raise `ForbiddenError`; Inspection review decisions go through `ensure_can_set_review_state`.
+- **Bootstrap admins:** `ROLE_BOOTSTRAP_ADMINS` is a comma-separated email list read from the environment at startup, never stored; removing an address revokes it on restart. Startup logs only a count. Never commit real addresses anywhere (code, tests, docs, manifests); tests use example.com addresses through `monkeypatch`.
+- **View as role:** an Administrator can preview another role from the account menu. The client sends `X-Simulate-Role` (`api/simulatedRole.js`, sessionStorage `vista.simulatedRole`); the backend honors it only for actual Administrators, and role management always uses the actual role. Reverse proxies must pass the header through.
+- **Frontend:** `RoleProvider` (App) loads `/api/me/roles`; `ProjectRoleProvider` supplies the project's group, and `useProjectCan(cap)` gates leaf controls (it allows everything outside a provider, so isolated component tests need no roles mock). Project tabs filter through `canSeeMainTab` / `canSeeProjectDataTab`; an Operator lands on Inspection. Dashboard row actions use `features/dashboard/dashboardRoleGates.js`. The roles panel is `features/roles/RolesPanel.js`. Tests that render `App` or the dashboard must answer `/api/me/roles` (see `features/roles/__fixtures__/rolesResponse.js`); unmocked e2e requests fall back to Engineer. Per-role e2e: `frontend/e2e/specs/user-roles.spec.js` with `e2e/fixtures/roleMocks.js`.
+- **Not yet:** `project.change_group` is reserved; moving a project between metagroups is still refused for everyone.
+
 ## Inspection Workbench All Part
 
 - `InspectionWorkbenchPanel` renders a frontend-only `All` row above real inspection parts using the reserved selection ID `__all_parts__`.

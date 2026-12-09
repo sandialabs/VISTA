@@ -275,6 +275,12 @@ User Request → Frontend (React)
 - Group-based access control for projects
 - Human-only endpoints use `require_authenticated_user`, which rejects `Authorization: Bearer` API keys; this covers API-key and user administration, destructive project operations, database settings, and `POST /api/projects/{project_id}/load-test-data` (fixture seeding)
 
+**User Roles:**
+- Each access group member has one role in that group: Administrator, Engineer (the default when no role is assigned), Technologist, Operator or Viewer. Roles map to capabilities in `backend/core/roles.py`; code checks capabilities, never role names.
+- Declare the capability on every new mutating route with `dependencies=[require_capability(Capability.X)]` (`backend/utils/capabilities.py`). The project and image access helpers (`get_project_or_403`, `get_image_or_403` and the writable variants) enforce it against the target group. `backend/tests/test_role_route_audit.py` fails for undeclared mutating routes.
+- In the UI, gate controls with `useProjectCan(CAP.X)` inside a project, or `useRoles().can(group, CAP.X)` elsewhere (`frontend/src/features/roles/`). Hide what a role cannot use rather than showing an error after the click; the backend still enforces every rule.
+- Initial Administrators come from `ROLE_BOOTSTRAP_ADMINS` (environment only, never committed). In debug mode the mock user is an Administrator in every group; use the account menu's "View as role" (header `X-Simulate-Role`) to check other roles locally.
+
 ### Caching Strategy
 
 One diskcache store (`utils.cache_manager.get_cache()`) holds three per-user
