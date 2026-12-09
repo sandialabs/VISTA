@@ -17,36 +17,26 @@ describe('useFullscreenSession', () => {
     const { result } = renderHook(() => useFullscreenSession({ readOnly: false }));
 
     act(() => {
-      result.current.setFullscreenCalibrationPromptVisible(true);
       result.current.openFullscreenTool(MPR_MODAL, 'measure');
     });
 
     expect(result.current.fullscreenImageModal).toEqual(MPR_MODAL);
     expect(result.current.fullscreenMeasureActive).toBe(true);
     expect(result.current.fullscreenBoxActive).toBe(false);
-    expect(result.current.fullscreenCalibrationPromptVisible).toBe(false);
     expect(result.current.fullscreenBackingImageId).toBe('17');
     expect(result.current.fullscreenMprSliceKey).toBe('axial:4');
   });
 
-  test('prompts for calibration and resumes measuring after calibration', () => {
+  test('never exposes a calibration prompt; calibration is set in Project Configuration', () => {
     const { result } = renderHook(() => useFullscreenSession({ readOnly: false }));
 
     act(() => {
       result.current.openFullscreenTool({ sourceKind: 'image', imageId: '5', label: 'Image' }, 'box');
     });
-    act(() => {
-      result.current.promptFullscreenCalibration();
-    });
-    expect(result.current.fullscreenCalibrationPromptVisible).toBe(true);
-    expect(result.current.fullscreenBoxActive).toBe(false);
+    expect(result.current.fullscreenBoxActive).toBe(true);
     expect(result.current.fullscreenMprSliceKey).toBe('');
-
-    act(() => {
-      result.current.resumeFullscreenMeasure();
-    });
-    expect(result.current.fullscreenCalibrationPromptVisible).toBe(false);
-    expect(result.current.fullscreenMeasureActive).toBe(true);
+    expect(result.current.promptFullscreenCalibration).toBeUndefined();
+    expect(result.current.fullscreenCalibrationPromptVisible).toBeUndefined();
   });
 
   test('forgets a deleted annotation from session measurements and edits', () => {

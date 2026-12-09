@@ -113,6 +113,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
     \\"main.report\\": true,
     \\"report.project_report\\": true
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -233,6 +236,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
     \\"main.report\\": true,
     \\"report.project_report\\": true
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -352,6 +358,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
     \\"inspection.visual_workspace\\": true,
     \\"main.report\\": true,
     \\"report.project_report\\": true
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -529,6 +538,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"remove_from_base_filename\\": true
     }
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -704,6 +716,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       ],
       \\"remove_from_base_filename\\": true
     }
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -881,6 +896,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"remove_from_base_filename\\": true
     }
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -1001,6 +1019,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
     \\"main.report\\": true,
     \\"report.project_report\\": true
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -1120,6 +1141,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
     \\"inspection.visual_workspace\\": true,
     \\"main.report\\": true,
     \\"report.project_report\\": true
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -1255,6 +1279,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
     \\"inspection.visual_workspace\\": true,
     \\"main.report\\": true,
     \\"report.project_report\\": true
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -1456,6 +1483,9 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
       \\"remove_from_base_filename\\": true
     }
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -1585,6 +1615,9 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
     \\"inspection.visual_workspace\\": true,
     \\"main.report\\": true,
     \\"report.project_report\\": true
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -1744,6 +1777,9 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
       ],
       \\"remove_from_base_filename\\": false
     }
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -1920,6 +1956,9 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
       ],
       \\"remove_from_base_filename\\": true
     }
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -2099,6 +2138,9 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
       \\"remove_from_base_filename\\": true
     }
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -2274,6 +2316,9 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
       ],
       \\"remove_from_base_filename\\": true
     }
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -2451,6 +2496,9 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
       \\"remove_from_base_filename\\": true
     }
   },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
+  },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
@@ -2608,6 +2656,9 @@ exports[`normalizeProjectConfiguration characterization pins EMPTY_CONFIG 1`] = 
       ],
       \\"remove_from_base_filename\\": true
     }
+  },
+  \\"calibration_settings\\": {
+    \\"suppress_missing_calibration_warning\\": false
   },
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
@@ -2959,7 +3010,7 @@ exports[`section normalizers characterization normalizes serial_number_scheme fr
 
 exports[`validateConfiguration characterization pins messages for array calibration 1`] = `
 Array [
-  "Project calibration requires positive finite pixel scales and a valid unit.",
+  "Project calibration must be an object.",
 ]
 `;
 

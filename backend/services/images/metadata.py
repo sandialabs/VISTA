@@ -584,13 +584,20 @@ async def persist_image_metadata(
     image_id: uuid.UUID,
     project_id: uuid.UUID,
     metadata: dict[str, Any],
+    before_commit=None,
 ) -> image_schemas.DataInstance:
-    """Commit metadata with a fully materialized pre-commit response."""
+    """Commit metadata with a fully materialized pre-commit response.
+
+    ``before_commit`` is an optional async callable run after the metadata is
+    flushed and before commit, so dependent writes share the transaction.
+    """
     try:
         db_image.metadata_json = metadata
         await db.flush()
         await db.refresh(db_image)
         response_image = to_data_instance_schema(db_image)
+        if before_commit is not None:
+            await before_commit()
         await commit_database_transaction(db)
     except asyncio.CancelledError as exc:
         if getattr(exc, "vista_commit_succeeded", False):

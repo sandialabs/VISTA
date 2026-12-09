@@ -6,11 +6,14 @@ from sqlalchemy import select
 
 from core import models
 from core.project_types import DEFAULT_PROJECT_TYPE, normalize_project_type
+from repositories import audit as audit_repository
 from repositories import project_metadata as project_metadata_repository
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import project_metadata as project_metadata_schemas
+from services.inspection import calibration as calibration_service
 
 PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
+CALIBRATION_CONFIGURATION_KEYS = ("calibration", "calibration_settings")
 WORKSPACE_STATE_KEY_PREFIX = "inspection_workbench.workspace_state"
 PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX = (
     "inspection_workbench.project_type_interface_layout_default"
@@ -499,21 +502,126 @@ async def get_project_configuration(*, db, project_id, project) -> dict:
     }
 
 
+async def _apply_calibration_side_effects(
+    *, db, project_id, previous_config: dict | None, next_config: dict
+) -> dict | None:
+    """Validate rule conflicts and stage a measurement recompute (no commit).
+
+    Only images whose resolved scale changes are recomputed, so unrelated
+    measurements keep their stored values and audit fields.
+    """
+    previous_calibration = (
+        previous_config.get("calibration")
+        if isinstance(previous_config, dict)
+        else None
+    )
+    next_calibration = next_config.get("calibration")
+    if not calibration_service.calibration_changed(
+        previous_calibration, next_calibration
+    ):
+        return None
+    images = await calibration_service.load_project_image_metadata(
+        db=db, project_id=project_id
+    )
+    calibration_service.raise_for_calibration_conflicts(
+        calibration_service.find_new_calibration_conflicts(
+            previous_calibration, next_calibration, images
+        )
+    )
+    changed_image_ids = calibration_service.changed_scale_image_ids(
+        previous_calibration, next_calibration, images
+    )
+    return await calibration_service.recompute_project_measurements(
+        db=db,
+        project_id=project_id,
+        calibration=next_calibration,
+        image_ids=changed_image_ids,
+    )
+
+
+async def _save_project_configuration_with_calibration(
+    *,
+    db,
+    project_id,
+    value: dict,
+    user_email: str,
+    preserve_missing_calibration: bool = False,
+):
+    try:
+        # Lock the stored configuration so concurrent saves compare against
+        # (and recompute from) the value they actually replace.
+        result = await db.execute(
+            select(models.ProjectMetadata)
+            .where(
+                models.ProjectMetadata.project_id == project_id,
+                models.ProjectMetadata.key == PROJECT_CONFIGURATION_KEY,
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        existing = result.scalars().first()
+        previous_config = (
+            dict(existing.value)
+            if existing and isinstance(existing.value, dict)
+            else None
+        )
+        if preserve_missing_calibration and previous_config is not None:
+            # A payload that omits calibration (older clients, partial saves)
+            # keeps the stored calibration; send null to clear it.
+            value = dict(value)
+            for key in CALIBRATION_CONFIGURATION_KEYS:
+                if key not in value and key in previous_config:
+                    value[key] = previous_config[key]
+        recompute_result = await _apply_calibration_side_effects(
+            db=db,
+            project_id=project_id,
+            previous_config=previous_config,
+            next_config=value,
+        )
+        updated = await project_metadata_repository.create_or_update_project_metadata(
+            db=db,
+            metadata=project_metadata_schemas.ProjectMetadataCreate(
+                project_id=project_id,
+                key=PROJECT_CONFIGURATION_KEY,
+                value=value,
+            ),
+            created_by=user_email,
+            commit=False,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    await db.refresh(updated)
+    audit_repository.log_db_operation(
+        "UPDATE" if existing else "CREATE",
+        "project_metadata",
+        updated.id,
+        user_email or "system",
+        {"key": PROJECT_CONFIGURATION_KEY, "project_id": str(project_id)},
+    )
+    if recompute_result:
+        calibration_service.log_recompute(
+            project_id=project_id,
+            recompute_result=recompute_result,
+            triggered_by=user_email,
+        )
+    return updated
+
+
 async def update_project_configuration(
     *, db, project_id, project, config, user_email: str
 ):
     """Persist and return resolved inspection project configuration."""
-    updated = await project_metadata_repository.create_or_update_project_metadata(
+    updated = await _save_project_configuration_with_calibration(
         db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
-            project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=configuration_for_project_type(
-                dump_project_configuration_payload(config),
-                project.project_type,
-            ),
+        project_id=project_id,
+        value=configuration_for_project_type(
+            dump_project_configuration_payload(config),
+            project.project_type,
         ),
-        created_by=user_email,
+        user_email=user_email,
+        preserve_missing_calibration=True,
     )
     persisted = (
         configuration_for_project_type(updated.value, project.project_type)
@@ -531,29 +639,49 @@ async def save_project_default_interface_layout(
     *, db, project_id, project, layout_model: object, user_email: str
 ) -> dict:
     """Persist a project-specific interface-layout default."""
-    metadata = await project_metadata_repository.get_project_metadata_by_key(
-        db=db,
-        project_id=project_id,
-        key=PROJECT_CONFIGURATION_KEY,
-    )
-    default_config = default_project_configuration(project.project_type)
-    raw_config = (
-        metadata.value
-        if metadata and isinstance(metadata.value, dict)
-        else default_config
-    )
-    config = {**default_config, **raw_config}
-    config["interface_layout"] = {
-        "default_model": normalize_layout_model(layout_model),
-    }
-    updated = await project_metadata_repository.create_or_update_project_metadata(
-        db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
-            project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=configuration_for_project_type(config, project.project_type),
-        ),
-        created_by=user_email,
+    normalized_layout = normalize_layout_model(layout_model)
+    try:
+        # Lock and change only interface_layout so a concurrent calibration
+        # save is never overwritten with a stale copy.
+        result = await db.execute(
+            select(models.ProjectMetadata)
+            .where(
+                models.ProjectMetadata.project_id == project_id,
+                models.ProjectMetadata.key == PROJECT_CONFIGURATION_KEY,
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        metadata = result.scalars().first()
+        default_config = default_project_configuration(project.project_type)
+        raw_config = (
+            metadata.value
+            if metadata and isinstance(metadata.value, dict)
+            else default_config
+        )
+        config = {**default_config, **raw_config}
+        config["interface_layout"] = {"default_model": normalized_layout}
+        updated = await project_metadata_repository.create_or_update_project_metadata(
+            db=db,
+            metadata=project_metadata_schemas.ProjectMetadataCreate(
+                project_id=project_id,
+                key=PROJECT_CONFIGURATION_KEY,
+                value=configuration_for_project_type(config, project.project_type),
+            ),
+            created_by=user_email,
+            commit=False,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    await db.refresh(updated)
+    audit_repository.log_db_operation(
+        "UPDATE" if metadata else "CREATE",
+        "project_metadata",
+        updated.id,
+        user_email or "system",
+        {"key": PROJECT_CONFIGURATION_KEY, "project_id": str(project_id)},
     )
     persisted = (
         configuration_for_project_type(updated.value, project.project_type)
@@ -609,14 +737,11 @@ async def clone_project_configuration(
         source_config,
         target_project.project_type,
     )
-    updated = await project_metadata_repository.create_or_update_project_metadata(
+    updated = await _save_project_configuration_with_calibration(
         db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
-            project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=source_config,
-        ),
-        created_by=user_email,
+        project_id=project_id,
+        value=source_config,
+        user_email=user_email,
     )
     return {
         "project_id": project_id,

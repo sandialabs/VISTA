@@ -1,10 +1,10 @@
 import { buildFullscreenModalModel } from './fullscreenModalModel';
 import { FullscreenModalHeader } from './FullscreenModalHeader';
-import { FullscreenCalibrationPrompt } from './FullscreenCalibrationPrompt';
 import { FullscreenImageStage } from './FullscreenImageStage';
 import { FullscreenAnnotationList } from './FullscreenAnnotationList';
+import { CalibrationNoticeBanner } from './CalibrationNoticeBanner';
 
-export function FullscreenImageModal({ readOnly, projectId, projectType, modal, tools, display, annotations, navigation, volume, tileView, selection, fullscreenHandlers, handlers }) {
+export function FullscreenImageModal({ readOnly, projectType, modal, tools, display, annotations, navigation, volume, tileView, selection, fullscreenHandlers, handlers }) {
   if (!modal.fullscreenBackingImageId) return null;
   const model = buildFullscreenModalModel({
     ...selection,
@@ -19,9 +19,6 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
     ...fullscreenHandlers,
   });
   const {
-    fullscreenCalibrationPromptVisible,
-  } = modal;
-  const {
     fullscreenMeasureActive,
     fullscreenBoxActive,
     fullscreenCropActive,
@@ -30,7 +27,12 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
   } = tools;
   const {
     closeFullscreenImageModal,
+    getCalibrationNoticeForImage = () => null,
   } = fullscreenHandlers;
+  // 3D (MPR) slices are measured against volume geometry, not project calibration.
+  const calibrationNotice = model.isMprFullscreen
+    ? null
+    : getCalibrationNoticeForImage(model.fullscreenAnnotationSourceImageId);
   return (
       <div className="modal inspection-fullscreen-modal" style={{ display: 'flex' }} onClick={closeFullscreenImageModal}>
         <div className="modal-content inspection-fullscreen-modal-content" onClick={(event) => event.stopPropagation()}>
@@ -43,14 +45,11 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
             fullscreenHandlers={fullscreenHandlers}
             handlers={handlers}
           />
-          {fullscreenCalibrationPromptVisible && (
-            <FullscreenCalibrationPrompt
-              readOnly={readOnly}
-              projectId={projectId}
-              model={model}
-              fullscreenHandlers={fullscreenHandlers}
-            />
-          )}
+          <CalibrationNoticeBanner
+            notice={calibrationNotice}
+            imageName={modal.fullscreenImageModal?.label || ''}
+            variant="fullscreen"
+          />
 	          <div className="inspection-fullscreen-stage">
             {(fullscreenMeasureActive || fullscreenBoxActive || fullscreenCropActive || fullscreenEditingEndpoint || fullscreenEditingBoxCorner) && (
               <div className="inspection-fullscreen-tool-notice" aria-live="polite">

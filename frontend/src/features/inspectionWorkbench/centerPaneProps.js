@@ -42,6 +42,7 @@ const buildTileView = (input) => ({
   suppressNextTileClickRef: input.suppressNextTileClickRef,
   getBoxWithDerivedDimensions: input.calibratedGeometry.getBoxWithDerivedDimensions,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
+  getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,
 });
 
 export const buildCenterPaneProps = (input) => ({

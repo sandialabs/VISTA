@@ -2,9 +2,12 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { findCalibrationConflicts, findNewCalibrationConflicts } from '../../utils/calibration';
+import { fetchProjectImagePages } from '../../utils/projectImages';
 import { buildErrorWithServiceDiagnostics } from '../../utils/serviceDiagnostics';
 import { fallbackOnHttpError } from '../../api/client';
 import {
@@ -21,6 +24,18 @@ import {
 import { toPersistedConfiguration } from './persistedConfiguration';
 
 const AUTOSAVE_DELAY_MS = 500;
+export const CALIBRATION_CONFLICT_MESSAGE = 'Each image can have only one calibration. '
+  + 'Change or remove the highlighted advanced calibrations before saving.';
+
+const isCalibrationConflictError = (err) => err?.status === 422
+  && err?.payload?.detail?.code === 'calibration_conflict';
+
+const toClientConflicts = (detail) => (Array.isArray(detail?.conflicts) ? detail.conflicts : [])
+  .map((conflict) => ({
+    imageId: String(conflict?.image_id ?? ''),
+    filename: String(conflict?.filename || conflict?.image_id || ''),
+    ruleIds: Array.isArray(conflict?.rule_ids) ? conflict.rule_ids.map(String) : [],
+  }));
 
 export const getConfigurationSignature = (configuration) => JSON.stringify(configuration || {});
 
@@ -48,6 +63,10 @@ export function useProjectConfigurationEditor({
   const [validationError, setValidationError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [calibrationInputValid, setCalibrationInputValid] = useState(true);
+  // Project images (active only) used to detect images matching more than one
+  // advanced calibration and to suggest metadata keys/values.
+  const [projectImages, setProjectImages] = useState([]);
+  const [serverCalibrationConflicts, setServerCalibrationConflicts] = useState(null);
 
   const configRef = useRef(config);
   const autosaveTimerRef = useRef(null);
@@ -58,6 +77,61 @@ export function useProjectConfigurationEditor({
   // Set when an explicit save/flush joins a running background save loop.
   const explicitSaveRequestedRef = useRef(false);
   const calibrationInputValidRef = useRef(true);
+  const calibrationConflictsBlockSaveRef = useRef(false);
+  const projectImagesRef = useRef([]);
+  projectImagesRef.current = projectImages;
+  // Only conflicts introduced by a calibration edit block saving. Conflicts
+  // that come from image metadata edits (allowed by design) are warnings and
+  // must not block unrelated edits, leaving the tab, or other calibration
+  // changes. Mirrors find_new_calibration_conflicts on the backend.
+  const lastSavedCalibrationRef = useRef(EMPTY_CONFIG.calibration ?? null);
+  const getNewConflicts = (calibration) => findNewCalibrationConflicts(
+    lastSavedCalibrationRef.current,
+    calibration,
+    projectImagesRef.current,
+  );
+
+  const localCalibrationConflicts = useMemo(
+    () => findCalibrationConflicts(config?.calibration, projectImages),
+    [config?.calibration, projectImages],
+  );
+  const calibrationConflicts = useMemo(() => {
+    if (localCalibrationConflicts.length > 0) return localCalibrationConflicts;
+    // A server-reported conflict applies to the calibration it was computed
+    // for; it is discarded once the user changes calibration.
+    if (
+      serverCalibrationConflicts
+      && serverCalibrationConflicts.signature === getConfigurationSignature(config?.calibration)
+    ) {
+      return serverCalibrationConflicts.conflicts;
+    }
+    return [];
+  }, [config?.calibration, localCalibrationConflicts, serverCalibrationConflicts]);
+  const serverConflictBlocksSave = Boolean(
+    serverCalibrationConflicts
+    && serverCalibrationConflicts.signature === getConfigurationSignature(config?.calibration),
+  );
+  const calibrationConflictsBlockSave = serverConflictBlocksSave
+    || findNewCalibrationConflicts(lastSavedCalibrationRef.current, config?.calibration, projectImages).length > 0;
+  calibrationConflictsBlockSaveRef.current = calibrationConflictsBlockSave;
+
+  useEffect(() => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let cancelled = false;
+    setProjectImages([]);
+    setServerCalibrationConflicts(null);
+    if (!projectId) return undefined;
+    fetchProjectImagePages(projectId, { includeDeleted: false, signal: controller?.signal })
+      .then((page) => {
+        if (!cancelled) setProjectImages(Array.isArray(page?.items) ? page.items : []);
+      })
+      // The server still rejects conflicting calibrations if images cannot load.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      controller?.abort();
+    };
+  }, [projectId]);
 
   const updateCalibrationInputValidity = useCallback((isValid) => {
     calibrationInputValidRef.current = isValid;
@@ -66,6 +140,7 @@ export function useProjectConfigurationEditor({
 
   const markConfigurationSynced = useCallback((nextConfig) => {
     lastSavedSignatureRef.current = getConfigurationSignature(nextConfig);
+    lastSavedCalibrationRef.current = nextConfig?.calibration ?? null;
   }, []);
 
   useEffect(() => {
@@ -147,6 +222,9 @@ export function useProjectConfigurationEditor({
   const persistConfiguration = useCallback(async (configurationToSave, statusLabel = 'Configuration saved.') => {
     if (readOnly) return false;
     const validationErrors = validateConfiguration(configurationToSave);
+    if (getNewConflicts(configurationToSave?.calibration).length > 0) {
+      validationErrors.push(CALIBRATION_CONFLICT_MESSAGE);
+    }
     if (validationErrors.length > 0) {
       setValidationError(validationErrors.join(' '));
       setStatusMessage('');
@@ -169,13 +247,25 @@ export function useProjectConfigurationEditor({
       }
       return true;
     } catch (err) {
+      if (isCalibrationConflictError(err)) {
+        // Images changed since they were loaded; keep the editor usable and
+        // highlight the conflicting calibrations.
+        setServerCalibrationConflicts({
+          signature: getConfigurationSignature(configurationToSave?.calibration),
+          conflicts: toClientConflicts(err.payload.detail),
+        });
+        setValidationError(CALIBRATION_CONFLICT_MESSAGE);
+        setStatusMessage('');
+        return false;
+      }
       const message = err.message || 'Failed to save project configuration';
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
       return false;
     } finally {
       setSaving(false);
     }
-  }, [currentProjectType, markConfigurationSynced, onConfigurationSaved, projectId, projectType, readOnly]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentProjectType, markConfigurationSynced, onConfigurationSaved, projectId, projectImages, projectType, readOnly]);
 
   const runAutosave = useCallback((statusLabel = 'Configuration autosaved.', { explicit = false } = {}) => {
     if (readOnly) return Promise.resolve(true);
@@ -198,6 +288,11 @@ export function useProjectConfigurationEditor({
         const latestSignature = getConfigurationSignature(latestConfig);
         if (latestSignature === lastSavedSignatureRef.current) {
           return true;
+        }
+        if (calibrationConflictsBlockSaveRef.current) {
+          setValidationError(CALIBRATION_CONFLICT_MESSAGE);
+          setStatusMessage('');
+          return false;
         }
         if (!explicitSaveRequestedRef.current && validateConfiguration(latestConfig).length > 0) {
           // Background autosave waits for an incomplete edit (for example a
@@ -264,7 +359,7 @@ export function useProjectConfigurationEditor({
       }
       return;
     }
-    if (validateConfiguration(config).length === 0) {
+    if (validateConfiguration(config).length === 0 && !calibrationConflictsBlockSave) {
       setValidationError('');
     }
     const latestSignature = getConfigurationSignature(config);
@@ -279,7 +374,7 @@ export function useProjectConfigurationEditor({
       autosaveTimerRef.current = null;
       runAutosave();
     }, AUTOSAVE_DELAY_MS);
-  }, [config, loading, readOnly, runAutosave]);
+  }, [calibrationConflictsBlockSave, config, loading, readOnly, runAutosave]);
 
   const saveConfiguration = useCallback(async () => {
     if (readOnly || !calibrationInputValidRef.current) return;
@@ -304,6 +399,9 @@ export function useProjectConfigurationEditor({
     setStatusMessage,
     calibrationInputValid,
     updateCalibrationInputValidity,
+    calibrationConflicts,
+    calibrationConflictsBlockSave,
+    projectImages,
     hasPendingAutosave,
     flushPendingAutosave,
     saveConfiguration,

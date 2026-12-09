@@ -192,37 +192,179 @@ class InspectionProjectMetadataParsersConfig(BaseModel):
     )
 
 
-class InspectionProjectCalibrationConfig(BaseModel):
+CALIBRATION_RULES_MAX_ENTRIES = 100
+CALIBRATION_RULE_ID_MAX_LENGTH = 64
+CALIBRATION_METADATA_KEY_MAX_LENGTH = 128
+CALIBRATION_METADATA_VALUE_MAX_LENGTH = 256
+# Scales outside this range are not physical image calibrations and would
+# overflow stored millimetre values.
+CALIBRATION_MIN_PIXELS_PER_MM = 1e-6
+CALIBRATION_MAX_PIXELS_PER_MM = 1e6
+CALIBRATION_RULE_ID_PATTERN = r"^[A-Za-z0-9._:-]+$"
+
+
+def _coerce_calibration_scale(value):
+    # JSON callers have a single number type in practice. Accept ordinary
+    # integers while retaining strict rejection of booleans and strings.
+    if isinstance(value, int) and not isinstance(value, bool):
+        return float(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        # Keep validation responses JSON serializable for NaN/Infinity.
+        return "non-finite"
+    return value
+
+
+def _validate_equivalent_scales(pixels_per_mm: float, pixels_per_inch: float) -> None:
+    if not (
+        CALIBRATION_MIN_PIXELS_PER_MM <= pixels_per_mm <= CALIBRATION_MAX_PIXELS_PER_MM
+    ):
+        raise ValueError(
+            "pixels_per_mm must be between "
+            f"{CALIBRATION_MIN_PIXELS_PER_MM:g} and {CALIBRATION_MAX_PIXELS_PER_MM:g}"
+        )
+    expected_pixels_per_inch = pixels_per_mm * 25.4
+    if not math.isfinite(expected_pixels_per_inch) or not math.isclose(
+        pixels_per_inch,
+        expected_pixels_per_inch,
+        rel_tol=1e-9,
+        abs_tol=0.0,
+    ):
+        raise ValueError("pixels_per_inch must equal pixels_per_mm multiplied by 25.4")
+
+
+_MATCH_WHITESPACE = " \t\n\r\f\v"
+
+
+def normalize_calibration_match_text(value: str) -> str:
+    """Return the trimmed, case-insensitive form used to match calibration rules.
+
+    Uses ``lower()`` and ASCII whitespace trimming so the result equals the
+    frontend's ``trim().toLowerCase()`` for all accepted rule text.
+    """
+    return value.strip(_MATCH_WHITESPACE).lower()
+
+
+def _has_disallowed_characters(value: str) -> bool:
+    # C0/C1 controls, DEL, and BOM/zero-width characters are rejected so the
+    # backend and frontend normalize rule text identically.
+    return any(
+        ord(ch) < 32 or 127 <= ord(ch) < 160 or ch in "\ufeff\u200b\u2028\u2029"
+        for ch in value
+    )
+
+
+class InspectionProjectCalibrationRuleConfig(BaseModel):
+    """A calibration applied to images whose metadata key equals a value."""
+
+    id: str = Field(
+        ...,
+        min_length=1,
+        max_length=CALIBRATION_RULE_ID_MAX_LENGTH,
+        pattern=CALIBRATION_RULE_ID_PATTERN,
+    )
+    metadata_key: str = Field(
+        ..., min_length=1, max_length=CALIBRATION_METADATA_KEY_MAX_LENGTH
+    )
+    metadata_value: str = Field(
+        ..., min_length=1, max_length=CALIBRATION_METADATA_VALUE_MAX_LENGTH
+    )
     pixels_per_mm: float = Field(gt=0, strict=True, allow_inf_nan=False)
     pixels_per_inch: float = Field(gt=0, strict=True, allow_inf_nan=False)
     unit: Literal["mm", "inches"]
     updated_at: datetime | None = None
 
+    @field_validator("id", "metadata_key", "metadata_value", mode="before")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip(_MATCH_WHITESPACE) if isinstance(value, str) else value
+
+    @field_validator("metadata_key", "metadata_value")
+    @classmethod
+    def reject_control_characters(cls, value: str) -> str:
+        if _has_disallowed_characters(value):
+            raise ValueError("must not contain control or invisible characters")
+        return value
+
     @field_validator("pixels_per_mm", "pixels_per_inch", mode="before")
     @classmethod
     def validate_calibration_scale(cls, value):
-        # JSON callers have a single number type in practice. Accept ordinary
-        # integers while retaining strict rejection of booleans and strings.
-        if isinstance(value, int) and not isinstance(value, bool):
-            return float(value)
-        if isinstance(value, float) and not math.isfinite(value):
-            # Keep validation responses JSON serializable for NaN/Infinity.
-            return "non-finite"
-        return value
+        return _coerce_calibration_scale(value)
 
     @model_validator(mode="after")
     def validate_equivalent_scales(self):
-        expected_pixels_per_inch = self.pixels_per_mm * 25.4
-        if not math.isfinite(expected_pixels_per_inch) or not math.isclose(
-            self.pixels_per_inch,
-            expected_pixels_per_inch,
-            rel_tol=1e-9,
-            abs_tol=0.0,
-        ):
-            raise ValueError(
-                "pixels_per_inch must equal pixels_per_mm multiplied by 25.4"
-            )
+        _validate_equivalent_scales(self.pixels_per_mm, self.pixels_per_inch)
         return self
+
+
+class InspectionProjectCalibrationConfig(BaseModel):
+    """Simple project-wide calibration plus optional metadata-keyed rules.
+
+    The simple calibration (``pixels_per_mm``/``pixels_per_inch``) is the
+    fallback for images that match no rule. It may be omitted when at least one
+    rule exists.
+    """
+
+    pixels_per_mm: float | None = Field(
+        default=None, gt=0, strict=True, allow_inf_nan=False
+    )
+    pixels_per_inch: float | None = Field(
+        default=None, gt=0, strict=True, allow_inf_nan=False
+    )
+    unit: Literal["mm", "inches"] | None = None
+    updated_at: datetime | None = None
+    rules: list[InspectionProjectCalibrationRuleConfig] = Field(
+        default_factory=list, max_length=CALIBRATION_RULES_MAX_ENTRIES
+    )
+
+    @field_validator("pixels_per_mm", "pixels_per_inch", mode="before")
+    @classmethod
+    def validate_calibration_scale(cls, value):
+        return _coerce_calibration_scale(value)
+
+    @model_validator(mode="after")
+    def validate_calibration(self):
+        has_mm = self.pixels_per_mm is not None
+        has_inch = self.pixels_per_inch is not None
+        if has_mm != has_inch:
+            raise ValueError(
+                "pixels_per_mm and pixels_per_inch must be provided together"
+            )
+        if has_mm:
+            if self.unit is None:
+                raise ValueError("unit is required when a project calibration is set")
+            _validate_equivalent_scales(self.pixels_per_mm, self.pixels_per_inch)
+        elif self.unit is not None:
+            raise ValueError(
+                "unit requires pixels_per_mm and pixels_per_inch; omit unit when "
+                "only advanced calibrations are configured"
+            )
+        elif not self.rules:
+            raise ValueError(
+                "calibration requires a project calibration or at least one rule; "
+                "send null to clear calibration"
+            )
+
+        seen_ids: set[str] = set()
+        seen_pairs: set[tuple[str, str]] = set()
+        for rule in self.rules:
+            if rule.id in seen_ids:
+                raise ValueError(f"Calibration rule ids must be unique: {rule.id}")
+            seen_ids.add(rule.id)
+            pair = (
+                normalize_calibration_match_text(rule.metadata_key),
+                normalize_calibration_match_text(rule.metadata_value),
+            )
+            if pair in seen_pairs:
+                raise ValueError(
+                    "Calibration rules must use unique metadata key/value pairs "
+                    f"(case-insensitive): {rule.metadata_key} = {rule.metadata_value}"
+                )
+            seen_pairs.add(pair)
+        return self
+
+
+class InspectionProjectCalibrationSettingsConfig(BaseModel):
+    suppress_missing_calibration_warning: StrictBool = False
 
 
 NCR_CODE_MAX_LENGTH = 64
@@ -321,6 +463,9 @@ class InspectionProjectConfiguration(BaseModel):
         default_factory=InspectionProjectCurrentUserConfig
     )
     calibration: InspectionProjectCalibrationConfig | None = None
+    calibration_settings: InspectionProjectCalibrationSettingsConfig = Field(
+        default_factory=InspectionProjectCalibrationSettingsConfig
+    )
     ncr_configuration: InspectionProjectNcrConfiguration = Field(
         default_factory=InspectionProjectNcrConfiguration
     )

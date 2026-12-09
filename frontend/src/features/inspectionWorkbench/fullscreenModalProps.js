@@ -10,7 +10,6 @@ const buildFullscreenModal = ({ fullscreenPointer, fullscreenSession }) => ({
   fullscreenImageZoom: fullscreenPointer.fullscreenImageZoom,
   fullscreenImagePanning: fullscreenPointer.fullscreenImagePanning,
   fullscreenPanDragRef: fullscreenPointer.fullscreenPanDragRef,
-  fullscreenCalibrationPromptVisible: fullscreenSession.fullscreenCalibrationPromptVisible,
 });
 
 const buildFullscreenTools = ({ fullscreenSession, ...input }) => ({
@@ -32,7 +31,6 @@ const buildFullscreenHandlers = ({
 }) => ({
   ...fullscreenTools,
   closeFullscreenImageModal: fullscreenPointer.closeFullscreenImageModal,
-  handleFullscreenCalibrationChange: input.handleFullscreenCalibrationChange,
   handleFullscreenImageWheel: fullscreenPointer.handleFullscreenImageWheel,
   handleFullscreenPanMouseDown: fullscreenPointer.handleFullscreenPanMouseDown,
   handleFullscreenImagePointerMove: fullscreenPointer.handleFullscreenImagePointerMove,
@@ -47,6 +45,7 @@ const buildFullscreenHandlers = ({
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
   getAnnotationSourceImageIdForImage: input.getAnnotationSourceImageIdForImage,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
+  getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,
 });
 
 export const buildFullscreenModalProps = (input) => ({

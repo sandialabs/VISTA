@@ -487,7 +487,8 @@ function mockWorkbenchFetch({
   parts,
   workspaceState = {},
   hotkeys,
-  metadataDict = { calibration_default: defaultCalibration },
+  // Project calibration (config.calibration); null leaves images uncalibrated.
+  calibration = defaultCalibration,
   projectImages = null,
   projectConfiguration = {},
   volumeMetadataById = {},
@@ -607,9 +608,6 @@ function mockWorkbenchFetch({
     if (url.includes('/workspace-state') && (!options.method || options.method === 'GET')) {
       return Promise.resolve({ ok: true, json: async () => ({ state: workspaceState }) });
     }
-    if (url.includes('/metadata-dict') && (!options.method || options.method === 'GET')) {
-      return Promise.resolve({ ok: true, json: async () => metadataDict });
-    }
     if (url.includes('/volume-metadata') && (!options.method || options.method === 'GET')) {
       const imageId = decodeURIComponent(url.split('/images/')[1].split('/')[0]);
       const configured = volumeMetadataById[imageId];
@@ -637,19 +635,12 @@ function mockWorkbenchFetch({
         }),
       });
     }
-    if (url.includes('/metadata') && options.method === 'POST') {
-      const payload = JSON.parse(options.body || '{}');
-      metadataDict[payload.key] = payload.value;
-      return Promise.resolve({ ok: true, json: async () => metadataDict });
-    }
-    if (url.includes('/images/') && url.includes('/metadata') && options.method === 'PUT') {
-      return Promise.resolve({ ok: true, json: async () => ({ metadata: { calibration_override: JSON.parse(options.body || '{}').value } }) });
-    }
     if (url.includes('/configuration') && (!options.method || options.method === 'GET')) {
       return Promise.resolve({
         ok: true,
         json: async () => ({
           config: {
+            ...(calibration ? { calibration } : {}),
             ...projectConfiguration,
             ui_sections: {
               'inspection.part_summary.views_row': true,
@@ -1951,7 +1942,7 @@ describe('InspectionWorkbenchPanel', () => {
       <InspectionWorkbenchPanel projectId="project-a" projectType="PT1" />,
     );
     await waitFor(() => {
-      expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/project-a/'))).toHaveLength(6);
+      expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/project-a/'))).toHaveLength(5);
     });
     const projectASignals = new Set(
       global.fetch.mock.calls
@@ -2377,7 +2368,6 @@ describe('InspectionWorkbenchPanel', () => {
       if (url.includes('/parts')) return Promise.resolve({ ok: true, json: async () => parts });
       if (url.includes('/workspace-state')) return Promise.resolve({ ok: true, json: async () => ({ state: { selected_batch_id: 'batch-1', selected_part_id: 'part-1' } }) });
       if (url.includes('/configuration')) return Promise.resolve({ ok: true, json: async () => ({ config: {} }) });
-      if (url.includes('/metadata-dict')) return Promise.resolve({ ok: true, json: async () => ({ calibration_default: defaultCalibration }) });
       if (url.includes('/images-page?')) return Promise.resolve({
         ok: true,
         json: async () => ({ items: images, total: images.length, next_cursor: null, has_more: false }),
@@ -4634,47 +4624,40 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByLabelText('Close fullscreen image')).not.toBeInTheDocument();
   });
 
-  test('asks for calibration before allowing fullscreen measurement when calibration is missing', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('measures in pixels in fullscreen without calibration and shows the banner', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.getByRole('status', { name: 'No calibration for front-basic.png' }))
+      .toHaveTextContent('No calibration — measurements shown in px');
     fireEvent.click(screen.getByAltText('front-basic.png view'));
     fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
 
-    expect(screen.getByRole('dialog', { name: 'Measurement calibration required' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set Calibration' })).toBeInTheDocument();
-    expect(screen.queryByText(/Click to set first point/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set Calibration' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Click and drag to draw a measurement line/i)).toBeInTheDocument();
+    expect(document.querySelector('.inspection-calibration-banner--fullscreen'))
+      .toHaveTextContent('No calibration — measurements shown in px');
 
     const fullscreenImage = screen.getByAltText(/fullscreen$/i);
+    Object.defineProperty(fullscreenImage, 'width', { configurable: true, value: 1000 });
+    Object.defineProperty(fullscreenImage, 'height', { configurable: true, value: 500 });
     Object.defineProperty(fullscreenImage, 'naturalWidth', { configurable: true, value: 1000 });
     Object.defineProperty(fullscreenImage, 'naturalHeight', { configurable: true, value: 500 });
     fullscreenImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 });
-    fireEvent.click(fullscreenImage, { clientX: 100, clientY: 100 });
-    expect(global.fetch.mock.calls.some((call) => call[0].includes('/annotations') && call[1]?.method === 'POST')).toBe(false);
-  });
-
-  test('applies a calibration set from the fullscreen prompt and resumes measurement', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
-    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
-    fireEvent.click(screen.getByAltText('front-basic.png view'));
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
-    const prompt = screen.getByRole('dialog', { name: 'Measurement calibration required' });
-
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Set Calibration' }));
-    fireEvent.change(within(prompt).getByPlaceholderText('Enter pixels per mm'), { target: { value: '12' } });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Save as Project Default' }));
+    dragFullscreenMouse(fullscreenImage, { clientX: 100, clientY: 100 }, { clientX: 400, clientY: 500 });
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+      const postCall = global.fetch.mock.calls.find((call) => call[0].includes('/annotations') && call[1]?.method === 'POST');
+      expect(postCall).toBeDefined();
+      const body = JSON.parse(postCall[1].body);
+      expect(body.measurements).toEqual({ length_px: 500 });
     });
-    expect(screen.getByText(/draw a measurement line/i)).toBeInTheDocument();
-    const metadataPost = global.fetch.mock.calls.find(([url, options = {}]) => url.includes('/metadata') && options.method === 'POST');
-    expect(JSON.parse(metadataPost[1].body)).toEqual(expect.objectContaining({ key: 'calibration_default' }));
+    await waitFor(() => expect(screen.getByLabelText('fullscreen measurement overlay')).toHaveTextContent('500.0 px'));
   });
 
-  test('asks for calibration before allowing tile measurement boxes when calibration is missing', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('draws tile boxes in pixels without calibration', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
@@ -4688,15 +4671,104 @@ describe('InspectionWorkbenchPanel', () => {
     fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 3 });
     fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 3 });
 
-    expect(await screen.findByRole('dialog', { name: 'Measurement calibration required' })).toBeInTheDocument();
-    expect(screen.getByText('No Calibration Set')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set Calibration' })).toBeInTheDocument();
-    expect(screen.getByLabelText('tile measurement overlay')).not.toHaveTextContent('0.00 mm');
-    expect(global.fetch.mock.calls.some((call) => call[0].includes('/annotations') && call[1]?.method === 'POST')).toBe(false);
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({ width_px: 160, height_px: 100 });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('tile measurement overlay')).toHaveTextContent('Width 160.0 px'));
   });
 
-  test('removes calibration and annotation mutation tools for archived projects', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('hides the missing-calibration banner when the project disables it', async () => {
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      calibration: null,
+      projectConfiguration: { calibration_settings: { suppress_missing_calibration_warning: true } },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByAltText('front-basic.png view'));
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+  });
+
+  test('uses the advanced calibration matching image metadata', async () => {
+    const rule = (id, value, pixelsPerMm) => ({
+      id, metadata_key: 'View_Name', metadata_value: value, pixels_per_mm: pixelsPerMm, pixels_per_inch: pixelsPerMm * 25.4, unit: 'mm',
+    });
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      calibration: { rules: [rule('front-rule', ' FRONT ', 40), rule('back-rule', 'back', 4)] },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+
+    const tileImage = screen.getByAltText('front-basic.png view');
+    Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
+    Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
+    tileImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box on tiles' }));
+    fireCoordinatePointerEvent(tileImage, 'pointerdown', { clientX: 50, clientY: 30, button: 0, pointerId: 4 });
+    fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 4 });
+    fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 4 });
+
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({
+        width_px: 160, height_px: 100, width_mm: 4, height_mm: 2.5,
+      });
+    });
+  });
+
+  test('shows a conflict banner and measures in pixels when an image matches two calibrations', async () => {
+    const rule = (id, key, value) => ({
+      id, metadata_key: key, metadata_value: value, pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm',
+    });
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      projectConfiguration: {
+        calibration_settings: { suppress_missing_calibration_warning: true },
+        calibration: {
+          ...defaultCalibration,
+          rules: [rule('a', 'view_name', 'front'), rule('b', 'serial_number', 'SN-BASIC-0001')],
+        },
+      },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    // Conflicts are always shown, even when the missing-calibration warning is disabled.
+    expect(screen.getByRole('status', { name: 'Calibration conflict for front-basic.png' }))
+      .toHaveTextContent('Calibration conflict — measurements shown in px');
+
+    const tileImage = screen.getByAltText('front-basic.png view');
+    Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
+    Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
+    tileImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box on tiles' }));
+    fireCoordinatePointerEvent(tileImage, 'pointerdown', { clientX: 50, clientY: 30, button: 0, pointerId: 5 });
+    fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 5 });
+    fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 5 });
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({ width_px: 160, height_px: 100 });
+    });
+  });
+
+  test('removes annotation mutation tools for archived projects', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     const tileView = render(
       <InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />,
     );
@@ -4708,7 +4780,7 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
 
     tileView.unmount();
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
     const fullscreenTileImage = await screen.findByAltText('front-basic.png view');
     fireEvent.click(fullscreenTileImage);

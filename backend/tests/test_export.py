@@ -556,6 +556,7 @@ def test_export_excel_excludes_measurements_metadata(client):
     metadata = {
         "lot_number": "LOT-1",
         "measurements": [{"id": "m1", "distance_pixels": 42.5}],
+        "calibration_override": {"pixels_per_mm": 2.0},
     }
     files = {"file": ("img.png", b"data", "image/png")}
     data = {"metadata": _json.dumps(metadata)}
@@ -575,6 +576,7 @@ def test_export_excel_excludes_measurements_metadata(client):
     headers = [ws.cell(row=1, column=c).value for c in range(1, ws.max_column + 1)]
 
     assert "measurements" not in headers
+    assert "calibration_override" not in headers
     assert "lot_number" in headers
 
 

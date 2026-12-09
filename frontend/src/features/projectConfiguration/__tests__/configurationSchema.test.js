@@ -185,3 +185,49 @@ describe('validateConfiguration characterization', () => {
     expect(validateConfiguration({ ...validConfig(), ...overrides })).toMatchSnapshot();
   });
 });
+
+describe('advanced calibration validation', () => {
+  const rule = (id, key, value, pixelsPerMm = 5) => ({
+    id,
+    metadata_key: key,
+    metadata_value: value,
+    pixels_per_mm: pixelsPerMm,
+    pixels_per_inch: pixelsPerMm * 25.4,
+    unit: 'mm',
+  });
+
+  it('accepts rules with or without a simple calibration', () => {
+    expect(validateConfiguration({ ...validConfig(), calibration: { rules: [rule('a', 'modality', 'optical')] } }))
+      .toEqual([]);
+    expect(validateConfiguration({
+      ...validConfig(),
+      calibration: { ...validConfig().calibration, rules: [rule('a', 'modality', 'optical')] },
+    })).toEqual([]);
+  });
+
+  it.each([
+    ['empty calibration', {}, 'Project calibration requires a simple calibration or at least one advanced calibration.'],
+    ['duplicate pair', { rules: [rule('a', 'modality', 'optical'), rule('b', 'MODALITY', ' Optical')] },
+      'Advanced calibrations must use unique metadata key/value pairs (case-insensitive).'],
+    ['duplicate ids', { rules: [rule('a', 'modality', 'optical'), rule('a', 'modality', 'acoustic')] },
+      'Advanced calibration ids must be unique.'],
+    ['blank key', { rules: [rule('a', '  ', 'optical')] },
+      'Each advanced calibration requires a metadata key, metadata value, unit, and positive pixel scale.'],
+    ['bad scale', { rules: [{ ...rule('a', 'modality', 'optical'), pixels_per_inch: 3 }] },
+      'Each advanced calibration requires a metadata key, metadata value, unit, and positive pixel scale.'],
+    ['non-list rules', { rules: 'x' }, 'Advanced calibration rules must be a list.'],
+  ])('rejects %s', (_, calibration, message) => {
+    expect(validateConfiguration({ ...validConfig(), calibration })).toContain(message);
+  });
+
+  it('normalizes calibration settings', () => {
+    expect(normalizeProjectConfiguration({}, 'PT2').calibration_settings)
+      .toEqual({ suppress_missing_calibration_warning: false });
+    expect(normalizeProjectConfiguration({
+      calibration_settings: { suppress_missing_calibration_warning: true },
+    }, 'PT2').calibration_settings).toEqual({ suppress_missing_calibration_warning: true });
+    expect(normalizeProjectConfiguration({
+      calibration_settings: { suppress_missing_calibration_warning: 'yes' },
+    }, 'PT2').calibration_settings).toEqual({ suppress_missing_calibration_warning: false });
+  });
+});

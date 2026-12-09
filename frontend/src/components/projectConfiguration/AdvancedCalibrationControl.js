@@ -1,246 +1,330 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { rethrowWithServerDetail } from '../../api/client';
-import { fetchProjectMetadataDictionary, setProjectMetadata } from '../../api/projects';
-import { MM_PER_INCH, areCalibrationScalesConsistent } from '../../utils/calibration';
+import React, { useMemo, useState } from 'react';
+import {
+  CALIBRATION_METADATA_KEY_MAX_LENGTH,
+  CALIBRATION_METADATA_VALUE_MAX_LENGTH,
+  CALIBRATION_MAX_PIXELS_PER_MM,
+  CALIBRATION_MIN_PIXELS_PER_MM,
+  CALIBRATION_RULES_MAX_ENTRIES,
+  MM_PER_INCH,
+  areCalibrationScalesConsistent,
+  createCalibrationRuleId,
+  formatCalibrationScale,
+  getDuplicateCalibrationRuleIds,
+  getImageMetadata,
+  getMatchingCalibrationRules,
+  normalizeCalibrationMatchText,
+} from '../../utils/calibration';
+import { isUserMetadataKey } from '../../utils/metadataKeys';
 
-const MODALITY_METADATA_KEY = 'modality';
+const MAX_SUGGESTIONS = 200;
+const MAX_LISTED_CONFLICT_FILES = 5;
+const MODALITY_KEY = 'modality';
 
-function formatScale(value) {
-  if (!Number.isFinite(Number(value)) || Number(value) <= 0) return '';
-  return Number(Number(value).toPrecision(12)).toString();
+const isScalar = (value) => (
+  (typeof value === 'string' && value.trim() !== '')
+  || (typeof value === 'number' && Number.isFinite(value))
+  || typeof value === 'boolean'
+);
+
+function addSuggestion(map, value) {
+  if (map.size >= MAX_SUGGESTIONS) return;
+  const text = String(value).trim();
+  const normalized = normalizeCalibrationMatchText(text);
+  if (normalized !== null && !map.has(normalized)) map.set(normalized, text);
 }
 
-function buildCalibrationData(pixelsPerUnit, unit) {
-  const pixelsPerMm = unit === 'mm' ? pixelsPerUnit : pixelsPerUnit / MM_PER_INCH;
-  const pixelsPerInch = pixelsPerMm * MM_PER_INCH;
+/** Metadata keys/values present on project images plus configured modality/descriptor ids. */
+function buildSuggestions(images, modalityOptions, fileNamingScheme) {
+  const keys = new Map();
+  const valuesByKey = new Map();
+  const addValue = (key, value) => {
+    const normalizedKey = normalizeCalibrationMatchText(key);
+    if (normalizedKey === null) return;
+    if (!valuesByKey.has(normalizedKey)) valuesByKey.set(normalizedKey, new Map());
+    addSuggestion(valuesByKey.get(normalizedKey), value);
+  };
+  if ((modalityOptions || []).length > 0) addSuggestion(keys, MODALITY_KEY);
+  (fileNamingScheme?.image_descriptors || []).forEach((descriptor) => {
+    if (descriptor?.id) addSuggestion(keys, descriptor.id);
+  });
+  (modalityOptions || []).forEach((modality) => {
+    if (modality?.id) addValue(MODALITY_KEY, modality.id);
+  });
+  (images || []).forEach((image) => {
+    Object.entries(getImageMetadata(image)).forEach(([key, value]) => {
+      if (!isUserMetadataKey(key) || !isScalar(value)) return;
+      addSuggestion(keys, key);
+      addValue(key, value);
+    });
+  });
   return {
-    pixels_per_mm: pixelsPerMm,
-    pixels_per_inch: pixelsPerInch,
-    unit,
-    updated_at: new Date().toISOString(),
+    keys: [...keys.values()].sort((a, b) => a.localeCompare(b)),
+    valuesFor: (key) => {
+      const values = valuesByKey.get(normalizeCalibrationMatchText(key));
+      return values ? [...values.values()].sort((a, b) => a.localeCompare(b)) : [];
+    },
   };
 }
 
-function getModalityRules(calibrationRules) {
-  return (Array.isArray(calibrationRules) ? calibrationRules : [])
-    .filter((rule) => rule?.metadata_key === MODALITY_METADATA_KEY);
+function scaleForUnit(rule, unit) {
+  const value = unit === 'inches' ? rule?.pixels_per_inch : rule?.pixels_per_mm;
+  return formatCalibrationScale(value);
 }
 
-function getModalityLabel(modalityOptions, modalityId) {
-  const match = (modalityOptions || []).find((modality) => modality?.id === modalityId);
-  return match?.label || modalityId;
+function parseScale(draft, unit) {
+  const pixelsPerSelectedUnit = Number(draft);
+  if (draft === '' || !Number.isFinite(pixelsPerSelectedUnit) || pixelsPerSelectedUnit <= 0) return null;
+  const pixelsPerMm = unit === 'inches' ? pixelsPerSelectedUnit / MM_PER_INCH : pixelsPerSelectedUnit;
+  const pixelsPerInch = pixelsPerMm * MM_PER_INCH;
+  if (!areCalibrationScalesConsistent(pixelsPerMm, pixelsPerInch)) return null;
+  if (pixelsPerMm < CALIBRATION_MIN_PIXELS_PER_MM || pixelsPerMm > CALIBRATION_MAX_PIXELS_PER_MM) return null;
+  return { pixels_per_mm: pixelsPerMm, pixels_per_inch: pixelsPerInch };
 }
 
 export default function AdvancedCalibrationControl({
-  projectId,
+  id,
+  rules = [],
   disabled,
+  onChange,
+  conflicts = [],
+  images = [],
   modalityOptions = [],
+  fileNamingScheme = null,
 }) {
-  const idPrefix = useId();
-  const [modalityRules, setModalityRules] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [draftModalityId, setDraftModalityId] = useState('');
-  const [draftUnit, setDraftUnit] = useState('mm');
-  const [draftScale, setDraftScale] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
-  const requestTokenRef = useRef(0);
-
-  const loadModalityRules = useCallback(async () => {
-    if (!projectId) return;
-    const requestToken = requestTokenRef.current + 1;
-    requestTokenRef.current = requestToken;
-    setLoading(true);
-    try {
-      const data = await fetchProjectMetadataDictionary(projectId);
-      if (requestToken !== requestTokenRef.current) return;
-      setModalityRules(getModalityRules(data?.calibration_rules));
-    } catch (err) {
-      if (requestToken !== requestTokenRef.current) return;
-      setError(err.message || 'Failed to load advanced calibration rules.');
-    } finally {
-      if (requestToken === requestTokenRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [projectId]);
-
-  useEffect(() => {
-    loadModalityRules();
-  }, [loadModalityRules]);
-
-  const availableModalityOptions = modalityOptions.filter(
-    (modality) => !modalityRules.some((rule) => rule.metadata_value === modality.id),
+  // Per-row scale drafts keep partially typed or invalid input visible while
+  // the stored rule carries no scale (which blocks autosave until fixed).
+  const [scaleDrafts, setScaleDrafts] = useState({});
+  const suggestions = useMemo(
+    () => buildSuggestions(images, modalityOptions, fileNamingScheme),
+    [fileNamingScheme, images, modalityOptions],
   );
+  const duplicateRuleIds = useMemo(() => getDuplicateCalibrationRuleIds(rules), [rules]);
+  const conflictRuleIds = useMemo(
+    () => new Set(conflicts.flatMap((conflict) => conflict.ruleIds || [])),
+    [conflicts],
+  );
+  const matchCounts = useMemo(() => {
+    const counts = new Map();
+    const calibration = { rules };
+    (images || []).forEach((image) => {
+      getMatchingCalibrationRules(calibration, getImageMetadata(image)).forEach((rule) => {
+        counts.set(String(rule.id), (counts.get(String(rule.id)) || 0) + 1);
+      });
+    });
+    return counts;
+  }, [images, rules]);
 
-  useEffect(() => {
-    if (draftModalityId && !availableModalityOptions.some((modality) => modality.id === draftModalityId)) {
-      setDraftModalityId('');
-    }
-  }, [availableModalityOptions, draftModalityId]);
-
-  const draftPixelsPerSelectedUnit = Number(draftScale);
-  const draftPixelsPerMm = draftUnit === 'mm'
-    ? draftPixelsPerSelectedUnit
-    : draftPixelsPerSelectedUnit / MM_PER_INCH;
-  const draftScaleIsValid = draftScale !== ''
-    && Number.isFinite(draftPixelsPerSelectedUnit)
-    && draftPixelsPerSelectedUnit > 0
-    && areCalibrationScalesConsistent(draftPixelsPerMm, draftPixelsPerMm * MM_PER_INCH);
-  const canAddRule = Boolean(draftModalityId) && draftScaleIsValid;
-
-  const saveModalityRules = async (nextRules, successMessage) => {
-    setSaving(true);
-    setError('');
-    setStatus('');
-    try {
-      await setProjectMetadata(projectId, 'calibration_rules', nextRules)
-        .catch(rethrowWithServerDetail('Failed to save advanced calibration'));
-      setModalityRules(getModalityRules(nextRules));
-      setStatus(successMessage);
-    } catch (err) {
-      setError(err.message || 'Failed to save advanced calibration.');
-    } finally {
-      setSaving(false);
-    }
+  const updateRule = (ruleId, patch) => {
+    onChange(rules.map((rule) => (String(rule.id) === String(ruleId)
+      ? { ...rule, ...patch, updated_at: new Date().toISOString() }
+      : rule)));
   };
 
-  const handleAddRule = async () => {
-    if (disabled || saving || !canAddRule) return;
-    const calibration = buildCalibrationData(draftPixelsPerSelectedUnit, draftUnit);
-    const nextRules = [
-      ...modalityRules.filter((rule) => rule.metadata_value !== draftModalityId),
-      { metadata_key: MODALITY_METADATA_KEY, metadata_value: draftModalityId, calibration },
-    ];
-    const modalityLabel = getModalityLabel(modalityOptions, draftModalityId);
-    await saveModalityRules(nextRules, `Calibration saved for ${modalityLabel}.`);
-    setDraftModalityId('');
-    setDraftScale('');
+  const addRule = () => {
+    if (rules.length >= CALIBRATION_RULES_MAX_ENTRIES) return;
+    onChange([
+      ...rules,
+      {
+        id: createCalibrationRuleId(),
+        metadata_key: (modalityOptions || []).length > 0 ? MODALITY_KEY : '',
+        metadata_value: '',
+        unit: 'mm',
+        pixels_per_mm: null,
+        pixels_per_inch: null,
+        updated_at: new Date().toISOString(),
+      },
+    ]);
   };
 
-  const handleRemoveRule = async (modalityId) => {
-    if (disabled || saving) return;
-    const nextRules = modalityRules.filter((rule) => rule.metadata_value !== modalityId);
-    const modalityLabel = getModalityLabel(modalityOptions, modalityId);
-    await saveModalityRules(nextRules, `Calibration removed for ${modalityLabel}.`);
+  const removeRule = (ruleId) => {
+    setScaleDrafts((drafts) => {
+      const next = { ...drafts };
+      delete next[ruleId];
+      return next;
+    });
+    onChange(rules.filter((rule) => String(rule.id) !== String(ruleId)));
   };
 
-  const headingId = `${idPrefix}-advanced-calibration-heading`;
-  const modalitySelectId = `${idPrefix}-advanced-calibration-modality`;
-  const scaleInputId = `${idPrefix}-advanced-calibration-scale`;
-  const errorId = `${idPrefix}-advanced-calibration-error`;
-  const statusId = `${idPrefix}-advanced-calibration-status`;
-  const inputLabel = draftUnit === 'inches' ? 'Advanced calibration pixels per inch' : 'Advanced calibration pixels per millimeter';
+  const updateScale = (rule, draft) => {
+    setScaleDrafts((drafts) => ({ ...drafts, [rule.id]: draft }));
+    const unit = rule.unit === 'inches' ? 'inches' : 'mm';
+    const scale = parseScale(draft, unit);
+    updateRule(rule.id, scale || { pixels_per_mm: null, pixels_per_inch: null });
+  };
+
+  const updateUnit = (rule, unit) => {
+    setScaleDrafts((drafts) => {
+      const next = { ...drafts };
+      delete next[rule.id];
+      return next;
+    });
+    updateRule(rule.id, { unit });
+  };
+
+  const conflictCount = conflicts.length;
+  const listedConflictFiles = conflicts.slice(0, MAX_LISTED_CONFLICT_FILES).map((c) => c.filename);
 
   return (
-    <section className="part-detail-panel" aria-labelledby={headingId}>
-      <h3 id={headingId}>Advanced Calibration</h3>
-      <p>
-        Add a calibration for a specific image modality (for example optical vs. acoustic). A modality
-        calibration takes priority over Project Calibration for images of that modality.
+    <div id={id} className="project-calibration-advanced-body" role="region" aria-label="Advanced calibration">
+      <p className="project-calibration-advanced-help">
+        Add a calibration for a set of images, such as images whose <code>modality</code> is
+        {' '}<code>optical</code> or <code>acoustic</code>. Each image may match at most one
+        advanced calibration; images that match none use the project calibration above.
       </p>
-      {loading ? (
-        <p className="muted">Loading advanced calibration rules...</p>
+
+      {conflictCount > 0 && (
+        <div className="project-calibration-conflict" role="alert">
+          <strong>
+            {conflictCount} {conflictCount === 1 ? 'image matches' : 'images match'} more than one
+            calibration.
+          </strong>
+          {' '}Each image can have only one calibration. Change or remove the highlighted calibrations.
+          <ul>
+            {listedConflictFiles.map((filename, index) => (
+              <li key={`${filename}-${index}`}>{filename}</li>
+            ))}
+            {conflictCount > MAX_LISTED_CONFLICT_FILES && (
+              <li>and {conflictCount - MAX_LISTED_CONFLICT_FILES} more</li>
+            )}
+          </ul>
+        </div>
+      )}
+
+      {rules.length === 0 ? (
+        <p className="muted">No advanced calibrations configured.</p>
       ) : (
-        <>
-          {modalityRules.length === 0 ? (
-            <p className="muted">No per-modality calibration configured yet.</p>
-          ) : (
-            modalityRules.map((rule) => (
-              <div className="workbench-controls-row config-entry-grid" key={rule.metadata_value}>
-                <strong>{getModalityLabel(modalityOptions, rule.metadata_value)}</strong>
-                <span>
-                  {formatScale(rule.calibration.unit === 'inches' ? rule.calibration.pixels_per_inch : rule.calibration.pixels_per_mm)}
-                  {' '}
-                  px/{rule.calibration.unit === 'inches' ? 'in' : 'mm'}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  aria-label={`Remove calibration for ${getModalityLabel(modalityOptions, rule.metadata_value)}`}
-                  onClick={() => handleRemoveRule(rule.metadata_value)}
-                  disabled={disabled || saving}
-                >
-                  Remove
-                </button>
-              </div>
-            ))
-          )}
-
-          {modalityOptions.length === 0 ? (
-            <p className="muted">
-              Configure image modalities under Filename Convention before adding per-modality calibration.
-            </p>
-          ) : availableModalityOptions.length === 0 ? (
-            <p className="muted">Every configured modality already has a calibration.</p>
-          ) : (
-            <div className="project-calibration-controls">
-              <label htmlFor={modalitySelectId}>Modality</label>
-              <select
-                id={modalitySelectId}
-                aria-label="Modality"
-                value={draftModalityId}
-                disabled={disabled || saving}
-                onChange={(event) => setDraftModalityId(event.target.value)}
+        <ol className="project-calibration-rule-list">
+          {rules.map((rule, index) => {
+            const ruleNumber = index + 1;
+            const ruleId = String(rule.id);
+            const unit = rule.unit === 'inches' ? 'inches' : 'mm';
+            const scaleDraft = scaleDrafts[ruleId] ?? scaleForUnit(rule, unit);
+            const scaleInvalid = scaleDrafts[ruleId] !== undefined && !parseScale(scaleDraft, unit);
+            const keyMissing = !String(rule.metadata_key || '').trim();
+            const valueMissing = !String(rule.metadata_value || '').trim();
+            const isDuplicate = duplicateRuleIds.has(ruleId);
+            const isConflicting = conflictRuleIds.has(ruleId);
+            const valueListId = `${id}-values-${ruleId}`;
+            const keyListId = `${id}-keys`;
+            const matchCount = matchCounts.get(ruleId) || 0;
+            const errorId = `${id}-rule-error-${ruleId}`;
+            const ruleErrors = [
+              isDuplicate && 'This metadata key and value is already used by another calibration.',
+              isConflicting && 'Some images match this and another calibration.',
+              scaleInvalid && 'Pixels per unit must be a positive number (at most 1,000,000 px/mm).',
+            ].filter(Boolean);
+            return (
+              <li
+                key={ruleId}
+                className={`project-calibration-rule${isDuplicate || isConflicting ? ' has-error' : ''}`}
+                data-testid={`advanced-calibration-rule-${ruleNumber}`}
               >
-                <option value="">Select modality...</option>
-                {availableModalityOptions.map((modality) => (
-                  <option key={modality.id} value={modality.id}>{modality.label}</option>
-                ))}
-              </select>
+                <div className="project-calibration-rule-header">
+                  <strong>Calibration {ruleNumber}</strong>
+                  <span className="project-calibration-rule-matches">
+                    {matchCount} {matchCount === 1 ? 'image' : 'images'} matched
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    aria-label={`Remove Calibration ${ruleNumber}`}
+                    disabled={disabled}
+                    onClick={() => removeRule(ruleId)}
+                  >
+                    Remove Calibration
+                  </button>
+                </div>
+                <div className="project-calibration-controls">
+                  <label htmlFor={`${id}-unit-${ruleId}`}>Unit</label>
+                  <select
+                    id={`${id}-unit-${ruleId}`}
+                    aria-label={`Calibration ${ruleNumber} unit`}
+                    value={unit}
+                    disabled={disabled}
+                    onChange={(event) => updateUnit(rule, event.target.value)}
+                  >
+                    <option value="mm">Millimeters (mm)</option>
+                    <option value="inches">Inches (in)</option>
+                  </select>
 
-              <label htmlFor={`${idPrefix}-advanced-calibration-unit`}>Calibration unit</label>
-              <select
-                id={`${idPrefix}-advanced-calibration-unit`}
-                aria-label="Advanced calibration unit"
-                value={draftUnit}
-                disabled={disabled || saving}
-                onChange={(event) => setDraftUnit(event.target.value)}
-              >
-                <option value="mm">Millimeters (mm)</option>
-                <option value="inches">Inches (in)</option>
-              </select>
+                  <label htmlFor={`${id}-scale-${ruleId}`}>Pixels per unit</label>
+                  <div className="project-calibration-scale-field">
+                    <input
+                      id={`${id}-scale-${ruleId}`}
+                      aria-label={`Calibration ${ruleNumber} pixels per ${unit === 'inches' ? 'inch' : 'millimeter'}`}
+                      aria-invalid={scaleInvalid || (!scaleDraft && scaleDrafts[ruleId] !== undefined)}
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
+                      value={scaleDraft}
+                      disabled={disabled}
+                      onChange={(event) => updateScale(rule, event.target.value)}
+                    />
+                    <span>px/{unit === 'inches' ? 'in' : 'mm'}</span>
+                  </div>
 
-              <label htmlFor={scaleInputId}>{inputLabel}</label>
-              <div className="project-calibration-scale-field">
-                <input
-                  id={scaleInputId}
-                  aria-label={inputLabel}
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  placeholder={draftUnit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
-                  value={draftScale}
-                  disabled={disabled || saving}
-                  onChange={(event) => setDraftScale(event.target.value)}
-                />
-                <span>px/{draftUnit === 'inches' ? 'in' : 'mm'}</span>
-              </div>
+                  <label htmlFor={`${id}-key-${ruleId}`}>Metadata key</label>
+                  <input
+                    id={`${id}-key-${ruleId}`}
+                    aria-label={`Calibration ${ruleNumber} metadata key`}
+                    aria-invalid={keyMissing || isDuplicate}
+                    aria-describedby={ruleErrors.length ? errorId : undefined}
+                    list={keyListId}
+                    maxLength={CALIBRATION_METADATA_KEY_MAX_LENGTH}
+                    placeholder="e.g. modality"
+                    value={rule.metadata_key || ''}
+                    disabled={disabled}
+                    onChange={(event) => updateRule(ruleId, { metadata_key: event.target.value })}
+                  />
 
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleAddRule}
-                disabled={disabled || saving || !canAddRule}
-              >
-                {saving ? 'Saving...' : 'Add Calibration'}
-              </button>
-            </div>
-          )}
-        </>
+                  <label htmlFor={`${id}-value-${ruleId}`}>Metadata value</label>
+                  <input
+                    id={`${id}-value-${ruleId}`}
+                    aria-label={`Calibration ${ruleNumber} metadata value`}
+                    aria-invalid={valueMissing || isDuplicate}
+                    aria-describedby={ruleErrors.length ? errorId : undefined}
+                    list={valueListId}
+                    maxLength={CALIBRATION_METADATA_VALUE_MAX_LENGTH}
+                    placeholder="e.g. optical"
+                    value={rule.metadata_value || ''}
+                    disabled={disabled}
+                    onChange={(event) => updateRule(ruleId, { metadata_value: event.target.value })}
+                  />
+                  <datalist id={valueListId}>
+                    {suggestions.valuesFor(rule.metadata_key).map((value) => (
+                      <option key={value} value={value} />
+                    ))}
+                  </datalist>
+                </div>
+                {ruleErrors.length > 0 && (
+                  <div id={errorId} className="project-calibration-error" role="alert">
+                    {ruleErrors.join(' ')}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       )}
-      {error && (
-        <div id={errorId} className="alert alert-error" role="alert">
-          {error}
-        </div>
-      )}
-      {status && (
-        <div id={statusId} className="alert alert-success" role="status">
-          {status}
-        </div>
-      )}
-    </section>
+      <datalist id={`${id}-keys`}>
+        {suggestions.keys.map((key) => <option key={key} value={key} />)}
+      </datalist>
+
+      <div className="project-calibration-advanced-actions">
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          disabled={disabled || rules.length >= CALIBRATION_RULES_MAX_ENTRIES}
+          onClick={addRule}
+        >
+          Add Calibration
+        </button>
+        {rules.length >= CALIBRATION_RULES_MAX_ENTRIES && (
+          <small>At most {CALIBRATION_RULES_MAX_ENTRIES} advanced calibrations.</small>
+        )}
+      </div>
+    </div>
   );
 }

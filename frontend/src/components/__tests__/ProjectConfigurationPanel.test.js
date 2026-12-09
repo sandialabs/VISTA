@@ -1,5 +1,5 @@
 import React, { createRef } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProjectConfigurationPanel from '../ProjectConfigurationPanel';
 
 jest.setTimeout(10000);
@@ -293,7 +293,26 @@ function mockFetch(config, projectType, mockOptions = {}) {
     }
 
     if (url.includes('/configuration') && requestOptions.method === 'PUT') {
+      if (mockOptions.configurationPutFailure) {
+        return Promise.resolve({
+          ok: false,
+          status: mockOptions.configurationPutFailure.status,
+          statusText: 'Unprocessable Entity',
+          headers: { get: () => 'application/json' },
+          clone() { return this; },
+          json: async () => mockOptions.configurationPutFailure.body,
+          text: async () => JSON.stringify(mockOptions.configurationPutFailure.body),
+        });
+      }
       return Promise.resolve({ ok: true, json: async () => ({ config, project_type: projectType }) });
+    }
+
+    if (url.includes('/images-page')) {
+      const items = mockOptions.images || [];
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ items, total: items.length, has_more: false, next_cursor: null }),
+      });
     }
 
     if (url.includes('/configuration')) {
@@ -549,14 +568,14 @@ describe('ProjectConfigurationPanel', () => {
     expect(screen.getByLabelText('Project Calibration section')).not.toBeChecked();
   });
 
-  test('keeps legacy projects uncalibrated until a positive project scale is entered', async () => {
+  test('keeps projects uncalibrated until a positive project scale is entered', async () => {
     const config = makeConfig('PT1', 'basic');
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     expect(await screen.findByLabelText('Pixels per millimeter')).toHaveValue(null);
     expect(screen.getByRole('button', { name: 'Clear Calibration' })).toBeDisabled();
-    expect(screen.getByText(/fall back to legacy project metadata/i)).toBeInTheDocument();
+    expect(screen.getByText(/without a calibration show measurements in pixels/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Pixels per millimeter'), {
       target: { value: '-2' },
@@ -2058,6 +2077,132 @@ describe('ProjectConfigurationPanel', () => {
         '/api/projects/proj-1/configuration/interface-layout/project-type-default',
         expect.objectContaining({ method: 'POST' }),
       );
+    });
+  });
+
+  describe('advanced calibration', () => {
+    const rule = (id, key, value, pixelsPerMm) => ({
+      id,
+      metadata_key: key,
+      metadata_value: value,
+      pixels_per_mm: pixelsPerMm,
+      pixels_per_inch: pixelsPerMm * 25.4,
+      unit: 'mm',
+    });
+    const putCalls = () => global.fetch.mock.calls.filter(
+      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
+    );
+
+    test('lives inside Project Calibration and saves added calibrations with the config', async () => {
+      mockFetch(makeConfig('PT2', 'basic'), 'PT2', {
+        images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      expect(screen.queryByRole('heading', { name: 'Advanced Calibration' })).not.toBeInTheDocument();
+      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 1 pixels per millimeter'), { target: { value: '8' } });
+      expect(await within(card).findByText('1 image matched')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => {
+        expect(putCalls().length).toBeGreaterThan(0);
+        const saved = JSON.parse(putCalls().at(-1)[1].body).config;
+        expect(saved.calibration.rules).toEqual([expect.objectContaining({
+          metadata_key: 'modality',
+          metadata_value: 'optical',
+          pixels_per_mm: 8,
+        })]);
+        expect(saved.calibration_settings).toEqual({ suppress_missing_calibration_warning: false });
+      });
+    });
+
+    test('blocks saving when an image matches two calibrations', async () => {
+      mockFetch({
+        ...makeConfig('PT2', 'basic'),
+        calibration: { rules: [rule('a', 'modality', 'optical', 5)] },
+      }, 'PT2', {
+        images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', sensor: 'cam-1' } }],
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.change(within(card).getByLabelText('Calibration 2 metadata key'), { target: { value: 'sensor' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 2 metadata value'), { target: { value: 'CAM-1' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 2 pixels per millimeter'), { target: { value: '3' } });
+
+      expect(await within(card).findByText(/1 image matches more than one/)).toBeInTheDocument();
+      expect(within(card).getByText('both.png')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+      expect(putCalls()).toHaveLength(0);
+
+      fireEvent.click(within(card).getByRole('button', { name: 'Remove Calibration 2' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled());
+    });
+
+    test('pre-existing conflicts from image metadata warn but do not block unrelated saves', async () => {
+      mockFetch({
+        ...makeConfig('PT2', 'basic'),
+        calibration: { rules: [rule('a', 'modality', 'optical', 5), rule('b', 'lens', 'wide', 3)] },
+      }, 'PT2', {
+        images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', lens: 'wide' } }],
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      expect(await within(card).findByText('both.png')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => expect(putCalls().length).toBeGreaterThan(0));
+
+      // Editing a calibration that keeps the same conflict is allowed...
+      fireEvent.change(within(card).getByLabelText('Calibration 2 pixels per millimeter'), { target: { value: '4' } });
+      expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
+      // ...but adding a calibration that creates a new overlap blocks saving.
+      fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.change(within(card).getByLabelText('Calibration 3 metadata key'), { target: { value: 'modality' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 3 metadata value'), { target: { value: 'OPTICAL' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 3 pixels per millimeter'), { target: { value: '7' } });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled());
+    });
+
+    test('shows a server-reported conflict inline without replacing the editor', async () => {
+      mockFetch(makeConfig('PT2', 'basic'), 'PT2', {
+        configurationPutFailure: {
+          status: 422,
+          body: {
+            detail: {
+              code: 'calibration_conflict',
+              message: '1 image(s) match more than one calibration rule.',
+              conflict_count: 1,
+              conflicts: [{ image_id: 'img-new', filename: 'new-upload.png', rule_ids: ['x'] }],
+            },
+          },
+        },
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      fireEvent.change(within(card).getByLabelText('Pixels per millimeter'), { target: { value: '10' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      expect(await within(card).findByText('new-upload.png')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Project Calibration' })).toBeInTheDocument();
+      expect(screen.getAllByText(/Each image can have only one calibration/).length).toBeGreaterThan(0);
+    });
+
+    test('persists the missing-calibration warning checkbox', async () => {
+      mockFetch(makeConfig('PT2', 'basic'), 'PT2');
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Disable the missing-calibration warning/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => {
+        expect(putCalls().length).toBeGreaterThan(0);
+        expect(JSON.parse(putCalls().at(-1)[1].body).config.calibration_settings)
+          .toEqual({ suppress_missing_calibration_warning: true });
+      });
     });
   });
 });

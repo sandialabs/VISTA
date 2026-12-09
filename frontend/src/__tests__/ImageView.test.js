@@ -73,12 +73,6 @@ jest.mock('../components/ImageGroupPanel', () => {
   };
 });
 
-jest.mock('../components/CalibrationManager', () => {
-  return function MockCalibrationManager() {
-    return <div data-testid="calibration-manager">CalibrationManager</div>;
-  };
-});
-
 jest.mock('../components/MLAnalysisPanel', () => {
   return function MockMLAnalysisPanel() {
     return <div data-testid="ml-analysis-panel">MLAnalysisPanel</div>;

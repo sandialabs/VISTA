@@ -674,7 +674,20 @@ async def restore_authorized_image(
         await db.flush()
         await db.refresh(image)
         response_image = to_data_instance_schema(image)
+        # Recalibration skips deleted images; bring this image's stored
+        # measurements up to date with the current calibration atomically.
+        from services.inspection import calibration as calibration_service
+
+        recompute_result = await calibration_service.recompute_image_measurements(
+            db=db, project_id=project_id, image_id=image_id
+        )
         await commit_database_transaction(db)
+        if recompute_result:
+            calibration_service.log_recompute(
+                project_id=project_id,
+                recompute_result=recompute_result,
+                triggered_by=str(actor_user_id or "system"),
+            )
         return response_image
     except asyncio.CancelledError as exc:
         if not getattr(exc, "vista_commit_succeeded", False):

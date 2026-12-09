@@ -22,26 +22,30 @@ describe('MeasurementTool', () => {
   });
 
   describe('when no calibration is set', () => {
-    it('shows "No Calibration Set" message when measure mode is active', () => {
-      render(<MeasurementTool {...defaultProps} calibration={null} leftClickEnabled={true} />);
-
-      expect(screen.getByText('No Calibration Set')).toBeInTheDocument();
-      expect(screen.getByText(/Please set calibration/)).toBeInTheDocument();
-    });
-
-    it('shows Close button that calls onCancel when measure mode is active', () => {
-      render(<MeasurementTool {...defaultProps} calibration={null} leftClickEnabled={true} />);
-
-      const closeButton = screen.getByRole('button', { name: 'Close' });
-      fireEvent.click(closeButton);
-
-      expect(defaultProps.onCancel).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not show calibration error on render when not in measure mode', () => {
-      render(<MeasurementTool {...defaultProps} calibration={null} />);
+    it('allows measuring and saves pixel distances only', () => {
+      const onSaveMeasurement = jest.fn();
+      const { container } = render(
+        <MeasurementTool
+          {...defaultProps}
+          calibration={null}
+          leftClickEnabled={true}
+          onSaveMeasurement={onSaveMeasurement}
+        />,
+      );
 
       expect(screen.queryByText('No Calibration Set')).not.toBeInTheDocument();
+      const overlay = container.querySelector('div[style*="cursor"]');
+      overlay.getBoundingClientRect = jest.fn(() => ({ left: 0, top: 0, width: 800, height: 600 }));
+      fireEvent.mouseDown(overlay, { clientX: 100, clientY: 100, button: 0 });
+      fireEvent.mouseUp(overlay, { clientX: 200, clientY: 100, button: 0 });
+
+      expect(screen.getAllByText('200.0 px (no calibration)').length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSaveMeasurement).toHaveBeenCalledWith(expect.objectContaining({
+        distance_pixels: 200,
+        distance_mm: null,
+        distance_inches: null,
+      }));
     });
   });
 

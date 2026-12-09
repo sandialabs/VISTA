@@ -82,6 +82,9 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     setStatusMessage,
     calibrationInputValid,
     updateCalibrationInputValidity,
+    calibrationConflicts,
+    calibrationConflictsBlockSave,
+    projectImages,
     saveConfiguration,
     markConfigurationSynced,
   } = useProjectConfigurationEditor({
@@ -270,7 +273,17 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
       setError(null);
       setStatusMessage('');
       const cloneData = await cloneProjectConfiguration(projectId, copySourceProjectId)
-        .catch(rethrowWithServerDetail('Failed to copy project configuration'));
+        .catch((cloneError) => {
+          const detail = cloneError?.payload?.detail;
+          if (cloneError?.status === 422 && detail?.code === 'calibration_conflict') {
+            const files = (detail.conflicts || []).slice(0, 5).map((c) => c.filename).filter(Boolean);
+            throw new Error(
+              `Cannot copy: the source calibrations give ${detail.conflict_count} image(s) in this project `
+              + `more than one calibration${files.length ? ` (${files.join(', ')})` : ''}.`,
+            );
+          }
+          return rethrowWithServerDetail('Failed to copy project configuration')(cloneError);
+        });
 
       const clonedConfig = getCloneConfigOrThrow(cloneData);
       const nextClonedConfig = normalizeProjectConfiguration(
@@ -354,6 +367,8 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               saving={saving}
               calibrationSectionVisible={calibrationSectionVisible}
               updateCalibrationInputValidity={updateCalibrationInputValidity}
+              calibrationConflicts={calibrationConflicts}
+              projectImages={projectImages}
               projectTypeUiSections={projectTypeUiSections}
               visibleGeneralSectionCount={visibleGeneralSectionCount}
               addDefectType={addDefectType}
@@ -437,7 +452,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             <button
               className="btn btn-primary"
               type="button"
-              disabled={readOnly || saving || !calibrationInputValid}
+              disabled={readOnly || saving || !calibrationInputValid || calibrationConflictsBlockSave}
               onClick={saveConfiguration}
             >
               {saving ? 'Saving...' : 'Save Configuration'}

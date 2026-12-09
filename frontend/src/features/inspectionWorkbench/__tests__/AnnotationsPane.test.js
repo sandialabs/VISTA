@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { AnnotationsPane } from '../AnnotationsPane';
 
-jest.mock('../../../components/CalibrationManager', () => () => null);
 
 const makeItem = (id, imageId) => ({
   id,

@@ -2,7 +2,6 @@
 // shown to users in dropdowns, filters, or export columns.
 const INTERNAL_METADATA_KEYS = new Set([
   'measurements',
-  'calibration_override',
 ]);
 
 export function isUserMetadataKey(key) {

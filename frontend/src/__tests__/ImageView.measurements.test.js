@@ -140,24 +140,6 @@ jest.mock('../components/MLAnalysisPanel', () => {
   };
 });
 
-jest.mock('../components/CalibrationManager', () => {
-  return function MockCalibrationManager({ onCalibrationChange, readOnly }) {
-    return (
-      <div data-testid="calibration-manager-state">
-        Calibration read only: {String(readOnly)}
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={() => onCalibrationChange?.({ unit: 'mm' })}
-          >
-            Set Calibration
-          </button>
-        )}
-      </div>
-    );
-  };
-});
-
 jest.mock('../components/ImageGroupPanel', () => {
   return function MockImageGroupPanel({ onGroupChanged }) {
     return (
@@ -956,6 +938,7 @@ describe('ImageView - Measurement Handlers', () => {
         id: 'test-image-id',
         filename: 'image-a.jpg',
         metadata: {
+          camera: 'macro',
           measurements: [{ id: 'test-measurement-id', name: 'A Measurement' }]
         }
       };
@@ -1049,6 +1032,7 @@ describe('ImageView - Measurement Handlers', () => {
         id: 'test-image-id',
         filename: 'image-a.jpg',
         metadata: {
+          camera: 'macro',
           measurements: [{ id: 'test-measurement-id', name: 'A Measurement' }]
         }
       };
@@ -1377,6 +1361,7 @@ describe('ImageView - Measurement Handlers', () => {
         id: 'test-image-id',
         filename: 'project-a.jpg',
         metadata: {
+          camera: 'macro',
           measurements: [{ id: 'test-measurement-id', name: 'A Measurement' }]
         }
       };
@@ -1409,6 +1394,28 @@ describe('ImageView - Measurement Handlers', () => {
           return Promise.resolve({ ok: true, json: async () => ({ is_archived: false }) });
         }
         if (urlString === '/api/projects/project-b') return projectBArchive.promise;
+        if (urlString === '/api/projects/project-a/configuration') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              config: {
+                calibration: {
+                  rules: [{
+                    id: 'rule-a',
+                    metadata_key: 'camera',
+                    metadata_value: 'Macro',
+                    pixels_per_mm: 4,
+                    pixels_per_inch: 101.6,
+                    unit: 'mm',
+                  }],
+                },
+              },
+            }),
+          });
+        }
+        if (urlString === '/api/projects/project-b/configuration') {
+          return Promise.resolve({ ok: true, json: async () => ({ config: {} }) });
+        }
         if (urlString.startsWith('/api/projects/project-a/images')) {
           return Promise.resolve({ ok: true, json: async () => [imageA] });
         }
@@ -1428,10 +1435,11 @@ describe('ImageView - Measurement Handlers', () => {
       expect(screen.getByTestId('classification-state')).toHaveTextContent(
         'Classifications: 1; Read only: false',
       );
-      await act(async () => {
-        screen.getByText('Set Calibration').click();
+      // Calibration comes from the project configuration rule matching the
+      // image metadata (case-insensitive), not from an ImageView control.
+      await waitFor(() => {
+        expect(screen.getByTestId('calibration-state')).toHaveTextContent('Calibration: mm');
       });
-      expect(screen.getByTestId('calibration-state')).toHaveTextContent('Calibration: mm');
       await waitFor(() => {
         expect(screen.getByTestId('navigation-state')).toHaveTextContent('Navigation: 1/0');
       });
@@ -1450,14 +1458,10 @@ describe('ImageView - Measurement Handlers', () => {
       expect(await screen.findByText('project-b.jpg')).toBeInTheDocument();
       expect(screen.queryByText('ImageDeletionControls')).not.toBeInTheDocument();
       expect(screen.getByTestId('classification-state')).toHaveTextContent('Read only: true');
-      expect(screen.getByTestId('calibration-manager-state')).toHaveTextContent(
-        'Calibration read only: true',
-      );
       expect(screen.getByTestId('measurement-readonly')).toHaveTextContent(
         'Measurement read only: true',
       );
       expect(screen.getByTestId('image-metadata-state')).toHaveTextContent('Read only: true');
-      expect(screen.queryByText('Set Calibration')).not.toBeInTheDocument();
       expect(screen.queryByText('Change Metadata')).not.toBeInTheDocument();
       expect(screen.queryByText('Rename First')).not.toBeInTheDocument();
       expect(screen.queryByText('Delete First')).not.toBeInTheDocument();

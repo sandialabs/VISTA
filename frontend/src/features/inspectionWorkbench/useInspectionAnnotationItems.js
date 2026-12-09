@@ -15,7 +15,8 @@ export const findSelectedInspectionItem = (items, selectedAnnotationId, selected
   || null
 );
 
-// Display names follow the calibration unit resolved for each annotation's image.
+// Display names follow the calibration unit resolved for each annotation's
+// image. Uncalibrated values stay in pixels (no stored mm values).
 export default function useInspectionAnnotationItems({ annotations, selectedPartImageRefs, getCalibrationForImage }) {
   return useMemo(
     () => buildInspectionAnnotationItems(annotations, selectedPartImageRefs, {

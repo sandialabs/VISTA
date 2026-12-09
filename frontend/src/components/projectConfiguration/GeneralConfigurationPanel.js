@@ -1,7 +1,6 @@
 import React from 'react';
 import ProjectAccessGroupControl from './ProjectAccessGroupControl';
 import ProjectCalibrationControl from './ProjectCalibrationControl';
-import AdvancedCalibrationControl from './AdvancedCalibrationControl';
 import ProjectOwnerUserSection from './ProjectOwnerUserSection';
 import ProjectProcessSettingsSection from './ProjectProcessSettingsSection';
 import ProjectSerialSchemeSection from './ProjectSerialSchemeSection';
@@ -20,6 +19,8 @@ export default function GeneralConfigurationPanel({
   saving,
   calibrationSectionVisible,
   updateCalibrationInputValidity,
+  calibrationConflicts = [],
+  projectImages = [],
   projectTypeUiSections,
   visibleGeneralSectionCount,
   addDefectType,
@@ -54,24 +55,28 @@ export default function GeneralConfigurationPanel({
         onProjectUpdated={onProjectUpdated}
       />
       {calibrationSectionVisible && (
-        <>
-          <ProjectCalibrationControl
-            calibration={config.calibration}
-            disabled={readOnly || saving}
-            onChange={(calibration) => {
-              setConfig((previous) => ({
-                ...previous,
-                calibration,
-              }));
-            }}
-            onValidityChange={updateCalibrationInputValidity}
-          />
-          <AdvancedCalibrationControl
-            projectId={projectId}
-            disabled={readOnly || saving}
-            modalityOptions={config.image_modalities}
-          />
-        </>
+        <ProjectCalibrationControl
+          calibration={config.calibration}
+          calibrationSettings={config.calibration_settings}
+          disabled={readOnly || saving}
+          onChange={(calibration) => {
+            setConfig((previous) => ({
+              ...previous,
+              calibration,
+            }));
+          }}
+          onSettingsChange={(calibrationSettings) => {
+            setConfig((previous) => ({
+              ...previous,
+              calibration_settings: calibrationSettings,
+            }));
+          }}
+          onValidityChange={updateCalibrationInputValidity}
+          conflicts={calibrationConflicts}
+          images={projectImages}
+          modalityOptions={config.image_modalities}
+          fileNamingScheme={config.file_naming_scheme}
+        />
       )}
       <ProjectOwnerUserSection
         config={config}

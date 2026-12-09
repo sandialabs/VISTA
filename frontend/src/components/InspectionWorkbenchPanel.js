@@ -208,7 +208,6 @@ function InspectionWorkbenchPanel({
   const [volumeMetadataProbeState, setVolumeMetadataProbeState] = useState({ pending: false, warning: '' });
   const [deletingOverlayId, setDeletingOverlayId] = useState('');
   const fullscreenSession = useFullscreenSession({ readOnly });
-  const [tileCalibrationPromptImageId, setTileCalibrationPromptImageId] = useState(null);
   const {
     annotationLayerVisible,
     annotationsVisible,
@@ -220,7 +219,6 @@ function InspectionWorkbenchPanel({
     volumeOverlayLayersVisible,
   } = useInspectionDisplayLayers({ projectType });
   const annotationOpacityMultiplier = 1;
-  const [sessionCalibrationByImageId, setSessionCalibrationByImageId] = useState({});
   const annotationLayers = useInspectionAnnotationLayers({ annotationLayerVisible, annotations });
   const {
     pt3RenderableAnnotations, storedBoxAnnotationsByImageId, storedMeasurementLinesByImageId,
@@ -266,9 +264,9 @@ function InspectionWorkbenchPanel({
   });
   const {
     batches, error, inspectionColumnWidths, inspectorHotkeys, loading, panelLayout, partFilter,
-    parts, projectConfiguration, projectImageLookup, projectMetadata, reviewFilter, selectedBatchId,
+    parts, projectConfiguration, projectImageLookup, reviewFilter, selectedBatchId,
     selectedPartId, setError, setPartFilter, setParts, setProjectConfiguration, setProjectImageLookup,
-    setProjectMetadata, setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,
+    setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,
     workspaceHydration, workspaceStateLoaded,
   } = useInspectionPartLoading({ projectId, setActiveInspectionViewTab });
   const { pt3GuideAppearance, pt3GuideSettings } = usePt3GuideSettings(projectConfiguration);
@@ -317,11 +315,11 @@ function InspectionWorkbenchPanel({
 
   const {
     getCalibrationForImage,
+    getCalibrationStatusForImage,
+    missingCalibrationWarningSuppressed,
   } = useInspectionCalibrationLookup({
     projectConfiguration,
     projectImageLookup,
-    projectMetadata,
-    sessionCalibrationByImageId,
   });
 
   useInspectionVolumeMetadataProbe({
@@ -467,7 +465,6 @@ function InspectionWorkbenchPanel({
     setAnnotationToolMode,
     setMprGeometryDragPreview,
     setOtherAnnotationModalVisible,
-    setTileCalibrationPromptImageId,
     setTileGeometryDragPreview,
   });
   const {
@@ -478,21 +475,7 @@ function InspectionWorkbenchPanel({
     imageCount: visibleSelectedPartImageRefs.length || selectedPartImageRefs.length,
     initialColumnCount: 3,
   });
-  const {
-    getAnnotationSourceImageIdForImage,
-    handleFullscreenCalibrationChange,
-    handleTileCalibrationChange,
-    requireCalibrationForAnnotation,
-  } = useInspectionCalibrationActions({
-    annotationToolMode,
-    fullscreenSession,
-    getCalibrationForImage,
-    readOnly,
-    setProjectMetadata,
-    setSessionCalibrationByImageId,
-    setTileCalibrationPromptImageId,
-    tileCalibrationPromptImageId,
-  });
+  const { getAnnotationSourceImageIdForImage } = useInspectionCalibrationActions();
 
   useInspectionFocusRequest({
     annotations, inspectionAnnotationItems, inspectionFlexLayoutModel, inspectionFocusRequest,
@@ -616,7 +599,6 @@ function InspectionWorkbenchPanel({
     setError,
     setAnnotationToolMode,
     cancelAnnotationDraft,
-    setTileCalibrationPromptImageId,
     setAnnotations,
     setSelectedAnnotationId,
     selectedPart,
@@ -709,7 +691,8 @@ function InspectionWorkbenchPanel({
   });
 
   const calibratedGeometry = createCalibratedAnnotationGeometry({
-    getAnnotationSourceImageIdForImage, getCalibrationForImage,
+    getAnnotationSourceImageIdForImage, getCalibrationForImage, getCalibrationStatusForImage,
+    missingCalibrationWarningSuppressed,
   });
   const { getLineDistanceMm } = calibratedGeometry;
 
@@ -728,7 +711,6 @@ function InspectionWorkbenchPanel({
     updateBoxAnnotationGeometry,
     annotationToolMode,
     getAnnotationSourceImageIdForImage,
-    requireCalibrationForAnnotation,
     annotationDraftsRef,
     startAnnotationDraft,
     storedMeasurementLinesByImageId,
@@ -750,7 +732,6 @@ function InspectionWorkbenchPanel({
     annotationToolMode,
     applyMprNavigationSession,
     slicePosition,
-    requireCalibrationForAnnotation,
     annotationDraftsRef,
     startAnnotationDraft,
     storedMprMeasurementLinesBySlice,
@@ -792,9 +773,7 @@ function InspectionWorkbenchPanel({
     fullscreenSession,
     readOnly,
     cancelAnnotationDraft,
-    getCalibrationForImage,
     getAnnotationSourceImageIdForImage,
-    requireCalibrationForAnnotation,
     storedMprBoxAnnotationsBySlice,
     storedBoxAnnotationsByImageId,
     createBoxAnnotation,
@@ -823,11 +802,11 @@ function InspectionWorkbenchPanel({
   });
   const annotationsPaneProps = buildAnnotationsPaneProps({
     annotationToolMode, annotationsLoading, annotationsVisible, cropBoxAnnotation, croppingAnnotationId,
-    deleteMeasurementAnnotation, handleTileCalibrationChange, inspectionAnnotationItems,
+    deleteMeasurementAnnotation, inspectionAnnotationItems,
     inspectionHierarchy, openInspectionItemConfigModal, openOtherAnnotationModal, projectId,
     projectImageLookup, projectType, readOnly, selectInspectionAnnotationItem, selectedInspectionItem,
     selectedPart, setAnnotationsVisible, setInspectionItemVisibility, setTileAnnotationMode,
-    tileCalibrationPromptImageId, selectedImageAnnotationItems,
+    selectedImageAnnotationItems,
   });
   const annotationEditModalProps = buildAnnotationEditModalProps({
     annotationEditDraft, annotationEditModalVisible, annotations, closeAnnotationEditModal,
@@ -870,7 +849,7 @@ function InspectionWorkbenchPanel({
   const fullscreenModalProps = buildFullscreenModalProps({
     annotationDrafts, annotationDraftsRef, calibratedGeometry, cancelAnnotationDraft, centerPaneProps, cropBoxAnnotation,
     croppingAnnotationId, deleteMeasurementAnnotation, fullscreenPointer, fullscreenSession,
-    fullscreenTools, getAnnotationSourceImageIdForImage, handleFullscreenCalibrationChange,
+    fullscreenTools, getAnnotationSourceImageIdForImage,
     mprViewportProps, projectId, projectType, readOnly, setSelectedAnnotationId,
   });
   const inspectionFlexLayoutFactory = createInspectionFlexLayoutFactory({

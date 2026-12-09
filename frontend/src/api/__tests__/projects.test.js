@@ -447,14 +447,14 @@ describe('project API helpers', () => {
     const response = { ok: true, status: 200, json: async () => ({ id: 'result-1' }) };
     global.fetch = jest.fn(() => Promise.resolve(response));
 
-    await expect(setProjectMetadata('project/id', 'calibration_default', { pixels_per_mm: 2 }))
+    await expect(setProjectMetadata('project/id', 'inspection_notes', { pixels_per_mm: 2 }))
       .resolves.toEqual({ id: 'result-1' });
 
     expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%2Fid/metadata', expect.objectContaining({
       method: 'POST',
     }));
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
-      key: 'calibration_default',
+      key: 'inspection_notes',
       value: { pixels_per_mm: 2 },
     });
   });

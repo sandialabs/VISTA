@@ -12,9 +12,7 @@ export function useFullscreenAnnotationTools({
   fullscreenSession,
   readOnly,
   cancelAnnotationDraft,
-  getCalibrationForImage,
   getAnnotationSourceImageIdForImage,
-  requireCalibrationForAnnotation,
   storedMprBoxAnnotationsBySlice,
   storedBoxAnnotationsByImageId,
   createBoxAnnotation,
@@ -44,7 +42,6 @@ export function useFullscreenAnnotationTools({
     fullscreenMprSliceKey,
     setFullscreenBoundsEditAnnotationId,
     setFullscreenBoxActive,
-    setFullscreenCalibrationPromptVisible,
     setFullscreenCropActive,
     setFullscreenEditingBoxCorner,
     setFullscreenEditingEndpoint,
@@ -61,11 +58,6 @@ export function useFullscreenAnnotationTools({
       cancelAnnotationDraft('fullscreen', ['preview']);
       return;
     }
-    if (!getCalibrationForImage(getAnnotationSourceImageIdForImage(fullscreenBackingImageId))) {
-      setFullscreenCalibrationPromptVisible(true);
-      return;
-    }
-    setFullscreenCalibrationPromptVisible(false);
     setFullscreenBoxActive(false);
     setFullscreenCropActive(false);
     cancelAnnotationDraft('fullscreen', ['drag']);
@@ -86,8 +78,6 @@ export function useFullscreenAnnotationTools({
     setFullscreenMeasureActive(false);
     setFullscreenCropActive(false);
     cancelAnnotationDraft('fullscreen', ['measure']);
-    if (!requireCalibrationForAnnotation(fullscreenBackingImageId, { surface: 'fullscreen', toolMode: 'box' })) return;
-    setFullscreenCalibrationPromptVisible(false);
     setFullscreenEditingEndpoint(null);
     setFullscreenEditingBoxCorner(null);
     cancelAnnotationDraft('fullscreen', ['preview']);
@@ -106,7 +96,6 @@ export function useFullscreenAnnotationTools({
     setFullscreenMeasureActive(false);
     setFullscreenBoxActive(false);
     cancelAnnotationDraft('fullscreen', ['measure', 'drag']);
-    setFullscreenCalibrationPromptVisible(false);
     setFullscreenEditingEndpoint(null);
     setFullscreenEditingBoxCorner(null);
     cancelAnnotationDraft('fullscreen', ['preview']);
@@ -116,10 +105,6 @@ export function useFullscreenAnnotationTools({
   const commitFullscreenBox = async (box) => {
     if (readOnly) return null;
     if (isFiniteAnnotationBox(box)) {
-      if (!requireCalibrationForAnnotation(fullscreenBackingImageId, { surface: 'fullscreen', toolMode: 'box' })) {
-        cancelAnnotationDraft('fullscreen', ['drag', 'preview']);
-        return;
-      }
       const annotationSourceImageId = getAnnotationSourceImageIdForImage(fullscreenBackingImageId);
       const existingBoxCount = fullscreenMprSliceKey
         ? (storedMprBoxAnnotationsBySlice[fullscreenMprSliceKey] || []).length
@@ -147,12 +132,6 @@ export function useFullscreenAnnotationTools({
   const commitFullscreenMeasureLine = async (line) => {
     if (readOnly) return null;
     if (!line) return;
-    if (!getCalibrationForImage(getAnnotationSourceImageIdForImage(fullscreenBackingImageId))) {
-      cancelAnnotationDraft('fullscreen', ['measure']);
-      setFullscreenMeasureActive(false);
-      setFullscreenCalibrationPromptVisible(true);
-      return;
-    }
     const kind = classifyMeasurementLine(line);
     const name = nextMeasurementName(kind);
     const annotationSourceImageId = getAnnotationSourceImageIdForImage(fullscreenBackingImageId);
@@ -229,12 +208,6 @@ export function useFullscreenAnnotationTools({
     }
     if (fullscreenBoxActive || fullscreenCropActive) return;
     if (!fullscreenMeasureActive) return;
-    if (!getCalibrationForImage(getAnnotationSourceImageIdForImage(fullscreenBackingImageId))) {
-      setFullscreenMeasureActive(false);
-      setFullscreenCalibrationPromptVisible(true);
-      cancelAnnotationDraft('fullscreen', ['measure']);
-      return;
-    }
     const { x, y, naturalWidth, naturalHeight } = position;
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     event.preventDefault();

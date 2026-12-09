@@ -462,9 +462,17 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 ## Inspection Annotation Ownership (One Image Per Annotation)
 
 - An annotation belongs only to the image it was drawn on. `getAnnotationSourceImageId` (`partImageRefs.js`) returns the tile's own image id, and `getAnnotationSourceImageIdForImage` (`useInspectionCalibration.js`) only normalizes the id. Overlays assigned to a base image (`overlay_base_image_id`), Analyze outputs, and same-view images in other modalities no longer render, save to, or highlight their base image's annotations.
-- The base image is still drawn under an overlay as a visual backdrop (tile composite and fullscreen `baseImageId`); that is presentation only. Calibration for an overlay resolves from its own record, then project defaults.
+- The base image is still drawn under an overlay as a visual backdrop (tile composite and fullscreen `baseImageId`); that is presentation only. Calibration for an overlay resolves from its own image metadata (see Project Calibration below).
 - Annotations created on overlay tiles before this change were saved with the base image's id, so they now render only on the base tile. The backend stores the `image_id` it receives and had no view-linking logic.
 - Do not reintroduce a base-image lookup for annotation ownership; that duplicated every annotation across all same-view tiles.
+
+## Project Calibration (Simple + Advanced)
+
+- Calibration is configured **only** in Project Configuration → Project Calibration and stored in the project configuration: `config.calibration` = optional simple calibration (`pixels_per_mm`, `pixels_per_inch`, `unit`) plus `rules[]` (`id`, `metadata_key`, `metadata_value`, `pixels_per_mm`, `pixels_per_inch`, `unit`); `config.calibration_settings.suppress_missing_calibration_warning` hides the missing-calibration banner.
+- An image uses the single rule whose key/value matches its metadata (trimmed, case-insensitive), else the simple calibration, else none. An image matching 2+ rules is a conflict and is uncalibrated. Resolvers: `backend/services/inspection/calibration.py` and `frontend/src/utils/calibration.js` (keep in sync).
+- Duplicate key/value rules and configuration saves that give any active image 2+ calibrations are rejected (422 `calibration_conflict`). Image metadata edits are never rejected; a conflict is returned in the `X-Calibration-Conflict` header and shown as a red tile/fullscreen banner.
+- Annotations never require calibration; uncalibrated images measure in px. Stored `length_mm`/`width_mm`/`height_mm` on 2D line/box annotations are recomputed server-side (or removed) whenever calibration changes (config save/clone, image metadata edits). 3D (MPR/cube/segment) and manual measurements are excluded.
+- Retired: per-image `calibration_override`, project metadata `calibration_rules`/`calibration_default`, session calibrations, and `CalibrationManager`. Migration `20261209_0015` converts and deletes them; backup import folds them into the config.
 
 ## Inspection Draw Tools Own the Pointer
 

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import CalibrationManager from '../../components/CalibrationManager';
 import { getAnnotationCreator, formatAnnotationTimestamp, getAnnotationCreatedAt, getAnnotationListType, getAnnotationListValue, getAnnotationTooltip } from './annotationListHelpers';
 import { isBoundingBoxAnnotation } from './inspectionAnnotationGeometry';
 
@@ -14,10 +13,6 @@ export function AnnotationsPane(props) {
     setTileAnnotationMode,
     projectType,
     openOtherAnnotationModal,
-    tileCalibrationPromptImageId,
-    projectId,
-    projectImageLookup,
-    handleTileCalibrationChange,
     annotationsLoading,
     inspectionAnnotationItems,
     selectedImageAnnotationItems = [],
@@ -120,21 +115,6 @@ export function AnnotationsPane(props) {
 	            Draw one box, move to another slice on the same axis, then draw the second box.
 	          </p>
 	        )}
-        {tileCalibrationPromptImageId && (
-          <div className="inspection-fullscreen-calibration-panel" role="dialog" aria-label="Measurement calibration required">
-            <div className="workbench-notice">
-              <strong>No Calibration Set</strong>
-              <p>Set calibration before placing measurement annotations.</p>
-            </div>
-            <CalibrationManager
-              projectId={projectId}
-              imageId={tileCalibrationPromptImageId}
-              image={projectImageLookup[tileCalibrationPromptImageId]}
-              onCalibrationChange={handleTileCalibrationChange}
-              readOnly={readOnly}
-            />
-          </div>
-        )}
         <div className="annotation-list-tabs" role="tablist" aria-label="Annotation list scope">
           <button
             type="button"

@@ -380,15 +380,33 @@ async def add_image_metadata(
         # Update metadata directly using SQLAlchemy
         from sqlalchemy import update
 
-        current_metadata = image.metadata_json or {}
-        current_metadata[key] = value
+        previous_metadata = dict(image.metadata_json or {})
+        current_metadata = {**previous_metadata, key: value}
 
         await db.execute(
             update(models.DataInstance)
             .where(models.DataInstance.id == iid)
             .values(metadata_json=current_metadata)
         )
+        from services.inspection import calibration as calibration_service
+
+        (
+            recompute_result,
+            _resolution,
+        ) = await calibration_service.stage_image_metadata_recalibration(
+            db=db,
+            project_id=project.id,
+            image_id=iid,
+            previous_metadata=previous_metadata,
+            next_metadata=current_metadata,
+        )
         await db.commit()
+        if recompute_result:
+            calibration_service.log_recompute(
+                project_id=project.id,
+                recompute_result=recompute_result,
+                triggered_by=user.email,
+            )
 
         return {"success": True, "image_id": str(iid), "metadata": current_metadata}
 

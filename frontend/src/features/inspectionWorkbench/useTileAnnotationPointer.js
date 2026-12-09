@@ -34,7 +34,6 @@ export function useTileAnnotationPointer({
   updateBoxAnnotationGeometry,
   annotationToolMode,
   getAnnotationSourceImageIdForImage,
-  requireCalibrationForAnnotation,
   annotationDraftsRef,
   startAnnotationDraft,
   storedMeasurementLinesByImageId,
@@ -210,7 +209,6 @@ export function useTileAnnotationPointer({
     const position = getAnnotationSurfacePointerPosition(event);
     if (!position) return true;
     const annotationImageId = getAnnotationSourceImageIdForImage(imageId);
-    if (!requireCalibrationForAnnotation(annotationImageId, { surface: 'tile', toolMode: annotationToolMode })) return true;
     if (annotationToolMode === 'measure') {
       startAnnotationDraft('tile', 'measure', { ...position, mode: 'measure', imageId: annotationImageId });
     } else {

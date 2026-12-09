@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchProjectBatches } from '../../api/batches';
 import { fallbackOnHttpError } from '../../api/client';
 import { fetchProjectParts } from '../../api/parts';
-import { fetchProjectConfiguration, fetchProjectMetadataDictionary, fetchProjectWorkspaceState } from '../../api/projects';
+import { fetchProjectConfiguration, fetchProjectWorkspaceState } from '../../api/projects';
 import { fetchProjectImagePages } from '../../utils/projectImages';
 import { normalizeInspectionColumnWidths, normalizePanelLayout } from './flexLayout';
 import { buildProjectImageLookup } from './imageLookup';
@@ -19,19 +19,17 @@ const SAVED_REVIEW_FILTERS = ['all', 'pass', 'reject_pending', 'reject_confirmed
 const SAVED_SORT_MODES = ['part_asc', 'batch_asc', 'status_asc', 'defect_desc'];
 
 async function fetchWorkbenchData(projectId, signal) {
-  const [batchData, partData, workspaceData, configData, metadataData, imagePageData] = await Promise.all([
+  const [batchData, partData, workspaceData, configData, imagePageData] = await Promise.all([
     fetchProjectBatches(projectId, { signal, errorLabel: 'Failed to load batches' }),
     fetchProjectParts(projectId, { signal, errorLabel: 'Failed to load parts' }),
     fallbackOnHttpError(fetchProjectWorkspaceState(projectId, { signal }), { state: {} }),
     fallbackOnHttpError(fetchProjectConfiguration(projectId, { signal }), {}),
-    fallbackOnHttpError(fetchProjectMetadataDictionary(projectId, { signal }), {}),
     fetchProjectImagePages(projectId, { includeDeleted: true, signal }),
   ]);
   return {
     batches: Array.isArray(batchData) ? batchData : [],
     config: configData?.config && typeof configData.config === 'object' ? configData.config : {},
     imageData: Array.isArray(imagePageData?.items) ? imagePageData.items : [],
-    metadata: metadataData && typeof metadataData === 'object' ? metadataData : {},
     parts: Array.isArray(partData) ? partData : [],
     savedState: workspaceData?.state && typeof workspaceData.state === 'object' ? workspaceData.state : {},
   };
@@ -103,7 +101,7 @@ function useWorkbenchLoadEffect({
 
 /**
  * Owns the inspection workbench data loaded per project (batches, parts, workspace state,
- * configuration, metadata, and project images) and restores the saved selection.
+ * configuration, and project images) and restores the saved selection.
  */
 export default function useInspectionPartLoading({ projectId, setActiveInspectionViewTab }) {
   const [batches, setBatches] = useState([]);
@@ -119,17 +117,15 @@ export default function useInspectionPartLoading({ projectId, setActiveInspectio
   const [workspaceHydration, setWorkspaceHydration] = useState({});
   const [inspectorHotkeys, setInspectorHotkeys] = useState(DEFAULT_INSPECTOR_HOTKEYS);
   const [projectConfiguration, setProjectConfiguration] = useState(null);
-  const [projectMetadata, setProjectMetadata] = useState({});
   const [inspectionColumnWidths, setInspectionColumnWidths] = useState(DEFAULT_INSPECTION_COLUMN_WIDTHS);
   const [panelLayout, setPanelLayout] = useState(DEFAULT_PANEL_LAYOUT);
   const [projectImageLookup, setProjectImageLookup] = useState({});
 
   const applyLoadedData = useCallback(({
-    batches: loadedBatches, config, imageData, metadata, parts: loadedParts, savedState,
+    batches: loadedBatches, config, imageData, parts: loadedParts, savedState,
   }) => {
     setPanelLayout(normalizePanelLayout(savedState.panel_layout));
     setProjectConfiguration(config);
-    setProjectMetadata(metadata);
     setInspectionColumnWidths(normalizeInspectionColumnWidths(config?.inspection_layout?.column_widths));
     setInspectorHotkeys(normalizeInspectorHotkeys(config?.process_settings?.configurable_hotkeys));
     setWorkspaceHydration(savedState);
@@ -151,9 +147,9 @@ export default function useInspectionPartLoading({ projectId, setActiveInspectio
 
   return {
     batches, error, inspectionColumnWidths, inspectorHotkeys, loading, panelLayout, partFilter,
-    parts, projectConfiguration, projectImageLookup, projectMetadata, reviewFilter, selectedBatchId,
+    parts, projectConfiguration, projectImageLookup, reviewFilter, selectedBatchId,
     selectedPartId, setError, setPartFilter, setParts, setProjectConfiguration, setProjectImageLookup,
-    setProjectMetadata, setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,
+    setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,
     workspaceHydration, workspaceStateLoaded,
   };
 }

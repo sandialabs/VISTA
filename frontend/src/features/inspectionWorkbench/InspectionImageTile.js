@@ -4,6 +4,7 @@ import { getProjectImageRecord, getInspectionTileFilename, getImageMetadataOverl
 import { safeDecodeFilename } from './inspectionUtils';
 import { renderAnnotationOverlay, renderTileAnnotationEditingTargets } from './annotationOverlayRendering';
 import { AnnotationOverlaySvg } from './AnnotationOverlaySvg';
+import { CalibrationNoticeBanner } from './CalibrationNoticeBanner';
 
 export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = false, selection, tileView, handlers }) {
   const {
@@ -24,6 +25,7 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
     suppressNextTileClickRef,
     getBoxWithDerivedDimensions,
     getUnitForImage,
+    getCalibrationNoticeForImage = () => null,
   } = tileView;
   const {
     setSelectedImageRef,
@@ -189,6 +191,12 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                       )}
                     </div>
                     <div className="view-cell-body">
+                      {imageId && (
+                        <CalibrationNoticeBanner
+                          notice={getCalibrationNoticeForImage(imageId)}
+                          imageName={safeDecodeFilename(imageDisplayName)}
+                        />
+                      )}
                       {!imageEnabled ? (
                         <span className="view-cell-empty">Image hidden</span>
                       ) : entry.overlay && imageId && baseImageId ? (

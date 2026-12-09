@@ -49,11 +49,16 @@ function formatMmValue(mmValue, unit) {
   return `${mmValue.toFixed(2)} mm`;
 }
 
+// `null`/`undefined`/'' mean "not calibrated"; Number(null) would be 0.
+const isPresentFiniteNumber = (value) => (
+  value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+);
+
 export function getMeasurementLineLabel(line, unit = 'mm') {
-  if (Number.isFinite(Number(line?.distanceMm))) {
+  if (isPresentFiniteNumber(line?.distanceMm)) {
     return formatMmValue(Number(line.distanceMm), unit);
   }
-  const distancePx = Number.isFinite(Number(line?.distancePx))
+  const distancePx = isPresentFiniteNumber(line?.distancePx)
     ? Number(line.distancePx)
     : isFiniteMeasurementLine(line)
       ? Math.hypot(Number(line.x2) - Number(line.x1), Number(line.y2) - Number(line.y1))
@@ -62,14 +67,14 @@ export function getMeasurementLineLabel(line, unit = 'mm') {
 }
 
 export function getAnnotationBoxWidthLabel(box, unit = 'mm') {
-  if (Number.isFinite(Number(box?.widthMm))) {
+  if (isPresentFiniteNumber(box?.widthMm)) {
     return `Width ${formatMmValue(Number(box.widthMm), unit)}`;
   }
   return `Width ${Number(box.width).toFixed(1)} px`;
 }
 
 export function getAnnotationBoxHeightLabel(box, unit = 'mm') {
-  if (Number.isFinite(Number(box?.heightMm))) {
+  if (isPresentFiniteNumber(box?.heightMm)) {
     return `Height ${formatMmValue(Number(box.heightMm), unit)}`;
   }
   return `Height ${Number(box.height).toFixed(1)} px`;

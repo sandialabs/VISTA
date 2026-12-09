@@ -1,6 +1,5 @@
 import React from 'react';
 
-import CalibrationManager from '../../components/CalibrationManager';
 import CompactImageClassifications from '../../components/CompactImageClassifications';
 import ImageComments from '../../components/ImageComments';
 import ImageGroupPanel from '../../components/ImageGroupPanel';
@@ -30,7 +29,6 @@ export default function ImageViewSidebar({
   selectedMeasurementId,
   setAutoSelectLatest,
   setOverlayOptions,
-  setRouteCalibration,
   setRouteLoading,
   setRouteError,
   setRouteSelectedMeasurementId,
@@ -95,17 +93,6 @@ export default function ImageViewSidebar({
         setError={setRouteError}
         readOnly={projectArchived !== false}
       />
-
-      {image && (
-        <CalibrationManager
-          key={`calibration:${routeInstanceKey}`}
-          projectId={projectId}
-          imageId={imageId}
-          image={image}
-          onCalibrationChange={setRouteCalibration}
-          readOnly={projectArchived !== false}
-        />
-      )}
 
       {image && measurements.length > 0 && (
         <MeasurementList
