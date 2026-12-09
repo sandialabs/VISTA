@@ -42,7 +42,8 @@ const buildTileView = (input) => ({
   suppressNextTileClickRef: input.suppressNextTileClickRef,
   getBoxWithDerivedDimensions: input.calibratedGeometry.getBoxWithDerivedDimensions,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
-  // Whole-image class labels (useInspectionImageClasses); shared with fullscreen.
+  // Whole-image class labels (useInspectionImageClasses), used by the single
+  // image view; tiles do not show them (see the right-column Classes tab).
   imageClasses: input.imageClasses || null,
 });
 

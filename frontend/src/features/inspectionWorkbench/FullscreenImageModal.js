@@ -82,7 +82,6 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
                     imageId={modal.fullscreenBackingImageId}
                     imageLabel={String(modal.fullscreenImageModal?.label || '')}
                     imageClasses={imageClasses}
-                    variant="panel"
                   />
                 )}
                 <FullscreenAnnotationList

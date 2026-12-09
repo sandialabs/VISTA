@@ -199,20 +199,24 @@ async function createNcrThroughForm({
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add NCR' })).not.toBeInTheDocument());
 }
 
+// Top-level right-column tabs only (panes have their own inner tab lists).
+function rightColumnTabs() {
+  const tabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
+  return within(tabBar).getAllByRole('tab').map((tab) => tab.textContent);
+}
+
 describe('Inspection NCR tab', () => {
   test('appears next to the Annotations tab in the right column', async () => {
     mockFetch();
     await renderWorkbench();
-    const rightTabset = screen.getByTestId('inspection-right-tabset');
-    const tabs = within(rightTabset).getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Annotations', 'NCR']);
+    expect(rightColumnTabs()).toEqual(['Annotations', 'NCR', 'Classes']);
   });
 
   test('can be hidden through the inspection.ncrs ui section', async () => {
     mockFetch({ projectConfiguration: { ncr_configuration: NCR_CONFIG, ui_sections: { 'inspection.ncrs': false } } });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" readOnly={false} />);
-    const rightTabset = await screen.findByTestId('inspection-right-tabset');
-    await waitFor(() => expect(within(rightTabset).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations']));
+    await screen.findByTestId('inspection-right-tabset');
+    await waitFor(() => expect(rightColumnTabs()).toEqual(['Annotations', 'Classes']));
     expect(global.fetch.mock.calls.some(([url]) => url.includes('/ncrs'))).toBe(false);
   });
 

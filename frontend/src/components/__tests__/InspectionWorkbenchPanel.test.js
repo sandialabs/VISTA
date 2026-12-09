@@ -4621,7 +4621,7 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
-  test('applies whole-image classes from a tile and the single image view, sharing state', async () => {
+  test('assigns whole-image classes per image from the right-column Classes tab and the single image view', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
     const baseFetch = global.fetch;
     const classes = [
@@ -4660,48 +4660,71 @@ describe('InspectionWorkbenchPanel', () => {
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
-    await waitFor(() => expect(screen.getAllByTestId('tile-image-classes').length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
+    const rightTabset = screen.getByTestId('inspection-right-tabset');
+    const rightTabBar = within(rightTabset).getAllByRole('tablist')[0];
+    expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
 
-    // Existing label on the back image is shown as a chip; front has none.
-    const backChips = await screen.findByRole('list', { name: /Image classes applied to .*order-back/ });
-    await waitFor(() => expect(within(backChips).getByText('Crack')).toBeInTheDocument());
-    const frontChips = screen.getByRole('list', { name: /Image classes applied to .*order-front/ });
-    await waitFor(() => expect(within(frontChips).getByText('No classes')).toBeInTheDocument());
-    // One batched query covers every visible tile.
+    // Tiles show no class indicators; classes live in the Classes tab.
+    expect(screen.queryByRole('list', { name: /Image classes applied to/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit image classes/ })).not.toBeInTheDocument();
+    // One batched query covers every image in view.
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => String(url).includes('classifications:query'))).toBe(true));
     const queryCalls = global.fetch.mock.calls.filter(([url]) => String(url).includes('classifications:query'));
     expect(queryCalls).toHaveLength(1);
     expect(JSON.parse(queryCalls[0][1].body).image_ids).toEqual(expect.arrayContaining(['order-front-id', 'order-back-id']));
 
-    // Apply Porosity to the front image from the tile dropdown, without selecting or opening the tile.
-    fireEvent.click(screen.getByRole('button', { name: /Edit image classes for .*order-front/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Porosity image class for .*order-front/ }));
-    await waitFor(() => expect(within(frontChips).getByText('Porosity')).toBeInTheDocument());
-    expect(screen.queryByLabelText('Close fullscreen image')).not.toBeInTheDocument();
+    fireEvent.click(within(rightTabBar).getByRole('tab', { name: 'Classes' }));
+    const pane = await within(rightTabset).findByRole('region', { name: 'Image classes' });
+    // Every image in view is listed once with its classes.
+    const list = within(pane).getByTestId('image-classes-image-list');
+    await waitFor(() => expect(within(list).getByRole('button', { name: /order-back.*classes: Crack/ })).toBeInTheDocument());
+    expect(within(list).getByRole('button', { name: /order-front.*no classes/ })).toBeInTheDocument();
+    expect(within(pane).getByText('1 of 3 labelled')).toBeInTheDocument();
+    // No per-class count bubbles in the Images section.
+    expect(within(pane).queryByRole('list', { name: 'Images per class' })).not.toBeInTheDocument();
+
+    // The selected tile's image is edited in the top card; pick the front image.
+    fireEvent.click(within(list).getByRole('button', { name: /Select order-front/ }));
+    let card = within(pane).getByTestId('image-classes-selected');
+    expect(card).toHaveAccessibleName(/order-front\.png/);
+    expect(within(card).getByText('Gas pockets')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('checkbox', { name: /^Porosity image class for order-front/ }));
+    await waitFor(() => expect(within(card).getByRole('checkbox', { name: /^Porosity/ })).toBeChecked());
+    fireEvent.click(within(card).getByRole('checkbox', { name: /^Crack image class for order-front/ }));
+    await waitFor(() => expect(within(card).getByText('2 of 2 classes applied')).toBeInTheDocument());
     const createCall = global.fetch.mock.calls.find(([url, o = {}]) => String(url).endsWith('/api/images/order-front-id/classifications') && o.method === 'POST');
     expect(JSON.parse(createCall[1].body)).toEqual({ image_id: 'order-front-id', class_id: 'cls-por' });
+    // The list follows and the selected tile is highlighted.
+    expect(within(list).getByRole('button', { name: /order-front.*classes: Porosity, Crack/ })).toBeInTheDocument();
+    expect(within(pane).getByText('2 of 3 labelled')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: /Image classes applied to/ })).not.toBeInTheDocument();
+    expect(document.querySelector('.view-cell.selected')).toHaveTextContent('order-front.png');
 
-    // Add a second class to the same image: multiple classes per image.
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Crack image class for .*order-front/ }));
-    await waitFor(() => expect(within(frontChips).getByText('Crack')).toBeInTheDocument());
-    expect(within(frontChips).getByText('Porosity')).toBeInTheDocument();
+    // Classes are per image: stepping to the next image shows its own state.
+    fireEvent.click(within(card).getByRole('button', { name: 'Next image' }));
+    card = within(pane).getByTestId('image-classes-selected');
+    expect(card).not.toHaveAccessibleName(/order-front/);
+    expect(within(card).getByText(/of 2 classes applied/)).toBeInTheDocument();
 
-    // Open the single image view: it shows the same labels and can remove one.
+    // Filter the list to unlabelled images.
+    fireEvent.click(within(pane).getByRole('tab', { name: 'Unlabelled' }));
+    expect(within(list).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/order-overlay.*no classes/),
+    ]);
+
+    // Single image view shares the same state and can remove a class.
     fireEvent.click(screen.getByAltText('order-front.png view'));
     const panel = await screen.findByTestId('fullscreen-image-classes');
     expect(within(panel).getByLabelText('2 applied')).toBeInTheDocument();
-    expect(within(panel).getByRole('checkbox', { name: /^Porosity/ })).toBeChecked();
-    expect(within(panel).getByRole('checkbox', { name: /^Crack/ })).toBeChecked();
     fireEvent.click(within(panel).getByRole('checkbox', { name: /^Porosity/ }));
     await waitFor(() => expect(within(panel).getByRole('checkbox', { name: /^Porosity/ })).not.toBeChecked());
-    expect(within(panel).getByLabelText('1 applied')).toBeInTheDocument();
-    // Clicking inside the panel keeps the modal open.
     expect(screen.getByLabelText('Close fullscreen image')).toBeInTheDocument();
     expect(global.fetch.mock.calls.some(([url, o = {}]) => String(url).endsWith('/api/classifications/new-1') && o.method === 'DELETE')).toBe(true);
-
-    // Close the modal: the tile reflects the removal.
     fireEvent.click(screen.getByLabelText('Close fullscreen image'));
-    await waitFor(() => expect(within(frontChips).queryByText('Porosity')).not.toBeInTheDocument());
-    expect(within(frontChips).getByText('Crack')).toBeInTheDocument();
+    // The Classes tab reflects the removal made in the single image view.
+    fireEvent.click(within(pane).getByRole('tab', { name: 'All' }));
+    await waitFor(() => expect(within(list).getByRole('button', { name: /order-front.*classes: Crack$/ })).toBeInTheDocument());
   });
 
   test('hides whole-image class labels when inspection.image_classes is disabled', async () => {
@@ -4712,6 +4735,8 @@ describe('InspectionWorkbenchPanel', () => {
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
     expect(screen.queryByTestId('tile-image-classes')).not.toBeInTheDocument();
+    const rightTabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
+    expect(within(rightTabBar).queryByRole('tab', { name: 'Classes' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByAltText('order-front.png view'));
     expect(await screen.findByTestId('fullscreen-annotation-list')).toBeInTheDocument();
     expect(screen.queryByTestId('fullscreen-image-classes')).not.toBeInTheDocument();
