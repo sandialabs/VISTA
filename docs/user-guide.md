@@ -123,12 +123,25 @@ Warning: Deleting a project will delete all images within it after the retention
 
 ### Project Metadata
 
-Add custom key-value metadata to projects:
+Add custom key-value metadata to projects in Project Data > Metadata Manager > Project metadata:
 
-1. Navigate to the project
-2. Click "Manage Metadata"
-3. Add key-value pairs (e.g., `dataset_version: 1.0`, `purpose: training`)
-4. Click "Save"
+1. Navigate to the project and open Project Data > Metadata Manager
+2. Choose "Project metadata"
+3. Add changes (set a value, remove or rename a key, or link a parent or child project)
+4. Click "Preview changes", check the result, then "Confirm and apply"
+
+Linking a project as a parent also lists this project as that project's child, and the other way round. You need to be an Engineer or Administrator in the other project's access group, and that project must not be archived or locked.
+
+### Metadata Manager
+
+Project Data > Metadata Manager changes the metadata of many images at once:
+
+1. Select images: tick "All images", build conditions (filename contains, metadata key equals, and so on), or type them under "Advanced", for example `filename ^= lot7 AND key:grade = A`
+2. Add changes in order: set a value, remove, rename, find and replace, or extract values from the filename
+3. Click "Preview changes" to see every image's before and after values, then "Confirm and apply"
+4. Every change is recorded under History. Revert a whole version, one image, or go back to an earlier version; values edited since then can be kept or overwritten
+
+Viewers can see the Metadata Manager and its history but cannot change anything.
 
 Use cases:
 - Track dataset versions

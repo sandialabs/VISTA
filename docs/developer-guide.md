@@ -281,6 +281,10 @@ User Request → Frontend (React)
 - In the UI, gate controls with `useProjectCan(CAP.X)` inside a project, or `useRoles().can(group, CAP.X)` elsewhere (`frontend/src/features/roles/`). Hide what a role cannot use rather than showing an error after the click; the backend still enforces every rule.
 - Initial Administrators come from `ROLE_BOOTSTRAP_ADMINS` (environment only, never committed). In debug mode the mock user is an Administrator in every group; use the account menu's "View as role" (header `X-Simulate-Role`) to check other roles locally.
 
+**Metadata Manager:**
+- Bulk metadata changes go through preview then apply: the client sends the preview token back, and the server re-plans and returns 409 if the data changed. Do not add a direct write path that skips the batch and item history (`services/metadata_manager/apply.py`, `project_apply.py`).
+- Project genealogy lives in the reserved project keys `parent_projects` and `child_projects`. Always change them with `link` / `unlink` operations so both projects stay reciprocal; set, rename and remove reject those keys.
+
 ### Caching Strategy
 
 One diskcache store (`utils.cache_manager.get_cache()`) holds three per-user

@@ -19,7 +19,7 @@ jest.mock('../../../api/metadataManager', () => ({
   previewRevert: jest.fn(),
 }));
 jest.mock('../../../api/projects', () => ({ fetchProjects: jest.fn() }));
-jest.mock('../../../components/ProjectDataMetadataTab', () => () => <div>part associations</div>);
+jest.mock('../project/PartMetadataSources', () => () => <div>part associations</div>);
 
 const METADATA = { program: 'X', parent_projects: ['p-2'] };
 const linkedBatch = {

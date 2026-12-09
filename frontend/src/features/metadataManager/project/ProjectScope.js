@@ -1,8 +1,8 @@
 import React, { useId, useMemo, useState } from 'react';
-import ProjectDataMetadataTab from '../../../components/ProjectDataMetadataTab';
 import { applyProjectChanges, previewProjectChanges } from '../../../api/metadataManager';
 import HistoryPanel from '../history/HistoryPanel';
 import ProjectOperationsEditor from './ProjectOperationsEditor';
+import PartMetadataSources from './PartMetadataSources';
 import ProjectPreviewPanel from './ProjectPreviewPanel';
 import {
   CHILD_KEY, duplicateLinkProblems, LINK_KEYS, linkedIds, PARENT_KEY, projectOperationProblems, toProjectRequestOperation,
@@ -146,7 +146,7 @@ export default function ProjectScope({ projectId, metadata, parts, canEdit, onAs
 
       <section className="mm-step" aria-labelledby="mm-part-associations">
         <h3 id="mm-part-associations">Metadata sources for parts</h3>
-        <ProjectDataMetadataTab projectId={projectId} metadata={metadata} parts={parts}
+        <PartMetadataSources projectId={projectId} metadata={metadata} parts={parts}
           onAssociationsChanged={onAssociationsChanged} setError={setError} />
       </section>
     </div>
