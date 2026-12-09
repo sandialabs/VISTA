@@ -1,11 +1,13 @@
 import React, { useId, useMemo, useState } from 'react';
 import OperationsEditor from './operations/OperationsEditor';
+import HistoryPanel from './history/HistoryPanel';
 import { conventionKeys, operationKeys, operationProblems, toRequestOperation } from './operations/operationModel';
 import PreviewPanel from './preview/PreviewPanel';
 import usePreview from './preview/usePreview';
 import SelectionEditor from './selection/SelectionEditor';
 import SelectionSummary from './selection/SelectionSummary';
 import { ALL_IMAGES } from './selection/selectionTree';
+import { applyImageChanges } from '../../api/metadataManager';
 import useSelectionCount from './selection/useSelectionCount';
 import useMetadataKeys from './useMetadataKeys';
 
@@ -17,6 +19,10 @@ export default function ImageScope({ projectId, projectConfiguration, canEdit })
   const [operations, setOperations] = useState([]);
   const count = useSelectionCount(projectId, tree);
   const preview = usePreview(projectId);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState('');
+  const [applied, setApplied] = useState('');
+  const [historyKey, setHistoryKey] = useState(0);
 
   const problems = [...count.problems, ...operations.flatMap(operationProblems)];
   const request = useMemo(() => (count.selection && operations.length
@@ -29,6 +35,28 @@ export default function ImageScope({ projectId, projectConfiguration, canEdit })
     return [...operationKeys(operations)].filter((key) => reserved.has(key));
   }, [operations, projectConfiguration]);
   const sampleFilename = count.result?.sample?.[0]?.filename || '';
+  const canConfirm = previewCurrent && !preview.stale && preview.result?.summary.changed > 0 && !applying;
+
+  const afterChange = () => {
+    keys.reload();
+    setHistoryKey((n) => n + 1);
+  };
+
+  const confirm = async () => {
+    setApplying(true);
+    setApplyError('');
+    try {
+      const result = await applyImageChanges(projectId, { ...preview.request, token: preview.result.token });
+      setApplied(`Recorded version ${result.batch.version}: ${result.changed} image(s) changed.`);
+      preview.reset();
+      setOperations([]);
+      afterChange();
+    } catch (error) {
+      setApplyError(error.message || 'The change failed.');
+    } finally {
+      setApplying(false);
+    }
+  };
 
   return (
     <div className="mm-scope-body">
@@ -76,10 +104,22 @@ export default function ImageScope({ projectId, projectConfiguration, canEdit })
               )}
             </div>
             {preview.error && <p className="error-message" role="alert">{preview.error}</p>}
+            {applied && !preview.result && <p className="mm-success" role="status">{applied}</p>}
             <PreviewPanel preview={preview} />
+            {preview.result && (
+              <div className="mm-actions mm-confirm">
+                <button type="button" className="btn btn-primary" disabled={!canConfirm} onClick={confirm}>
+                  {applying ? 'Applying...' : `Confirm and apply to ${preview.result.summary.changed} image(s)`}
+                </button>
+                {preview.result.summary.changed === 0 && <span className="muted">Nothing would change.</span>}
+              </div>
+            )}
+            {applyError && <p className="error-message" role="alert">{applyError}</p>}
           </section>
         </>
       )}
+
+      <HistoryPanel projectId={projectId} canEdit={canEdit} refreshKey={historyKey} onChanged={afterChange} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import VirtualList from './VirtualList';
+import './preview.css';
 
 function show(value) {
   if (value === null) return 'null';
@@ -13,7 +14,7 @@ export function describeChange(key, change) {
   return `${key}: ${show(change.from)} → ${show(change.to)}`;
 }
 
-function DiffRow({ item }) {
+export function DiffRow({ item }) {
   const text = Object.entries(item.changes).map(([key, change]) => describeChange(key, change)).join('; ');
   const detail = [text, ...item.conflicts].filter(Boolean).join(' | ');
   return (

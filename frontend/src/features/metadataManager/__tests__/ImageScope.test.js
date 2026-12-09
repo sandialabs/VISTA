@@ -2,9 +2,11 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ImageScope from '../ImageScope';
-import { evaluateSelection, fetchMetadataKeys, previewImageChanges } from '../../../api/metadataManager';
+import { applyImageChanges, evaluateSelection, fetchHistory, fetchMetadataKeys, previewImageChanges } from '../../../api/metadataManager';
 
 jest.mock('../../../api/metadataManager', () => ({
+  applyImageChanges: jest.fn(),
+  fetchHistory: jest.fn(() => Promise.resolve({ batches: [], total: 0 })),
   evaluateSelection: jest.fn(),
   fetchMetadataKeys: jest.fn(),
   previewImageChanges: jest.fn(),
@@ -32,6 +34,8 @@ beforeEach(() => {
   fetchMetadataKeys.mockResolvedValue({ total_images: 200, keys: [{ key: 'grade', image_count: 200, values: [], distinct_values: 2 }] });
   evaluateSelection.mockResolvedValue({ total: 200, matched: 150, sample: [{ id: 'i0', filename: 'lot7_A_001.png' }] });
   previewImageChanges.mockImplementation((_projectId, body) => previewPage(body));
+  fetchHistory.mockResolvedValue({ batches: [], total: 0 });
+  applyImageChanges.mockResolvedValue({ batch: { version: 4 }, changed: 150, skipped: 0 });
 });
 
 test('adds a change, previews it and warns about convention keys', async () => {
@@ -66,8 +70,21 @@ test('adds a change, previews it and warns about convention keys', async () => {
   await user.click(screen.getByRole('button', { name: 'grade' }));
   expect(previewImageChanges).toHaveBeenLastCalledWith('p-1', expect.objectContaining({ key: 'grade', offset: 0 }));
 
+  const confirm = screen.getByRole('button', { name: 'Confirm and apply to 150 image(s)' });
+  expect(confirm).toBeEnabled();
   await user.type(within(change).getByLabelText('Value'), 'C');
   expect(screen.getByText('The selection or changes were edited; preview again.')).toBeInTheDocument();
+  expect(confirm).toBeDisabled();
+  await user.clear(within(change).getByLabelText('Value'));
+  await user.type(within(change).getByLabelText('Value'), 'B');
+  expect(confirm).toBeEnabled();
+  await user.click(confirm);
+  expect(applyImageChanges).toHaveBeenCalledWith('p-1', expect.objectContaining({
+    token: 't1', operations: [{ op: 'set', key: 'grade', value: 'B' }], selection: { type: 'all' },
+  }));
+  expect(await screen.findByText('Recorded version 4: 150 image(s) changed.')).toBeInTheDocument();
+  expect(screen.queryByRole('listitem', { name: /Change 1/ })).toBeNull();
+  expect(fetchHistory).toHaveBeenCalledTimes(2);
 });
 
 test('extract shows the sample filename split into keys', async () => {

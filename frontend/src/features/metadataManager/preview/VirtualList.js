@@ -18,7 +18,7 @@ export default function VirtualList({ items, rowHeight = 34, height = 360, overs
     <div className="mm-virtual" role="list" aria-label={label} style={{ maxHeight: height }} onScroll={handleScroll}>
       <div style={{ height: items.length * rowHeight, position: 'relative' }}>
         {items.slice(first, last).map((item, offset) => (
-          <div key={item.image_id || first + offset} role="listitem" className="mm-virtual-row"
+          <div key={item.key || item.image_id || first + offset} role="listitem" className="mm-virtual-row"
             style={{ position: 'absolute', top: (first + offset) * rowHeight, height: rowHeight, left: 0, right: 0 }}>
             {renderRow(item, first + offset)}
           </div>

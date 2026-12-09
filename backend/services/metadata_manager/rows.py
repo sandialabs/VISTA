@@ -22,7 +22,8 @@ class ImageRow:
     metadata: dict[str, Any]
 
 
-def _as_dict(value: Any) -> dict[str, Any]:
+def as_dict(value: Any) -> dict[str, Any]:
+    """Return stored metadata as a dict (JSON text is parsed)."""
     if isinstance(value, dict):
         return value
     if isinstance(value, str):
@@ -49,7 +50,7 @@ async def load_image_rows(db: AsyncSession, project_id: uuid.UUID) -> list[Image
         .order_by(models.DataInstance.filename, models.DataInstance.id)
     )
     return [
-        ImageRow(id=row_id, filename=filename or "", metadata=_as_dict(metadata))
+        ImageRow(id=row_id, filename=filename or "", metadata=as_dict(metadata))
         for row_id, filename, metadata in result.all()
     ]
 
