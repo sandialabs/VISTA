@@ -18,8 +18,7 @@ from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
 from services.export import ncr_import as ncr_import_service
 from services.export import storage as export_storage_service
-from services.inspection import calibration as calibration_service
-from services.inspection import legacy_calibration
+from services.inspection import calibration_storage
 from services.inspection import workspace as workspace_service
 from utils import cache_manager
 
@@ -30,69 +29,53 @@ class ImportAccessError(ForbiddenError, PermissionError):
     """Raised when the current user cannot import into the target group/project."""
 
 
-def _restore_legacy_calibration(
+def _split_imported_configuration(
     db: AsyncSession,
     *,
     project_id: uuid.UUID,
     configuration: models.ProjectMetadata | None,
-    project_type: str | None,
-    legacy_values: dict[str, Any],
-    images: list[models.DataInstance],
-    parts: list[models.InspectionPart],
-    image_map: dict[str, uuid.UUID] | None = None,
+    has_rules_row: bool,
+    has_settings_row: bool,
 ) -> None:
-    """Fold retired calibration keys from an older backup into the config.
+    """Store calibration from an interim-format backup in shared storage.
 
-    Imported part measurements are recomputed against the converted
-    calibration so stored mm values match what the project now resolves.
+    Backups from an interim build kept advanced calibrations and settings inside
+    the configuration. Move them to the rows every VISTA version reads, unless
+    the backup already has those rows.
     """
-    config = (
-        dict(configuration.value)
-        if configuration is not None and isinstance(configuration.value, dict)
-        else workspace_service.configuration_for_project_type(
-            workspace_service.default_project_configuration(project_type),
-            project_type,
-        )
-    )
-    merged = legacy_calibration.merge_legacy_calibration(
-        config.get("calibration"),
-        legacy_rules=legacy_values.get("calibration_rules"),
-        legacy_default=legacy_values.get("calibration_default"),
-        images=images,
-    )
-    if merged is None:
+    if configuration is None or not isinstance(configuration.value, dict):
         return
-    config["calibration"] = merged
-    if configuration is not None:
-        configuration.value = config
-    else:
+    stored, rules, settings = calibration_storage_split(configuration.value)
+    configuration.value = stored
+    if rules is not None and not has_rules_row:
         db.add(
             models.ProjectMetadata(
                 project_id=project_id,
-                key=PROJECT_CONFIGURATION_KEY,
-                value=config,
+                key=calibration_storage.CALIBRATION_RULES_KEY,
+                value=rules,
             )
         )
-    scale_by_image_id = {
-        str(image.id): calibration_service.resolve_image_calibration(
-            merged, image.metadata_json
-        ).pixels_per_mm
-        for image in images
-    }
-    # Restored part annotations may still reference source-backup image ids.
-    for source_image_id, new_image_id in (image_map or {}).items():
-        if str(new_image_id) in scale_by_image_id:
-            scale_by_image_id.setdefault(
-                source_image_id, scale_by_image_id[str(new_image_id)]
+    if settings is not None and not has_settings_row:
+        db.add(
+            models.ProjectMetadata(
+                project_id=project_id,
+                key=calibration_storage.CALIBRATION_SETTINGS_KEY,
+                value=calibration_storage.normalize_settings(settings),
             )
-    now = datetime.now(UTC).isoformat()
-    for part in parts:
-        metadata = part.metadata_json if isinstance(part.metadata_json, dict) else {}
-        updated = legacy_calibration.recompute_part_annotations(
-            metadata.get("annotations"), scale_by_image_id, now=now
         )
-        if updated is not None:
-            part.metadata_json = {**metadata, "annotations": updated}
+
+
+def calibration_storage_split(config: dict) -> tuple[dict, list | None, Any]:
+    """Return ``(config_row, stored_rules_or_None, settings_or_None)``."""
+    stored = dict(config)
+    settings = stored.pop("calibration_settings", None)
+    calibration = stored.get("calibration")
+    rules = None
+    if isinstance(calibration, dict) and "rules" in calibration:
+        if isinstance(calibration.get("rules"), list) and calibration["rules"]:
+            rules = calibration_storage.rules_to_storage(calibration["rules"])
+        stored["calibration"] = calibration_storage.simple_calibration(calibration)
+    return stored, rules, settings
 
 
 async def ensure_import_user(
@@ -347,15 +330,13 @@ async def import_project_backup_payload(
         await db.flush()
         group_map[str(source_group.get("id"))] = db_group.id
 
-    # Retired calibration keys from older backups are folded into the project
-    # configuration once images are known (see _restore_legacy_calibration).
-    legacy_calibration_values: dict[str, Any] = {}
+    # Project metadata (including calibration rows shared with older VISTA
+    # versions) is restored as-is.
     imported_configuration: models.ProjectMetadata | None = None
+    imported_keys: set[str] = set()
     for source_metadata in payload.get("project_metadata", []):
         source_key = source_metadata.get("key")
-        if source_key in legacy_calibration.LEGACY_PROJECT_CALIBRATION_KEYS:
-            legacy_calibration_values[source_key] = source_metadata.get("value_json")
-            continue
+        imported_keys.add(str(source_key))
         key = export_bundle_service.dedupe_import_filename(
             source_key or "imported.metadata", metadata_key_counts
         )
@@ -385,7 +366,6 @@ async def import_project_backup_payload(
         batch_map[str(source_batch.get("id"))] = db_batch.id
 
     part_map: dict[str, uuid.UUID] = {}
-    imported_parts: list[models.InspectionPart] = []
     for source_part in payload.get("parts", []):
         serial_number = export_bundle_service.dedupe_import_filename(
             source_part.get("serial_number") or str(uuid.uuid4()), part_serial_counts
@@ -402,7 +382,6 @@ async def import_project_backup_payload(
         )
         db.add(db_part)
         await db.flush()
-        imported_parts.append(db_part)
         part_map[str(source_part.get("id"))] = db_part.id
 
     ncrs_restored = await ncr_import_service.restore_project_ncrs(
@@ -413,7 +392,6 @@ async def import_project_backup_payload(
     )
 
     image_map: dict[str, uuid.UUID] = {}
-    imported_images: list[models.DataInstance] = []
     files_uploaded = 0
     missing_files = 0
     archive_names = set(archive.namelist())
@@ -447,7 +425,7 @@ async def import_project_backup_payload(
             else {}
         )
         metadata = {
-            **(legacy_calibration.strip_legacy_image_keys(metadata) or metadata),
+            **metadata,
             "source_backup": {
                 "project_id": source_project.get("id"),
                 "image_id": source_image.get("image_id"),
@@ -472,7 +450,6 @@ async def import_project_backup_payload(
             uploader_id=uploader.id,
         )
         db.add(db_image)
-        imported_images.append(db_image)
         image_map[str(source_image.get("image_id"))] = new_image_id
 
     class_map: dict[str, uuid.UUID] = {}
@@ -578,17 +555,13 @@ async def import_project_backup_payload(
             )
         )
 
-    if legacy_calibration_values:
-        _restore_legacy_calibration(
-            db,
-            project_id=db_project.id,
-            configuration=imported_configuration,
-            project_type=db_project.project_type,
-            legacy_values=legacy_calibration_values,
-            images=imported_images,
-            parts=imported_parts,
-            image_map=image_map,
-        )
+    _split_imported_configuration(
+        db,
+        project_id=db_project.id,
+        configuration=imported_configuration,
+        has_rules_row=calibration_storage.CALIBRATION_RULES_KEY in imported_keys,
+        has_settings_row=calibration_storage.CALIBRATION_SETTINGS_KEY in imported_keys,
+    )
 
     await db.commit()
     cache_manager.invalidate_project_images(db_project.id)

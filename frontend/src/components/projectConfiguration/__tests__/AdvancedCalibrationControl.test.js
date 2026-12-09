@@ -53,9 +53,9 @@ describe('Advanced Calibration inside Project Calibration', () => {
   test('names the global section and orders the guide pixels, global, then advanced', () => {
     render(<Harness />);
     expect(screen.getByRole('heading', { name: 'Global Project Calibration' })).toBeInTheDocument();
-    const guide = screen.getByRole('heading', { name: 'How calibration is chosen' }).closest('aside');
+    const guide = screen.getByRole('heading', { name: 'How calibration works' }).closest('aside');
     const steps = [...guide.querySelectorAll('ol > li > strong')].map((node) => node.textContent);
-    expect(steps).toEqual(['Pixels', 'Global Project Calibration', 'Advanced calibration']);
+    expect(steps).toEqual(['No Calibration: Pixels', 'Global Project Calibration', 'Advanced calibration']);
     expect(document.body).not.toHaveTextContent(/project scale/i);
   });
 

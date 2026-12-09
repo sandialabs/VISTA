@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import select
 
 from core import models
@@ -11,6 +13,7 @@ from repositories import project_metadata as project_metadata_repository
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import project_metadata as project_metadata_schemas
 from services.inspection import calibration as calibration_service
+from services.inspection import calibration_storage
 
 PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
 CALIBRATION_CONFIGURATION_KEYS = ("calibration", "calibration_settings")
@@ -478,6 +481,9 @@ async def get_project_configuration(*, db, project_id, project) -> dict:
         else default_config
     )
     resolved_config = configuration_for_project_type(raw_config, project.project_type)
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=resolved_config, stored_config=raw_config
+    )
     # Configs stored before NCRs existed lack the section; expose the default
     # so clients always see the code lists.
     if not isinstance(resolved_config.get("ncr_configuration"), dict):
@@ -500,6 +506,23 @@ async def get_project_configuration(*, db, project_id, project) -> dict:
         "config": resolved_config,
         "updated_at": metadata.updated_at if metadata else None,
     }
+
+
+async def _attach_stored_calibration(
+    *, db, project_id, config: dict, stored_config: Any, for_update: bool = False
+) -> None:
+    """Expose calibration and its settings, composed from shared storage."""
+    calibration, settings = await calibration_storage.load_stored_calibration(
+        db=db,
+        project_id=project_id,
+        stored_config=stored_config,
+        for_update=for_update,
+    )
+    if calibration is not None:
+        config["calibration"] = calibration
+    elif "calibration" in config:
+        config["calibration"] = None
+    config["calibration_settings"] = settings
 
 
 async def _apply_calibration_side_effects(
@@ -560,30 +583,56 @@ async def _save_project_configuration_with_calibration(
             .with_for_update()
         )
         existing = result.scalars().first()
-        previous_config = (
+        stored_previous = (
             dict(existing.value)
             if existing and isinstance(existing.value, dict)
             else None
         )
-        if preserve_missing_calibration and previous_config is not None:
+        # The previous calibration as clients see it (simple + shared rules).
+        previous_config = dict(stored_previous or {})
+        await _attach_stored_calibration(
+            db=db,
+            project_id=project_id,
+            config=previous_config,
+            stored_config=stored_previous,
+            for_update=True,
+        )
+        value = dict(value)
+        write_calibration = "calibration" in value
+        write_settings = "calibration_settings" in value
+        if preserve_missing_calibration and stored_previous is not None:
             # A payload that omits calibration (older clients, partial saves)
             # keeps the stored calibration; send null to clear it.
-            value = dict(value)
             for key in CALIBRATION_CONFIGURATION_KEYS:
-                if key not in value and key in previous_config:
-                    value[key] = previous_config[key]
+                if key not in value:
+                    value[key] = previous_config.get(key)
         recompute_result = await _apply_calibration_side_effects(
             db=db,
             project_id=project_id,
             previous_config=previous_config,
             next_config=value,
         )
+        simple = await calibration_storage.stage_calibration_storage(
+            db=db,
+            project_id=project_id,
+            calibration=value.get("calibration"),
+            calibration_settings=value.get("calibration_settings"),
+            write_calibration=write_calibration,
+            write_settings=write_settings,
+            user_email=user_email,
+        )
+        row_value = calibration_storage.strip_for_config_row(value, simple)
+        if not write_calibration and stored_previous is not None:
+            # Keep the stored simple calibration untouched.
+            row_value.pop("calibration", None)
+            if "calibration" in stored_previous:
+                row_value["calibration"] = stored_previous["calibration"]
         updated = await project_metadata_repository.create_or_update_project_metadata(
             db=db,
             metadata=project_metadata_schemas.ProjectMetadataCreate(
                 project_id=project_id,
                 key=PROJECT_CONFIGURATION_KEY,
-                value=value,
+                value=row_value,
             ),
             created_by=user_email,
             commit=False,
@@ -627,6 +676,9 @@ async def update_project_configuration(
         configuration_for_project_type(updated.value, project.project_type)
         if isinstance(updated.value, dict)
         else default_project_configuration(project.project_type)
+    )
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=persisted, stored_config=updated.value
     )
     return {
         "project_id": project_id,
@@ -688,6 +740,9 @@ async def save_project_default_interface_layout(
         if isinstance(updated.value, dict)
         else default_project_configuration(project.project_type)
     )
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=persisted, stored_config=updated.value
+    )
     return {
         "project_id": project_id,
         "config": persisted,
@@ -737,15 +792,27 @@ async def clone_project_configuration(
         source_config,
         target_project.project_type,
     )
+    stored_source = source_metadata.value if source_metadata else None
+    await _attach_stored_calibration(
+        db=db,
+        project_id=source_project_id,
+        config=source_config,
+        stored_config=stored_source,
+    )
+    if source_config.get("calibration") is None and not (
+        isinstance(stored_source, dict) and "calibration" in stored_source
+    ):
+        source_config.pop("calibration", None)
     updated = await _save_project_configuration_with_calibration(
         db=db,
         project_id=project_id,
         value=source_config,
         user_email=user_email,
     )
+    response_config = strip_optional_default_sections(dict(source_config))
     return {
         "project_id": project_id,
         "source_project_id": source_project_id,
-        "config": strip_optional_default_sections(source_config),
+        "config": response_config,
         "updated_at": updated.updated_at,
     }

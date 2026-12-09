@@ -319,7 +319,14 @@ async def load_project_calibration(*, db, project_id, for_update: bool = False) 
         query = query.with_for_update()
     result = await db.execute(query)
     config = result.scalar_one_or_none()
-    return config.get("calibration") if isinstance(config, dict) else None
+    # Imported lazily: calibration_storage depends on repositories only, but
+    # keep the import local to mirror the workspace import above.
+    from services.inspection import calibration_storage
+
+    calibration, _settings = await calibration_storage.load_stored_calibration(
+        db=db, project_id=project_id, stored_config=config, for_update=for_update
+    )
+    return calibration
 
 
 async def stage_image_metadata_recalibration(

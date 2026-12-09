@@ -106,7 +106,7 @@ async def collect_project_excel_rows(db, project_id) -> tuple[list[dict], list[s
             return ""
         return user.username or user.email or ""
 
-    excluded_meta_keys = {"measurements", "calibration_override"}
+    excluded_meta_keys = {"measurements", "calibration_override"}  # older-version per-image calibration
     all_meta_keys: list[str] = []
     seen_keys: set[str] = set()
     for image in images:

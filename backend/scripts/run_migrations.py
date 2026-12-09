@@ -17,6 +17,9 @@ from sqlalchemy import create_engine, text
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 from core.config import settings  # noqa: E402
 from core.models import Base  # noqa: E402
@@ -170,7 +173,22 @@ def _is_connection_error(stderr: str) -> bool:
     return any(needle in lowered for needle in needle_set)
 
 
+def _retire_withdrawn_revisions() -> None:
+    """Undo revisions that were shipped and later withdrawn (see module docs)."""
+    from retire_calibration_revision import retire  # noqa: PLC0415
+
+    try:
+        if retire(_sync_database_url(settings.DATABASE_URL)):
+            print(
+                "Retired withdrawn Alembic revision 20261209_0015: calibration "
+                "data moved back to storage shared with older VISTA versions."
+            )
+    except Exception as exc:  # noqa: BLE001 - connectivity is retried below
+        print(f"Skipping withdrawn-revision check: {exc}", file=sys.stderr)
+
+
 def run() -> int:
+    _retire_withdrawn_revisions()
     attempts = settings.MIGRATION_RETRY_ATTEMPTS
     delay_seconds = settings.MIGRATION_RETRY_DELAY_SECONDS
     repaired_missing_revision = False
