@@ -257,6 +257,7 @@ export default function DashboardHome({
         <h1 className="dashboard-header-title">VISTA an Image Management System</h1>
         <AccountMenu
           email={currentUser?.email}
+          accessGroup={nav.accessGroup}
           onOpenSettings={() => setShowDashboardSettings(true)}
         />
       </header>

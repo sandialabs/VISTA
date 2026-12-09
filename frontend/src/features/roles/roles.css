@@ -1,0 +1,102 @@
+/* Role management panel, the account-menu role controls and the banner shown
+   while an Administrator views VISTA as another role. */
+
+.roles-panel {
+  max-width: 46rem;
+  width: 100%;
+  color: var(--gray-800);
+}
+
+.roles-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--space-4);
+  font-size: 0.875rem;
+}
+
+.roles-table th,
+.roles-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border-light);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.roles-select {
+  min-width: 10rem;
+}
+
+.roles-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.roles-add input[type='email'] {
+  flex: 1 1 16rem;
+  width: auto;
+}
+
+.roles-add .roles-select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.roles-subheading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 0.9rem;
+}
+
+.roles-history {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: 0.8rem;
+  color: var(--gray-600);
+}
+
+.roles-history li {
+  margin: 0;
+  padding: 2px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.roles-history {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.roles-history-when {
+  color: var(--gray-500);
+}
+
+.account-menu-simulate {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-light);
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--gray-600);
+}
+
+.account-menu-simulate label {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.role-simulation-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: #fef3c7;
+  border-bottom: 1px solid var(--warning-color);
+  color: var(--gray-800);
+  font-size: 0.85rem;
+}

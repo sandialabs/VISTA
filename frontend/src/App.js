@@ -11,6 +11,7 @@ import DashboardHome from './features/dashboard/components/DashboardHome';
 import useDashboardData from './features/dashboard/useDashboardData';
 import lazyWithRetry from './utils/lazyWithRetry';
 import { RoleProvider } from './features/roles/RoleContext';
+import SimulationBanner from './features/roles/SimulationBanner';
 
 // Lazy load components
 const Project = lazyWithRetry(() => import('./Project'));
@@ -77,6 +78,7 @@ function App() {
 
   return (
     <RoleProvider>
+    <SimulationBanner />
     <ScrollToTop />
     <Routes>
       <Route path="/" element={homePage} />
