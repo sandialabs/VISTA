@@ -31,34 +31,43 @@ function Harness({ initialCalibration = null, initialSettings, images = [], conf
   );
 }
 
-const openAdvanced = () => {
-  const toggle = screen.getByRole('button', { name: /Advanced Calibration/ });
-  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
-  return toggle;
-};
-
 describe('Advanced Calibration inside Project Calibration', () => {
-  test('is collapsed by default and expands on click', () => {
-    render(<Harness />);
-    const toggle = screen.getByRole('button', { name: /Advanced Calibration/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Add Calibration' })).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  test('shows the advanced calibration section open, with a summary of the setup', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+        images={[{ id: 1, metadata: { modality: 'optical' } }, { id: 2, metadata: { modality: 'thermal' } }]}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: /Advanced Calibration/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Advanced calibration' })).toBeInTheDocument();
-    expect(screen.getByText('No advanced calibrations configured.')).toBeInTheDocument();
+    expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
+    const summary = screen.getByLabelText('Calibration summary');
+    expect(summary).toHaveTextContent('Global calibration settingNot set');
+    expect(summary).toHaveTextContent('Advanced calibrations1');
+    expect(summary).toHaveTextContent('Images with an advanced calibration1 of 2');
+    expect(summary).toHaveTextContent('Images using the global calibration setting1 (in px)');
+    expect(summary).toHaveTextContent('Conflicts0');
   });
 
-  test('starts expanded when rules already exist', () => {
-    render(<Harness initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
-    expect(screen.getByRole('button', { name: /Advanced Calibration/ })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
+  test('names the global section and orders the guide pixels, global, then advanced', () => {
+    render(<Harness />);
+    expect(screen.getByRole('heading', { name: 'Global Project Calibration' })).toBeInTheDocument();
+    const guide = screen.getByRole('heading', { name: 'How calibration is chosen' }).closest('aside');
+    const steps = [...guide.querySelectorAll('ol > li > strong')].map((node) => node.textContent);
+    expect(steps).toEqual(['Pixels', 'Global Project Calibration', 'Advanced calibration']);
+    expect(document.body).not.toHaveTextContent(/project scale/i);
+  });
+
+  test('shows an empty advanced calibration list with an Add button', () => {
+    render(<Harness />);
+    expect(screen.getByText('No advanced calibrations configured.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Calibration' })).toBeInTheDocument();
   });
 
   test('adds a calibration with all four fields and removes it', () => {
     const onChangeSpy = jest.fn();
     render(<Harness onChangeSpy={onChangeSpy} images={[{ id: 1, metadata: { modality: 'optical' } }]} />);
-    openAdvanced();
     fireEvent.click(screen.getByRole('button', { name: 'Add Calibration' }));
     const row = screen.getByTestId('advanced-calibration-rule-1');
     // No key is preselected; the value list waits for a key.

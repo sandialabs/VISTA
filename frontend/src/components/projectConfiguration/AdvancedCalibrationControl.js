@@ -173,7 +173,7 @@ export default function AdvancedCalibrationControl({
       <p className="project-calibration-advanced-help">
         Add a calibration for the images whose metadata key has a chosen value, for example
         {' '}<code>modality</code> = <code>optical</code>. Each image may match at most one
-        advanced calibration; images that match none use the project calibration above.
+        advanced calibration; images that match none use the Global Project Calibration.
       </p>
 
       {conflictCount > 0 && (

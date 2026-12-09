@@ -9175,18 +9175,6 @@ ul li:hover {
 
 .project-configuration-panel .project-calibration-card {
   position: relative;
-  overflow: hidden;
-  border-color: #94a3b8;
-  background:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(15, 23, 42, 0.018) 0,
-      rgba(15, 23, 42, 0.018) 5px,
-      transparent 5px,
-      transparent 10px
-    ),
-    #fff;
-  box-shadow: inset 4px 0 0 #0f766e;
 }
 
 .project-configuration-panel .project-calibration-heading {
@@ -9337,37 +9325,6 @@ ul li:hover {
   font-size: 0.72rem;
 }
 
-.project-configuration-panel .project-calibration-advanced {
-  margin-top: 14px;
-  border-top: 1px dashed #cbd5e1;
-  padding-top: 10px;
-}
-
-.project-configuration-panel .project-calibration-advanced-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 4px;
-  border: 0;
-  background: transparent;
-  color: #0f172a;
-  font-size: 0.86rem;
-  font-weight: 800;
-  text-align: left;
-  cursor: pointer;
-}
-
-.project-configuration-panel .project-calibration-advanced-toggle:focus-visible {
-  outline: 2px solid rgba(13, 148, 136, 0.4);
-  outline-offset: 1px;
-}
-
-.project-configuration-panel .project-calibration-advanced-chevron {
-  width: 1em;
-  color: #0f766e;
-}
-
 .project-configuration-panel .project-calibration-advanced-count,
 .project-configuration-panel .project-calibration-advanced-conflict-badge {
   padding: 2px 6px;
@@ -9432,17 +9389,8 @@ ul li:hover {
   word-break: break-all;
 }
 
-.project-configuration-panel .project-calibration-advanced-toggle {
-  flex-wrap: wrap;
-}
-
 /* With Advanced Calibration open, the card spans the whole settings row so
    calibration rows get room instead of stretching one narrow column. */
-.configuration-sections-grid .project-calibration-card.is-advanced-expanded {
-  grid-column: 1 / -1;
-  height: auto;
-}
-
 .project-configuration-panel .project-calibration-card,
 .project-configuration-panel .project-calibration-card * {
   box-sizing: border-box;
@@ -9452,12 +9400,191 @@ ul li:hover {
   min-width: 0;
 }
 
-.project-configuration-panel .project-calibration-card.is-advanced-expanded > p,
-.project-configuration-panel .project-calibration-card.is-advanced-expanded > .project-calibration-controls,
-.project-configuration-panel .project-calibration-card.is-advanced-expanded > small,
-.project-configuration-panel .project-calibration-card.is-advanced-expanded > .project-calibration-footer,
-.project-configuration-panel .project-calibration-card.is-advanced-expanded > .project-calibration-warning-toggle {
-  max-width: 640px;
+/* ---------- Calibration subtab ---------- */
+.project-configuration-panel .configuration-calibration-panel {
+  margin-bottom: 14px;
+}
+
+.project-configuration-panel .project-calibration-workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.project-configuration-panel .project-calibration-hero {
+  padding: 18px 20px;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(20, 184, 166, 0.14), transparent 45%),
+    linear-gradient(135deg, #f0fdfa 0%, #ffffff 60%);
+  box-shadow: inset 4px 0 0 #0f766e;
+}
+
+.project-configuration-panel .project-calibration-hero .project-calibration-heading h3 {
+  font-size: 1.35rem;
+}
+
+.project-configuration-panel .project-calibration-hero > p {
+  max-width: 880px;
+  margin: 8px 0 0;
+  color: #334155;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.project-configuration-panel .project-calibration-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.project-configuration-panel .project-calibration-stats > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ccfbf1;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.project-configuration-panel .project-calibration-stats > div.is-conflict {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.project-configuration-panel .project-calibration-stats dt {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.project-configuration-panel .project-calibration-stats dd {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.project-configuration-panel .project-calibration-stats > div.is-conflict dd {
+  color: #b91c1c;
+}
+
+.project-configuration-panel .project-calibration-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.project-configuration-panel .project-calibration-panel {
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.project-configuration-panel .project-calibration-panel h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #0f172a;
+  font-size: 1rem;
+}
+
+.project-configuration-panel .project-calibration-panel-help {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.project-configuration-panel .project-calibration-panel > small {
+  display: block;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.project-configuration-panel .project-calibration-columns > .project-calibration-panel:first-child > .project-calibration-controls {
+  grid-template-columns: minmax(140px, 200px) minmax(0, 360px);
+}
+
+.project-configuration-panel .project-calibration-columns > .project-calibration-panel:first-child > .project-calibration-footer {
+  max-width: 560px;
+}
+
+.project-configuration-panel .project-calibration-guide {
+  background: #f8fafc;
+}
+
+.project-configuration-panel .project-calibration-steps {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: calibration-step;
+}
+
+.project-configuration-panel .project-calibration-steps li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-left: 34px;
+  counter-increment: calibration-step;
+  color: #475569;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.project-configuration-panel .project-calibration-steps li::before {
+  content: counter(calibration-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.project-configuration-panel .project-calibration-steps strong {
+  color: #0f172a;
+  font-size: 0.84rem;
+}
+
+.project-configuration-panel .project-calibration-steps code,
+.project-configuration-panel .project-calibration-advanced-help code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e2e8f0;
+  font-size: 0.74rem;
+}
+
+.project-configuration-panel .project-calibration-advanced-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .project-configuration-panel .project-calibration-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 .project-configuration-panel .project-calibration-rule-list {

@@ -101,23 +101,22 @@ test.describe('Project calibration: simple and advanced', () => {
 
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Configuration' }).click();
+    // Project Calibration has its own Calibration subtab, not part of General.
+    await expect(page.locator('#configuration-general-panel')).toBeVisible();
+    await expect(page.locator('.project-calibration-card')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Calibration', exact: true }).click();
     const card = page.locator('.project-calibration-card');
     await expect(card).toBeVisible();
-    await expect(card.getByText('NOT SET')).toBeVisible();
-    // Advanced Calibration is a collapsed part of Project Calibration.
-    await expect(page.getByRole('heading', { name: 'Advanced Calibration' })).toHaveCount(0);
-    const advancedToggle = card.getByRole('button', { name: /Advanced Calibration/ });
-    await expect(advancedToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(card.getByRole('button', { name: 'Add Calibration' })).toHaveCount(0);
-    await card.screenshot({ path: artifact('project-calibration-collapsed.png') });
+    await expect(card.getByText('NOT SET', { exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name: /Advanced Calibration/ })).toBeVisible();
+    await page.locator('#configuration-calibration-panel')
+      .screenshot({ path: artifact('project-calibration-tab-empty.png') });
 
     // Simple calibration: 1 in = 254 px (10 px/mm) is the fallback.
     await page.getByLabel('Project calibration unit').selectOption('inches');
     await page.getByLabel('Pixels per inch', { exact: true }).fill('254');
     await expect(card.getByText('1 in = 254 px')).toBeVisible();
 
-    await advancedToggle.click();
-    await expect(advancedToggle).toHaveAttribute('aria-expanded', 'true');
     await card.getByRole('button', { name: 'Add Calibration' }).click();
     // Every metadata key on the project's images is offered, with nothing preselected.
     await expect(card.getByLabel('Calibration 1 metadata key')).toHaveValue('');
@@ -231,8 +230,8 @@ test.describe('Project calibration: simple and advanced', () => {
     // Disable the warning in Project Calibration while an unfinished advanced
     // calibration is open: the checkbox saves on its own right away.
     await page.getByRole('tab', { name: 'Project Configuration' }).click();
+    await page.getByRole('tab', { name: 'Calibration', exact: true }).click();
     const card = page.locator('.project-calibration-card');
-    await card.getByRole('button', { name: /Advanced Calibration/ }).click();
     await card.getByRole('button', { name: 'Add Calibration' }).click();
     await page.getByRole('checkbox', { name: /Disable the missing-calibration warning/ }).check();
     await expect.poll(() => getSavedConfigurations().at(-1)?.payload.config.calibration_settings)

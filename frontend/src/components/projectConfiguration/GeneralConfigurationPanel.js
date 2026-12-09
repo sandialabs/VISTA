@@ -1,6 +1,5 @@
 import React from 'react';
 import ProjectAccessGroupControl from './ProjectAccessGroupControl';
-import ProjectCalibrationControl from './ProjectCalibrationControl';
 import ProjectOwnerUserSection from './ProjectOwnerUserSection';
 import ProjectProcessSettingsSection from './ProjectProcessSettingsSection';
 import ProjectSerialSchemeSection from './ProjectSerialSchemeSection';
@@ -17,11 +16,6 @@ export default function GeneralConfigurationPanel({
   setConfig,
   readOnly,
   saving,
-  calibrationSectionVisible,
-  updateCalibrationInputValidity,
-  calibrationConflicts = [],
-  projectImages = [],
-  saveCalibrationSettings,
   projectTypeUiSections,
   visibleGeneralSectionCount,
   addDefectType,
@@ -55,23 +49,6 @@ export default function GeneralConfigurationPanel({
         projectId={projectId}
         onProjectUpdated={onProjectUpdated}
       />
-      {calibrationSectionVisible && (
-        <ProjectCalibrationControl
-          calibration={config.calibration}
-          calibrationSettings={config.calibration_settings}
-          disabled={readOnly || saving}
-          onChange={(calibration) => {
-            setConfig((previous) => ({
-              ...previous,
-              calibration,
-            }));
-          }}
-          onSettingsChange={saveCalibrationSettings}
-          onValidityChange={updateCalibrationInputValidity}
-          conflicts={calibrationConflicts}
-          images={projectImages}
-        />
-      )}
       <ProjectOwnerUserSection
         config={config}
         setConfig={setConfig}

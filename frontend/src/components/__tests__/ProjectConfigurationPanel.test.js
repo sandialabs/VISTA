@@ -327,6 +327,11 @@ function mockFetch(config, projectType, mockOptions = {}) {
   });
 }
 
+// Project Calibration lives on its own Calibration subtab.
+async function openCalibrationSubtab() {
+  fireEvent.click(await screen.findByRole('tab', { name: 'Calibration' }));
+}
+
 describe('ProjectConfigurationPanel', () => {
 
   test('shows the Access Group read-only because projects never change access group', async () => {
@@ -377,6 +382,7 @@ describe('ProjectConfigurationPanel', () => {
       />,
     );
 
+    await openCalibrationSubtab();
     expect(await screen.findByLabelText('Project calibration unit')).toBeDisabled();
     expect(screen.getByLabelText('Pixels per millimeter')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear Calibration' })).toBeDisabled();
@@ -473,6 +479,7 @@ describe('ProjectConfigurationPanel', () => {
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
+    await openCalibrationSubtab();
     expect(await screen.findByRole('heading', { name: 'Project Calibration' })).toBeInTheDocument();
     expect(screen.getByLabelText('Pixels per millimeter')).toHaveValue(10);
     expect(screen.getByText('CALIBRATED')).toBeInTheDocument();
@@ -520,61 +527,45 @@ describe('ProjectConfigurationPanel', () => {
     });
   });
 
-  test('shows project calibration when it is the only enabled General section', async () => {
-    const config = {
-      ...makeConfig('PT1', 'basic'),
-      ui_sections: {
-        'project_configuration.owner_section': false,
-        'project_configuration.user_section': false,
-        'project_configuration.calibration': true,
-        'project_configuration.process_settings': false,
-        'project_configuration.serial_scheme': false,
-        'project_configuration.project_phase_settings': false,
-        'project_configuration.defect_types': false,
-        'project_configuration.view_options': false,
-        'project_configuration.display_options': false,
-        'project_configuration.copy_configuration': false,
-      },
-    };
-    mockFetch(config, 'PT1');
+  test('shows Project Calibration on its own Calibration subtab, not on General', async () => {
+    mockFetch(makeConfig('PT2', 'basic'), 'PT2');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    expect(await screen.findByRole('heading', { name: 'Project Calibration' })).toBeInTheDocument();
-    expect(screen.queryByText('No General configuration sections are enabled.')).not.toBeInTheDocument();
+    const tabs = (await screen.findAllByRole('tab')).map((tab) => tab.textContent);
+    expect(tabs.slice(0, 2)).toEqual(['General', 'Calibration']);
+    expect(screen.queryByRole('heading', { name: 'Project Calibration' })).not.toBeInTheDocument();
+
+    await openCalibrationSubtab();
+    const panel = screen.getByRole('tabpanel', { name: 'Calibration configuration' });
+    expect(within(panel).getByRole('heading', { name: 'Project Calibration' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Advanced Calibration' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Add Calibration' })).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Calibration summary')).toHaveTextContent('Global calibration settingNot set');
   });
 
-  test('hides project calibration and reports no configurable General sections when disabled', async () => {
+  test('hides the Calibration subtab when its UI section is disabled', async () => {
     const config = {
       ...makeConfig('PT1', 'basic'),
-      ui_sections: {
-        'project_configuration.owner_section': false,
-        'project_configuration.user_section': false,
-        'project_configuration.calibration': false,
-        'project_configuration.process_settings': false,
-        'project_configuration.serial_scheme': false,
-        'project_configuration.project_phase_settings': false,
-        'project_configuration.defect_types': false,
-        'project_configuration.view_options': false,
-        'project_configuration.display_options': false,
-        'project_configuration.copy_configuration': false,
-      },
+      ui_sections: { 'project_configuration.calibration': false },
     };
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    expect(await screen.findByText('No General configuration sections are enabled.')).toBeInTheDocument();
+    await screen.findByRole('tab', { name: 'General' });
+    expect(screen.queryByRole('tab', { name: 'Calibration' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Project Calibration' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'UI Configuration' }));
     fireEvent.click(screen.getByRole('button', { name: 'Expand Project Configuration' }));
-    expect(screen.getByLabelText('Project Calibration section')).not.toBeChecked();
+    expect(screen.getByLabelText('Calibration subtab')).not.toBeChecked();
   });
 
-  test('keeps projects uncalibrated until a positive project scale is entered', async () => {
+  test('keeps projects uncalibrated until a positive calibration setting is entered', async () => {
     const config = makeConfig('PT1', 'basic');
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
+    await openCalibrationSubtab();
     expect(await screen.findByLabelText('Pixels per millimeter')).toHaveValue(null);
     expect(screen.getByRole('button', { name: 'Clear Calibration' })).toBeDisabled();
     expect(screen.getByText(/without a calibration show measurements in pixels/i)).toBeInTheDocument();
@@ -600,6 +591,7 @@ describe('ProjectConfigurationPanel', () => {
       calibration: { pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm', rules: [advancedRule] },
     }, 'PT2', { images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }] });
     render(<ProjectConfigurationPanel projectId="proj-1" />);
+    await openCalibrationSubtab();
     fireEvent.change(await screen.findByLabelText('Pixels per millimeter'), { target: { value: '' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
@@ -627,6 +619,7 @@ describe('ProjectConfigurationPanel', () => {
     mockFetch(config, 'PT1');
     const { unmount } = render(<ProjectConfigurationPanel projectId="proj-1" />);
 
+    await openCalibrationSubtab();
     expect(await screen.findByLabelText('Pixels per millimeter')).toHaveValue(10);
     expect(screen.getByText('CALIBRATED')).toBeInTheDocument();
 
@@ -640,6 +633,7 @@ describe('ProjectConfigurationPanel', () => {
     unmount();
     mockFetch(contradictoryConfig, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
+    await openCalibrationSubtab();
     expect(await screen.findByText('NOT SET')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
     expect(await screen.findByText(/positive finite pixel scales and a valid unit/i))
@@ -660,6 +654,7 @@ describe('ProjectConfigurationPanel', () => {
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
+    await openCalibrationSubtab();
     if (inputLabel === 'Pixels per inch') {
       fireEvent.change(await screen.findByLabelText('Project calibration unit'), {
         target: { value: 'inches' },
@@ -695,6 +690,7 @@ describe('ProjectConfigurationPanel', () => {
     mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel ref={panelRef} projectId="proj-1" />);
 
+    await openCalibrationSubtab();
     const input = await screen.findByLabelText('Pixels per millimeter');
     fireEvent.change(input, { target: { value: '' } });
 
@@ -718,6 +714,7 @@ describe('ProjectConfigurationPanel', () => {
     const panelRef = createRef();
     mockFetch(makeConfig('PT1', 'basic'), 'PT1');
     render(<ProjectConfigurationPanel ref={panelRef} projectId="proj-1" />);
+    await openCalibrationSubtab();
     const input = await screen.findByLabelText('Pixels per millimeter');
     fireEvent.change(input, { target: { value: '0' } });
     expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -735,6 +732,7 @@ describe('ProjectConfigurationPanel', () => {
     mockFetch(config, 'PT2');
     const { container } = render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT2" />);
 
+    await openCalibrationSubtab();
     await screen.findByRole('heading', { name: 'Project Calibration' });
     expect(container.querySelector('.configuration-action-bar'))
       .toHaveClass('configuration-action-bar--calibration-safe');
@@ -1095,8 +1093,8 @@ describe('ProjectConfigurationPanel', () => {
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.queryByRole('tab', { name: 'General' })).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Filename Convention' })).toHaveAttribute('aria-selected', 'true'));
-    expect(screen.getByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Calibration' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel', { name: 'Calibration configuration' })).toBeInTheDocument();
   });
 
   test('keeps Filename Convention hidden after saving UI Configuration and reloading', async () => {
@@ -1155,6 +1153,7 @@ describe('ProjectConfigurationPanel', () => {
       ...makeConfig('PT2', 'basic'),
       ui_sections: {
         'project_configuration.general': false,
+        'project_configuration.calibration': false,
         'project_configuration.filename_convention': false,
         'project_configuration.hotkeys': false,
         'project_configuration.ui_configuration': false,
@@ -2147,9 +2146,9 @@ describe('ProjectConfigurationPanel', () => {
         images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
-      expect(screen.queryByRole('heading', { name: 'Advanced Calibration' })).not.toBeInTheDocument();
-      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
+      expect(within(card).getByRole('heading', { name: 'Advanced Calibration' })).toBeInTheDocument();
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
@@ -2176,6 +2175,7 @@ describe('ProjectConfigurationPanel', () => {
         images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', sensor: 'cam-1' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 2 metadata key'), { target: { value: 'sensor' } });
@@ -2202,6 +2202,7 @@ describe('ProjectConfigurationPanel', () => {
         images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', lens: 'wide' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
       expect(await within(card).findByText('both.png')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
@@ -2235,6 +2236,7 @@ describe('ProjectConfigurationPanel', () => {
         },
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
       fireEvent.change(within(card).getByLabelText('Pixels per millimeter'), { target: { value: '10' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
@@ -2259,8 +2261,8 @@ describe('ProjectConfigurationPanel', () => {
         },
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
-      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'acoustic' } });
@@ -2277,8 +2279,8 @@ describe('ProjectConfigurationPanel', () => {
         images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
-      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.click(screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ }));
       await waitFor(() => {

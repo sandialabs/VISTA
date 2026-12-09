@@ -6,6 +6,8 @@ import {
   areCalibrationScalesConsistent,
   formatCalibrationScale,
   getCalibrationRules,
+  getImageMetadata,
+  getMatchingCalibrationRules,
   isValidProjectCalibration,
 } from '../../utils/calibration';
 import AdvancedCalibrationControl from './AdvancedCalibrationControl';
@@ -48,7 +50,6 @@ export default function ProjectCalibrationControl({
       )
       : ''
   ));
-  const [advancedExpanded, setAdvancedExpanded] = useState(() => rules.length > 0);
   const calibrationIsNull = calibration == null;
 
   useEffect(() => {
@@ -76,10 +77,6 @@ export default function ProjectCalibrationControl({
     calibration?.unit,
     onValidityChange,
   ]);
-
-  useEffect(() => {
-    if (conflicts.length > 0) setAdvancedExpanded(true);
-  }, [conflicts.length]);
 
   const updateScale = (nextDraft) => {
     setDraftScale(nextDraft);
@@ -167,139 +164,215 @@ export default function ProjectCalibrationControl({
   const statusLabel = simpleCalibrationIsSet
     ? 'CALIBRATED'
     : activeRuleCount > 0 ? 'ADVANCED ONLY' : 'NOT SET';
+  const unitSymbol = unit === 'inches' ? 'in' : 'mm';
+  const projectScaleText = simpleCalibrationIsSet
+    ? `${formatCalibrationScale(unit === 'inches' ? calibration.pixels_per_inch : calibration.pixels_per_mm)} px/${unitSymbol}`
+    : 'Not set';
+  const matchedImageIds = new Set();
+  const calibrationForMatching = { rules };
+  images.forEach((image) => {
+    if (!image || image.deleted_at) return;
+    if (getMatchingCalibrationRules(calibrationForMatching, getImageMetadata(image)).length > 0) {
+      matchedImageIds.add(String(image.id));
+    }
+  });
+  const activeImageCount = images.filter((image) => image && !image.deleted_at).length;
+  const fallbackImageCount = Math.max(0, activeImageCount - matchedImageIds.size);
 
   return (
     <section
-      className={`part-detail-panel project-calibration-card${advancedExpanded ? ' is-advanced-expanded' : ''}`}
+      className="project-calibration-card project-calibration-workspace"
       aria-labelledby="project-calibration-heading"
     >
-      <div className="project-calibration-heading">
-        <div>
-          <span>METROLOGY · PROJECT DEFAULT</span>
-          <h3 id="project-calibration-heading">Project Calibration</h3>
+      <header className="project-calibration-hero">
+        <div className="project-calibration-heading">
+          <div>
+            <span>METROLOGY · IMAGE SCALE</span>
+            <h3 id="project-calibration-heading">Project Calibration</h3>
+          </div>
+          <strong className={simpleCalibrationIsSet || activeRuleCount > 0 ? 'is-set' : ''}>
+            {statusLabel}
+          </strong>
         </div>
-        <strong className={simpleCalibrationIsSet || activeRuleCount > 0 ? 'is-set' : ''}>
-          {statusLabel}
-        </strong>
-      </div>
-      <p>
-        Set the image scale used for measurements in every image of this project. Images that match
-        an advanced calibration use that calibration instead.
-      </p>
-      <div className="project-calibration-controls">
-        <label htmlFor="project-calibration-unit">Calibration unit</label>
-        <select
-          id="project-calibration-unit"
-          aria-label="Project calibration unit"
-          value={unit}
-          disabled={disabled}
-          onChange={(event) => updateUnit(event.target.value)}
-        >
-          <option value="mm">Millimeters (mm)</option>
-          <option value="inches">Inches (in)</option>
-        </select>
+        <p>
+          Calibration turns pixel measurements in the Inspection tab into millimeters or inches.
+          Set a global calibration setting for the whole project, and add advanced calibrations
+          for sets of images that need a different calibration setting, such as optical and
+          acoustic images.
+        </p>
+        <dl className="project-calibration-stats" aria-label="Calibration summary">
+          <div>
+            <dt>Global calibration setting</dt>
+            <dd>{projectScaleText}</dd>
+          </div>
+          <div>
+            <dt>Advanced calibrations</dt>
+            <dd>{rules.length}</dd>
+          </div>
+          <div>
+            <dt>Images with an advanced calibration</dt>
+            <dd>{matchedImageIds.size}{activeImageCount > 0 ? ` of ${activeImageCount}` : ''}</dd>
+          </div>
+          <div>
+            <dt>Images using the global calibration setting</dt>
+            <dd>{simpleCalibrationIsSet ? fallbackImageCount : `${fallbackImageCount} (in px)`}</dd>
+          </div>
+          <div className={conflicts.length > 0 ? 'is-conflict' : ''}>
+            <dt>Conflicts</dt>
+            <dd>{conflicts.length}</dd>
+          </div>
+        </dl>
+      </header>
 
-        <label htmlFor="project-calibration-scale">{inputLabel}</label>
-        <div className="project-calibration-scale-field">
-          <input
-            id="project-calibration-scale"
-            aria-label={inputLabel}
-            aria-describedby={`${scaleDescriptionId}${scaleIsInvalid ? ` ${validationMessageId}` : ''}`}
-            aria-invalid={scaleIsInvalid}
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
-            value={draftScale}
-            disabled={disabled}
-            onChange={(event) => updateScale(event.target.value)}
-          />
-          <span>px/{unit === 'inches' ? 'in' : 'mm'}</span>
-        </div>
-      </div>
-      <small id={scaleDescriptionId}>
-        Enter a positive scale, or leave it blank to use only advanced calibrations. VISTA stores
-        the equivalent millimeter and inch values.
-      </small>
-      {scaleIsInvalid && (
-        <div id={validationMessageId} className="project-calibration-error" role="alert">
-          Calibration must be a positive finite number.
-        </div>
-      )}
-      <div className="project-calibration-footer">
-        <output aria-live="polite">
-          {simpleCalibrationIsSet
-            ? `1 ${unit === 'inches' ? 'in' : 'mm'} = ${formatCalibrationScale(
-              unit === 'inches' ? calibration.pixels_per_inch : calibration.pixels_per_mm,
-            )} px`
-            : 'Images without a calibration show measurements in pixels.'}
-        </output>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          disabled={disabled || !simpleCalibrationIsSet}
-          onClick={() => {
-            setScaleTouched(false);
-            onValidityChange(true);
-            onChange(withoutSimpleCalibration(calibration));
-          }}
-        >
-          Clear Calibration
-        </button>
-      </div>
+      <div className="project-calibration-columns">
+        <section className="project-calibration-panel" aria-labelledby={`${idPrefix}-simple-heading`}>
+          <h4 id={`${idPrefix}-simple-heading`}>Global Project Calibration</h4>
+          <p className="project-calibration-panel-help">
+            The calibration setting used for every image that matches no advanced calibration.
+            Leave it blank to use only advanced calibrations.
+          </p>
+          <div className="project-calibration-controls">
+            <label htmlFor="project-calibration-unit">Calibration unit</label>
+            <select
+              id="project-calibration-unit"
+              aria-label="Project calibration unit"
+              value={unit}
+              disabled={disabled}
+              onChange={(event) => updateUnit(event.target.value)}
+            >
+              <option value="mm">Millimeters (mm)</option>
+              <option value="inches">Inches (in)</option>
+            </select>
 
-      <label className="project-calibration-warning-toggle">
-        <input
-          type="checkbox"
-          checked={suppressWarning}
-          disabled={disabled}
-          onChange={(event) => onSettingsChange?.({
-            ...(calibrationSettings || {}),
-            suppress_missing_calibration_warning: event.target.checked,
-          })}
-        />
-        <span>
-          Disable the missing-calibration warning
-          <small>
-            Hide the &ldquo;No calibration&rdquo; and &ldquo;Calibration conflict&rdquo; banners on
-            images in the Inspection tab. Measurements on those images are still shown in pixels.
+            <label htmlFor="project-calibration-scale">{inputLabel}</label>
+            <div className="project-calibration-scale-field">
+              <input
+                id="project-calibration-scale"
+                aria-label={inputLabel}
+                aria-describedby={`${scaleDescriptionId}${scaleIsInvalid ? ` ${validationMessageId}` : ''}`}
+                aria-invalid={scaleIsInvalid}
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
+                value={draftScale}
+                disabled={disabled}
+                onChange={(event) => updateScale(event.target.value)}
+              />
+              <span>px/{unitSymbol}</span>
+            </div>
+          </div>
+          <small id={scaleDescriptionId}>
+            Enter a positive scale, or leave it blank to use only advanced calibrations. VISTA stores
+            the equivalent millimeter and inch values.
           </small>
-        </span>
-      </label>
+          {scaleIsInvalid && (
+            <div id={validationMessageId} className="project-calibration-error" role="alert">
+              Calibration must be a positive finite number.
+            </div>
+          )}
+          <div className="project-calibration-footer">
+            <output aria-live="polite">
+              {simpleCalibrationIsSet
+                ? `1 ${unitSymbol} = ${formatCalibrationScale(
+                  unit === 'inches' ? calibration.pixels_per_inch : calibration.pixels_per_mm,
+                )} px`
+                : 'Images without a calibration show measurements in pixels.'}
+            </output>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={disabled || !simpleCalibrationIsSet}
+              onClick={() => {
+                setScaleTouched(false);
+                onValidityChange(true);
+                onChange(withoutSimpleCalibration(calibration));
+              }}
+            >
+              Clear Calibration
+            </button>
+          </div>
 
-      <div className="project-calibration-advanced">
-        <button
-          type="button"
-          className="project-calibration-advanced-toggle"
-          aria-expanded={advancedExpanded}
-          aria-controls={advancedRegionId}
-          onClick={() => setAdvancedExpanded((expanded) => !expanded)}
-        >
-          <span aria-hidden="true" className="project-calibration-advanced-chevron">
-            {advancedExpanded ? '▾' : '▸'}
-          </span>
-          Advanced Calibration
-          {rules.length > 0 && (
-            <span className="project-calibration-advanced-count">
-              {rules.length} {rules.length === 1 ? 'calibration' : 'calibrations'}
+          <label className="project-calibration-warning-toggle">
+            <input
+              type="checkbox"
+              checked={suppressWarning}
+              disabled={disabled}
+              onChange={(event) => onSettingsChange?.({
+                ...(calibrationSettings || {}),
+                suppress_missing_calibration_warning: event.target.checked,
+              })}
+            />
+            <span>
+              Disable the missing-calibration warning
+              <small>
+                Hide the &ldquo;No calibration&rdquo; and &ldquo;Calibration conflict&rdquo; banners on
+                images in the Inspection tab. Measurements on those images are still shown in pixels.
+              </small>
             </span>
-          )}
-          {conflicts.length > 0 && (
-            <span className="project-calibration-advanced-conflict-badge">CONFLICT</span>
-          )}
-        </button>
-        {advancedExpanded && (
-          <AdvancedCalibrationControl
-            id={advancedRegionId}
-            rules={rules}
-            disabled={disabled}
-            onChange={updateRules}
-            conflicts={conflicts}
-            images={images}
-          />
-        )}
+          </label>
+        </section>
+
+        <aside className="project-calibration-panel project-calibration-guide" aria-labelledby={`${idPrefix}-guide-heading`}>
+          <h4 id={`${idPrefix}-guide-heading`}>How calibration works</h4>
+          <ol className="project-calibration-steps">
+            <li>
+              <strong>No Calibration: Pixels</strong>
+              <span>
+                Without a calibration, measurements are in pixels. Measurements stay as pixels when there is no calibration
+                setting for it, or when it matches more than one advanced calibration.
+              </span>
+            </li>
+            <li>
+              <strong>Global Project Calibration</strong>
+              <span>
+                When set, this calibration setting applies to every image that is not covered by an advanced
+                calibration.
+              </span>
+            </li>
+            <li>
+              <strong>Advanced calibration</strong>
+              <span>
+                An image whose metadata matches one advanced calibration (for example
+                {' '}<code>modality</code> = <code>acoustic</code>) uses that calibration setting
+                instead of the Global Project Calibration.
+              </span>
+            </li>
+          </ol>
+          <p className="project-calibration-panel-help">
+            Each step overrides the one before it. Changing a calibration setting updates the saved
+            millimeter values of existing 2D measurements.
+          </p>
+        </aside>
       </div>
+
+      <section
+        className="project-calibration-panel project-calibration-advanced"
+        aria-labelledby={`${idPrefix}-advanced-heading`}
+      >
+        <div className="project-calibration-advanced-header">
+          <h4 id={`${idPrefix}-advanced-heading`}>
+            Advanced Calibration
+            {rules.length > 0 && (
+              <span className="project-calibration-advanced-count">
+                {rules.length} {rules.length === 1 ? 'calibration' : 'calibrations'}
+              </span>
+            )}
+            {conflicts.length > 0 && (
+              <span className="project-calibration-advanced-conflict-badge">CONFLICT</span>
+            )}
+          </h4>
+        </div>
+        <AdvancedCalibrationControl
+          id={advancedRegionId}
+          rules={rules}
+          disabled={disabled}
+          onChange={updateRules}
+          conflicts={conflicts}
+          images={images}
+        />
+      </section>
     </section>
   );
 }

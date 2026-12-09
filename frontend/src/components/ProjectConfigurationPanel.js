@@ -29,6 +29,7 @@ import {
   getFilenameConventionSegments,
 } from '../features/projectConfiguration/filenameConventionHelpers';
 import GeneralConfigurationPanel from './projectConfiguration/GeneralConfigurationPanel';
+import CalibrationConfigurationPanel from './projectConfiguration/CalibrationConfigurationPanel';
 import UiConfigurationPanel from './projectConfiguration/UiConfigurationPanel';
 import FilenameConventionPanel from './projectConfiguration/FilenameConventionPanel';
 import HotkeysConfigurationPanel from './projectConfiguration/HotkeysConfigurationPanel';
@@ -38,6 +39,7 @@ import { isProjectReadOnly } from '../utils/projectLock';
 
 const CONFIGURATION_SUBTABS = [
   { id: 'general', label: 'General', sectionKey: 'project_configuration.general', panelId: 'configuration-general-panel' },
+  { id: 'calibration', label: 'Calibration', sectionKey: 'project_configuration.calibration', panelId: 'configuration-calibration-panel' },
   { id: 'filenameConvention', label: 'Filename Convention', sectionKey: 'project_configuration.filename_convention', panelId: 'configuration-filename-convention-panel' },
   { id: 'hotkeys', label: 'Hotkeys', sectionKey: 'project_configuration.hotkeys', panelId: 'configuration-hotkeys-panel' },
   { id: 'uiConfiguration', label: 'UI Configuration', sectionKey: 'project_configuration.ui_configuration', panelId: 'configuration-ui-panel' },
@@ -47,7 +49,6 @@ const CONFIGURATION_SUBTABS = [
 const GENERAL_CONFIGURATION_SECTIONS = [
   'project_configuration.owner_section',
   'project_configuration.user_section',
-  'project_configuration.calibration',
   'project_configuration.process_settings',
   'project_configuration.serial_scheme',
   'project_configuration.project_phase_settings',
@@ -147,12 +148,16 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     () => GENERAL_CONFIGURATION_SECTIONS.filter((sectionKey) => projectTypeUiSections[sectionKey] !== false).length,
     [projectTypeUiSections],
   );
-  const calibrationSectionVisible = projectTypeUiSections['project_configuration.calibration'] !== false;
+  // The calibration scale input only exists on the Calibration subtab. An
+  // unfinished scale there is never applied to the configuration, so it must
+  // not keep blocking saves once that subtab is hidden or left.
+  const calibrationInputMounted = activeConfigurationSubtab === 'calibration'
+    && projectTypeUiSections['project_configuration.calibration'] !== false;
   useEffect(() => {
-    if (!calibrationSectionVisible) {
+    if (!calibrationInputMounted) {
       updateCalibrationInputValidity(true);
     }
-  }, [calibrationSectionVisible, updateCalibrationInputValidity]);
+  }, [calibrationInputMounted, updateCalibrationInputValidity]);
   const isPt3Project = normalizeProjectTypeSuffix(activeProjectType) === 'PT3';
   const {
     pt3GuideSettings,
@@ -366,11 +371,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               setConfig={setConfig}
               readOnly={readOnly}
               saving={saving}
-              calibrationSectionVisible={calibrationSectionVisible}
-              updateCalibrationInputValidity={updateCalibrationInputValidity}
-              calibrationConflicts={calibrationConflicts}
-              projectImages={projectImages}
-              saveCalibrationSettings={saveCalibrationSettings}
               projectTypeUiSections={projectTypeUiSections}
               visibleGeneralSectionCount={visibleGeneralSectionCount}
               addDefectType={addDefectType}
@@ -388,6 +388,19 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             />
           )}
 
+
+          {visibleConfigurationSubtabIds.has('calibration') && activeConfigurationSubtab === 'calibration' && (
+            <CalibrationConfigurationPanel
+              config={config}
+              setConfig={setConfig}
+              readOnly={readOnly}
+              saving={saving}
+              updateCalibrationInputValidity={updateCalibrationInputValidity}
+              calibrationConflicts={calibrationConflicts}
+              projectImages={projectImages}
+              saveCalibrationSettings={saveCalibrationSettings}
+            />
+          )}
 
           {visibleConfigurationSubtabIds.has('uiConfiguration') && activeConfigurationSubtab === 'uiConfiguration' && (
             <UiConfigurationPanel
@@ -446,7 +459,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             className={[
               'workbench-controls-row',
               'configuration-action-bar',
-              activeConfigurationSubtab === 'general'
+              activeConfigurationSubtab === 'calibration'
                 ? 'configuration-action-bar--calibration-safe'
                 : '',
             ].filter(Boolean).join(' ')}
