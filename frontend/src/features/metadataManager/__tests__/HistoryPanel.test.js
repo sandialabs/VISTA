@@ -50,11 +50,11 @@ test('lists versions and reverts one with a conflict policy', async () => {
 
   await user.click(within(v2).getByRole('button', { name: 'Revert this version' }));
   const dialog = await screen.findByRole('dialog', { name: 'Revert version 2' });
-  expect(previewRevert).toHaveBeenCalledWith('p-1', { target: { type: 'batch', batch_id: 'b2' }, limit: 100 });
+  expect(previewRevert).toHaveBeenCalledWith('p-1', { scope: 'image', target: { type: 'batch', batch_id: 'b2' }, limit: 100 });
   expect(within(dialog).getByRole('status')).toHaveTextContent('1 deleted image(s) will be skipped');
   await user.click(within(dialog).getByLabelText('Overwrite them with the earlier values'));
   await user.click(within(dialog).getByRole('button', { name: 'Revert' }));
-  expect(applyRevert).toHaveBeenCalledWith('p-1', { target: { type: 'batch', batch_id: 'b2' }, token: 'tok', policy: 'overwrite' });
+  expect(applyRevert).toHaveBeenCalledWith('p-1', { scope: 'image', target: { type: 'batch', batch_id: 'b2' }, token: 'tok', policy: 'overwrite' });
   expect(await screen.findByText(/Recorded version 3: 1 image\(s\) restored, 1 edited value\(s\) kept/)).toBeInTheDocument();
   expect(onChanged).toHaveBeenCalled();
 });
@@ -73,7 +73,7 @@ test('shows a batch, reverts one image and opens its timeline', async () => {
 
   await user.click(within(v2).getByRole('button', { name: 'Revert a.png' }));
   expect(await screen.findByRole('dialog', { name: 'Revert a.png in version 2' })).toBeInTheDocument();
-  expect(previewRevert).toHaveBeenLastCalledWith('p-1', { target: { type: 'item', item_id: 'it1' }, limit: 100 });
+  expect(previewRevert).toHaveBeenLastCalledWith('p-1', { scope: 'image', target: { type: 'item', item_id: 'it1' }, limit: 100 });
 });
 
 test('going back to a version and read-only roles', async () => {
@@ -82,7 +82,7 @@ test('going back to a version and read-only roles', async () => {
   const v1 = await screen.findByRole('listitem', { name: 'Version 1' });
   expect(within(screen.getByRole('listitem', { name: 'Version 2' })).queryByRole('button', { name: 'Go back to this version' })).toBeNull();
   await user.click(within(v1).getByRole('button', { name: 'Go back to this version' }));
-  expect(previewRevert).toHaveBeenLastCalledWith('p-1', { target: { type: 'version', version: 1 }, limit: 100 });
+  expect(previewRevert).toHaveBeenLastCalledWith('p-1', { scope: 'image', target: { type: 'version', version: 1 }, limit: 100 });
   unmount();
 
   render(<HistoryPanel projectId="p-1" canEdit={false} refreshKey={0} />);

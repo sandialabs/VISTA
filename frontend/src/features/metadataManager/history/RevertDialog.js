@@ -8,7 +8,7 @@ import Modal from './Modal';
  * Preview a revert, choose what to do with values edited since the change,
  * and confirm. `target` is {type: item|batch|version, ...}.
  */
-export default function RevertDialog({ projectId, target, title, onClose, onReverted }) {
+export default function RevertDialog({ projectId, scope = 'image', target, title, onClose, onReverted }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
   const [policy, setPolicy] = useState('skip');
@@ -16,17 +16,17 @@ export default function RevertDialog({ projectId, target, title, onClose, onReve
 
   useEffect(() => {
     let active = true;
-    previewRevert(projectId, { target, limit: 100 })
+    previewRevert(projectId, { scope, target, limit: 100 })
       .then((result) => { if (active) setPreview(result); })
       .catch((err) => { if (active) setError(err.message || 'Could not preview the revert.'); });
     return () => { active = false; };
-  }, [projectId, target]);
+  }, [projectId, scope, target]);
 
   const confirm = async () => {
     setBusy(true);
     setError('');
     try {
-      const result = await applyRevert(projectId, { target, token: preview.token, policy });
+      const result = await applyRevert(projectId, { scope, target, token: preview.token, policy });
       onReverted(result);
     } catch (err) {
       setError(err.message || 'The revert failed.');
@@ -35,6 +35,8 @@ export default function RevertDialog({ projectId, target, title, onClose, onReve
   };
 
   const summary = preview?.summary;
+  const unit = scope === 'project' ? 'project' : 'image';
+  const plural = (n) => `${unit}${n === 1 ? '' : 's'}`;
   return (
     <Modal title={title} titleId="mm-revert-title" onClose={onClose} wide>
       {!preview && !error && <p role="status">Preparing the revert...</p>}
@@ -42,14 +44,19 @@ export default function RevertDialog({ projectId, target, title, onClose, onReve
       {preview && (
         <>
           <p role="status">
-            Restores {summary.changed} image{summary.changed === 1 ? '' : 's'}
+            Restores {summary.changed} {plural(summary.changed)}
             {preview.batches.length > 0 ? ` (version${preview.batches.length === 1 ? '' : 's'} ${preview.batches.join(', ')})` : ''}.
-            {preview.deleted > 0 ? ` ${preview.deleted} deleted image(s) will be skipped.` : ''}
+            {preview.deleted > 0 ? ` ${preview.deleted} ${scope === 'project' ? 'project(s) that cannot be changed' : 'deleted image(s)'} will be skipped.` : ''}
           </p>
+          {(preview.notes || []).length > 0 && (
+            <ul className="mm-conflict" aria-label="Revert notes">
+              {preview.notes.map((note) => <li key={note}>{note}</li>)}
+            </ul>
+          )}
           {summary.conflicts > 0 && (
             <fieldset className="mm-policy">
               <legend>
-                {summary.conflicts} image{summary.conflicts === 1 ? ' has' : 's have'} values edited since this change.
+                {summary.conflicts} {plural(summary.conflicts)} {summary.conflicts === 1 ? 'has' : 'have'} values edited since this change.
               </legend>
               <label className="mm-inline-check">
                 <input type="radio" name="mm-revert-policy" value="skip" checked={policy === 'skip'} onChange={() => setPolicy('skip')} />

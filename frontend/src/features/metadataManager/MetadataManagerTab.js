@@ -1,28 +1,14 @@
 import React, { useState } from 'react';
-import ProjectDataMetadataTab from '../../components/ProjectDataMetadataTab';
 import { CAP } from '../roles/capabilities';
 import { useProjectCan } from '../roles/RoleContext';
 import ImageScope from './ImageScope';
+import ProjectScope from './project/ProjectScope';
 import './metadataManager.css';
 
 const SCOPES = [
   { key: 'image', label: 'Image metadata' },
   { key: 'project', label: 'Project metadata' },
 ];
-
-function ProjectScope({ projectId, metadata, parts, onAssociationsChanged, setError }) {
-  return (
-    <div className="mm-scope-body">
-      <ProjectDataMetadataTab
-        projectId={projectId}
-        metadata={metadata}
-        parts={parts}
-        onAssociationsChanged={onAssociationsChanged}
-        setError={setError}
-      />
-    </div>
-  );
-}
 
 /**
  * Project Data > Metadata Manager: select images (or the project), add
@@ -40,7 +26,7 @@ export default function MetadataManagerTab({
         <header className="workbench-header mm-header">
           <div>
             <h2>Metadata Manager</h2>
-            <p>Select images, describe the changes, preview them, then confirm. Every change is recorded and can be reverted.</p>
+            <p>Select images or the project, describe the changes, preview them, then confirm. Every change is recorded and can be reverted.</p>
           </div>
           <div className="mm-segmented" role="group" aria-label="Metadata scope">
             {SCOPES.map((entry) => (
@@ -57,6 +43,7 @@ export default function MetadataManagerTab({
             projectId={projectId}
             metadata={metadata}
             parts={parts}
+            canEdit={canEdit}
             onAssociationsChanged={onAssociationsChanged}
             setError={setError}
           />

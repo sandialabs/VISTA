@@ -76,16 +76,58 @@ async def add_items(db: AsyncSession, rows: Sequence[dict[str, Any]]) -> None:
         await db.execute(insert(Item), chunk)
 
 
+def _visible(project_id: uuid.UUID, scope: str):
+    """Batches shown in a project's history.
+
+    Project-scope history also shows batches recorded by a linked project
+    that wrote this project's side of a link.
+    """
+    if scope == "image":
+        return (Batch.project_id == project_id) & (Batch.scope == "image")
+    linked = select(Item.batch_id).where(Item.project_id == project_id)
+    return (Batch.scope == "project") & (
+        (Batch.project_id == project_id) | Batch.id.in_(linked)
+    )
+
+
+async def visible_batches(
+    db: AsyncSession, project_id: uuid.UUID, scope: str
+) -> list[Batch]:
+    """Return every batch shown in a project's history, oldest first."""
+    result = await db.execute(
+        select(Batch)
+        .where(_visible(project_id, scope))
+        .order_by(Batch.at, Batch.version)
+    )
+    return list(result.scalars())
+
+
+async def get_visible_batch(
+    db: AsyncSession, project_id: uuid.UUID, batch_id: uuid.UUID
+) -> Batch | None:
+    """Return a batch shown in the project's history, or None."""
+    result = await db.execute(
+        select(Batch).where(Batch.id == batch_id, _visible(project_id, "image"))
+    )
+    batch = result.scalars().first()
+    if batch is None:
+        result = await db.execute(
+            select(Batch).where(Batch.id == batch_id, _visible(project_id, "project"))
+        )
+        batch = result.scalars().first()
+    return batch
+
+
 async def list_batches(
     db: AsyncSession, project_id: uuid.UUID, scope: str, *, offset: int, limit: int
 ) -> tuple[list[Batch], int]:
     """Return batches newest first, with the total count."""
-    where = (Batch.project_id == project_id, Batch.scope == scope)
-    total = await db.scalar(select(func.count()).select_from(Batch).where(*where))
+    where = _visible(project_id, scope)
+    total = await db.scalar(select(func.count()).select_from(Batch).where(where))
     result = await db.execute(
         select(Batch)
-        .where(*where)
-        .order_by(Batch.version.desc())
+        .where(where)
+        .order_by(Batch.at.desc(), Batch.version.desc())
         .offset(offset)
         .limit(limit)
     )

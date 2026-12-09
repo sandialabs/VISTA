@@ -49,3 +49,11 @@ export function previewRevert(projectId, body, options = {}) {
 export function applyRevert(projectId, body, options = {}) {
   return post(`${base(projectId)}/revert/apply`, body, options);
 }
+
+export function previewProjectChanges(projectId, body, options = {}) {
+  return post(`${base(projectId)}/project/preview`, body, options);
+}
+
+export function applyProjectChanges(projectId, body, options = {}) {
+  return post(`${base(projectId)}/project/apply`, body, options);
+}

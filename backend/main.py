@@ -36,6 +36,7 @@ from routers import (
     inspection_workbench,
     metadata_manager,
     metadata_manager_history,
+    metadata_manager_project,
     ml_analyses,
     project_metadata,
     projects,
@@ -365,6 +366,7 @@ def create_app() -> FastAPI:
     api_router.include_router(project_metadata.router)
     api_router.include_router(metadata_manager.router)
     api_router.include_router(metadata_manager_history.router)
+    api_router.include_router(metadata_manager_project.router)
     api_router.include_router(ml_analyses.router)
     api_router.include_router(export.router)
     api_router.include_router(users.router, prefix="/users")

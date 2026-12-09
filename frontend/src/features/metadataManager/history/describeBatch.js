@@ -11,6 +11,8 @@ function describeOperation(op) {
   if (op.op === 'remove') return `remove ${op.key}`;
   if (op.op === 'rename') return `rename ${op.key} to ${op.new_key}`;
   if (op.op === 'replace') return `replace in ${op.key}`;
+  if (op.op === 'link') return `link ${op.relation} project`;
+  if (op.op === 'unlink') return `unlink ${op.relation} project`;
   if (op.op === 'extract') return `extract ${op.keys.filter(Boolean).join(', ')} from filename`;
   return OPERATION_LABELS[op.op] || op.op;
 }

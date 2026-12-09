@@ -172,7 +172,7 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'metadata' && !projectPartsReady && (
+      {activeProjectDataTab === 'metadata' && !projectPartsAvailable && (
         <LazyProjectDataState
           label="Metadata Manager"
           error={projectPartsState.error}
@@ -180,7 +180,7 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'metadata' && projectPartsReady && (
+      {activeProjectDataTab === 'metadata' && projectPartsAvailable && (
         <MetadataManagerTab
           projectId={projectId}
           projectConfiguration={projectConfiguration}

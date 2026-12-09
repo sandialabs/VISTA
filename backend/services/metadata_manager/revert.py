@@ -28,17 +28,20 @@ from services.metadata_manager.rows import as_dict, value_text
 ABSENT = object()
 
 
-def _side(change: dict[str, Any], side: str) -> Any:
+def side_of(change: dict[str, Any], side: str) -> Any:
+    """Return ``change[side]``, or ``ABSENT`` when that side is missing."""
     return change[side] if side in change else ABSENT
 
 
-def _same(left: Any, right: Any) -> bool:
+def same_value(left: Any, right: Any) -> bool:
+    """Compare stored values by canonical JSON (``ABSENT`` only equals itself)."""
     if left is ABSENT or right is ABSENT:
         return left is right
     return canonical(left) == canonical(right)
 
 
-def _show(value: Any) -> str:
+def show_value(value: Any) -> str:
+    """Return a value as text for conflict messages."""
     return "(none)" if value is ABSENT else value_text(value)
 
 
@@ -119,9 +122,9 @@ async def plan_image_revert(
         names[item.image_id] = item.filename or ""
         for key, change in (item.changes or {}).items():
             if key in keys:
-                keys[key][1] = _side(change, "to")
+                keys[key][1] = side_of(change, "to")
             else:
-                keys[key] = [_side(change, "from"), _side(change, "to")]
+                keys[key] = [side_of(change, "from"), side_of(change, "to")]
     rows = {}
     if net:
         result = await db.execute(
@@ -151,10 +154,10 @@ async def plan_image_revert(
         for key, (before, expected) in net[image_id].items():
             actual = current.get(key, ABSENT)
             plan.restore[key] = before
-            if not _same(actual, expected):
+            if not same_value(actual, expected):
                 plan.conflicts[key] = (
-                    f"{key}: expected {_show(expected)}, "
-                    f"now {_show(actual)} (edited since)"
+                    f"{key}: expected {show_value(expected)}, "
+                    f"now {show_value(actual)} (edited since)"
                 )
         images.append(plan)
     return RevertPlan(

@@ -22,6 +22,7 @@ class BatchRef(BaseModel):
 
     id: str
     project_id: str
+    project_name: str | None = None
     scope: str
     version: int
     kind: str
@@ -58,6 +59,7 @@ class HistoryItem(BaseModel):
     project_id: str
     image_id: str | None = None
     project_key: str | None = None
+    project_name: str | None = None
     filename: str | None = None
     changes: dict[str, dict[str, Any]]
     reverted: bool = False
@@ -128,6 +130,7 @@ class RevertPreview(BaseModel):
     token: str
     summary: PreviewSummary
     deleted: int
+    notes: list[str] = Field(default_factory=list)
     batches: list[int]
     items: list[ImageDiff]
     item_total: int

@@ -13,8 +13,8 @@ from schemas import metadata_manager_history as schemas
 from schemas import users as user_schemas
 from services.metadata_manager import apply as apply_service
 from services.metadata_manager import history as history_service
+from services.metadata_manager import project_revert, revert_apply
 from services.metadata_manager import revert as revert_service
-from services.metadata_manager import revert_apply
 from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
@@ -80,7 +80,7 @@ async def list_batch_items(
 ):
     """The per-image (or per-key) changes of one batch."""
     await get_project_or_403(project_id, db, current_user)
-    batch = await history_repo.get_batch(db, project_id, batch_id)
+    batch = await history_repo.get_visible_batch(db, project_id, batch_id)
     if batch is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="History batch not found"
@@ -120,6 +120,11 @@ async def preview_revert(
     """Dry run of a revert, with values edited since the change flagged."""
     project = await get_project_or_403(project_id, db, current_user)
     await raise_if_project_locked(db, project)
+    if payload.scope == "project":
+        plan = await project_revert.plan_project_revert(
+            db, current_user, project, payload.target
+        )
+        return project_revert.project_revert_preview(plan)
     plan = await revert_service.plan_image_revert(db, project, payload.target)
     return revert_service.revert_preview(plan, payload.offset, payload.limit)
 
@@ -137,6 +142,10 @@ async def apply_revert(
 ):
     """Confirm a previewed revert; 409 when the images changed since."""
     project = await get_project_or_403_writable(project_id, db, current_user)
+    if payload.scope == "project":
+        return await project_revert.apply_project_revert(
+            db, current_user, project, payload
+        )
     return await revert_apply.apply_image_revert(
         db, project, payload, current_user.email
     )
