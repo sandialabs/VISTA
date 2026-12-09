@@ -34,15 +34,17 @@ export const createCalibratedAnnotationGeometry = ({
   const getUnitForImage = (imageId) => (
     getCalibrationForImage(getAnnotationSourceImageIdForImage(imageId))?.unit === 'inches' ? 'inches' : 'mm'
   );
-  // Banner shown on an image tile or fullscreen view: a conflict (image matches
-  // two or more advanced calibrations) always shows; a missing calibration
-  // shows unless the project disabled the warning.
+  // Banner shown on an image tile or fullscreen view for an image measured in
+  // pixels (no calibration, or two or more matching advanced calibrations).
+  // The project's "Disable the missing-calibration warning" setting hides both;
+  // conflicts are still reported in Project Configuration.
   const getCalibrationNoticeForImage = (imageId) => {
+    if (missingCalibrationWarningSuppressed) return null;
     const sourceImageId = getAnnotationSourceImageIdForImage(imageId);
     if (!sourceImageId || typeof getCalibrationStatusForImage !== 'function') return null;
     const status = getCalibrationStatusForImage(sourceImageId);
     if (status?.source === CALIBRATION_SOURCE.CONFLICT) return CALIBRATION_NOTICE.CONFLICT;
-    if (status?.source === CALIBRATION_SOURCE.NONE && !missingCalibrationWarningSuppressed) {
+    if (status?.source === CALIBRATION_SOURCE.NONE) {
       return CALIBRATION_NOTICE.MISSING;
     }
     return null;

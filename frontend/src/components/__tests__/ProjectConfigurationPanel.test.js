@@ -504,7 +504,9 @@ describe('ProjectConfigurationPanel', () => {
       expect(screen.getByRole('button', { name: 'Clear Calibration' })).toBeEnabled();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Clear Calibration' }));
-    expect(screen.getByLabelText('Pixels per millimeter')).toHaveValue(null);
+    // The chosen unit is kept for the next scale typed in.
+    expect(screen.getByLabelText('Project calibration unit')).toHaveValue('inches');
+    expect(screen.getByLabelText('Pixels per inch')).toHaveValue(null);
     expect(screen.getByText('NOT SET')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
@@ -584,6 +586,34 @@ describe('ProjectConfigurationPanel', () => {
     expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
   });
 
+  test('saves an empty simple calibration so only advanced calibrations are used', async () => {
+    const advancedRule = {
+      id: 'acoustic-rule',
+      metadata_key: 'modality',
+      metadata_value: 'acoustic',
+      pixels_per_mm: 500,
+      pixels_per_inch: 12700,
+      unit: 'mm',
+    };
+    mockFetch({
+      ...makeConfig('PT2', 'basic'),
+      calibration: { pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm', rules: [advancedRule] },
+    }, 'PT2', { images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }] });
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+    fireEvent.change(await screen.findByLabelText('Pixels per millimeter'), { target: { value: '' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+    await waitFor(() => {
+      const putCalls = global.fetch.mock.calls.filter(
+        ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
+      );
+      expect(putCalls.length).toBeGreaterThan(0);
+      expect(JSON.parse(putCalls.at(-1)[1].body).config.calibration).toEqual({ rules: [advancedRule] });
+    });
+  });
+
   test('accepts a null calibration timestamp and rejects contradictory persisted scales', async () => {
     const config = {
       ...makeConfig('PT1', 'basic'),
@@ -651,7 +681,7 @@ describe('ProjectConfigurationPanel', () => {
     expect(configurationPutCalls).toHaveLength(0);
   });
 
-  test('marks an emptied touched scale pending and blocks flush/navigation until corrected', async () => {
+  test('treats an emptied scale as no simple calibration and never blocks leaving', async () => {
     const config = {
       ...makeConfig('PT1', 'basic'),
       calibration: {
@@ -668,17 +698,36 @@ describe('ProjectConfigurationPanel', () => {
     const input = await screen.findByLabelText('Pixels per millimeter');
     fireEvent.change(input, { target: { value: '' } });
 
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('positive finite number');
-    expect(panelRef.current.hasPendingAutosave()).toBe(true);
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('NOT SET')).toBeInTheDocument();
 
+    let flushResult;
+    await act(async () => {
+      flushResult = await panelRef.current.flushPendingAutosave();
+    });
+    expect(flushResult).toBe(true);
+    const putCalls = global.fetch.mock.calls.filter(
+      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
+    );
+    expect(JSON.parse(putCalls.at(-1)[1].body).config.calibration).toBeNull();
+    expect(screen.queryByText(/before saving or leaving Configuration/i)).not.toBeInTheDocument();
+  });
+
+  test('still blocks leaving while the scale holds an invalid number', async () => {
+    const panelRef = createRef();
+    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    render(<ProjectConfigurationPanel ref={panelRef} projectId="proj-1" />);
+    const input = await screen.findByLabelText('Pixels per millimeter');
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(panelRef.current.hasPendingAutosave()).toBe(true);
     let flushResult;
     await act(async () => {
       flushResult = await panelRef.current.flushPendingAutosave();
     });
     expect(flushResult).toBe(false);
     expect(await screen.findByText(/before saving or leaving Configuration/i)).toBeInTheDocument();
-    expect(input).toHaveValue(null);
   });
 
   test('uses a non-sticky desktop action bar on the calibration subtab', async () => {
@@ -2102,6 +2151,7 @@ describe('ProjectConfigurationPanel', () => {
       expect(screen.queryByRole('heading', { name: 'Advanced Calibration' })).not.toBeInTheDocument();
       fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 pixels per millimeter'), { target: { value: '8' } });
       expect(await within(card).findByText('1 image matched')).toBeInTheDocument();
@@ -2129,7 +2179,7 @@ describe('ProjectConfigurationPanel', () => {
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 2 metadata key'), { target: { value: 'sensor' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 2 metadata value'), { target: { value: 'CAM-1' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 2 metadata value'), { target: { value: 'cam-1' } });
       fireEvent.change(within(card).getByLabelText('Calibration 2 pixels per millimeter'), { target: { value: '3' } });
 
       expect(await within(card).findByText(/1 image matches more than one/)).toBeInTheDocument();
@@ -2165,7 +2215,7 @@ describe('ProjectConfigurationPanel', () => {
       // ...but adding a calibration that creates a new overlap blocks saving.
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 3 metadata key'), { target: { value: 'modality' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 3 metadata value'), { target: { value: 'OPTICAL' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 3 metadata value'), { target: { value: 'optical' } });
       fireEvent.change(within(card).getByLabelText('Calibration 3 pixels per millimeter'), { target: { value: '7' } });
       await waitFor(() => expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled());
     });
@@ -2193,16 +2243,53 @@ describe('ProjectConfigurationPanel', () => {
       expect(screen.getAllByText(/Each image can have only one calibration/).length).toBeGreaterThan(0);
     });
 
-    test('persists the missing-calibration warning checkbox', async () => {
-      mockFetch(makeConfig('PT2', 'basic'), 'PT2');
-      render(<ProjectConfigurationPanel projectId="proj-1" />);
-      fireEvent.click(await screen.findByRole('checkbox', { name: /Disable the missing-calibration warning/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-      await waitFor(() => {
-        expect(putCalls().length).toBeGreaterThan(0);
-        expect(JSON.parse(putCalls().at(-1)[1].body).config.calibration_settings)
-          .toEqual({ suppress_missing_calibration_warning: true });
+    test('keeps the editor and explains an out-of-date server when it rejects advanced calibrations', async () => {
+      mockFetch(makeConfig('PT2', 'basic'), 'PT2', {
+        images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }],
+        configurationPutFailure: {
+          status: 422,
+          body: {
+            detail: ['pixels_per_mm', 'pixels_per_inch', 'unit'].map((field) => ({
+              type: 'missing',
+              loc: ['body', 'config', 'calibration', field],
+              msg: 'Field required',
+              input: { rules: [rule('a', 'modality', 'acoustic', 500)] },
+            })),
+          },
+        },
       });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'acoustic' } });
+      fireEvent.change(within(card).getByLabelText('Calibration 1 pixels per millimeter'), { target: { value: '500' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      expect(await screen.findByText(/does not support advanced calibration yet/)).toBeInTheDocument();
+      expect(screen.getByText(/calibration\.pixels_per_mm: Field required/)).toBeInTheDocument();
+      // The editor is still there, with the user's calibration intact.
+      expect(within(card).getByLabelText('Calibration 1 metadata value')).toHaveValue('acoustic');
+    });
+
+    test('saves the missing-calibration warning checkbox immediately, even with an unfinished rule', async () => {
+      mockFetch(makeConfig('PT2', 'basic'), 'PT2', {
+        images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      fireEvent.click(within(card).getByRole('button', { name: /Advanced Calibration/ }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ }));
+      await waitFor(() => {
+        expect(putCalls().length).toBe(1);
+        const saved = JSON.parse(putCalls()[0][1].body).config;
+        expect(saved.calibration_settings).toEqual({ suppress_missing_calibration_warning: true });
+        // The unfinished advanced calibration is not saved with it.
+        expect(saved.calibration).toBeUndefined();
+      });
+      expect(await screen.findByText('Missing-calibration warning setting saved.')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ })).toBeChecked();
     });
   });
 });

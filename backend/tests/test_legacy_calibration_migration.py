@@ -306,3 +306,117 @@ def test_backup_import_folds_legacy_calibration_into_config():
     assert config["calibration"]["rules"][0]["pixels_per_mm"] == 5.0
     assert "defect_types" in config
     assert part.metadata_json["annotations"][0]["measurements"]["length_mm"] == 10.0
+
+
+def test_migrations_do_not_import_application_modules():
+    """Alembic loads every revision at startup, before ``services`` is importable.
+
+    ``scripts/run_migrations.py`` runs ``alembic heads`` from ``/app/backend``
+    in the dev container, where only ``alembic/env.py`` adds the backend to
+    ``sys.path``. A revision importing application code therefore crashes the
+    backend container before it starts.
+    """
+    import ast
+
+    versions = MIGRATION_PATH.parent
+    offenders = []
+    for path in sorted(versions.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            for name in names:
+                if name.split(".")[0] in {
+                    "services",
+                    "core",
+                    "repositories",
+                    "schemas",
+                }:
+                    offenders.append(f"{path.name}: {name}")
+    assert offenders == []
+
+
+def test_migration_loads_without_backend_on_sys_path(tmp_path):
+    import subprocess
+    import sys
+
+    script = (
+        "import importlib.util, sys\n"
+        "sys.path = [p for p in sys.path if not p.rstrip('/').endswith('backend')]\n"
+        f"spec = importlib.util.spec_from_file_location('m', {str(MIGRATION_PATH)!r})\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "print(module.revision)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "20261209_0015"
+
+
+def test_frozen_migration_helpers_match_service_code():
+    """The migration's frozen helpers agree with the live service on shared cases."""
+    from services.inspection import calibration as calibration_service
+
+    migration = _load_migration()
+    calibration = {
+        "pixels_per_mm": 10,
+        "pixels_per_inch": 254,
+        "unit": "mm",
+        "rules": [
+            {
+                "id": "a",
+                "metadata_key": " Modality",
+                "metadata_value": "OPTICAL ",
+                "pixels_per_mm": 4,
+                "pixels_per_inch": 101.6,
+                "unit": "mm",
+            },
+            {
+                "id": "b",
+                "metadata_key": "lens",
+                "metadata_value": "2",
+                "pixels_per_mm": 3,
+                "pixels_per_inch": 76.2,
+                "unit": "mm",
+            },
+        ],
+    }
+    for metadata in (
+        {"modality": "optical"},
+        {"lens": 2.0},
+        {"modality": "optical", "lens": 2},
+        {"modality": "acoustic"},
+        {},
+        {"modality": ["optical"]},
+    ):
+        assert migration._resolve_scale(calibration, metadata) == (
+            calibration_service.resolve_image_calibration(
+                calibration, metadata
+            ).pixels_per_mm
+        ), metadata
+    for annotation in (
+        _line("img", 12.5),
+        {
+            "image_id": "img",
+            "geometry": {"box": {"width": -40.0, "height": 20.004}},
+            "measurements": {},
+        },
+        {
+            "image_id": "img",
+            "geometry": {"line": {}, "axis": "axial"},
+            "measurements": {},
+        },
+    ):
+        for scale in (100.0, 8.0, None):
+            assert migration._recalibrated_measurements(annotation, scale) == (
+                calibration_service.recalibrated_measurements(annotation, scale)
+            )

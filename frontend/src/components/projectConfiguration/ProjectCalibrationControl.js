@@ -32,8 +32,6 @@ export default function ProjectCalibrationControl({
   onValidityChange,
   conflicts = [],
   images = [],
-  modalityOptions = [],
-  fileNamingScheme = null,
 }) {
   const idPrefix = useId();
   const simpleCalibrationIsSet = isValidProjectCalibration(calibration)
@@ -56,9 +54,14 @@ export default function ProjectCalibrationControl({
   useEffect(() => {
     // Only the simple calibration fields reset the simple draft; editing an
     // advanced calibration must not discard a draft simple scale.
-    const nextUnit = calibration?.unit === 'inches' ? 'inches' : 'mm';
-    setUnit(nextUnit);
-    setDraftScale(isValidProjectCalibration(calibration)
+    const hasSimple = isValidProjectCalibration(calibration);
+    // With no simple calibration, keep the unit the user chose so clearing
+    // the scale does not flip the dropdown back to millimeters.
+    const nextUnit = hasSimple
+      ? (calibration?.unit === 'inches' ? 'inches' : 'mm')
+      : null;
+    if (nextUnit) setUnit(nextUnit);
+    setDraftScale(hasSimple
       ? formatCalibrationScale(
         nextUnit === 'inches' ? calibration.pixels_per_inch : calibration.pixels_per_mm,
       )
@@ -81,6 +84,13 @@ export default function ProjectCalibrationControl({
   const updateScale = (nextDraft) => {
     setDraftScale(nextDraft);
     setScaleTouched(true);
+    if (String(nextDraft).trim() === '') {
+      // A blank scale means "no simple calibration": images that match no
+      // advanced calibration are measured in pixels. This is always valid.
+      onValidityChange(true);
+      if (simpleCalibrationIsSet) onChange(withoutSimpleCalibration(calibration));
+      return;
+    }
     const pixelsPerSelectedUnit = Number(nextDraft);
     const selectedScaleIsValid = nextDraft !== ''
       && Number.isFinite(pixelsPerSelectedUnit)
@@ -141,9 +151,8 @@ export default function ProjectCalibrationControl({
   const draftPixelsPerMm = unit === 'mm'
     ? draftPixelsPerSelectedUnit
     : draftPixelsPerSelectedUnit / MM_PER_INCH;
-  const scaleIsInvalid = scaleTouched && (
-    draftScale === ''
-    || !areCalibrationScalesConsistent(
+  const scaleIsInvalid = scaleTouched && String(draftScale).trim() !== '' && (
+    !areCalibrationScalesConsistent(
       draftPixelsPerMm,
       draftPixelsPerMm * MM_PER_INCH,
     )
@@ -161,7 +170,7 @@ export default function ProjectCalibrationControl({
 
   return (
     <section
-      className="part-detail-panel project-calibration-card"
+      className={`part-detail-panel project-calibration-card${advancedExpanded ? ' is-advanced-expanded' : ''}`}
       aria-labelledby="project-calibration-heading"
     >
       <div className="project-calibration-heading">
@@ -210,7 +219,8 @@ export default function ProjectCalibrationControl({
         </div>
       </div>
       <small id={scaleDescriptionId}>
-        Enter a positive scale. VISTA stores the equivalent millimeter and inch values.
+        Enter a positive scale, or leave it blank to use only advanced calibrations. VISTA stores
+        the equivalent millimeter and inch values.
       </small>
       {scaleIsInvalid && (
         <div id={validationMessageId} className="project-calibration-error" role="alert">
@@ -252,8 +262,8 @@ export default function ProjectCalibrationControl({
         <span>
           Disable the missing-calibration warning
           <small>
-            Hide the &ldquo;No calibration&rdquo; banner on images that have no calibration.
-            Measurements on those images are still shown in pixels.
+            Hide the &ldquo;No calibration&rdquo; and &ldquo;Calibration conflict&rdquo; banners on
+            images in the Inspection tab. Measurements on those images are still shown in pixels.
           </small>
         </span>
       </label>
@@ -287,8 +297,6 @@ export default function ProjectCalibrationControl({
             onChange={updateRules}
             conflicts={conflicts}
             images={images}
-            modalityOptions={modalityOptions}
-            fileNamingScheme={fileNamingScheme}
           />
         )}
       </div>

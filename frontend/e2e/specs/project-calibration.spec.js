@@ -119,25 +119,29 @@ test.describe('Project calibration: simple and advanced', () => {
     await advancedToggle.click();
     await expect(advancedToggle).toHaveAttribute('aria-expanded', 'true');
     await card.getByRole('button', { name: 'Add Calibration' }).click();
-    await card.getByLabel('Calibration 1 metadata key').fill('modality');
-    await card.getByLabel('Calibration 1 metadata value').fill('optical');
+    // Every metadata key on the project's images is offered, with nothing preselected.
+    await expect(card.getByLabel('Calibration 1 metadata key')).toHaveValue('');
+    expect(await card.getByLabel('Calibration 1 metadata key').locator('option').allInnerTexts())
+      .toEqual(['Select a metadata key', 'modality', 'view']);
+    await card.getByLabel('Calibration 1 metadata key').selectOption('modality');
+    await card.getByLabel('Calibration 1 metadata value').selectOption('optical');
     await card.getByLabel('Calibration 1 pixels per millimeter').fill('8');
     await expect(card.getByTestId('advanced-calibration-rule-1')).toContainText('1 image matched');
 
     await card.getByRole('button', { name: 'Add Calibration' }).click();
     await card.getByLabel('Calibration 2 unit').selectOption('inches');
-    await card.getByLabel('Calibration 2 metadata key').fill('modality');
-    await card.getByLabel('Calibration 2 metadata value').fill('ACOUSTIC');
+    await card.getByLabel('Calibration 2 metadata key').selectOption('modality');
+    await card.getByLabel('Calibration 2 metadata value').selectOption('Acoustic');
     await card.getByLabel('Calibration 2 pixels per inch').fill('101.6');
     await expect(card.getByTestId('advanced-calibration-rule-2')).toContainText('1 image matched');
 
     // A third rule that also matches the optical image is a conflict.
     await card.getByRole('button', { name: 'Add Calibration' }).click();
-    await card.getByLabel('Calibration 3 metadata key').fill('view');
-    await card.getByLabel('Calibration 3 metadata value').fill('front');
+    await card.getByLabel('Calibration 3 metadata key').selectOption('view');
+    await card.getByLabel('Calibration 3 metadata value').selectOption('front');
     await card.getByLabel('Calibration 3 pixels per millimeter').fill('3');
     await expect(card.getByText(/2 images match more than one/)).toBeVisible();
-    await expect(card.getByText('CONFLICT')).toBeVisible();
+    await expect(card.getByText('CONFLICT', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
     const savesDuringConflict = getSavedConfigurations().length;
     await page.waitForTimeout(900);
@@ -152,7 +156,7 @@ test.describe('Project calibration: simple and advanced', () => {
     expect(savedCalibration).toEqual(expect.objectContaining({ pixels_per_mm: 10, unit: 'inches' }));
     expect(savedCalibration.rules).toEqual([
       expect.objectContaining({ metadata_key: 'modality', metadata_value: 'optical', pixels_per_mm: 8, unit: 'mm' }),
-      expect.objectContaining({ metadata_key: 'modality', metadata_value: 'ACOUSTIC', pixels_per_mm: 4, unit: 'inches' }),
+      expect.objectContaining({ metadata_key: 'modality', metadata_value: 'Acoustic', pixels_per_mm: 4, unit: 'inches' }),
     ]);
     await card.evaluate((element) => element.scrollIntoView({ block: 'start' }));
     await card.screenshot({ path: artifact('project-calibration-configuration.png') });
@@ -165,7 +169,8 @@ test.describe('Project calibration: simple and advanced', () => {
     await page.getByRole('button', { name: 'Measure on tiles' }).click();
     await drawTileLine(page, page.getByAltText(`${opticalFilename} view`));
     await expect.poll(() => (getAnnotations()[mockPart.id] || []).length).toBe(1);
-    await page.getByRole('button', { name: 'Measure on tiles' }).click();
+    // Measure stays selected after each line.
+    await expect(page.getByRole('button', { name: 'Measure on tiles' })).toHaveClass(/active/);
     await drawTileLine(page, page.getByAltText(`${acousticFilename} view`));
     await expect.poll(() => (getAnnotations()[mockPart.id] || []).length).toBe(2);
     const saved = getAnnotations()[mockPart.id];
@@ -210,7 +215,9 @@ test.describe('Project calibration: simple and advanced', () => {
     await page.locator('section[aria-label="Inspection Workbench"]')
       .screenshot({ path: artifact('project-calibration-uncalibrated-banner.png') });
 
-    // Fullscreen shows the banner too.
+    // Fullscreen shows the banner too. Turn the sticky Measure tool off first.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Measure on tiles' })).not.toHaveClass(/active/);
     await opticalImage.click({ position: { x: 5, y: 5 } });
     await expect(page.getByLabel('Close fullscreen image')).toBeVisible();
     const fullscreenBanner = page.locator('.inspection-calibration-banner--fullscreen');
@@ -221,15 +228,24 @@ test.describe('Project calibration: simple and advanced', () => {
     await page.getByLabel('Close fullscreen image').click();
     await expect(page.getByLabel('Close fullscreen image')).toHaveCount(0);
 
-    // Disable the warning in Project Calibration.
+    // Disable the warning in Project Calibration while an unfinished advanced
+    // calibration is open: the checkbox saves on its own right away.
     await page.getByRole('tab', { name: 'Project Configuration' }).click();
+    const card = page.locator('.project-calibration-card');
+    await card.getByRole('button', { name: /Advanced Calibration/ }).click();
+    await card.getByRole('button', { name: 'Add Calibration' }).click();
     await page.getByRole('checkbox', { name: /Disable the missing-calibration warning/ }).check();
-    await page.getByRole('button', { name: 'Save Configuration' }).click();
     await expect.poll(() => getSavedConfigurations().at(-1)?.payload.config.calibration_settings)
       .toEqual({ suppress_missing_calibration_warning: true });
+    await card.getByRole('button', { name: 'Remove Calibration 1' }).click();
     await page.getByRole('tab', { name: 'Inspection' }).click();
-    await waitForImage(page.getByAltText(`${opticalFilename} view`));
+    const suppressedImage = page.getByAltText(`${opticalFilename} view`);
+    await waitForImage(suppressedImage);
     await expect(page.getByTestId('calibration-notice-banner')).toHaveCount(0);
+    await suppressedImage.click({ position: { x: 5, y: 5 } });
+    await expect(page.getByLabel('Close fullscreen image')).toBeVisible();
+    await expect(page.getByTestId('calibration-notice-banner')).toHaveCount(0);
+    await page.getByLabel('Close fullscreen image').click();
     expect(pageErrors).toEqual([]);
   });
 });

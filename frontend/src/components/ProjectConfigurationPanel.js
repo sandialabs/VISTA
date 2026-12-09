@@ -85,6 +85,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     calibrationConflicts,
     calibrationConflictsBlockSave,
     projectImages,
+    saveCalibrationSettings,
     saveConfiguration,
     markConfigurationSynced,
   } = useProjectConfigurationEditor({
@@ -369,6 +370,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               updateCalibrationInputValidity={updateCalibrationInputValidity}
               calibrationConflicts={calibrationConflicts}
               projectImages={projectImages}
+              saveCalibrationSettings={saveCalibrationSettings}
               projectTypeUiSections={projectTypeUiSections}
               visibleGeneralSectionCount={visibleGeneralSectionCount}
               addDefectType={addDefectType}

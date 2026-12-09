@@ -30,6 +30,35 @@ export const CALIBRATION_CONFLICT_MESSAGE = 'Each image can have only one calibr
 const isCalibrationConflictError = (err) => err?.status === 422
   && err?.payload?.detail?.code === 'calibration_conflict';
 
+// A FastAPI request-validation 422 (a list of field errors). The editor stays
+// usable so the user can correct the problem instead of losing the page.
+const getRequestValidationErrors = (err) => (
+  err?.status === 422 && Array.isArray(err?.payload?.detail) ? err.payload.detail : null
+);
+
+const formatRequestValidationMessage = (errors) => {
+  const fields = errors.slice(0, 3).map((item) => {
+    const loc = Array.isArray(item?.loc) ? item.loc.filter((part) => part !== 'body' && part !== 'config') : [];
+    return `${loc.join('.') || 'configuration'}: ${item?.msg || 'invalid value'}`;
+  });
+  // An older API server rejects advanced calibrations because its schema
+  // requires a project-wide scale and has no calibration rules.
+  const staleServer = errors.some((item) => (
+    item?.type === 'missing'
+    && Array.isArray(item?.loc)
+    && item.loc.includes('calibration')
+    && ['pixels_per_mm', 'pixels_per_inch', 'unit'].includes(item.loc[item.loc.length - 1])
+    && item?.input && typeof item.input === 'object' && Array.isArray(item.input.rules)
+  ));
+  return [
+    'The server rejected the configuration.',
+    fields.join('; '),
+    staleServer
+      ? 'The API server does not support advanced calibration yet; restart or redeploy the backend so it runs the current code.'
+      : '',
+  ].filter(Boolean).join(' ');
+};
+
 const toClientConflicts = (detail) => (Array.isArray(detail?.conflicts) ? detail.conflicts : [])
   .map((conflict) => ({
     imageId: String(conflict?.image_id ?? ''),
@@ -69,6 +98,7 @@ export function useProjectConfigurationEditor({
   const [serverCalibrationConflicts, setServerCalibrationConflicts] = useState(null);
 
   const configRef = useRef(config);
+  const lastSavedConfigRef = useRef(EMPTY_CONFIG);
   const autosaveTimerRef = useRef(null);
   const loadCompleteRef = useRef(false);
   const lastSavedSignatureRef = useRef(getConfigurationSignature(EMPTY_CONFIG));
@@ -139,6 +169,7 @@ export function useProjectConfigurationEditor({
   }, []);
 
   const markConfigurationSynced = useCallback((nextConfig) => {
+    lastSavedConfigRef.current = nextConfig;
     lastSavedSignatureRef.current = getConfigurationSignature(nextConfig);
     lastSavedCalibrationRef.current = nextConfig?.calibration ?? null;
   }, []);
@@ -258,6 +289,12 @@ export function useProjectConfigurationEditor({
         setStatusMessage('');
         return false;
       }
+      const requestValidationErrors = getRequestValidationErrors(err);
+      if (requestValidationErrors) {
+        setValidationError(formatRequestValidationMessage(requestValidationErrors));
+        setStatusMessage('');
+        return false;
+      }
       const message = err.message || 'Failed to save project configuration';
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
       return false;
@@ -317,6 +354,36 @@ export function useProjectConfigurationEditor({
 
     return saveLoopPromiseRef.current;
   }, [persistConfiguration, readOnly]);
+
+  // The missing-calibration warning toggle is saved on its own, right away,
+  // on top of the last saved configuration, so an unfinished edit elsewhere
+  // (for example a new advanced calibration row) cannot hold it back.
+  const saveCalibrationSettings = useCallback(async (calibrationSettings) => {
+    setConfig((previous) => ({ ...previous, calibration_settings: calibrationSettings }));
+    if (readOnly || !loadCompleteRef.current) return false;
+    const baseConfig = lastSavedConfigRef.current || EMPTY_CONFIG;
+    const nextSaved = { ...baseConfig, calibration_settings: calibrationSettings };
+    try {
+      const payload = await updateProjectConfiguration(
+        projectId,
+        toPersistedConfiguration(nextSaved, currentProjectType || projectType),
+        { errorLabel: 'Failed to save the missing-calibration warning setting' },
+      );
+      // Only the settings are synced: any other unsaved edits stay pending
+      // because the editor's config still differs from this saved snapshot.
+      lastSavedConfigRef.current = nextSaved;
+      lastSavedSignatureRef.current = getConfigurationSignature(nextSaved);
+      setStatusMessage('Missing-calibration warning setting saved.');
+      if (payload?.config && typeof onConfigurationSaved === 'function') {
+        onConfigurationSaved(payload.config);
+      }
+      return true;
+    } catch (err) {
+      const message = err.message || 'Failed to save the missing-calibration warning setting';
+      setError(await buildErrorWithServiceDiagnostics(message, projectId));
+      return false;
+    }
+  }, [currentProjectType, onConfigurationSaved, projectId, projectType, readOnly]);
 
   const hasPendingAutosave = useCallback(() => {
     if (!loadCompleteRef.current || readOnly) return false;
@@ -402,6 +469,7 @@ export function useProjectConfigurationEditor({
     calibrationConflicts,
     calibrationConflictsBlockSave,
     projectImages,
+    saveCalibrationSettings,
     hasPendingAutosave,
     flushPendingAutosave,
     saveConfiguration,

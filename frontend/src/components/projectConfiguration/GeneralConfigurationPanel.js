@@ -21,6 +21,7 @@ export default function GeneralConfigurationPanel({
   updateCalibrationInputValidity,
   calibrationConflicts = [],
   projectImages = [],
+  saveCalibrationSettings,
   projectTypeUiSections,
   visibleGeneralSectionCount,
   addDefectType,
@@ -65,17 +66,10 @@ export default function GeneralConfigurationPanel({
               calibration,
             }));
           }}
-          onSettingsChange={(calibrationSettings) => {
-            setConfig((previous) => ({
-              ...previous,
-              calibration_settings: calibrationSettings,
-            }));
-          }}
+          onSettingsChange={saveCalibrationSettings}
           onValidityChange={updateCalibrationInputValidity}
           conflicts={calibrationConflicts}
           images={projectImages}
-          modalityOptions={config.image_modalities}
-          fileNamingScheme={config.file_naming_scheme}
         />
       )}
       <ProjectOwnerUserSection

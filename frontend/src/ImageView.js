@@ -148,7 +148,8 @@ function ImageView() {
     [image, projectConfiguration],
   );
   const calibration = calibrationStatus?.calibration || null;
-  const calibrationConflict = calibrationStatus?.source === CALIBRATION_SOURCE.CONFLICT;
+  const calibrationConflict = calibrationStatus?.source === CALIBRATION_SOURCE.CONFLICT
+    && projectConfiguration?.calibration_settings?.suppress_missing_calibration_warning !== true;
 
   const handleBack = useCallback(() => {
     if (image && image.group_id) {

@@ -67,6 +67,7 @@ class ProjectUpdate(BaseModel):
     @field_validator("meta_group_id", mode="before")
     @classmethod
     def strip_meta_group_id(cls, v):
+        """Membership checks compare trimmed IDs; store them trimmed too."""
         return v.strip() if isinstance(v, str) else v
 
 

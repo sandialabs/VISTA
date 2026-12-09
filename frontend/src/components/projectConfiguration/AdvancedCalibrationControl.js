@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CALIBRATION_METADATA_KEY_MAX_LENGTH,
-  CALIBRATION_METADATA_VALUE_MAX_LENGTH,
   CALIBRATION_MAX_PIXELS_PER_MM,
   CALIBRATION_MIN_PIXELS_PER_MM,
   CALIBRATION_RULES_MAX_ENTRIES,
@@ -16,9 +14,8 @@ import {
 } from '../../utils/calibration';
 import { isUserMetadataKey } from '../../utils/metadataKeys';
 
-const MAX_SUGGESTIONS = 200;
+const MAX_OPTIONS = 500;
 const MAX_LISTED_CONFLICT_FILES = 5;
-const MODALITY_KEY = 'modality';
 
 const isScalar = (value) => (
   (typeof value === 'string' && value.trim() !== '')
@@ -26,44 +23,56 @@ const isScalar = (value) => (
   || typeof value === 'boolean'
 );
 
-function addSuggestion(map, value) {
-  if (map.size >= MAX_SUGGESTIONS) return;
+function addOption(map, value) {
+  if (map.size >= MAX_OPTIONS) return;
   const text = String(value).trim();
   const normalized = normalizeCalibrationMatchText(text);
   if (normalized !== null && !map.has(normalized)) map.set(normalized, text);
 }
 
-/** Metadata keys/values present on project images plus configured modality/descriptor ids. */
-function buildSuggestions(images, modalityOptions, fileNamingScheme) {
+const sortText = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+/**
+ * Every metadata key on the project's images, and every value seen for each
+ * key. Keys and values come only from image metadata.
+ */
+export function buildMetadataOptions(images) {
   const keys = new Map();
   const valuesByKey = new Map();
-  const addValue = (key, value) => {
-    const normalizedKey = normalizeCalibrationMatchText(key);
-    if (normalizedKey === null) return;
-    if (!valuesByKey.has(normalizedKey)) valuesByKey.set(normalizedKey, new Map());
-    addSuggestion(valuesByKey.get(normalizedKey), value);
-  };
-  if ((modalityOptions || []).length > 0) addSuggestion(keys, MODALITY_KEY);
-  (fileNamingScheme?.image_descriptors || []).forEach((descriptor) => {
-    if (descriptor?.id) addSuggestion(keys, descriptor.id);
-  });
-  (modalityOptions || []).forEach((modality) => {
-    if (modality?.id) addValue(MODALITY_KEY, modality.id);
-  });
   (images || []).forEach((image) => {
+    if (!image || image.deleted_at) return;
     Object.entries(getImageMetadata(image)).forEach(([key, value]) => {
       if (!isUserMetadataKey(key) || !isScalar(value)) return;
-      addSuggestion(keys, key);
-      addValue(key, value);
+      addOption(keys, key);
+      const normalizedKey = normalizeCalibrationMatchText(key);
+      if (!valuesByKey.has(normalizedKey)) valuesByKey.set(normalizedKey, new Map());
+      addOption(valuesByKey.get(normalizedKey), value);
     });
   });
   return {
-    keys: [...keys.values()].sort((a, b) => a.localeCompare(b)),
+    keys: [...keys.values()].sort(sortText),
     valuesFor: (key) => {
       const values = valuesByKey.get(normalizeCalibrationMatchText(key));
-      return values ? [...values.values()].sort((a, b) => a.localeCompare(b)) : [];
+      return values ? [...values.values()].sort(sortText) : [];
     },
   };
+}
+
+// A stored key/value that no current image has (for example after metadata
+// was edited) stays selectable so the saved rule is shown faithfully.
+function withCurrent(options, current) {
+  const text = String(current || '').trim();
+  if (!text) return options;
+  const normalized = normalizeCalibrationMatchText(text);
+  return options.some((option) => normalizeCalibrationMatchText(option) === normalized)
+    ? options
+    : [text, ...options];
+}
+
+function selectedOption(options, current) {
+  const normalized = normalizeCalibrationMatchText(current);
+  if (normalized === null) return '';
+  return options.find((option) => normalizeCalibrationMatchText(option) === normalized) || '';
 }
 
 function scaleForUnit(rule, unit) {
@@ -88,16 +97,11 @@ export default function AdvancedCalibrationControl({
   onChange,
   conflicts = [],
   images = [],
-  modalityOptions = [],
-  fileNamingScheme = null,
 }) {
   // Per-row scale drafts keep partially typed or invalid input visible while
   // the stored rule carries no scale (which blocks autosave until fixed).
   const [scaleDrafts, setScaleDrafts] = useState({});
-  const suggestions = useMemo(
-    () => buildSuggestions(images, modalityOptions, fileNamingScheme),
-    [fileNamingScheme, images, modalityOptions],
-  );
+  const metadataOptions = useMemo(() => buildMetadataOptions(images), [images]);
   const duplicateRuleIds = useMemo(() => getDuplicateCalibrationRuleIds(rules), [rules]);
   const conflictRuleIds = useMemo(
     () => new Set(conflicts.flatMap((conflict) => conflict.ruleIds || [])),
@@ -126,7 +130,7 @@ export default function AdvancedCalibrationControl({
       ...rules,
       {
         id: createCalibrationRuleId(),
-        metadata_key: (modalityOptions || []).length > 0 ? MODALITY_KEY : '',
+        metadata_key: '',
         metadata_value: '',
         unit: 'mm',
         pixels_per_mm: null,
@@ -167,8 +171,8 @@ export default function AdvancedCalibrationControl({
   return (
     <div id={id} className="project-calibration-advanced-body" role="region" aria-label="Advanced calibration">
       <p className="project-calibration-advanced-help">
-        Add a calibration for a set of images, such as images whose <code>modality</code> is
-        {' '}<code>optical</code> or <code>acoustic</code>. Each image may match at most one
+        Add a calibration for the images whose metadata key has a chosen value, for example
+        {' '}<code>modality</code> = <code>optical</code>. Each image may match at most one
         advanced calibration; images that match none use the project calibration above.
       </p>
 
@@ -204,8 +208,10 @@ export default function AdvancedCalibrationControl({
             const valueMissing = !String(rule.metadata_value || '').trim();
             const isDuplicate = duplicateRuleIds.has(ruleId);
             const isConflicting = conflictRuleIds.has(ruleId);
-            const valueListId = `${id}-values-${ruleId}`;
-            const keyListId = `${id}-keys`;
+            const keyOptions = withCurrent(metadataOptions.keys, rule.metadata_key);
+            const valueOptions = keyMissing
+              ? []
+              : withCurrent(metadataOptions.valuesFor(rule.metadata_key), rule.metadata_value);
             const matchCount = matchCounts.get(ruleId) || 0;
             const errorId = `${id}-rule-error-${ruleId}`;
             const ruleErrors = [
@@ -266,37 +272,40 @@ export default function AdvancedCalibrationControl({
                   </div>
 
                   <label htmlFor={`${id}-key-${ruleId}`}>Metadata key</label>
-                  <input
+                  <select
                     id={`${id}-key-${ruleId}`}
                     aria-label={`Calibration ${ruleNumber} metadata key`}
                     aria-invalid={keyMissing || isDuplicate}
                     aria-describedby={ruleErrors.length ? errorId : undefined}
-                    list={keyListId}
-                    maxLength={CALIBRATION_METADATA_KEY_MAX_LENGTH}
-                    placeholder="e.g. modality"
-                    value={rule.metadata_key || ''}
-                    disabled={disabled}
-                    onChange={(event) => updateRule(ruleId, { metadata_key: event.target.value })}
-                  />
+                    value={selectedOption(keyOptions, rule.metadata_key)}
+                    disabled={disabled || keyOptions.length === 0}
+                    onChange={(event) => updateRule(ruleId, {
+                      metadata_key: event.target.value,
+                      // A value belongs to its key; pick it again for the new key.
+                      metadata_value: '',
+                    })}
+                  >
+                    <option value="">
+                      {keyOptions.length === 0 ? 'No image metadata keys' : 'Select a metadata key'}
+                    </option>
+                    {keyOptions.map((key) => <option key={key} value={key}>{key}</option>)}
+                  </select>
 
                   <label htmlFor={`${id}-value-${ruleId}`}>Metadata value</label>
-                  <input
+                  <select
                     id={`${id}-value-${ruleId}`}
                     aria-label={`Calibration ${ruleNumber} metadata value`}
                     aria-invalid={valueMissing || isDuplicate}
                     aria-describedby={ruleErrors.length ? errorId : undefined}
-                    list={valueListId}
-                    maxLength={CALIBRATION_METADATA_VALUE_MAX_LENGTH}
-                    placeholder="e.g. optical"
-                    value={rule.metadata_value || ''}
-                    disabled={disabled}
+                    value={selectedOption(valueOptions, rule.metadata_value)}
+                    disabled={disabled || keyMissing || valueOptions.length === 0}
                     onChange={(event) => updateRule(ruleId, { metadata_value: event.target.value })}
-                  />
-                  <datalist id={valueListId}>
-                    {suggestions.valuesFor(rule.metadata_key).map((value) => (
-                      <option key={value} value={value} />
-                    ))}
-                  </datalist>
+                  >
+                    <option value="">
+                      {keyMissing ? 'Select a key first' : 'Select a metadata value'}
+                    </option>
+                    {valueOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
                 </div>
                 {ruleErrors.length > 0 && (
                   <div id={errorId} className="project-calibration-error" role="alert">
@@ -308,9 +317,11 @@ export default function AdvancedCalibrationControl({
           })}
         </ol>
       )}
-      <datalist id={`${id}-keys`}>
-        {suggestions.keys.map((key) => <option key={key} value={key} />)}
-      </datalist>
+      {metadataOptions.keys.length === 0 && (
+        <p className="muted">
+          Upload images with metadata to choose a metadata key and value.
+        </p>
+      )}
 
       <div className="project-calibration-advanced-actions">
         <button
