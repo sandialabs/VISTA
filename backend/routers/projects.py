@@ -8,12 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import locks
 from core.database import get_db
 from core.group_auth_helper import is_user_in_group
+from core.roles import Capability as C
 from repositories import images as image_repository
 from repositories import projects as project_repository
 from schemas import projects as project_schemas
 from schemas import users as user_schemas
 from services import dashboard as dashboard_service
+from services import roles as role_service
 from utils import cache_manager
+from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
     get_accessible_projects_page,
@@ -36,7 +39,10 @@ CROSS_GROUP_MOVE_DETAIL = (
 
 
 @router.post(
-    "/", response_model=project_schemas.Project, status_code=status.HTTP_201_CREATED
+    "/",
+    response_model=project_schemas.Project,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.PROJECT_CREATE)],
 )
 async def create_new_project(
     project: project_schemas.ProjectCreate,
@@ -58,6 +64,9 @@ async def create_new_project(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User '{current_user.email}' cannot create projects in group '{project.meta_group_id}'. Please contact an administrator for access.",
         )
+    await role_service.enforce_declared(
+        db, current_user, project.meta_group_id, write=True
+    )
     db_project = await dashboard_service.create_project(
         db, project, created_by=current_user.email
     )
@@ -92,9 +101,7 @@ async def read_projects(
 
 
 @router.get("/{project_id}", response_model=project_schemas.Project)
-async def read_project(
-    db_project: ReadableProject, db: AsyncSession = Depends(get_db)
-):
+async def read_project(db_project: ReadableProject, db: AsyncSession = Depends(get_db)):
     """Get a specific project by ID, if the user has access to it."""
     return (await dashboard_service.decorate_projects(db, [db_project]))[0]
 
@@ -128,7 +135,11 @@ async def read_project_data_summary(
     return project_schemas.ProjectDataSummary(project_id=project_id, **summary)
 
 
-@router.put("/{project_id}", response_model=project_schemas.Project)
+@router.put(
+    "/{project_id}",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def update_existing_project(
     project_id: uuid.UUID,
     project_update: project_schemas.ProjectUpdate,
@@ -163,7 +174,11 @@ async def update_existing_project(
     return (await dashboard_service.decorate_projects(db, [updated]))[0]
 
 
-@router.delete("/{project_id}", response_model=project_schemas.ProjectDeleteResponse)
+@router.delete(
+    "/{project_id}",
+    response_model=project_schemas.ProjectDeleteResponse,
+    dependencies=[require_capability(C.PROJECT_DELETE)],
+)
 async def delete_existing_project(
     project_id: uuid.UUID,
     payload: project_schemas.ProjectDeleteRequest,
@@ -205,7 +220,11 @@ async def delete_existing_project(
     )
 
 
-@router.patch("/{project_id}/archive", response_model=project_schemas.Project)
+@router.patch(
+    "/{project_id}/archive",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def archive_project(
     project_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
@@ -219,7 +238,11 @@ async def archive_project(
     return (await dashboard_service.decorate_projects(db, [db_project]))[0]
 
 
-@router.patch("/{project_id}/unarchive", response_model=project_schemas.Project)
+@router.patch(
+    "/{project_id}/unarchive",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def unarchive_project(
     project_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),

@@ -132,6 +132,11 @@ def capabilities_for(role: Role | str | None) -> frozenset[Capability]:
     return ROLE_CAPABILITIES[parsed]
 
 
+def is_read_only(role: Role | str | None) -> bool:
+    """Whether ``role`` can only view (holds no capability that changes data)."""
+    return all(cap.endswith(".view") for cap in capabilities_for(role))
+
+
 def role_has(role: Role | str | None, capability: Capability | str) -> bool:
     """Whether ``role`` grants ``capability``."""
     return Capability(capability) in capabilities_for(role)

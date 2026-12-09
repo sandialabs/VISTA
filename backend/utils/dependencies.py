@@ -21,6 +21,7 @@ from repositories import images as image_repository
 from repositories import projects as project_repository
 from repositories import users as user_repository
 from schemas.users import User, UserCreate
+from services import roles as role_service
 from services.roles import SIMULATE_ROLE_HEADER
 
 logger = logging.getLogger(__name__)
@@ -327,6 +328,7 @@ async def get_project_or_403(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User '{current_user.email}' does not have access to project '{project_id}'.",
         )
+    await role_service.enforce_declared(db, current_user, db_project.meta_group_id)
     return db_project
 
 
@@ -341,6 +343,9 @@ async def get_project_or_403_writable(
     records the change for ``projects.last_activity_at`` (``core.activity``).
     """
     db_project = await get_project_or_403(project_id, db, current_user)
+    await role_service.enforce_declared(
+        db, current_user, db_project.meta_group_id, write=True
+    )
     await raise_if_project_locked(db, db_project)
     mark_project_activity(db, db_project.id)
     return db_project
@@ -380,6 +385,9 @@ async def get_image_or_403(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User '{current_user.email}' does not have access to image '{image_id}'",
         )
+    await role_service.enforce_declared(
+        db, current_user, db_image.project.meta_group_id
+    )
     return db_image
 
 
@@ -390,6 +398,9 @@ async def get_image_or_403_writable(
 ) -> models.DataInstance:
     """Get an image; raise 404/403 as appropriate; also raise 403 if the project is archived."""
     db_image = await get_image_or_403(image_id, db, current_user)
+    await role_service.enforce_declared(
+        db, current_user, db_image.project.meta_group_id, write=True
+    )
     await raise_if_project_locked(db, db_image.project)
     mark_project_activity(db, db_image.project_id)
     return db_image

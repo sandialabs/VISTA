@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import comments as comment_repository
 from schemas import comments as comment_schemas
 from schemas import users as user_schemas
+from utils.capabilities import require_capability
 from utils.dependencies import (
     UserContext,
     get_current_user,
@@ -24,6 +26,7 @@ router = APIRouter(
     "/images/{image_id}/comments",
     response_model=comment_schemas.ImageComment,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_comment(
     image_id: uuid.UUID,
@@ -81,7 +84,11 @@ async def get_comment(
     return db_comment
 
 
-@router.patch("/comments/{comment_id}", response_model=comment_schemas.ImageComment)
+@router.patch(
+    "/comments/{comment_id}",
+    response_model=comment_schemas.ImageComment,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
+)
 async def update_comment(
     comment_id: uuid.UUID,
     comment_data: comment_schemas.ImageCommentBase,
@@ -116,7 +123,11 @@ async def update_comment(
     return updated_comment
 
 
-@router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
+)
 async def delete_comment(
     comment_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),

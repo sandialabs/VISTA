@@ -16,6 +16,8 @@ before asking for a role; this module never grants access to a metagroup.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +29,7 @@ from core.roles import (
     Capability,
     Role,
     capabilities_for,
+    is_read_only,
     parse_role,
 )
 from repositories import roles as role_repository
@@ -34,6 +37,14 @@ from schemas.users import User
 from services.errors import ForbiddenError
 
 SIMULATE_ROLE_HEADER = "X-Simulate-Role"
+
+# Capabilities the current request's route declared (utils.capabilities). Set
+# by a route dependency and enforced by the shared project and image access
+# checks once they know the target metagroup. Each request runs in its own
+# context, so a declaration never leaks into another request.
+_declared: ContextVar[frozenset[Capability]] = ContextVar(
+    "vista_declared_capabilities", default=frozenset()
+)
 
 
 @dataclass(frozen=True)
@@ -137,6 +148,78 @@ async def ensure_group_administrator(
             "Only an Administrator of this group can manage its roles."
         )
     return resolved
+
+
+def declare_capabilities(capabilities: Iterable[Capability | str]) -> None:
+    """Add capabilities the current request needs in its target metagroup."""
+    wanted = frozenset(Capability(c) for c in capabilities)
+    _declared.set(_declared.get() | wanted)
+
+
+def declared_capabilities() -> frozenset[Capability]:
+    """Capabilities the current request's route declared."""
+    return _declared.get()
+
+
+async def enforce_declared(
+    db: AsyncSession, user: User, meta_group_id: str, *, write: bool = False
+) -> None:
+    """Check the declared capabilities (and, for a change, write access).
+
+    Called by the shared access checks after group membership passed. A
+    change (``write``) is refused for a read-only role (Viewer) even when the
+    route declared nothing, so a route that forgets its declaration still
+    cannot be used by a Viewer.
+    """
+    needed = _declared.get()
+    if not needed and not write:
+        return
+    resolved = await resolve_role(db, user, meta_group_id)
+    missing = sorted(needed - resolved.capabilities)
+    if missing:
+        raise ForbiddenError(capability_denied(missing[0], resolved))
+    if write and is_read_only(resolved.role):
+        raise ForbiddenError(
+            f"Your role ({resolved.role.value}) in this group is read-only."
+        )
+
+
+# Review states that record a decision; moving a part out of one is a reset.
+DECIDED_REVIEW_STATES = frozenset({"pass", "reject_pending", "reject_confirmed"})
+
+
+async def ensure_can_set_review_state(
+    db: AsyncSession,
+    user: User,
+    meta_group_id: str,
+    current_state: str | None,
+    new_state: str,
+) -> None:
+    """Require ``reviews.reset`` to move a part out of a Pass/Reject decision."""
+    if (
+        current_state in DECIDED_REVIEW_STATES
+        and new_state not in DECIDED_REVIEW_STATES
+    ):
+        await ensure_capability(db, user, meta_group_id, Capability.REVIEWS_RESET)
+
+
+async def is_administrator_anywhere(
+    db: AsyncSession, user: User, meta_group_ids: Iterable[str]
+) -> bool:
+    """Whether the user's real role is Administrator in any of the groups."""
+    for group in meta_group_ids:
+        resolved = await resolve_role(db, user, group)
+        if resolved.actual_role is Role.ADMINISTRATOR:
+            return True
+    return False
+
+
+def has_loaded_capability(
+    user: User, meta_group_id: str, capability: Capability | str
+) -> bool:
+    """Like has_capability, for sync callers after assigned_roles() was awaited."""
+    resolved = _resolve(user, meta_group_id, user.assigned_roles or {})
+    return Capability(capability) in resolved.capabilities
 
 
 def is_bootstrap_admin(email: str) -> bool:
