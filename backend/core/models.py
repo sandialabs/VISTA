@@ -769,3 +769,8 @@ from sqlalchemy import event as _event  # noqa: E402
 @_event.listens_for(Project, "before_update")
 def _project_search_text(_mapper, _connection, target):
     target.search_text = search_fold(target.name, target.description)
+
+
+# Role assignment models live in their own module; import them so they are part
+# of Base.metadata wherever the models are loaded (Alembic, tests, the app).
+from .role_models import UserRole, UserRoleHistory  # noqa: E402, F401
