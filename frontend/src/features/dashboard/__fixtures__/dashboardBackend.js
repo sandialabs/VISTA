@@ -380,7 +380,7 @@ export function createDashboardBackend({
     if (p === '/api/projects/' && method === 'GET') {
       return jsonResponse(state.projects.filter((pr) => !projectLocked(pr)).map(decorateProject));
     }
-    m = p.match(/^\/api\/projects\/([^/]+)(?:\/(move|archive|unarchive))?$/);
+    m = p.match(/^\/api\/projects\/([^/]+)(?:\/(move|archive|unarchive|change-group))?$/);
     if (m) {
       const pr = state.projects.find((x) => x.id === m[1]);
       if (!pr) return errorResponse(404, 'Project not found');
@@ -388,6 +388,10 @@ export function createDashboardBackend({
       if (action === 'move') {
         const bad = moveProjectImpl(pr, body.folder_id || null);
         return bad ? errorResponse(...bad) : jsonResponse(decorateProject(pr));
+      }
+      if (action === 'change-group') {
+        Object.assign(pr, { meta_group_id: body.meta_group_id, folder_id: null });
+        return jsonResponse(decorateProject(pr));
       }
       if (action === 'archive' || action === 'unarchive') {
         pr.is_archived = action === 'archive';

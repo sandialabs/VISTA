@@ -14,11 +14,13 @@ from repositories import projects as project_repository
 from schemas import projects as project_schemas
 from schemas import users as user_schemas
 from services import dashboard as dashboard_service
+from services import project_group_change
 from services import roles as role_service
 from utils import cache_manager
 from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
+    get_accessible_group_ids,
     get_accessible_projects_page,
     get_current_user,
     get_project_or_403,
@@ -33,8 +35,8 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 CROSS_GROUP_MOVE_DETAIL = (
-    "Projects cannot be moved between access groups. The access group is fixed "
-    "when the project is created."
+    "The access group cannot be changed here. An Administrator can change it "
+    "with POST /api/projects/{project_id}/change-group."
 )
 
 
@@ -148,7 +150,7 @@ async def update_existing_project(
 ):
     """Update project details (name, description, project_type).
 
-    The access group cannot change: projects never move between access groups.
+    The access group is changed only through ``/change-group`` (Administrators).
     Sending the current ``meta_group_id`` is accepted as a no-op.
     """
     db_project = await get_project_or_403_writable(project_id, db, current_user)
@@ -172,6 +174,34 @@ async def update_existing_project(
     assert updated is not None
 
     return (await dashboard_service.decorate_projects(db, [updated]))[0]
+
+
+@router.post(
+    "/{project_id}/change-group",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_CHANGE_GROUP)],
+)
+async def change_project_group(
+    project_id: uuid.UUID,
+    payload: project_schemas.ProjectGroupChangeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: user_schemas.User = Depends(require_authenticated_user),
+):
+    """Move a project to another access group, at that group's dashboard root.
+
+    Needs ``project.change_group`` in the current group and ``project.create``
+    in the target group, plus membership of both.
+    """
+    db_project = await get_project_or_403(project_id, db, current_user)
+    groups = await get_accessible_group_ids(db, current_user)
+    await project_group_change.change_project_group(
+        db,
+        db_project,
+        payload.meta_group_id,
+        user=current_user,
+        accessible_groups=groups,
+    )
+    return (await dashboard_service.decorate_projects(db, [db_project]))[0]
 
 
 @router.delete(

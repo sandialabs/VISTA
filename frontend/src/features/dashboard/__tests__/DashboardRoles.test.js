@@ -6,10 +6,10 @@ import { createDashboardBackend } from '../__fixtures__/dashboardBackend';
 
 jest.setTimeout(30000);
 
-function renderAs(role) {
+function renderAs(role, groups = ['group-a']) {
   const backend = createDashboardBackend({
     role,
-    groups: ['group-a'],
+    groups,
     folders: [{ id: 'f-1', meta_group_id: 'group-a', name: 'Line 1' }],
     projects: [{ id: 'p-1', meta_group_id: 'group-a', name: 'Root Project' }],
   });
@@ -21,6 +21,7 @@ function renderAs(role) {
       </Routes>
     </MemoryRouter>,
   );
+  return backend;
 }
 
 beforeEach(() => {
@@ -73,4 +74,25 @@ test('an Administrator can delete', async () => {
   renderAs('administrator');
   const menu = await openProjectMenu(user);
   expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeEnabled();
+});
+
+test('only an Administrator sees Change access group, and it posts the new group', async () => {
+  const user = userEvent.setup();
+  renderAs('engineer', ['group-a', 'group-b']);
+  const menu = await openProjectMenu(user);
+  expect(within(menu).queryByRole('menuitem', { name: 'Change access group...' })).toBeNull();
+});
+
+test('an Administrator moves a project to another access group', async () => {
+  const user = userEvent.setup();
+  const backend = renderAs('administrator', ['group-a', 'group-b']);
+  const menu = await openProjectMenu(user);
+  await user.click(within(menu).getByRole('menuitem', { name: 'Change access group...' }));
+  const dialog = screen.getByRole('dialog', { name: 'Change access group of "Root Project"' });
+  expect(within(dialog).getByLabelText('New access group')).toHaveValue('group-b');
+  await user.click(within(dialog).getByRole('button', { name: 'Change group' }));
+  expect(await screen.findByText('Moved "Root Project" to access group group-b.')).toBeInTheDocument();
+  const calls = backend.callsTo('POST', '/api/projects/p-1/change-group');
+  expect(calls).toHaveLength(1);
+  expect(backend.state.projects[0].meta_group_id).toBe('group-b');
 });

@@ -13,6 +13,7 @@ import DeleteProjectModal from './DeleteProjectModal';
 import EditProjectModal from './EditProjectModal';
 import FolderModal from './FolderModal';
 import MoveDialog from './MoveDialog';
+import ChangeGroupDialog from './ChangeGroupDialog';
 import UndoToast from './UndoToast';
 import AccountMenu from './AccountMenu';
 import { CAP } from '../../roles/capabilities';
@@ -233,6 +234,12 @@ export default function DashboardHome({
           ? 'Only the project creator can archive/unarchive.'
           : (inheritedLock ? 'Inside an archived folder. Unarchive the folder first.' : ''),
         onClick: () => actions.setProjectArchived(project, !project.is_archived),
+      },
+      roles && groupCan(project.meta_group_id, CAP.PROJECT_CHANGE_GROUP) && {
+        label: 'Change access group...',
+        disabled: locked,
+        title: locked ? 'Archived projects cannot change access group.' : '',
+        onClick: () => actions.openChangeGroup(project),
       },
       {
         label: 'Delete',
@@ -589,6 +596,15 @@ export default function DashboardHome({
             if (!result?.error) setSelected(new Set());
             return result;
           }}
+        />
+      )}
+      {dialog?.kind === 'change-group' && (
+        <ChangeGroupDialog
+          project={dialog.project}
+          groups={(nav.accessGroups || []).filter((group) => groupCan(group, CAP.PROJECT_CREATE))}
+          busy={actions.busy}
+          onClose={actions.close}
+          onSubmit={(group) => actions.submitChangeGroup(dialog.project, group)}
         />
       )}
       {showDashboardSettings && (

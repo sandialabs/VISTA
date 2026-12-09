@@ -5,6 +5,20 @@ const { mockMyRoles } = require('../fixtures/roleMocks');
 
 const appUrl = process.env.E2E_BASE_URL || '/';
 const GROUP = 'roles-group';
+const PROJECT = {
+  id: 'proj-roles',
+  name: 'Role Project',
+  meta_group_id: GROUP,
+  project_type: 'PT1',
+  folder_id: null,
+  is_archived: false,
+  archived_at: null,
+  image_count: 0,
+  part_count: 0,
+  created_by: 'role-check@example.com',
+  created_at: '2026-12-01T00:00:00Z',
+  last_activity_at: '2026-12-01T00:00:00Z',
+};
 
 const EXPECTED_TABS = {
   administrator: ['Project Configuration', 'Project Data', 'Analyze', 'Inspection', 'Report'],
@@ -21,6 +35,7 @@ function fulfillJson(route, body) {
 async function mockDashboard(page, { project = null } = {}) {
   const projects = project ? [project] : [];
   const roleRequests = [];
+  const changeRequests = [];
   await page.route(API_REQUEST, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/users/me') return fulfillJson(route, { email: 'role-check@example.com', groups: [GROUP] });
@@ -54,9 +69,13 @@ async function mockDashboard(page, { project = null } = {}) {
         }],
       });
     }
+    if (project && path === `/api/projects/${project.id}/change-group`) {
+      changeRequests.push(route.request().postDataJSON());
+      return fulfillJson(route, { ...project, meta_group_id: route.request().postDataJSON().meta_group_id });
+    }
     return fulfillJson(route, {});
   });
-  return { roleRequests };
+  return { roleRequests, changeRequests };
 }
 
 test.describe('user roles', () => {
@@ -115,5 +134,28 @@ test.describe('user roles', () => {
     await banner.getByRole('button', { name: 'Stop viewing as Viewer' }).click();
     await expect(banner).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'New Project' })).toBeEnabled();
+  });
+
+  test('only an Administrator can change a project\'s access group', async ({ page }) => {
+    await mockDashboard(page, { project: PROJECT });
+    await mockMyRoles(page, { groups: [GROUP], role: 'engineer' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Project options for Role Project' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Change access group...' })).toHaveCount(0);
+  });
+
+  test('an Administrator changes a project\'s access group', async ({ page }) => {
+    const groups = [GROUP, 'other-group'];
+    const { changeRequests } = await mockDashboard(page, { project: PROJECT });
+    await page.route('**/api/users/me/access-groups', (route) => fulfillJson(route, groups));
+    await mockMyRoles(page, { groups, role: 'administrator' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Project options for Role Project' }).click();
+    await page.getByRole('menuitem', { name: 'Change access group...' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change access group of "Role Project"' });
+    await expect(dialog.getByLabel('New access group')).toHaveValue('other-group');
+    await dialog.getByRole('button', { name: 'Change group' }).click();
+    await expect(page.getByText('Moved "Role Project" to access group other-group.')).toBeVisible();
+    expect(changeRequests).toEqual([{ meta_group_id: 'other-group' }]);
   });
 });

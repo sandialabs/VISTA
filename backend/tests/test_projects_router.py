@@ -51,8 +51,8 @@ def test_create_project_stores_created_by(client):
 
 
 def test_update_project_access_group_is_refused_even_for_member_destination(client):
-    """Projects never move between access groups, even when the caller belongs
-    to both groups."""
+    """PUT never changes the access group, even when the caller belongs to both
+    groups; that goes through the Administrator-only /change-group endpoint."""
     source_group = "project-config-source"
     destination_group = "project-config-destination"
     with _group_membership(return_value=True):
@@ -68,7 +68,7 @@ def test_update_project_access_group_is_refused_even_for_member_destination(clie
             json={"meta_group_id": destination_group},
         )
         assert update_resp.status_code == 403
-        assert "between access groups" in update_resp.json()["detail"]
+        assert "change-group" in update_resp.json()["detail"]
 
         persisted_resp = client.get(f"/api/projects/{project_id}")
         assert persisted_resp.status_code == 200

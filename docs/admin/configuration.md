@@ -103,6 +103,11 @@ ROLE_BOOTSTRAP_ADMINS=admin@example.com,second.admin@example.com
   ConfigMap), never in the repository.
 - In development (`DEBUG` or `SKIP_HEADER_CHECK`), `MOCK_USER_EMAIL` is also an
   Administrator.
+- An Administrator of a project's group can move the project to another access
+  group from the dashboard project menu ("Change access group..."). They must
+  be a member of the target group with a role there that can create projects.
+  The project lands at the top level of the target group's dashboard, and
+  members of the old group lose access unless they belong to both.
 
 ### API Key Authentication
 
