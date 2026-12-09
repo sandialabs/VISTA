@@ -10,6 +10,7 @@ import './App.css';
 import DashboardHome from './features/dashboard/components/DashboardHome';
 import useDashboardData from './features/dashboard/useDashboardData';
 import lazyWithRetry from './utils/lazyWithRetry';
+import { RoleProvider } from './features/roles/RoleContext';
 
 // Lazy load components
 const Project = lazyWithRetry(() => import('./Project'));
@@ -75,7 +76,7 @@ function App() {
   );
 
   return (
-    <>
+    <RoleProvider>
     <ScrollToTop />
     <Routes>
       <Route path="/" element={homePage} />
@@ -124,7 +125,7 @@ function App() {
         } 
       />
     </Routes>
-    </>
+    </RoleProvider>
   );
 }
 

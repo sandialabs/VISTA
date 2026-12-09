@@ -1,3 +1,4 @@
+import { rolesResponse } from '../../roles/__fixtures__/rolesResponse';
 /* global jest */
 /**
  * In-memory fake of the dashboard API for Jest.
@@ -31,9 +32,11 @@ export function createDashboardBackend({
   folders = [],
   projects = [],
   fallback = null,
+  role = 'administrator',
 } = {}) {
   const state = {
     email,
+    role,
     groups: [...groups],
     folders: folders.map((f) => ({
       parent_id: null,
@@ -217,6 +220,7 @@ export function createDashboardBackend({
 
     if (p === '/api/users/me') return jsonResponse({ email: state.email });
     if (p === '/api/users/me/groups' || p === '/api/users/me/access-groups') return jsonResponse(state.groups);
+    if (p === '/api/me/roles') return jsonResponse(rolesResponse(state.groups, state.role));
 
     if (p === '/api/folders/tree') {
       const group = url.searchParams.get('meta_group_id');

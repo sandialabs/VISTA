@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { getProjectTypeLabel } from './projectTypes';
+import { rolesResponse } from './features/roles/__fixtures__/rolesResponse';
 
 jest.setTimeout(30000);
 
@@ -41,6 +42,17 @@ function withDashboardAdapter(legacyFetch) {
         groups = [];
       }
       return json(Array.isArray(groups) && groups.length ? groups : ['test-group']);
+    }
+    if (url.pathname === '/api/me/roles') {
+      // The debug backend makes the mock user an Administrator in its groups.
+      let groups = [];
+      try {
+        const response = await legacyFetch('/api/users/me/groups', { method: 'GET' });
+        groups = response.ok ? await response.json() : [];
+      } catch (_) {
+        groups = [];
+      }
+      return json(rolesResponse(Array.isArray(groups) && groups.length ? groups : ['test-group']));
     }
     if (url.pathname === '/api/folders/tree') {
       return json({ folders: [], root_project_count: 0, total_project_count: 0 });

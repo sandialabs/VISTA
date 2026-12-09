@@ -1,4 +1,5 @@
 import { buildHttpErrorMessage } from '../utils/httpErrorMessages';
+import { getSimulatedRole, withSimulatedRoleHeader } from './simulatedRole';
 
 const READ_ONLY_SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
@@ -20,8 +21,15 @@ export function fetchWithReadOnlyGuard(readOnly, input, init = {}) {
   return apiFetch(input, init);
 }
 
+// Add X-Simulate-Role while an Administrator previews another role.
+function withRoleSimulation(fetchOptions) {
+  if (!getSimulatedRole()) return fetchOptions;
+  return { ...fetchOptions, headers: withSimulatedRoleHeader(normalizeHeaders(fetchOptions.headers)) };
+}
+
 export function apiFetch(path, options = {}) {
-  const { timeoutMs, ...fetchOptions } = options;
+  const { timeoutMs, ...rawFetchOptions } = options;
+  const fetchOptions = withRoleSimulation(rawFetchOptions);
   if (!timeoutMs) {
     return Object.keys(fetchOptions).length > 0 ? fetch(path, fetchOptions) : fetch(path);
   }
@@ -119,7 +127,7 @@ export async function apiJson(path, options = {}) {
     timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
   }
 
-  const headers = normalizeHeaders(fetchOptions.headers);
+  const headers = withSimulatedRoleHeader(normalizeHeaders(fetchOptions.headers));
   if (
     fetchOptions.body !== undefined
     && fetchOptions.body !== null

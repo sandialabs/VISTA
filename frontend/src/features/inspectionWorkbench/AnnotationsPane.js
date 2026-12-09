@@ -2,8 +2,11 @@ import { useState } from 'react';
 import CalibrationManager from '../../components/CalibrationManager';
 import { getAnnotationCreator, formatAnnotationTimestamp, getAnnotationCreatedAt, getAnnotationListType, getAnnotationListValue, getAnnotationTooltip } from './annotationListHelpers';
 import { isBoundingBoxAnnotation } from './inspectionAnnotationGeometry';
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
 
 export function AnnotationsPane(props) {
+  const can = useProjectCan();
   const {
     inspectionHierarchy,
     annotationsVisible,
@@ -273,7 +276,7 @@ export function AnnotationsPane(props) {
                         Edit
                       </button>
                     )}
-                    {!readOnly && isAnnotation && (
+                    {!readOnly && isAnnotation && can(CAP.ANNOTATIONS_DELETE) && (
                       <button
                         type="button"
                         className="annotation-entry-delete"

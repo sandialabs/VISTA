@@ -15,6 +15,9 @@ import FolderModal from './FolderModal';
 import MoveDialog from './MoveDialog';
 import UndoToast from './UndoToast';
 import AccountMenu from './AccountMenu';
+import { CAP } from '../../roles/capabilities';
+import { useRoles } from '../../roles/RoleContext';
+import { gateRowActions, gatedButtonProps, makeGroupCan } from '../dashboardRoleGates';
 
 function PinnedRecentStrip({ title, projects, emptyText }) {
   // Always rendered at a fixed height so the page never jumps.
@@ -103,6 +106,7 @@ export default function DashboardHome({
   showToast,
   toast,
 }) {
+  const roles = useRoles();
   const nav = useDashboardNavigator({
     currentUser, userLoaded, showArchived, showToast, debugMode: dashboardDebugMode,
   });
@@ -167,6 +171,12 @@ export default function DashboardHome({
   }, [selected, folders, projects, tree, searching]);
 
   const currentLocked = Boolean(nav.currentFolder?.effective_archived);
+  const groupCan = makeGroupCan(roles);
+  const canEditHere = groupCan(nav.accessGroup, CAP.PROJECT_EDIT);
+  const lockedProps = {
+    disabled: currentLocked,
+    title: currentLocked ? 'This folder is archived and locked.' : '',
+  };
   const hasSelection = selectedItems.length > 0;
   const canArchiveSelection = selectedItems.some((i) => !i.is_archived);
   const canUnarchiveSelection = selectedItems.some((i) => i.is_archived);
@@ -174,7 +184,7 @@ export default function DashboardHome({
   const folderActions = (folder) => {
     const locked = folder.effective_archived;
     const inheritedLock = locked && !folder.is_archived;
-    return [
+    return gateRowActions([
       { label: 'Open', onClick: () => nav.openFolder(folder.id) },
       {
         label: 'Rename / Edit',
@@ -195,7 +205,7 @@ export default function DashboardHome({
         onClick: () => actions.setFolderArchived(folder, !folder.is_archived),
       },
       { label: 'Delete...', danger: true, onClick: () => actions.openDeleteFolder(folder) },
-    ];
+    ], folder.meta_group_id, groupCan);
   };
 
   const projectActions = (project) => {
@@ -203,7 +213,7 @@ export default function DashboardHome({
     const inheritedLock = locked && !project.is_archived;
     const canArchive = actions.canArchiveProject(project);
     const canDelete = currentUserGroups.includes(project.meta_group_id);
-    return [
+    return gateRowActions([
       {
         label: 'Edit',
         disabled: locked,
@@ -231,7 +241,7 @@ export default function DashboardHome({
         title: canDelete ? '' : 'You do not have access to delete this project.',
         onClick: () => actions.openDeleteProject(project),
       },
-    ];
+    ], project.meta_group_id, groupCan);
   };
 
   const noGroups = Array.isArray(nav.accessGroups) && nav.accessGroups.length === 0;
@@ -380,8 +390,7 @@ export default function DashboardHome({
                   type="button"
                   className="btn btn-secondary btn-small"
                   onClick={actions.openNewFolder}
-                  disabled={currentLocked}
-                  title={currentLocked ? 'This folder is archived and locked.' : ''}
+                  {...gatedButtonProps(nav.accessGroup, groupCan, CAP.PROJECT_EDIT, lockedProps)}
                 >
                   New Folder
                 </button>
@@ -389,8 +398,7 @@ export default function DashboardHome({
                   type="button"
                   className="btn btn-primary btn-small"
                   onClick={actions.openNewProject}
-                  disabled={currentLocked}
-                  title={currentLocked ? 'This folder is archived and locked.' : ''}
+                  {...gatedButtonProps(nav.accessGroup, groupCan, CAP.PROJECT_CREATE, lockedProps)}
                 >
                   New Project
                 </button>
@@ -401,7 +409,7 @@ export default function DashboardHome({
                 <button
                   type="button"
                   className="btn btn-small btn-secondary"
-                  disabled={!hasSelection}
+                  disabled={!hasSelection || !canEditHere}
                   onClick={() => actions.openMove(selectedItems)}
                 >
                   Move to...
@@ -409,7 +417,7 @@ export default function DashboardHome({
                 <button
                   type="button"
                   className="btn btn-small btn-secondary"
-                  disabled={!canArchiveSelection}
+                  disabled={!canArchiveSelection || !canEditHere}
                   onClick={async () => {
                     const r = await actions.bulkSetArchived(selectedItems.filter((i) => !i.is_archived), true);
                     if (r && !r.error) setSelected(new Set());
@@ -420,7 +428,7 @@ export default function DashboardHome({
                 <button
                   type="button"
                   className="btn btn-small btn-secondary"
-                  disabled={!canUnarchiveSelection}
+                  disabled={!canUnarchiveSelection || !canEditHere}
                   onClick={async () => {
                     const r = await actions.bulkSetArchived(selectedItems.filter((i) => i.is_archived), false);
                     if (r && !r.error) setSelected(new Set());
@@ -462,7 +470,11 @@ export default function DashboardHome({
                     <p style={{ color: 'var(--gray-500)', marginBottom: 'var(--space-6)' }}>
                       Get started by creating your first image management project
                     </p>
-                    <button className="btn btn-primary btn-large" onClick={actions.openNewProject}>
+                    <button
+                      className="btn btn-primary btn-large"
+                      onClick={actions.openNewProject}
+                      {...gatedButtonProps(nav.accessGroup, groupCan, CAP.PROJECT_CREATE)}
+                    >
                       Create Your First Project
                     </button>
                   </div>
