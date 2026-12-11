@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { deleteAnalysisOverlay } from '../../api/analyses';
 import { deletePartAnnotation, updatePartSourceImage } from '../../api/parts';
 import { isVistaSegmentAnnotation } from '../../components/inspectionAnnotationAdapter';
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
 import {
   getMeasurementLineWithDerivedLength,
   isFiniteAnnotationBox,
@@ -61,6 +63,7 @@ export function useInspectionAnnotationActions({
   selectedAnnotationId,
   closeAnnotationEditModal,
 }) {
+  const can = useProjectCan();
   const {
     forgetFullscreenAnnotation, fullscreenBackingImageId, fullscreenMeasurements, setFullscreenMeasurements,
   } = fullscreenSession;
@@ -221,6 +224,10 @@ export function useInspectionAnnotationActions({
   };
 
   const deleteMeasurementAnnotation = async (lineId) => {
+    if (!can(CAP.ANNOTATIONS_DELETE)) {
+      setError('Your role in this group cannot delete annotations.');
+      return;
+    }
     if (readOnly) return;
     if (!selectedPart?.id || !lineId) return;
     const mutationPartId = String(selectedPart.id);

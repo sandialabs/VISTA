@@ -18,6 +18,7 @@ from services.errors import (
     UpstreamTimeoutError,
     ValidationFailedError,
 )
+from services.images import file_kinds
 from services.images import metadata as image_metadata_service
 from services.images import volume_sources as image_volume_source_service
 from utils import cache_manager
@@ -75,13 +76,41 @@ def convert_to_web_format(image_data: bytes, content_type: str) -> tuple[bytes, 
         return image_data, content_type
 
 
-def _render_thumbnail(
+def _render_text_thumbnail(
     *,
     image_data: bytes,
     filename: str | None,
     width: int,
     height: int,
 ) -> tuple[bytes, str, str]:
+    text, _truncated, _line_count, _encoding = file_kinds.decode_text_bytes(
+        image_data, max_bytes=file_kinds.THUMBNAIL_PREVIEW_BYTES
+    )
+    img = file_kinds.render_text_thumbnail(
+        text, width=width, height=height, label=file_kinds.text_label(filename)
+    )
+    output_buffer = io.BytesIO()
+    img.save(output_buffer, format="PNG")
+    output_buffer.seek(0)
+    thumbnail_filename = f"thumbnail_{filename}" if filename else "thumbnail"
+    return output_buffer.getvalue(), "image/png", thumbnail_filename
+
+
+def _render_thumbnail(
+    *,
+    image_data: bytes,
+    filename: str | None,
+    content_type: str | None,
+    width: int,
+    height: int,
+) -> tuple[bytes, str, str]:
+    if file_kinds.is_text_file(
+        filename=filename, content_type=content_type, data=image_data
+    ):
+        return _render_text_thumbnail(
+            image_data=image_data, filename=filename, width=width, height=height
+        )
+
     img = Image.open(io.BytesIO(image_data))
     img.thumbnail((width, height))
     img, img_format = _prepare_thumbnail_image(img)
@@ -129,6 +158,7 @@ async def get_image_thumbnail(
         thumbnail = _render_thumbnail(
             image_data=image_data,
             filename=db_image.filename,
+            content_type=db_image.content_type,
             width=width,
             height=height,
         )
@@ -203,6 +233,32 @@ async def get_image_content(
             raise ServiceError("Unexpected error while retrieving image data") from exc
 
 
+ImageTextPayload = tuple[str, bool, int, str]
+
+
+async def get_image_text(
+    *,
+    db_image: models.DataInstance,
+    inline_image_bytes: Callable[[models.DataInstance], bytes | None],
+    get_presigned_download_url: Callable[..., str | None],
+) -> ImageTextPayload:
+    """Return ``(text, truncated, line_count, encoding)`` for a stored text file."""
+    if not file_kinds.is_text_file(
+        filename=db_image.filename, content_type=db_image.content_type
+    ):
+        raise ValidationFailedError("Image is not a text file")
+
+    data = inline_image_bytes(db_image)
+    if data is None:
+        fixture_path = image_volume_source_service.builtin_pt3_fixture_path(db_image)
+        if fixture_path is not None:
+            data = fixture_path.read_bytes()
+    if data is None:
+        data = await _fetch_stored_image(db_image, get_presigned_download_url)
+
+    return file_kinds.decode_text_bytes(data)
+
+
 async def _fetch_content(
     client: httpx.AsyncClient,
     internal_url: str,
@@ -212,6 +268,11 @@ async def _fetch_content(
     response = await client.get(internal_url)
     response.raise_for_status()
     content_type = db_image.content_type or "application/octet-stream"
+    if file_kinds.is_text_file(filename=db_image.filename, content_type=content_type):
+        return (
+            response.iter_bytes(),
+            file_kinds.text_response_content_type(content_type),
+        )
     if convert and content_type not in WEB_FRIENDLY_CONTENT_TYPES:
         image_data = await response.aread()
         converted_data, converted_type = convert_to_web_format(image_data, content_type)

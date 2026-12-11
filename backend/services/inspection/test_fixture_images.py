@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import mimetypes
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -12,6 +15,7 @@ from core.config import settings
 from repositories import images as image_repository
 from schemas import images as image_schemas
 from services.errors import ConflictError, ServiceError
+from services.images import metadata as image_metadata_service
 from utils.boto3_client import upload_file_to_s3
 from utils.pt3_test_fixtures import NIST_COCR_FIXTURE_ID
 
@@ -40,6 +44,38 @@ METADATA_ONLY_PATCH = {
     "storage_status": "metadata_only",
     "storage_warning": "Test data image object could not be uploaded.",
 }
+
+
+logger = logging.getLogger(__name__)
+
+
+def _inspect_fixture_file(file_path: Path, content_type: str) -> dict:
+    """Run the upload inspection on a fixture file; ``{}`` if it fails."""
+    with file_path.open("rb") as file_obj:
+        upload = SimpleNamespace(
+            filename=file_path.name, content_type=content_type, file=file_obj
+        )
+        try:
+            inspected, _size = image_metadata_service.inspect_upload_file(upload)
+        except ServiceError as exc:
+            logger.warning(
+                "Test data file inspection failed for %s: %s", file_path.name, exc
+            )
+            return {}
+    return inspected
+
+
+async def with_inspected_metadata(
+    file_path: Path, content_type: str, metadata: dict
+) -> dict:
+    """Add what upload inspection derives from the file; fixture values win.
+
+    Normal uploads read dtype, bit depth, frame count, color layout and value
+    ranges from the file. Fixture values take precedence so that the NIST
+    reuse check, which compares stored values with the fixture's, stays exact.
+    """
+    inspected = await asyncio.to_thread(_inspect_fixture_file, file_path, content_type)
+    return {**inspected, **metadata}
 
 
 def fixture_object_key(project_id: uuid.UUID, filename: str) -> str:
@@ -123,6 +159,7 @@ async def create_test_image_if_missing(
     uploaded = await _upload_fixture_object(
         file_path, object_storage_key, content_type, allow_metadata_only
     )
+    metadata = await with_inspected_metadata(file_path, content_type, metadata)
     if not uploaded:
         metadata = {**metadata, **METADATA_ONLY_PATCH}
     image = await image_repository.create_data_instance(

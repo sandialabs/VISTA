@@ -134,6 +134,9 @@ services:
       - NO_PROXY=localhost,127.0.0.1,postgres,minio,backend-dev,frontend-dev,toolbox-models
       - no_proxy=localhost,127.0.0.1,postgres,minio,backend-dev,frontend-dev,toolbox-models
       - PYTHONDONTWRITEBYTECODE=1
+      # Skip unreadable dirs under backend/ instead of crashing the --reload
+      # watcher (inotify only; WSL polling ignores it, see tests/conftest.py).
+      - WATCHFILES_IGNORE_PERMISSION_DENIED=true
       # Disable file logging (use Docker logs instead)
       - DISABLE_FILE_LOGGING=true
       # Cache directory (writable volume)

@@ -1,13 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AccountRoleControls from '../../roles/AccountRoleControls';
+import RolesPanel from '../../roles/RolesPanel';
+import { useRoles } from '../../roles/RoleContext';
 
 /**
- * Top-right account menu holding rarely used actions (Settings, API Keys).
+ * Top-right account menu holding rarely used actions (Settings, API Keys,
+ * and for Administrators role management and "View as role").
  * Closes on Escape, outside click, or selection; arrow keys move between
  * items; focus returns to the button on close.
  */
-export default function AccountMenu({ email, onOpenSettings }) {
+export default function AccountMenu({ email, onOpenSettings, accessGroup = null }) {
   const [open, setOpen] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const roles = useRoles();
   const ref = useRef(null);
   const buttonRef = useRef(null);
   const navigate = useNavigate();
@@ -25,6 +31,7 @@ export default function AccountMenu({ email, onOpenSettings }) {
         buttonRef.current?.focus();
         return;
       }
+      if (event.target?.tagName === 'SELECT') return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const list = items();
         if (!list.length) return;
@@ -82,7 +89,17 @@ export default function AccountMenu({ email, onOpenSettings }) {
           >
             API Keys
           </button>
+          <AccountRoleControls accessGroup={accessGroup} onManageRoles={() => choose(() => setRolesOpen(true))} />
         </div>
+      )}
+      {rolesOpen && roles && (
+        <RolesPanel
+          groupId={accessGroup}
+          roles={roles.roles}
+          roleLabels={roles.roleLabels}
+          onClose={() => setRolesOpen(false)}
+          onChanged={roles.refresh}
+        />
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from core.project_types import DEFAULT_PROJECT_TYPE, PROJECT_TYPE_PATTERN
 
@@ -118,6 +118,20 @@ class ProjectMoveRequest(BaseModel):
     """Move a project to another folder (None = access-group root)."""
 
     folder_id: uuid.UUID | None = None
+
+
+class ProjectGroupChangeRequest(BaseModel):
+    """Move a project to another access group (Administrators only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    meta_group_id: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("meta_group_id", mode="before")
+    @classmethod
+    def strip_meta_group_id(cls, v):
+        """Compare and store trimmed group IDs."""
+        return v.strip() if isinstance(v, str) else v
 
 
 class ProjectPage(BaseModel):

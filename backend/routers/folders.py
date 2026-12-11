@@ -11,13 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import projects as project_repository
 from schemas import folders as folder_schemas
 from schemas import projects as project_schemas
 from schemas import users as user_schemas
 from services import dashboard as dashboard_service
+from services import roles as role_service
 from services.errors import ForbiddenError, NotFoundError, ServiceError
 from utils import cache_manager
+from utils.capabilities import require_capability
 from utils.dependencies import (
     get_accessible_group_ids,
     get_current_user,
@@ -41,6 +44,20 @@ def _require_group(meta_group_id: str, groups: list[str], email: str) -> str:
     return meta_group_id
 
 
+async def _folder_for_change(
+    db: AsyncSession,
+    user: user_schemas.User,
+    folder_id: uuid.UUID,
+    groups: list[str] | None = None,
+) -> models.DashboardFolder:
+    """Resolve a folder the user can see and check the route's capabilities."""
+    if groups is None:
+        groups = await _groups(db, user)
+    folder = await dashboard_service.get_folder(db, folder_id, accessible_groups=groups)
+    await role_service.enforce_declared(db, user, folder.meta_group_id, write=True)
+    return folder
+
+
 # --- Folders --------------------------------------------------------------
 
 
@@ -60,17 +77,25 @@ async def read_folder_tree(
     )
 
 
-@router.post("/folders", response_model=folder_schemas.Folder, status_code=201)
+@router.post(
+    "/folders",
+    response_model=folder_schemas.Folder,
+    status_code=201,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def create_folder(
     payload: folder_schemas.FolderCreate,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
+    groups = await _groups(db, current_user)
+    group = _require_group(payload.meta_group_id, groups, current_user.email)
+    await role_service.enforce_declared(db, current_user, group, write=True)
     folder = await dashboard_service.create_folder(
         db,
         payload,
         user_email=current_user.email,
-        accessible_groups=await _groups(db, current_user),
+        accessible_groups=groups,
     )
     return await dashboard_service.folder_response(db, folder)
 
@@ -87,23 +112,29 @@ async def read_folder(
     return await dashboard_service.folder_response(db, folder)
 
 
-@router.patch("/folders/{folder_id}", response_model=folder_schemas.Folder)
+@router.patch(
+    "/folders/{folder_id}",
+    response_model=folder_schemas.Folder,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def update_folder(
     folder_id: uuid.UUID,
     payload: folder_schemas.FolderUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
-    folder = await dashboard_service.get_folder(
-        db, folder_id, accessible_groups=await _groups(db, current_user)
-    )
+    folder = await _folder_for_change(db, current_user, folder_id)
     folder = await dashboard_service.update_folder(
         db, folder, payload, user_email=current_user.email
     )
     return await dashboard_service.folder_response(db, folder)
 
 
-@router.post("/folders/{folder_id}/move", response_model=folder_schemas.Folder)
+@router.post(
+    "/folders/{folder_id}/move",
+    response_model=folder_schemas.Folder,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def move_folder(
     folder_id: uuid.UUID,
     payload: folder_schemas.FolderMoveRequest,
@@ -111,7 +142,7 @@ async def move_folder(
     current_user: user_schemas.User = Depends(get_current_user),
 ):
     groups = await _groups(db, current_user)
-    folder = await dashboard_service.get_folder(db, folder_id, accessible_groups=groups)
+    folder = await _folder_for_change(db, current_user, folder_id, groups)
     await dashboard_service.lock_folder_tree(db, folder.meta_group_id)
     await dashboard_service.move_folder(
         db,
@@ -123,15 +154,17 @@ async def move_folder(
     return await dashboard_service.folder_response(db, folder)
 
 
-@router.post("/folders/{folder_id}/archive", response_model=folder_schemas.Folder)
+@router.post(
+    "/folders/{folder_id}/archive",
+    response_model=folder_schemas.Folder,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def archive_folder(
     folder_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
-    folder = await dashboard_service.get_folder(
-        db, folder_id, accessible_groups=await _groups(db, current_user)
-    )
+    folder = await _folder_for_change(db, current_user, folder_id)
     await dashboard_service.lock_folder_tree(db, folder.meta_group_id)
     await dashboard_service.set_folder_archived(
         db, folder, True, user_email=current_user.email
@@ -139,15 +172,17 @@ async def archive_folder(
     return await dashboard_service.folder_response(db, folder)
 
 
-@router.post("/folders/{folder_id}/unarchive", response_model=folder_schemas.Folder)
+@router.post(
+    "/folders/{folder_id}/unarchive",
+    response_model=folder_schemas.Folder,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def unarchive_folder(
     folder_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
-    folder = await dashboard_service.get_folder(
-        db, folder_id, accessible_groups=await _groups(db, current_user)
-    )
+    folder = await _folder_for_change(db, current_user, folder_id)
     await dashboard_service.lock_folder_tree(db, folder.meta_group_id)
     await dashboard_service.set_folder_archived(
         db, folder, False, user_email=current_user.email
@@ -171,7 +206,9 @@ async def preview_folder_delete(
 
 
 @router.delete(
-    "/folders/{folder_id}", response_model=folder_schemas.FolderDeleteResponse
+    "/folders/{folder_id}",
+    response_model=folder_schemas.FolderDeleteResponse,
+    dependencies=[require_capability(C.PROJECT_DELETE)],
 )
 async def delete_folder(
     folder_id: uuid.UUID,
@@ -180,9 +217,7 @@ async def delete_folder(
     # Same bar as project deletion: a signed-in user, never an API key.
     current_user: user_schemas.User = Depends(require_authenticated_user),
 ):
-    folder = await dashboard_service.get_folder(
-        db, folder_id, accessible_groups=await _groups(db, current_user)
-    )
+    folder = await _folder_for_change(db, current_user, folder_id)
     await dashboard_service.lock_folder_tree(db, folder.meta_group_id)
     response, project_ids = await dashboard_service.delete_folder(
         db, folder, payload.confirmation_phrase, user_email=current_user.email
@@ -195,7 +230,11 @@ async def delete_folder(
 # --- Projects -------------------------------------------------------------
 
 
-@router.post("/projects/{project_id}/move", response_model=project_schemas.Project)
+@router.post(
+    "/projects/{project_id}/move",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def move_project(
     project_id: uuid.UUID,
     payload: project_schemas.ProjectMoveRequest,
@@ -221,12 +260,14 @@ async def _resolve_item(
     db: AsyncSession,
     item: folder_schemas.DashboardItemRef,
     groups: list[str],
+    user: user_schemas.User,
 ) -> models.Project | models.DashboardFolder:
     if item.type == "folder":
-        return await dashboard_service.get_folder(db, item.id, accessible_groups=groups)
+        return await _folder_for_change(db, user, item.id, groups)
     project = await project_repository.get_project(db, item.id)
     if project is None or project.meta_group_id not in groups:
         raise NotFoundError("Project not found")
+    await role_service.enforce_declared(db, user, project.meta_group_id, write=True)
     return project
 
 
@@ -294,7 +335,11 @@ async def _run_bulk(db, items, apply, failed_detail):
     return folder_schemas.BulkResult(ok=True, results=results)
 
 
-@router.post("/dashboard/bulk/move", response_model=folder_schemas.BulkResult)
+@router.post(
+    "/dashboard/bulk/move",
+    response_model=folder_schemas.BulkResult,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def bulk_move(
     payload: folder_schemas.BulkMoveRequest,
     db: AsyncSession = Depends(get_db),
@@ -305,7 +350,7 @@ async def bulk_move(
     locked_groups: set[str] = set()
 
     async def apply(item):
-        obj = await _resolve_item(db, item, groups)
+        obj = await _resolve_item(db, item, groups, current_user)
         if obj.meta_group_id not in locked_groups:
             await dashboard_service.lock_folder_tree(db, obj.meta_group_id)
             locked_groups.add(obj.meta_group_id)
@@ -328,7 +373,11 @@ async def bulk_move(
     )
 
 
-@router.post("/dashboard/bulk/archive", response_model=folder_schemas.BulkResult)
+@router.post(
+    "/dashboard/bulk/archive",
+    response_model=folder_schemas.BulkResult,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def bulk_archive(
     payload: folder_schemas.BulkArchiveRequest,
     db: AsyncSession = Depends(get_db),
@@ -344,7 +393,7 @@ async def bulk_archive(
     # Parents first, so an item made locked by an earlier item in the same
     # request is refused instead of silently changing its frozen flag.
     async def apply(item):
-        obj = await _resolve_item(db, item, groups)
+        obj = await _resolve_item(db, item, groups, current_user)
         if isinstance(obj, models.DashboardFolder):
             await dashboard_service.set_folder_archived(
                 db, obj, payload.archived, user_email=current_user.email, commit=False

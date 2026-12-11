@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import images as image_repository
 from repositories import reviews as review_repository
 from schemas import reviews as review_schemas
 from schemas import users as user_schemas
+from utils.capabilities import require_capability
 from utils.dependencies import (
     UserContext,
     get_current_user,
@@ -26,6 +28,7 @@ router = APIRouter(
     "/images/{image_id}/reviews",
     response_model=review_schemas.ImageReview,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_review(
     image_id: uuid.UUID,
@@ -89,6 +92,7 @@ async def get_image_review_status(
 @router.delete(
     "/reviews/{review_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.REVIEWS_RESET)],
 )
 async def delete_review(
     review_id: uuid.UUID,

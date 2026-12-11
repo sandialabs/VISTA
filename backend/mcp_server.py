@@ -21,6 +21,7 @@ from core import group_snapshot, locks, models
 from core.config import settings
 from core.database import AsyncSessionLocal
 from core.group_auth_helper import is_user_in_group
+from core.roles import Capability
 from repositories import comments as comment_repository
 from repositories import image_classes as image_class_repository
 from repositories import images as image_repository
@@ -115,6 +116,16 @@ async def _locked_error(db, project) -> dict[str, Any] | None:
     except HTTPException as exc:
         return {"error": str(exc.detail)}
     return None
+
+
+async def _role_error(db, user, meta_group_id, capability) -> dict[str, Any] | None:
+    """Error payload when the user's role in the group lacks ``capability``."""
+    from services import roles as role_service
+
+    who = user_schemas.User.model_construct(email=user.email)
+    if await role_service.has_capability(db, who, meta_group_id, capability):
+        return None
+    return {"error": f"Your role in this group does not allow this action ({capability})."}
 
 
 def _folder_path(index, project) -> list[dict[str, str]]:
@@ -373,7 +384,9 @@ async def add_image_metadata(
         if not is_user_in_group(user.email, project.meta_group_id):
             return {"error": "Access denied to this image"}
 
-        locked = await _locked_error(db, project)
+        locked = await _role_error(
+            db, user, project.meta_group_id, Capability.METADATA_MANAGER
+        ) or await _locked_error(db, project)
         if locked:
             return locked
 
@@ -470,7 +483,9 @@ async def add_image_classification(
         if not is_user_in_group(user.email, project.meta_group_id):
             return {"error": "Access denied"}
 
-        locked = await _locked_error(db, project)
+        locked = await _role_error(
+            db, user, project.meta_group_id, Capability.INSPECTION_WORK
+        ) or await _locked_error(db, project)
         if locked:
             return locked
 
@@ -571,7 +586,9 @@ async def add_image_comment(username: str, image_id: str, text: str) -> dict[str
         if not is_user_in_group(user.email, project.meta_group_id):
             return {"error": "Access denied"}
 
-        locked = await _locked_error(db, project)
+        locked = await _role_error(
+            db, user, project.meta_group_id, Capability.INSPECTION_WORK
+        ) or await _locked_error(db, project)
         if locked:
             return locked
 
@@ -617,6 +634,9 @@ async def create_project(
         # Check if user has access to the group
         if not is_user_in_group(user.email, meta_group_id):
             return {"error": f"User does not have access to group '{meta_group_id}'"}
+        denied = await _role_error(db, user, meta_group_id, Capability.PROJECT_CREATE)
+        if denied:
+            return denied
 
         project_create = project_schemas.ProjectCreate(
             name=name, description=description, meta_group_id=meta_group_id
@@ -718,7 +738,9 @@ async def add_project_metadata(
         if not is_user_in_group(user.email, project.meta_group_id):
             return {"error": "Access denied"}
 
-        locked = await _locked_error(db, project)
+        locked = await _role_error(
+            db, user, project.meta_group_id, Capability.METADATA_MANAGER
+        ) or await _locked_error(db, project)
         if locked:
             return locked
 

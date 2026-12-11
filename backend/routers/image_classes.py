@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import image_classes as image_class_repository
 from repositories import users as user_repository
 from schemas import image_classes as image_class_schemas
 from schemas import users as user_schemas
+from utils.capabilities import require_capability
 from utils.dependencies import (
     UserContext,
     get_current_user,
@@ -28,6 +30,7 @@ router = APIRouter(
     "/projects/{project_id}/classes",
     response_model=image_class_schemas.ImageClass,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
 )
 async def create_image_class(
     project_id: uuid.UUID,
@@ -88,7 +91,11 @@ async def get_image_class(
     return db_class
 
 
-@router.patch("/classes/{class_id}", response_model=image_class_schemas.ImageClass)
+@router.patch(
+    "/classes/{class_id}",
+    response_model=image_class_schemas.ImageClass,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
+)
 async def update_image_class(
     class_id: uuid.UUID,
     image_class_data: image_class_schemas.ImageClassBase,
@@ -115,7 +122,11 @@ async def update_image_class(
     return updated_class
 
 
-@router.delete("/classes/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/classes/{class_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
+)
 async def delete_image_class(
     class_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
@@ -149,6 +160,7 @@ async def delete_image_class(
     "/images/{image_id}/classifications",
     response_model=image_class_schemas.ImageClassification,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def classify_image(
     image_id: uuid.UUID,
@@ -228,7 +240,9 @@ async def list_image_classifications(
 
 
 @router.delete(
-    "/classifications/{classification_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/classifications/{classification_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def delete_classification(
     classification_id: uuid.UUID,

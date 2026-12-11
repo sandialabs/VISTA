@@ -75,6 +75,40 @@ AUTH_SERVER_URL="https://auth.example.com"
 openssl rand -hex 32
 ```
 
+### User Roles and Bootstrap Administrators
+
+Each user has a role in each access group (metagroup): Administrator, Engineer,
+Technologist, Operator or Viewer. Roles are stored in the VISTA database
+(`user_roles`) and assigned by an Administrator of that group from the
+dashboard. A user with no assigned role in a group is an Engineer there.
+
+The first Administrators come from `ROLE_BOOTSTRAP_ADMINS`; there is no other
+way to create one:
+
+```bash
+# Comma-separated, case-insensitive, whitespace trimmed, empty entries ignored.
+# Empty or unset (the default) means no bootstrap Administrators.
+ROLE_BOOTSTRAP_ADMINS=admin@example.com,second.admin@example.com
+```
+
+- A listed user is an Administrator in every group they are a member of, in
+  addition to any role assigned in the database.
+- The list is read from the environment and never written to the database:
+  removing an address revokes it on the next restart.
+- Entries that do not look like an email are ignored and counted in a startup
+  warning. At startup the backend logs how many bootstrap Administrators are
+  configured (the count only, never the addresses), so you can confirm the
+  variable reached the container.
+- Keep the real addresses in your deployment environment (a secret or a
+  ConfigMap), never in the repository.
+- In development (`DEBUG` or `SKIP_HEADER_CHECK`), `MOCK_USER_EMAIL` is also an
+  Administrator.
+- An Administrator of a project's group can move the project to another access
+  group from the dashboard project menu ("Change access group..."). They must
+  be a member of the target group with a role there that can create projects.
+  The project lands at the top level of the target group's dashboard, and
+  members of the old group lose access unless they belong to both.
+
 ### API Key Authentication
 
 API keys are managed through the web interface. No special configuration required.

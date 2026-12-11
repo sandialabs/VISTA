@@ -119,6 +119,8 @@ import { buildAnnotationEditModalProps, buildAnnotationsPaneProps, buildWorkbenc
 import { buildMprViewportProps, buildSegmentationHelperSliceImage } from '../features/inspectionWorkbench/mprViewportProps';
 import { buildCenterPaneProps } from '../features/inspectionWorkbench/centerPaneProps';
 import { buildFullscreenModalProps } from '../features/inspectionWorkbench/fullscreenModalProps';
+import { canChangeReviewState } from '../features/roles/capabilities';
+import { useProjectCapabilities } from '../features/roles/RoleContext';
 
 function InspectionWorkbenchPanel({
   projectId,
@@ -130,6 +132,7 @@ function InspectionWorkbenchPanel({
   onMprSessionChange,
   onInspectionShareStateChange,
 }) {
+  const roleCapabilities = useProjectCapabilities();
   const collapsedPartRows = useCollapsedPartRows();
   const [savingPartId, setSavingPartId] = useState(null);
   const {
@@ -934,7 +937,11 @@ function InspectionWorkbenchPanel({
                       </button>
                       <button
                         className="btn btn-secondary"
-                        disabled={readOnly || savingPartId === selectedPart.id}
+                        disabled={
+                          readOnly
+                          || savingPartId === selectedPart.id
+                          || !canChangeReviewState(roleCapabilities, selectedPart.review_state, 'unreviewed')
+                        }
                         onClick={() => updatePartReviewState(selectedPart, 'unreviewed')}
                       >
                         Reset
