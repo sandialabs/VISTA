@@ -5,6 +5,7 @@ import ProjectProcessSettingsSection from './ProjectProcessSettingsSection';
 import ProjectSerialSchemeSection from './ProjectSerialSchemeSection';
 import ProjectPhaseSettingsSection from './ProjectPhaseSettingsSection';
 import DefectTypesSection from './DefectTypesSection';
+import ImageClassesConfigurationPanel from './ImageClassesConfigurationPanel';
 import DisplaySettingsSection from './DisplaySettingsSection';
 import CopyConfigurationSection from './CopyConfigurationSection';
 
@@ -76,6 +77,10 @@ export default function GeneralConfigurationPanel({
           updateDefectType={updateDefectType}
           removeDefectType={removeDefectType}
         />
+      )}
+
+      {projectTypeUiSections['project_configuration.image_classes'] !== false && (
+        <ImageClassesConfigurationPanel projectId={projectId} readOnly={readOnly} />
       )}
 
       {projectTypeUiSections['project_configuration.display_options'] !== false && (

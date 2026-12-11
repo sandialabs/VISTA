@@ -17,6 +17,12 @@ import useAnnotationMutation from '../features/inspectionWorkbench/useAnnotation
 import useAnnotationDrafts from '../features/inspectionWorkbench/useAnnotationDrafts';
 import useInspectionPartSelection from '../features/inspectionWorkbench/useInspectionPartSelection';
 import useInspectionNcrPane from '../features/inspectionWorkbench/useInspectionNcrPane';
+import useInspectionImageClasses from '../features/inspectionWorkbench/useInspectionImageClasses';
+import {
+  buildImageClassPaneEntries,
+  resolveSelectedImageClassEntry,
+} from '../features/inspectionWorkbench/imageClassesPaneModel';
+import { isUiSectionEnabled } from '../utils/uiSections';
 import { NcrPane } from '../features/inspectionWorkbench/NcrPane';
 import useReadOnlyInspectionCleanup from '../features/inspectionWorkbench/useReadOnlyInspectionCleanup';
 import useCollapsedPartRows from '../features/inspectionWorkbench/useCollapsedPartRows';
@@ -300,6 +306,7 @@ function InspectionWorkbenchPanel({
     workbenchFlexLayoutStyle,
   } = useInspectionLayoutModel({
     showNcrTab,
+    showImageClassesTab: isUiSectionEnabled(projectConfiguration || {}, 'inspection.image_classes'),
     activeRightTab,
     activeInspectionViewTab,
     inspectionColumnWidths,
@@ -430,6 +437,41 @@ function InspectionWorkbenchPanel({
     setHiddenModalityImageFilterValues, setHiddenPrimaryImageFilterValues,
     setHiddenSecondaryImageFilterValues, visibleSelectedPartImageRefs,
   } = imageSortFilter;
+  // Whole-image class labels (right-column Classes tab and the single image
+  // view). Classes are per image: one row per distinct image in view.
+  const imageClassPaneEntries = useMemo(
+    () => buildImageClassPaneEntries(visibleSelectedPartImageRefs, projectImageLookup),
+    [projectImageLookup, visibleSelectedPartImageRefs],
+  );
+  const selectedImageClassEntry = useMemo(() => resolveSelectedImageClassEntry({
+    entries: imageClassPaneEntries,
+    imageRefs: selectedPartImageRefs,
+    selectedImageRef,
+    projectImageLookup,
+  }), [imageClassPaneEntries, projectImageLookup, selectedImageRef, selectedPartImageRefs]);
+  const imageClassTargetIds = useMemo(() => {
+    const ids = imageClassPaneEntries.map((entry) => entry.imageId);
+    if (selectedImageClassEntry.entry) ids.push(selectedImageClassEntry.entry.imageId);
+    if (fullscreenSession.fullscreenImageModal?.sourceKind !== 'mpr') {
+      ids.push(fullscreenSession.fullscreenBackingImageId);
+    }
+    return ids.filter(Boolean).map(String);
+  }, [
+    fullscreenSession.fullscreenBackingImageId, fullscreenSession.fullscreenImageModal,
+    imageClassPaneEntries, selectedImageClassEntry,
+  ]);
+  const imageClasses = useInspectionImageClasses({
+    projectId, projectConfiguration, imageIds: imageClassTargetIds, readOnly,
+  });
+  const imageClassesPaneProps = imageClasses.enabled ? {
+    entries: imageClassPaneEntries,
+    selectedEntry: selectedImageClassEntry.entry,
+    selectedIndex: selectedImageClassEntry.index,
+    onSelectImage: (entry) => setSelectedImageRef(entry.imageRef),
+    imageClasses,
+    selectedPart,
+    isAllImagesSelection,
+  } : null;
   const inspectionAnnotationItems = useInspectionAnnotationItems({ annotations, selectedPartImageRefs, getCalibrationForImage });
   const selectedImageAnnotationItems = useMemo(() => {
     const entry = (selectedPartImageRefs || []).find((ref) => ref?.imageRef === selectedImageRef);
@@ -840,7 +882,7 @@ function InspectionWorkbenchPanel({
   });
   const centerPaneProps = buildCenterPaneProps({
     annotationDrafts, annotationLayers, annotationOpacityMultiplier, annotationToolMode, calibratedGeometry,
-    deleteAnalyzeOverlay, deletingOverlayId, imageEnabled, imageSortFilter, isAllImagesSelection,
+    deleteAnalyzeOverlay, deletingOverlayId, imageClasses, imageEnabled, imageSortFilter, isAllImagesSelection,
     mprViewportProps,
     projectImageLookup, readOnly, selectedAnnotationId, selectedImageRef,
     selectedInspectionItem, selectedPart, selectedPartImageRefs,
@@ -855,7 +897,7 @@ function InspectionWorkbenchPanel({
     mprViewportProps, projectId, projectType, readOnly, setSelectedAnnotationId,
   });
   const inspectionFlexLayoutFactory = createInspectionFlexLayoutFactory({
-    annotationsPaneProps, centerPaneProps, inspectionHierarchy, ncrPaneProps, partPaneProps,
+    annotationsPaneProps, centerPaneProps, imageClassesPaneProps, inspectionHierarchy, ncrPaneProps, partPaneProps,
   });
   const segmentationHelperSliceImage = buildSegmentationHelperSliceImage({
     activeVolumeOverlayCaches, displayWindow, hasVolumeImageSource, mprDerived, mprProjectionMirror,

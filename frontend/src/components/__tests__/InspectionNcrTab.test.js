@@ -200,7 +200,7 @@ async function createNcrThroughForm({
 }
 
 // Tab labels of the right column itself, not of tablists nested in its panes
-// (the Annotations pane has its own All / Selected image tabs).
+// (the Annotations and Classes panes have their own inner tab lists).
 function rightColumnTabLabels(rightTabset) {
   return within(rightTabset)
     .getAllByRole('tab')
@@ -213,14 +213,14 @@ describe('Inspection NCR tab', () => {
     mockFetch();
     await renderWorkbench();
     const rightTabset = screen.getByTestId('inspection-right-tabset');
-    expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'NCR']);
+    expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'NCR', 'Classes']);
   });
 
   test('can be hidden through the inspection.ncrs ui section', async () => {
     mockFetch({ projectConfiguration: { ncr_configuration: NCR_CONFIG, ui_sections: { 'inspection.ncrs': false } } });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" readOnly={false} />);
     const rightTabset = await screen.findByTestId('inspection-right-tabset');
-    await waitFor(() => expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations']));
+    await waitFor(() => expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'Classes']));
     expect(global.fetch.mock.calls.some(([url]) => url.includes('/ncrs'))).toBe(false);
   });
 

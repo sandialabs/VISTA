@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
@@ -23,6 +24,10 @@ from sqlalchemy.sql import func
 
 from . import activity as _activity  # noqa: F401  (registers the commit hook)
 from .database import Base
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -513,8 +518,22 @@ class ImageClass(Base):
     project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id"), nullable=False)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Python-side default gives distinct, ordered timestamps for rows created
+    # in one transaction (or within one second on SQLite); lists sort on it.
+    created_at = Column(
+        DateTime(timezone=True), default=_utc_now, server_default=func.now()
+    )
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Class names are unique per project, ignoring case (migration 20261206_0015).
+    __table_args__ = (
+        Index(
+            "uix_image_classes_project_lower_name",
+            "project_id",
+            text("lower(name)"),
+            unique=True,
+        ),
+    )
 
     # Relationships
     project = relationship("Project", back_populates="image_classes")
@@ -536,8 +555,17 @@ class ImageClassification(Base):
         UUID(as_uuid=True), ForeignKey("image_classes.id"), nullable=False
     )
     created_by_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(
+        DateTime(timezone=True), default=_utc_now, server_default=func.now()
+    )
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # A class is applied to an image at most once (migration 20261206_0015).
+    __table_args__ = (
+        UniqueConstraint(
+            "image_id", "class_id", name="uix_image_classifications_image_class"
+        ),
+    )
 
     # Relationships
     image = relationship("DataInstance", back_populates="classifications")

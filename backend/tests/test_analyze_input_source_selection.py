@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 
 from PIL import Image
 
@@ -197,3 +198,102 @@ def test_run_example_source_id_does_not_expand_to_entire_part(client):
 
     assert validate_resp.status_code == 200, validate_resp.text
     assert validate_resp.json()["image_count"] == 1
+
+
+def _upload_with_metadata(client, project_id, headers, filename, metadata):
+    payload = _image_bytes()
+    upload_resp = client.post(
+        f"/api/projects/{project_id}/images",
+        files={"file": (filename, payload, "image/jpeg")},
+        data={"metadata": json.dumps(metadata)},
+        headers=headers,
+    )
+    assert upload_resp.status_code == 201, upload_resp.text
+    return upload_resp.json()
+
+
+def test_input_source_exposes_scalar_image_metadata_for_selection_queries(client):
+    """Input Images queries can match the image's own metadata, not just the part."""
+    headers, project_id = _create_project(client)
+    image = _upload_with_metadata(
+        client,
+        project_id,
+        headers,
+        "selectable.jpg",
+        {
+            "camera": "Alpha 1",
+            "layer": 3,
+            "exposure": 1.5,
+            "inspected": False,
+            "nested": {"a": 1},
+            "listed": [1, 2],
+            "nothing": None,
+            "measurements": [{"x": 1}],
+            "calibration_override": 2.0,
+            "analysis_inline_image_base64": "aGVsbG8=",
+            "analysis_overlay_type": "heatmap",
+            "_private": "hidden",
+            "long_text": "x" * 513,
+            "ok_text": "y" * 512,
+        },
+    )
+    _create_part(
+        client,
+        project_id,
+        headers,
+        [
+            {
+                "filename": image["filename"],
+                "image_id": image["id"],
+                "modality": "optical",
+            }
+        ],
+    )
+
+    resp = client.get(
+        f"/api/projects/{project_id}/analyze/input-source", headers=headers
+    )
+
+    assert resp.status_code == 200, resp.text
+    [record] = resp.json()["images"]
+    assert record["modality"] == "optical"
+    assert record["image_metadata"] == {
+        "camera": "Alpha 1",
+        "layer": 3,
+        "exposure": 1.5,
+        "inspected": False,
+        "ok_text": "y" * 512,
+    }
+    # The part source record is still returned unchanged as `metadata`.
+    assert record["metadata"]["modality"] == "optical"
+
+
+def test_input_source_image_metadata_defaults_to_empty(client):
+    headers, project_id = _create_project(client)
+    image = _upload_source(
+        client, project_id, headers, "plain.jpg", _image_bytes(), "image/jpeg"
+    )
+    _create_part(
+        client,
+        project_id,
+        headers,
+        [{"filename": image["filename"], "image_id": image["id"]}],
+    )
+    resp = client.get(
+        f"/api/projects/{project_id}/analyze/input-source", headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    # Only the inline-bytes bookkeeping key was stored, and it is excluded.
+    assert resp.json()["images"][0]["image_metadata"] == {}
+
+
+def test_toolbox_source_method_is_named_input_images(client):
+    resp = client.get("/api/analyze/toolbox")
+    assert resp.status_code == 200, resp.text
+    source = next(
+        method
+        for method in resp.json()["methods"]
+        if method["id"] == "source.project_part_images"
+    )
+    assert source["name"] == "Input Images"
+    assert source["category"] == "Input"

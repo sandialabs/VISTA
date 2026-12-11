@@ -5441,6 +5441,343 @@ ul li:hover {
   font-weight: 700;
 }
 
+/* Input Images settings modal (portaled to <body>, so it re-declares the
+   Analyze palette instead of inheriting it from .analyze-workbench). */
+.analyze-input-backdrop {
+  z-index: 1000;
+}
+
+.modal-content.analyze-input-modal {
+  --analyze-ink: #17202a;
+  --analyze-line: #d7d0c2;
+  --analyze-accent: #0f766e;
+  --analyze-soft: #f4efe6;
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--analyze-ink);
+}
+
+.analyze-input-modal .modal-header {
+  margin-bottom: 0;
+}
+
+.analyze-input-modal .modal-header h3 {
+  margin: 0;
+}
+
+.analyze-input-modal .modal-footer {
+  margin-top: 0;
+}
+
+.analyze-selection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  border: 1px solid rgba(15, 118, 110, 0.22);
+  border-radius: 8px;
+  background: #f2fbf8;
+  font-size: 0.85rem;
+  color: #26413c;
+}
+
+.analyze-selection-manual {
+  color: #92400e;
+  font-weight: 700;
+}
+
+.analyze-selection-applied {
+  margin-left: auto;
+  color: #166534;
+  font-weight: 600;
+}
+
+.analyze-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.analyze-settings-section {
+  min-width: 0;
+  border: 1px solid var(--analyze-line);
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 12px;
+}
+
+.analyze-settings-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.analyze-settings-section-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.analyze-settings-help {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+}
+
+.analyze-query-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.analyze-query-state.active {
+  background: rgba(15, 118, 110, 0.14);
+  color: var(--analyze-accent);
+}
+
+.analyze-query-field textarea {
+  width: 100%;
+  min-height: 70px;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  font-family: 'Fira Code', Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.analyze-query-field textarea[aria-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.25);
+}
+
+.analyze-query-operators,
+.analyze-query-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.analyze-query-actions .muted {
+  font-size: 0.78rem;
+}
+
+.analyze-query-feedback {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.82rem;
+}
+
+.analyze-query-feedback.warning {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.analyze-query-feedback.error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.analyze-query-unknown {
+  color: #92400e;
+}
+
+.analyze-query-error-marker {
+  display: block;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 0.78rem;
+  color: #7f1d1d;
+}
+
+.analyze-query-error-marker mark {
+  background: #fca5a5;
+  color: inherit;
+  border-radius: 2px;
+}
+
+.analyze-query-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(90px, auto) auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eee7da;
+}
+
+.analyze-query-builder .analyze-field input,
+.analyze-query-builder .analyze-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.analyze-query-add.btn {
+  height: 32px;
+}
+
+.analyze-query-syntax {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+
+.analyze-query-syntax summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.analyze-query-syntax ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.analyze-query-syntax li {
+  margin: 2px 0;
+}
+
+.analyze-preview-position {
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.analyze-preview-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 280px;
+  border-radius: 6px;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.analyze-preview-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.analyze-preview-fallback {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 12px;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.analyze-preview-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.analyze-preview-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.analyze-preview-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 0.76rem;
+}
+
+.analyze-preview-fields div {
+  min-width: 0;
+}
+
+.analyze-preview-fields dt {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.analyze-preview-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.analyze-preview-example.btn {
+  margin-top: 8px;
+}
+
+.analyze-preview-empty {
+  margin: 0;
+  padding: 40px 12px;
+  text-align: center;
+}
+
+.analyze-input-modal .analyze-example-select {
+  margin: 0;
+}
+
+.analyze-manual-selection > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.analyze-manual-selection[open] > summary {
+  margin-bottom: 8px;
+}
+
+.analyze-manual-selection .analyze-source-column {
+  min-height: 200px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.analyze-input-query-summary {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+
+.analyze-input-actions:has(.analyze-input-query-summary) {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .analyze-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analyze-query-builder {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .service-diagnostic-alert {
   white-space: pre-line;
 }
@@ -13575,4 +13912,573 @@ ul li:hover {
 
 .dash-breadcrumb .breadcrumb {
   align-items: center;
+}
+
+/* Image Classes: section card in Project Configuration > General.
+   Sized like the other General cards; each entry stacks name + actions
+   over the definition so it fits a single grid column. */
+.configuration-image-classes-section {
+  min-width: 0;
+}
+
+.configuration-image-classes-section > p {
+  margin: 6px 0 10px;
+}
+
+.configuration-image-classes-section .ncr-code-table {
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.image-class-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name actions"
+    "definition definition";
+  gap: 6px;
+  align-items: start;
+}
+
+.image-class-row > [role="cell"] {
+  min-width: 0;
+}
+
+.image-class-row > [role="cell"]:nth-child(1) {
+  grid-area: name;
+}
+
+.image-class-row > [role="cell"]:nth-child(2) {
+  grid-area: definition;
+}
+
+.image-class-row > [role="cell"]:nth-child(3) {
+  grid-area: actions;
+}
+
+/* Column headers don't fit the stacked layout; keep them for screen readers. */
+.image-class-row.ncr-code-row-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.image-class-row-group {
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.image-class-row-group:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.image-class-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.image-class-action.btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.ncr-code-input.form-control.image-class-definition-input {
+  height: auto;
+  min-height: 32px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.35;
+}
+
+.image-class-status {
+  margin: 4px 0 8px;
+  font-size: 0.82rem;
+  color: #166534;
+}
+
+.image-class-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.image-class-add-field {
+  display: grid;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.image-class-add-field .form-control {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  color: inherit;
+}
+
+.image-class-add-button.btn {
+  justify-self: start;
+}
+
+.image-class-add-problem {
+  margin: 0;
+}
+
+/* Image Classes: whole-image labels in Inspection */
+/* Class chips in the Classes tab image list. */
+.image-classes-image-chips > .image-class-chip {
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #dbeafe;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.image-class-chip {
+  max-width: 100%;
+  color: #1e3a8a;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right-column "Classes" tab */
+.image-classes-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.image-classes-pane > * {
+  min-width: 0;
+}
+
+.image-classes-pane ul,
+.image-classes-pane ul li,
+.image-classes-pane ul li:hover {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+  list-style: none;
+}
+
+.image-classes-scope {
+  margin: 0;
+}
+
+.image-classes-note {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.image-classes-dismiss {
+  float: right;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.image-classes-selected {
+  display: grid;
+  /* minmax(0, 1fr): a long filename must not widen the card past the pane
+     (an auto track sizes to the unwrapped title and pushes the stepper out). */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.image-classes-selected-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+/* Takes the remaining width; in a narrow column the stepper wraps below. */
+.image-classes-selected-title {
+  display: grid;
+  flex: 1 1 120px;
+  gap: 1px;
+  min-width: 0;
+}
+
+.image-classes-eyebrow {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.image-classes-selected-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.88rem;
+}
+
+.image-classes-selected-title small {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.image-classes-stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.image-classes-stepper .btn {
+  flex: none;
+  width: 26px;
+  min-width: 26px;
+  height: 24px;
+  padding: 0;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.image-classes-count {
+  margin: 0;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.image-classes-pane .image-classes-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.image-classes-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.image-classes-option:hover {
+  border-color: #93c5fd;
+}
+
+.image-classes-option.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.image-classes-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.image-classes-option.pending {
+  cursor: progress;
+}
+
+.image-classes-option input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 1px 0 0;
+  accent-color: #2563eb;
+}
+
+.image-classes-option-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.image-classes-option-name {
+  color: #0f172a;
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.image-classes-option-definition {
+  color: #64748b;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.image-classes-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+}
+
+.image-classes-overview-header h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.image-classes-overview-count {
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.image-classes-filter.annotation-list-tabs {
+  margin: 4px 0 0;
+}
+
+.image-classes-pane .image-classes-image-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.image-classes-image-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.image-classes-image-row:hover {
+  background: #f1f5f9;
+}
+
+.image-classes-image-row.selected {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.image-classes-image-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-classes-image-name small {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.image-classes-image-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.image-classes-none {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.image-class-empty {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+}
+
+.image-class-error {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.78rem;
+}
+
+.inspection-fullscreen-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inspection-fullscreen-sidebar > .inspection-fullscreen-annotations {
+  flex: 1;
+}
+
+.image-class-panel {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  padding: 5px 8px;
+  background: #f8fafc;
+  border-left: 1px solid #dbe2ea;
+  border-bottom: 1px solid #dbe2ea;
+}
+
+.image-class-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.image-class-panel h4 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.85rem;
+}
+
+.image-class-panel-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.image-class-panel-note {
+  margin-left: auto;
+  font-size: 0.72rem;
+}
+
+.image-class-panel .image-class-empty {
+  margin: 0;
+}
+
+.image-class-checklist {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Undo the global `ul li` card styling (padding, border, shadow, hover lift)
+   so each row is just a checkbox and a name. */
+.image-class-checklist > li,
+.image-class-checklist > li:hover {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.image-class-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.image-class-check:hover {
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.image-class-check.selected {
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+.image-class-check input[type="checkbox"] {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.image-class-check:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.image-class-check:has(input:disabled) input {
+  cursor: not-allowed;
+}
+
+.image-class-check.pending {
+  cursor: progress;
+}
+
+.image-class-check-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .image-class-panel {
+    max-height: 20vh;
+    border-left: 0;
+  }
 }

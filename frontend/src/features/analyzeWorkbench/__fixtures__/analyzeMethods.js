@@ -1,6 +1,6 @@
 export const SOURCE = {
   id: 'source.project_part_images',
-  name: 'Project Part Images',
+  name: 'Input Images',
   parameters: [{ name: 'example_image_id', type: 'string', default: '' }],
 };
 export const PREPROCESS = {

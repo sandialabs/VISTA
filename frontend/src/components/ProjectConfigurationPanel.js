@@ -53,6 +53,7 @@ const GENERAL_CONFIGURATION_SECTIONS = [
   'project_configuration.serial_scheme',
   'project_configuration.project_phase_settings',
   'project_configuration.defect_types',
+  'project_configuration.image_classes',
   'project_configuration.display_options',
   'project_configuration.copy_configuration',
 ];

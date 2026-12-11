@@ -47,6 +47,15 @@ export function createImageClassification(imageId, classId, options = {}) {
   });
 }
 
+// Classifications of many project images in one request (backend caps at 500 ids).
+export function queryProjectImageClassifications(projectId, imageIds, options = {}) {
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/classifications:query`, {
+    ...options,
+    method: 'POST',
+    body: JSON.stringify({ image_ids: (imageIds || []).map(String) }),
+  });
+}
+
 export function deleteImageClassification(classificationId, options = {}) {
   return apiJson(`/api/classifications/${encodePathSegment(classificationId)}`, {
     ...options,

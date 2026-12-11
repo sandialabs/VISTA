@@ -1,6 +1,14 @@
 import { parameterDefaults } from './workflowParameters';
 
 export const SOURCE_METHOD_ID = 'source.project_part_images';
+// Display name of the source block (formerly "Loaded Part Images").
+export const SOURCE_NODE_LABEL = 'Input Images';
+const LEGACY_SOURCE_LABEL = /^Loaded Part Images(?=$|\s+\d+$)/;
+
+/** Rename saved "Loaded Part Images[ N]" source labels to "Input Images[ N]". */
+export function migrateSourceNodeLabel(label) {
+  return typeof label === 'string' ? label.replace(LEGACY_SOURCE_LABEL, SOURCE_NODE_LABEL) : label;
+}
 export const OUTPUT_METHOD_ID = 'output.versioned_image_artifact';
 export const GRAPH_NODE_WIDTH = 168;
 const GRAPH_START_X = 72;
@@ -35,7 +43,7 @@ export function makeDefaultNodes(methods) {
     .filter(Boolean)
     .map((method, index) => makeNode(method, index, {
       id: index === 0 ? 'input-source' : undefined,
-      label: index === 0 ? 'Loaded Part Images' : method.name,
+      label: index === 0 ? SOURCE_NODE_LABEL : method.name,
       x: GRAPH_START_X + (index * GRAPH_ORDER_STEP),
       y: GRAPH_TOP_Y,
     }));
@@ -198,7 +206,7 @@ export function createMethodNode(nodes, method, dropPoint, parameters) {
     ? dropPlacementForMethod(nodes, method, dropPoint)
     : { chainId: fallbackChainId, ...appendPositionForChain(nodes, fallbackChainId) };
   const label = method.id === SOURCE_METHOD_ID
-    ? `Loaded Part Images ${chainsFromNodes(nodes).length + 1}`
+    ? `${SOURCE_NODE_LABEL} ${chainsFromNodes(nodes).length + 1}`
     : method.name;
   return makeNode(method, nodes.length, {
     chain_id: placement.chainId,

@@ -29,6 +29,7 @@ function AnalyzeInspectorPanel({
   setActiveCheckpointScope,
   stagedImages,
   loadedImages,
+  selectionQuery = '',
   exampleImageId,
   updateSelectedParameter,
   onSelectImages,
@@ -55,9 +56,15 @@ function AnalyzeInspectorPanel({
           {selectedNode && selectedMethod.id === SOURCE_METHOD_ID && (
             <div className="analyze-input-actions">
               <button type="button" className="btn btn-secondary" onClick={onSelectImages}>
-                Select Images
+                Input Images Settings
               </button>
-              <span>{stagedImages.length} images in Process</span>
+              <span>{`${stagedImages.length} of ${loadedImages.length} images selected`}</span>
+              <code
+                className={`analyze-input-query-summary${selectionQuery ? '' : ' muted'}`}
+                title={selectionQuery || 'No metadata query: every image is selected unless changed manually.'}
+              >
+                {selectionQuery || 'No query (all images)'}
+              </code>
             </div>
           )}
           {visibleMethodParameters(selectedMethod, selectedParameterValues).length === 0 && <p className="muted">No parameters</p>}

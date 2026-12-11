@@ -7,6 +7,7 @@ import {
   makeDefaultNodes,
   makeNode,
   maybeSnapChainId,
+  migrateSourceNodeLabel,
   nextChainId,
   orderNodesByChains,
 } from '../workflowGraph';
@@ -123,11 +124,31 @@ describe('node creation', () => {
   it('creates the default pipeline from available methods', () => {
     const nodes = makeDefaultNodes(METHODS);
     expect(nodes.map(({ id, label, x, y }) => [id, label, x, y])).toEqual([
-      ['input-source', 'Loaded Part Images', 72, 84],
+      ['input-source', 'Input Images', 72, 84],
       ['preprocess.window_level_normalization-2', 'Window Level', 296, 84],
       ['segmentation.yolo.placeholder-3', 'YOLO Segmentation', 520, 84],
       ['output.versioned_image_artifact-4', 'Versioned Output', 744, 84],
     ]);
     expect(nodes[2].parameters).toEqual({ integration_mode: 'local', checkpoint_id: '' });
+  });
+});
+
+describe('migrateSourceNodeLabel', () => {
+  it.each([
+    ['Loaded Part Images', 'Input Images'],
+    ['Loaded Part Images 2', 'Input Images 2'],
+    ['Loaded Part Images  12', 'Input Images  12'],
+    ['Loaded Part Images 2b', 'Loaded Part Images 2b'],
+    ['Loaded Part Images for line A', 'Loaded Part Images for line A'],
+    ['My Loaded Part Images', 'My Loaded Part Images'],
+    ['Input Images 3', 'Input Images 3'],
+    ['', ''],
+  ])('maps %j to %j', (label, expected) => {
+    expect(migrateSourceNodeLabel(label)).toBe(expected);
+  });
+
+  it('passes non-string labels through', () => {
+    expect(migrateSourceNodeLabel(undefined)).toBeUndefined();
+    expect(migrateSourceNodeLabel(null)).toBeNull();
   });
 });

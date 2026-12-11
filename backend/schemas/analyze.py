@@ -27,6 +27,9 @@ class AnalyzeImageSourceRecord(BaseModel):
     content_type: str | None = None
     size_bytes: int | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    # Scalar user metadata of the image itself (filename-convention fields
+    # and edited keys), used by the Input Images selection query.
+    image_metadata: dict[str, str | int | float | bool] = Field(default_factory=dict)
 
 
 class AnalyzePartSourceRecord(BaseModel):

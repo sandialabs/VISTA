@@ -492,7 +492,11 @@ async def add_image_classification(
         if locked:
             return locked
 
-        # Create classification
+        db_class = await image_class_repository.get_image_class(db, cid)
+        if not db_class or db_class.project_id != image.project_id:
+            return {"error": "Image class not found in this project"}
+
+        # Create classification (idempotent when the class is already applied)
         classification_create = image_class_schemas.ImageClassificationCreate(
             image_id=iid, class_id=cid, created_by_id=user.id
         )

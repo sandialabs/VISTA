@@ -323,6 +323,11 @@ function mockFetch(config, projectType, mockOptions = {}) {
       return Promise.resolve({ ok: true, json: async () => ({}) });
     }
 
+    // General > Image Classes section: none defined unless a test provides some.
+    if (/\/api\/projects\/[^/]+\/classes$/.test(url) && !requestOptions.method) {
+      return Promise.resolve({ ok: true, json: async () => mockOptions.imageClasses || [] });
+    }
+
     return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
   });
 }

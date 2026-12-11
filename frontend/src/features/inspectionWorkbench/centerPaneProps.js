@@ -43,6 +43,9 @@ const buildTileView = (input) => ({
   getBoxWithDerivedDimensions: input.calibratedGeometry.getBoxWithDerivedDimensions,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
   getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,
+  // Whole-image class labels (useInspectionImageClasses), used by the single
+  // image view; tiles do not show them (see the right-column Classes tab).
+  imageClasses: input.imageClasses || null,
 });
 
 export const buildCenterPaneProps = (input) => ({
