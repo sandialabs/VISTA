@@ -321,7 +321,7 @@ export default function DashboardHome({
                 >
                   <option value="">All types</option>
                   {PROJECT_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.value}</option>
+                    <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
                 <select

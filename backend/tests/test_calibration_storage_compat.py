@@ -37,7 +37,7 @@ def _rule(rule_id, key, value, pixels_per_mm, unit="mm"):
     }
 
 
-def _project(client, project_type="PT2"):
+def _project(client, project_type="PT1"):
     response = client.post(
         "/api/projects/",
         json={
@@ -347,7 +347,7 @@ def _sqlite_with_retired_revision(path):
         )
         connection.execute(
             sa.insert(models.Project).values(
-                id=project_id, name="p", meta_group_id="g", project_type="PT2"
+                id=project_id, name="p", meta_group_id="g", project_type="PT1"
             )
         )
         connection.execute(
@@ -458,10 +458,14 @@ def test_split_interim_backup_configuration():
         session,
         project_id=uuid.uuid4(),
         configuration=configuration,
+        project_type="PT1",
         has_rules_row=False,
         has_settings_row=False,
     )
-    assert configuration.value == {"calibration": None}
+    assert configuration.value == {
+        "calibration": None,
+        "display_settings": {"inspection_tile_max_columns": 8},
+    }
     added = {row.key: row.value for row in session.added}
     assert added["calibration_rules"][0]["id"] == "r1"
     assert added[calibration_storage.CALIBRATION_SETTINGS_KEY] == {

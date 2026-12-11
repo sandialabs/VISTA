@@ -1,9 +1,4 @@
-import { PROJECT_PHASE_SEQUENCE } from '../../utils/projectPhases';
-import { normalizeUiSections } from '../../utils/uiSections';
-import {
-  DEFAULT_PT3_3D_GUIDE_SETTINGS,
-  normalizePt3GuideSettings,
-} from '../../utils/pt3GuideSettings';
+import { normalizeProjectTypeValue } from '../../projectTypes';
 import {
   CALIBRATION_METADATA_KEY_MAX_LENGTH,
   CALIBRATION_METADATA_VALUE_MAX_LENGTH,
@@ -33,22 +28,30 @@ const DEFAULT_DEFECT_TYPE_COLORS = ['#ef4444', '#f59e0b', '#3b82f6'];
 const DEFAULT_OVERLAY_VALUES = ['true', 'overlay', 'ov', 'mask', 'heatmap'];
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-export const PT1_HIDDEN_UI_SECTION_KEYS = new Set([
-  'project_configuration.filename_convention',
-  'project_configuration.view_options',
+// Sections removed from VISTA. Configurations stored or exported by older
+// versions may still contain them; they are dropped on load so they are never
+// shown or sent back. Mirrors RETIRED_CONFIGURATION_KEYS on the backend.
+export const RETIRED_CONFIGURATION_KEYS = Object.freeze([
+  'process_settings',
+  'phase_settings',
+  'project_owner',
+  'current_user',
+  'ui_sections',
+  'serial_number_scheme',
 ]);
-
-export function isSingleAlphanumeric(value) {
-  return /^[a-z0-9]$/i.test((value || '').trim());
-}
+const RETIRED_DISPLAY_SETTINGS_KEYS = Object.freeze([
+  'default_colormap',
+  'anomaly_colormap',
+  'grayscale_base_image',
+  'pt3_3d_guides',
+]);
 
 export function normalizeLower(value) {
   return (value || '').trim().toLowerCase();
 }
 
 export function normalizeProjectTypeSuffix(projectType) {
-  const suffix = String(projectType || 'PT1').trim().toUpperCase();
-  return suffix || 'PT1';
+  return normalizeProjectTypeValue(projectType);
 }
 
 export function isPt1ProjectType(projectType) {
@@ -246,64 +249,23 @@ function validateDefectTypes(value) {
   return errors;
 }
 
-function validateProcessSettings(value) {
-  const hotkeys = value?.configurable_hotkeys || {};
-  const hotkeyValues = [
-    normalizeLower(hotkeys.accept_classification),
-    normalizeLower(hotkeys.reject_classification),
-    normalizeLower(hotkeys.toggle_shortcut_help),
-  ];
-  const errors = [];
-  if (hotkeyValues.some((hotkeyValue) => !isSingleAlphanumeric(hotkeyValue))) {
-    errors.push('Hotkeys must be single alphanumeric characters.');
-  }
-  if (new Set(hotkeyValues).size !== hotkeyValues.length) {
-    errors.push('Hotkeys must be unique across accept, reject, and help actions.');
-  }
-  return errors;
-}
-
 function validateCalibration(value) {
   return getCalibrationValidationErrors(value);
 }
 
 const DEFAULT_DISPLAY_SETTINGS = {
-  default_colormap: 'grayscale',
-  anomaly_colormap: 'viridis',
-  grayscale_base_image: true,
   inspection_tile_max_columns: DEFAULT_INSPECTION_TILE_MAX_COLUMNS,
-  pt3_3d_guides: {
-    ...DEFAULT_PT3_3D_GUIDE_SETTINGS,
-  },
 };
 
 function normalizeDisplaySettings(value) {
-  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
+  RETIRED_DISPLAY_SETTINGS_KEYS.forEach((key) => {
+    delete source[key];
+  });
   return {
     ...DEFAULT_DISPLAY_SETTINGS,
     ...source,
     inspection_tile_max_columns: normalizeInspectionTileMaxColumns(source.inspection_tile_max_columns),
-    pt3_3d_guides: normalizePt3GuideSettings(source.pt3_3d_guides),
-  };
-}
-
-function normalizeSerialNumberScheme(value) {
-  const candidate = value || {};
-  return {
-    batch_sn_enabled: candidate.batch_sn_enabled !== false,
-    sub_batching_enabled: candidate.sub_batching_enabled === true,
-    sub_batch_sn_enabled: candidate.sub_batch_sn_enabled === true,
-    part_sn_enabled: candidate.part_sn_enabled !== false,
-  };
-}
-
-function normalizePhaseSettings(value) {
-  const candidate = value || {};
-  return {
-    manual_phase_selection_enabled: candidate.manual_phase_selection_enabled === true,
-    manual_phase: PROJECT_PHASE_SEQUENCE.includes(candidate.manual_phase)
-      ? candidate.manual_phase
-      : 'data_ingestion',
   };
 }
 
@@ -320,16 +282,6 @@ function normalizeMetadataParsers(value) {
       parser_id: parserId,
     },
   };
-}
-
-function normalizeUiSectionsForProjectType(value, { projectType } = {}) {
-  const sections = normalizeUiSections({ ui_sections: value });
-  if (isPt1ProjectType(projectType)) {
-    PT1_HIDDEN_UI_SECTION_KEYS.forEach((sectionKey) => {
-      sections[sectionKey] = false;
-    });
-  }
-  return sections;
 }
 
 const DEFAULT_FILE_NAMING_SCHEME = {
@@ -387,26 +339,8 @@ export const CONFIGURATION_SECTIONS = Object.freeze({
     normalize: (value, { projectType }) => (Array.isArray(value) ? value : getDefaultDefectTypes(projectType)),
     validate: validateDefectTypes,
   },
-  process_settings: {
-    default: {
-      require_disposition_on_submit: true,
-      require_measurement_for_critical: false,
-      require_second_reviewer_for_reject: false,
-      configurable_hotkeys: {
-        accept_classification: 'a',
-        reject_classification: 'r',
-        toggle_shortcut_help: 'h',
-      },
-    },
-    validate: validateProcessSettings,
-  },
   display_settings: { default: DEFAULT_DISPLAY_SETTINGS, normalize: normalizeDisplaySettings },
-  serial_number_scheme: { default: normalizeSerialNumberScheme(), normalize: normalizeSerialNumberScheme },
-  phase_settings: { default: normalizePhaseSettings(), normalize: normalizePhaseSettings },
   metadata_parsers: { default: normalizeMetadataParsers(), normalize: normalizeMetadataParsers },
-  project_owner: { default: { name: '', email: '' } },
-  current_user: { default: { username: '', sso_authenticated: false } },
-  ui_sections: { default: normalizeUiSections(), normalize: normalizeUiSectionsForProjectType },
   file_naming_scheme: {
     default: DEFAULT_FILE_NAMING_SCHEME,
     normalize: normalizeFileNamingScheme,
@@ -439,6 +373,9 @@ export function normalizeConfigurationSection(key, config, projectType) {
 export function normalizeProjectConfiguration(config, projectType) {
   const incomingConfig = config && typeof config === 'object' ? config : {};
   const normalizedConfig = { ...EMPTY_CONFIG, ...incomingConfig };
+  RETIRED_CONFIGURATION_KEYS.forEach((key) => {
+    delete normalizedConfig[key];
+  });
   SECTION_ENTRIES.forEach(([key, section]) => {
     if (section.includeFor && !section.includeFor(projectType)) {
       delete normalizedConfig[key];

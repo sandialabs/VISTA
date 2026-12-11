@@ -877,13 +877,11 @@ describe('ImageView', () => {
   });
 });
 
-describe('ImageView link sharing', () => {
-  test('copies the exact current browser URL from the compact image header', async () => {
+describe('ImageView header removed features', () => {
+  test('does not render a Copy link button in the compact image header', async () => {
     mockParams = { imageId: 'test-image-id' };
     mockSearchParams = new URLSearchParams('project=test-project-id');
     window.history.pushState({}, '', '/images/test-image-id?project=test-project-id&galleryKey=recent');
-    const writeText = jest.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     fetch.mockImplementation((url) => {
       if (url === '/api/users/me') return Promise.resolve({ ok: false, status: 401 });
       if (url === `/api/images/${mockParams.imageId}`) return Promise.resolve({ ok: true, json: async () => mockRegularImage });
@@ -895,9 +893,7 @@ describe('ImageView link sharing', () => {
     renderImageView();
     await waitFor(() => expect(screen.getByText('test-image.jpg')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
-    expect(screen.getByRole('status')).toHaveTextContent('Link copied to clipboard.');
+    expect(screen.queryByRole('button', { name: /copy link/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Link copied to clipboard.')).not.toBeInTheDocument();
   });
 });

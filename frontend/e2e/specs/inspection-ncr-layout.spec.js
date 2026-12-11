@@ -26,19 +26,13 @@ for (const viewport of [{ width: 1600, height: 1000 }, { width: 1280, height: 80
   test(`NCR tab and form lay out cleanly at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     const longComment = 'Very long unbroken text '.repeat(40) + 'X'.repeat(300);
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT2',
+      type: 'PT1',
       scenario: 'basic',
       mockConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
         part_views: [{ id: 'front', label: 'Front', required_modalities: ['visual'], source: 'manual' }],
         defect_types: [{ name: 'surface', color: '#ef4444', definition: '' }],
-        process_settings: {
-          require_disposition_on_submit: true,
-          require_measurement_for_critical: false,
-          require_second_reviewer_for_reject: false,
-          configurable_hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
-        },
-        display_settings: { default_colormap: 'grayscale', anomaly_colormap: 'viridis', grayscale_base_image: true },
+        display_settings: { inspection_tile_max_columns: 8 },
         ncr_configuration: NCR_CONFIGURATION,
       },
     });
@@ -159,7 +153,7 @@ for (const viewport of [{ width: 1600, height: 1000 }, { width: 1280, height: 80
 }
 
 test('NCR Configuration subtab lays out its two code lists', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
@@ -196,7 +190,7 @@ test('NCR Configuration subtab lays out its two code lists', async ({ page }) =>
 });
 
 test('switching between Annotations and NCR keeps a dragged splitter width', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.route(/\/api\/projects\/[^/]+\/parts\/[^/]+\/ncrs$/, (route) => route.fulfill({ json: { ncrs: [] } }));
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
@@ -229,7 +223,7 @@ test('switching between Annotations and NCR keeps a dragged splitter width', asy
 });
 
 test('Project Report exports NCR columns in the production report', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   const requests = [];
   await page.route(/\/production-report\?/, async (route) => {
     requests.push(new URL(route.request().url()).searchParams.get('columns'));
@@ -259,7 +253,7 @@ test('Project Report exports NCR columns in the production report', async ({ pag
 });
 
 test('adding a code row keeps the editor usable through autosave', async ({ page }) => {
-  const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
@@ -305,7 +299,7 @@ test('adding a code row keeps the editor usable through autosave', async ({ page
 });
 
 test('Add NCR form opens inline in the NCR pane, fits short windows, and leaves images usable', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.route(/\/api\/projects\/[^/]+\/parts\/[^/]+\/ncrs$/, (route) => route.fulfill({ json: { ncrs: [] } }));
   for (const viewport of [{ width: 1440, height: 760 }, { width: 1280, height: 600 }]) {
     await page.setViewportSize(viewport);
@@ -371,7 +365,7 @@ test('Add NCR form opens inline in the NCR pane, fits short windows, and leaves 
 });
 
 test('NCR code rows are compact, aligned, and do not shift when typing', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();

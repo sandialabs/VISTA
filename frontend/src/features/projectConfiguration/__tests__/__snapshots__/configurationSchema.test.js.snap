@@ -21,99 +21,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -146,99 +60,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -271,279 +99,12 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type "PT2" 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT2\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT2\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
-  \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
     }
   },
   \\"calibration_settings\\": {
@@ -577,99 +138,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -758,99 +233,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -939,99 +328,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1064,99 +367,13 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1203,100 +420,14 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
       \\"definition\\": \\"A crack\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": false,
-    \\"require_measurement_for_critical\\": true,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"A\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"1\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"magma\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": false,
     \\"inspection_tile_max_columns\\": 12,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    },
     \\"custom_flag\\": true
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1317,7 +448,7 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
 }"
 `;
 
-exports[`normalizeProjectConfiguration characterization normalizes a valid configuration for PT2 1`] = `
+exports[`normalizeProjectConfiguration characterization normalizes a valid configuration for PT3 1`] = `
 "{
   \\"image_modalities\\": [
     {
@@ -1352,100 +483,14 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
       \\"definition\\": \\"A crack\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": false,
-    \\"require_measurement_for_critical\\": true,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"A\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"1\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"magma\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": false,
     \\"inspection_tile_max_columns\\": 12,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    },
     \\"custom_flag\\": true
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -1543,100 +588,14 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 100,
-      \\"crosshair_line_width_px\\": 0.5,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": true,
-    \\"part_sn_enabled\\": false
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\",
       \\"extra\\": 1
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": false,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": false,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1669,100 +628,14 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 100,
-      \\"crosshair_line_width_px\\": 0.5,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": true,
-    \\"part_sn_enabled\\": false
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\",
       \\"extra\\": 1
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": false,
@@ -1818,114 +691,28 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT2\\",
+      \\"name\\": \\"DefectType1_PT3\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT2\\",
+      \\"name\\": \\"DefectType2_PT3\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT2\\",
+      \\"name\\": \\"DefectType3_PT3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -2001,114 +788,28 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT2\\",
+      \\"name\\": \\"DefectType1_PT3\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT2\\",
+      \\"name\\": \\"DefectType2_PT3\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT2\\",
+      \\"name\\": \\"DefectType3_PT3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -2182,114 +883,28 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT2\\",
+      \\"name\\": \\"DefectType1_PT3\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT2\\",
+      \\"name\\": \\"DefectType2_PT3\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT2\\",
+      \\"name\\": \\"DefectType3_PT3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -2363,114 +978,28 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT2\\",
+      \\"name\\": \\"DefectType1_PT3\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT2\\",
+      \\"name\\": \\"DefectType2_PT3\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT2\\",
+      \\"name\\": \\"DefectType3_PT3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -2543,99 +1072,13 @@ exports[`normalizeProjectConfiguration characterization pins EMPTY_CONFIG 1`] = 
   \\"image_modalities\\": [],
   \\"part_views\\": [],
   \\"defect_types\\": [],
-  \\"process_settings\\": {
-    \\"require_disposition_on_submit\\": true,
-    \\"require_measurement_for_critical\\": false,
-    \\"require_second_reviewer_for_reject\\": false,
-    \\"configurable_hotkeys\\": {
-      \\"accept_classification\\": \\"a\\",
-      \\"reject_classification\\": \\"r\\",
-      \\"toggle_shortcut_help\\": \\"h\\"
-    }
-  },
   \\"display_settings\\": {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
-  },
-  \\"serial_number_scheme\\": {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  \\"phase_settings\\": {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
+    \\"inspection_tile_max_columns\\": 8
   },
   \\"metadata_parsers\\": {
     \\"nsipro\\": {
       \\"parser_id\\": \\"default\\"
     }
-  },
-  \\"project_owner\\": {
-    \\"name\\": \\"\\",
-    \\"email\\": \\"\\"
-  },
-  \\"current_user\\": {
-    \\"username\\": \\"\\",
-    \\"sso_authenticated\\": false
-  },
-  \\"ui_sections\\": {
-    \\"main.project_configuration\\": true,
-    \\"project_configuration.general\\": true,
-    \\"project_configuration.calibration\\": true,
-    \\"project_configuration.filename_convention\\": true,
-    \\"project_configuration.hotkeys\\": true,
-    \\"project_configuration.ui_configuration\\": true,
-    \\"project_configuration.ncr_configuration\\": true,
-    \\"project_configuration.owner_section\\": true,
-    \\"project_configuration.user_section\\": true,
-    \\"project_configuration.process_settings\\": true,
-    \\"project_configuration.serial_scheme\\": true,
-    \\"project_configuration.project_phase_settings\\": true,
-    \\"project_configuration.available_ui_sections\\": true,
-    \\"project_configuration.defect_types\\": true,
-    \\"project_configuration.image_classes\\": true,
-    \\"project_configuration.view_options\\": true,
-    \\"project_configuration.display_options\\": true,
-    \\"project_configuration.copy_configuration\\": true,
-    \\"main.project_data\\": true,
-    \\"project_data.summary\\": true,
-    \\"project_data.load_images\\": true,
-    \\"project_data.images_to_parts\\": true,
-    \\"project_data.overlays\\": true,
-    \\"project_data.metadata\\": true,
-    \\"project_data.batches\\": true,
-    \\"project_data.unload_parts\\": true,
-    \\"project_data.remove_images\\": true,
-    \\"project_data.recently_deleted\\": true,
-    \\"project_data.data_validation\\": true,
-    \\"main.analyze\\": true,
-    \\"analyze.toolbox\\": true,
-    \\"analyze.canvas\\": true,
-    \\"analyze.inspector\\": true,
-    \\"main.inspection\\": true,
-    \\"inspection.part_summary\\": true,
-    \\"inspection.part_summary.views_row\\": true,
-    \\"inspection.part_summary.modalities_row\\": true,
-    \\"inspection.part_summary.layers_row\\": true,
-    \\"inspection.mpr\\": true,
-    \\"inspection.inspector\\": true,
-    \\"inspection.image_metadata\\": true,
-    \\"inspection.annotations\\": true,
-    \\"inspection.ncrs\\": true,
-    \\"inspection.image_classes\\": true,
-    \\"inspection.visual_workspace\\": true,
-    \\"main.report\\": true,
-    \\"report.project_report\\": true
   },
   \\"file_naming_scheme\\": {
     \\"use_filename_convention\\": true,
@@ -2704,53 +1147,17 @@ exports[`normalizeProjectConfiguration characterization pins EMPTY_CONFIG 1`] = 
 exports[`section normalizers characterization normalizes display_settings from empty, valid, and invalid input 1`] = `
 "[
   {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
+    \\"inspection_tile_max_columns\\": 8
   },
   {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
+    \\"inspection_tile_max_columns\\": 8
   },
   {
-    \\"default_colormap\\": \\"magma\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": false,
     \\"inspection_tile_max_columns\\": 12,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 50,
-      \\"crosshair_line_width_px\\": 1.25,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    },
     \\"custom_flag\\": true
   },
   {
-    \\"default_colormap\\": \\"grayscale\\",
-    \\"anomaly_colormap\\": \\"viridis\\",
-    \\"grayscale_base_image\\": true,
-    \\"inspection_tile_max_columns\\": 8,
-    \\"pt3_3d_guides\\": {
-      \\"crosshair_transparency_percent\\": 100,
-      \\"crosshair_line_width_px\\": 0.5,
-      \\"plane_outline_transparency_percent\\": 0,
-      \\"plane_outline_line_width_px\\": 1.25
-    }
+    \\"inspection_tile_max_columns\\": 8
   }
 ]"
 `;
@@ -2992,56 +1399,6 @@ exports[`section normalizers characterization normalizes metadata_parsers from e
 ]"
 `;
 
-exports[`section normalizers characterization normalizes phase_settings from empty, valid, and invalid input 1`] = `
-"[
-  {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
-  },
-  {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
-  },
-  {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
-  },
-  {
-    \\"manual_phase_selection_enabled\\": false,
-    \\"manual_phase\\": \\"data_ingestion\\"
-  }
-]"
-`;
-
-exports[`section normalizers characterization normalizes serial_number_scheme from empty, valid, and invalid input 1`] = `
-"[
-  {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": false,
-    \\"part_sn_enabled\\": true
-  },
-  {
-    \\"batch_sn_enabled\\": true,
-    \\"sub_batching_enabled\\": false,
-    \\"sub_batch_sn_enabled\\": true,
-    \\"part_sn_enabled\\": false
-  }
-]"
-`;
-
 exports[`validateConfiguration characterization pins messages for array calibration 1`] = `
 Array [
   "Project calibration must be an object.",
@@ -3072,12 +1429,5 @@ exports[`validateConfiguration characterization pins messages for empty collecti
 exports[`validateConfiguration characterization pins messages for inconsistent calibration 1`] = `
 Array [
   "Project calibration requires positive finite pixel scales and a valid unit.",
-]
-`;
-
-exports[`validateConfiguration characterization pins messages for missing hotkeys 1`] = `
-Array [
-  "Hotkeys must be single alphanumeric characters.",
-  "Hotkeys must be unique across accept, reject, and help actions.",
 ]
 `;

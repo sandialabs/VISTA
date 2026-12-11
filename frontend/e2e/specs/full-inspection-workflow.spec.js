@@ -28,7 +28,9 @@ test.describe('Full inspection workflow end-to-end', () => {
     await page.getByLabel('Description').fill('Workflow coverage for upload, inspection, and reporting');
     // The access group comes from the groups the user belongs to.
     await expect(page.getByLabel('Access Group *')).toHaveValue('qa-team');
-    await page.getByLabel('Project Type *').selectOption('PT1');
+    // Option values stay PT1/PT3; users see the "Image" / "CT" labels.
+    await page.getByLabel('Project Type *').selectOption({ label: 'Image' });
+    await expect(page.getByLabel('Project Type *')).toHaveValue('PT1');
     await page.getByRole('button', { name: 'Create Project' }).click();
 
     await expect(page.getByText('0 folders, 1 project total')).toBeVisible();

@@ -742,8 +742,8 @@ def test_filters_and_pagination(client):
     for i in range(7):
         _project(client, f"t1-{i}", project_type="PT1")
     for i in range(3):
-        _project(client, f"t2-{i}", project_type="PT2")
-    res = _items(client, project_type="pt2")
+        _project(client, f"t3-{i}", project_type="PT3")
+    res = _items(client, project_type="pt3")
     assert res["total_projects"] == 3
     page = _items(client, limit=4, offset=4)
     assert page["total_projects"] == 10
@@ -992,13 +992,13 @@ def test_type_and_creator_filters_keep_folders_visible_and_filter_inside(client)
     the projects inside them are filtered too."""
     f = _folder(client, "Line")
     _project(client, "pt1 inside", folder_id=f["id"], project_type="PT1")
-    _project(client, "pt2 inside", folder_id=f["id"], project_type="PT2")
+    _project(client, "pt3 inside", folder_id=f["id"], project_type="PT3")
     _project(client, "pt1 root", project_type="PT1")
-    root = _items(client, project_type="PT2")
+    root = _items(client, project_type="PT3")
     assert [x["name"] for x in root["folders"]] == ["Line"]
     assert root["projects"] == []
-    inside = _items(client, folder_id=f["id"], project_type="PT2")
-    assert [p["name"] for p in inside["projects"]] == ["pt2 inside"]
+    inside = _items(client, folder_id=f["id"], project_type="PT3")
+    assert [p["name"] for p in inside["projects"]] == ["pt3 inside"]
     root = _items(client, created_by="nobody@example.com")
     assert [x["name"] for x in root["folders"]] == ["Line"]
     assert root["projects"] == []

@@ -1,5 +1,6 @@
 import React from 'react';
 import { progressLabel, progressPercent } from '../features/imageUpload/uploadFormatting';
+import { getProjectTypeLabel } from '../projectTypes';
 
 // Upload/cancel/test-data action buttons, upload progress bar, and the
 // resulting test-data success alerts. State is owned by ImageUploader.
@@ -90,7 +91,7 @@ function UploadActionsPanel({
       )}
       {testDataResult && (
         <div className="alert alert-success" data-testid="load-test-data-result">
-          Loaded {testDataResult.images_created || 0} new {projectType || 'project'} test images;
+          Loaded {testDataResult.images_created || 0} new {getProjectTypeLabel(projectType)} test images;
           {' '}
           created {testDataResult.ingest?.counters?.parts_created || 0} parts.
         </div>

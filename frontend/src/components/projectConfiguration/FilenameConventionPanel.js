@@ -14,7 +14,6 @@ export default function FilenameConventionPanel({
   addFileNameEntry,
   removeFileNameEntry,
   updateOverlayIndicator,
-  projectTypeUiSections,
   config,
   saving,
   addPartView,
@@ -181,50 +180,48 @@ export default function FilenameConventionPanel({
         </div>
 
 
-        {projectTypeUiSections['project_configuration.view_options'] !== false && (
-          <section className="filename-value-section" aria-label="Sides">
-            <h4>Sides</h4>
-            <p>Specify the potential side labels that may appear in loaded image filenames.</p>
-            <div className="workbench-controls-row">
-              <button className="btn btn-secondary" type="button" onClick={addPartView} disabled={saving}>
-                Add Side
-              </button>
-            </div>
-            {(config.part_views || []).length === 0 ? (
-              <p>No side labels configured yet.</p>
-            ) : (
-              (config.part_views || []).map((partView, index) => (
-                <div className="workbench-controls-row config-entry-grid" key={`part-view-${index}`}>
-                  <label htmlFor={`part-view-label-${index}`}>Side label</label>
-                  <input
-                    id={`part-view-label-${index}`}
-                    aria-label={`Side label ${index + 1}`}
-                    type="text"
-                    value={partView.label || ''}
-                    onChange={(event) => updatePartView(index, { label: event.target.value })}
-                  />
-                  <label htmlFor={`part-view-id-${index}`}>Filename value</label>
-                  <input
-                    id={`part-view-id-${index}`}
-                    aria-label={`Side filename value ${index + 1}`}
-                    type="text"
-                    value={partView.id || ''}
-                    onChange={(event) => updatePartView(index, { id: event.target.value })}
-                  />
-                  <button
-                    className="btn btn-secondary"
-                    type="button"
-                    aria-label={`Remove side ${index + 1}`}
-                    onClick={() => removePartView(index)}
-                    disabled={saving}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))
-            )}
-          </section>
-        )}
+        <section className="filename-value-section" aria-label="Sides">
+          <h4>Sides</h4>
+          <p>Specify the potential side labels that may appear in loaded image filenames.</p>
+          <div className="workbench-controls-row">
+            <button className="btn btn-secondary" type="button" onClick={addPartView} disabled={saving}>
+              Add Side
+            </button>
+          </div>
+          {(config.part_views || []).length === 0 ? (
+            <p>No side labels configured yet.</p>
+          ) : (
+            (config.part_views || []).map((partView, index) => (
+              <div className="workbench-controls-row config-entry-grid" key={`part-view-${index}`}>
+                <label htmlFor={`part-view-label-${index}`}>Side label</label>
+                <input
+                  id={`part-view-label-${index}`}
+                  aria-label={`Side label ${index + 1}`}
+                  type="text"
+                  value={partView.label || ''}
+                  onChange={(event) => updatePartView(index, { label: event.target.value })}
+                />
+                <label htmlFor={`part-view-id-${index}`}>Filename value</label>
+                <input
+                  id={`part-view-id-${index}`}
+                  aria-label={`Side filename value ${index + 1}`}
+                  type="text"
+                  value={partView.id || ''}
+                  onChange={(event) => updatePartView(index, { id: event.target.value })}
+                />
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  aria-label={`Remove side ${index + 1}`}
+                  onClick={() => removePartView(index)}
+                  disabled={saving}
+                >
+                  Remove
+                </button>
+              </div>
+            ))
+          )}
+        </section>
 
         <section className="filename-value-section" aria-label="Modalities">
           <h4>Modalities</h4>

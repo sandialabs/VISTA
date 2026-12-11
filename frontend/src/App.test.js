@@ -214,7 +214,20 @@ test('dashboard debug mode surfaces detailed persistent project load errors', as
 });
 
 describe('project type UI exposure', () => {
-  const projectTypes = ['PT1', 'PT2', 'PT3'];
+  const projectTypes = ['PT1', 'PT3'];
+  const EXPECTED_TYPE_LABELS = { PT1: 'Image', PT3: 'CT' };
+
+  function expectProjectTypeOptions() {
+    const options = within(screen.getByLabelText('Project Type *')).getAllByRole('option');
+    expect(options.map((option) => [option.value, option.textContent])).toEqual([
+      ['PT1', 'Image'],
+      ['PT3', 'CT'],
+    ]);
+  }
+
+  function dashboardTypeCells() {
+    return Array.from(document.querySelectorAll('td.dash-col-type')).map((cell) => cell.textContent);
+  }
   const simulatedUsers = [
     { label: 'basic', complexity: 1 },
     { label: 'intermediate', complexity: 2 },
@@ -338,7 +351,7 @@ describe('project type UI exposure', () => {
           name: 'Accepted Project',
           description: 'active database',
           meta_group_id: 'settings-group',
-          project_type: 'PT2',
+          project_type: 'PT3',
           image_count: 4,
           part_count: 1,
         }];
@@ -757,8 +770,10 @@ describe('project type UI exposure', () => {
       );
 
       expect(await screen.findByText(projectTypeCardMatcher(projectType))).toBeInTheDocument();
+      expect(dashboardTypeCells()).toEqual([EXPECTED_TYPE_LABELS[projectType]]);
 
       await user.click(screen.getByRole('button', { name: 'New Project' }));
+      expectProjectTypeOptions();
       await user.type(screen.getByLabelText('Project Name *'), `${projectType} ${userScenario.label} created`);
       // The access group is chosen from the groups the user belongs to.
       const groupSelect = screen.getByLabelText('Access Group *');
@@ -791,14 +806,14 @@ describe('project type UI exposure', () => {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => ({ email: 'pt2-user@example.com' }),
+          json: async () => ({ email: 'pt3-user@example.com' }),
         });
       }
       if (url.endsWith('/api/users/me/groups')) {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => ['pt2-group'],
+          json: async () => ['pt3-group'],
         });
       }
 
@@ -814,12 +829,12 @@ describe('project type UI exposure', () => {
         const payload = JSON.parse(init.body || '{}');
         // The stored project keeps the requested type even though this
         // create response omits it.
-        created.push({ id: 'created-pt2', ...payload });
+        created.push({ id: 'created-pt3', ...payload });
         return Promise.resolve({
           ok: true,
           status: 201,
           json: async () => ({
-            id: 'created-pt2',
+            id: 'created-pt3',
             name: payload.name,
             description: payload.description,
             meta_group_id: payload.meta_group_id,
@@ -838,12 +853,14 @@ describe('project type UI exposure', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Create Your First Project' }));
-    await user.type(screen.getByLabelText('Project Name *'), 'Test PT2');
-    expect(screen.getByLabelText('Access Group *')).toHaveValue('pt2-group');
-    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT2');
+    await user.type(screen.getByLabelText('Project Name *'), 'Test CT');
+    expect(screen.getByLabelText('Access Group *')).toHaveValue('pt3-group');
+    expectProjectTypeOptions();
+    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT3');
     await user.click(screen.getByRole('button', { name: 'Create Project' }));
 
-    expect(await screen.findByText(projectTypeCardMatcher('PT2'))).toBeInTheDocument();
+    expect(await screen.findByText(projectTypeCardMatcher('PT3'))).toBeInTheDocument();
+    expect(dashboardTypeCells()).toEqual(['CT']);
   });
 
   test('shows the project row menu and allows editing name and type', async () => {
@@ -912,17 +929,21 @@ describe('project type UI exposure', () => {
     const nameInput = screen.getByLabelText('Project Name *');
     await user.clear(nameInput);
     await user.type(nameInput, 'Project Edited');
-    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT2');
+    expectProjectTypeOptions();
+    expect(screen.getByLabelText('Project Type *')).toHaveValue('PT1');
+    expect(dashboardTypeCells()).toEqual(['Image']);
+    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT3');
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Project Edited')).toBeInTheDocument();
-    expect(screen.getByText(projectTypeCardMatcher('PT2'))).toBeInTheDocument();
+    expect(screen.getByText(projectTypeCardMatcher('PT3'))).toBeInTheDocument();
+    expect(dashboardTypeCells()).toEqual(['CT']);
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         '/api/projects/project-1',
         expect.objectContaining({
           method: 'PUT',
-          body: expect.stringContaining('"project_type":"PT2"'),
+          body: expect.stringContaining('"project_type":"PT3"'),
         })
       );
     });

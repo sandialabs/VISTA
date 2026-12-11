@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.project_types import normalize_project_type
 from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
 from schemas import inspection_parts as inspection_part_schemas
@@ -874,7 +875,9 @@ async def clone_project_configuration(
     source_project = await get_project_or_403(
         payload.source_project_id, db, current_user
     )
-    if source_project.project_type != target_project.project_type:
+    if normalize_project_type(source_project.project_type) != normalize_project_type(
+        target_project.project_type
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(

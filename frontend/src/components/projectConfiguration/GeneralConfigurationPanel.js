@@ -1,9 +1,5 @@
 import React from 'react';
 import ProjectAccessGroupControl from './ProjectAccessGroupControl';
-import ProjectOwnerUserSection from './ProjectOwnerUserSection';
-import ProjectProcessSettingsSection from './ProjectProcessSettingsSection';
-import ProjectSerialSchemeSection from './ProjectSerialSchemeSection';
-import ProjectPhaseSettingsSection from './ProjectPhaseSettingsSection';
 import DefectTypesSection from './DefectTypesSection';
 import ImageClassesConfigurationPanel from './ImageClassesConfigurationPanel';
 import DisplaySettingsSection from './DisplaySettingsSection';
@@ -17,8 +13,6 @@ export default function GeneralConfigurationPanel({
   setConfig,
   readOnly,
   saving,
-  projectTypeUiSections,
-  visibleGeneralSectionCount,
   addDefectType,
   updateDefectType,
   removeDefectType,
@@ -40,67 +34,36 @@ export default function GeneralConfigurationPanel({
       role="tabpanel"
       aria-label="General configuration"
     >
-      {visibleGeneralSectionCount === 0 && (
-        <section className="part-detail-panel" aria-live="polite">
-          <p className="muted">No General configuration sections are enabled.</p>
-        </section>
-      )}
       <ProjectAccessGroupControl
         project={project}
         projectId={projectId}
         onProjectUpdated={onProjectUpdated}
       />
-      <ProjectOwnerUserSection
+
+      <DefectTypesSection
         config={config}
-        setConfig={setConfig}
-        showOwnerSection={projectTypeUiSections['project_configuration.owner_section'] !== false}
-        showUserSection={projectTypeUiSections['project_configuration.user_section'] !== false}
+        saving={saving}
+        addDefectType={addDefectType}
+        updateDefectType={updateDefectType}
+        removeDefectType={removeDefectType}
       />
 
-      {projectTypeUiSections['project_configuration.process_settings'] !== false && (
-        <ProjectProcessSettingsSection config={config} setConfig={setConfig} />
-      )}
+      <ImageClassesConfigurationPanel projectId={projectId} readOnly={readOnly} />
 
-      {projectTypeUiSections['project_configuration.serial_scheme'] !== false && (
-        <ProjectSerialSchemeSection config={config} setConfig={setConfig} />
-      )}
+      <DisplaySettingsSection config={config} setConfig={setConfig} />
 
-      {projectTypeUiSections['project_configuration.project_phase_settings'] !== false && (
-        <ProjectPhaseSettingsSection config={config} setConfig={setConfig} />
-      )}
-
-      {projectTypeUiSections['project_configuration.defect_types'] !== false && (
-        <DefectTypesSection
-          config={config}
-          saving={saving}
-          addDefectType={addDefectType}
-          updateDefectType={updateDefectType}
-          removeDefectType={removeDefectType}
-        />
-      )}
-
-      {projectTypeUiSections['project_configuration.image_classes'] !== false && (
-        <ImageClassesConfigurationPanel projectId={projectId} readOnly={readOnly} />
-      )}
-
-      {projectTypeUiSections['project_configuration.display_options'] !== false && (
-        <DisplaySettingsSection config={config} setConfig={setConfig} />
-      )}
-
-      {projectTypeUiSections['project_configuration.copy_configuration'] !== false && (
-        <CopyConfigurationSection
-          currentProjectType={currentProjectType}
-          hasCompatibleCopySources={hasCompatibleCopySources}
-          availableProjects={availableProjects}
-          copySourceProjectId={copySourceProjectId}
-          setCopySourceProjectId={setCopySourceProjectId}
-          setError={setError}
-          setStatusMessage={setStatusMessage}
-          readOnly={readOnly}
-          copyingConfiguration={copyingConfiguration}
-          copyConfiguration={copyConfiguration}
-        />
-      )}
+      <CopyConfigurationSection
+        currentProjectType={currentProjectType}
+        hasCompatibleCopySources={hasCompatibleCopySources}
+        availableProjects={availableProjects}
+        copySourceProjectId={copySourceProjectId}
+        setCopySourceProjectId={setCopySourceProjectId}
+        setError={setError}
+        setStatusMessage={setStatusMessage}
+        readOnly={readOnly}
+        copyingConfiguration={copyingConfiguration}
+        copyConfiguration={copyConfiguration}
+      />
     </div>
   );
 }

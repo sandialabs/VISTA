@@ -42,7 +42,12 @@ def test_migration_is_single_head_after_0015():
     assert migration.down_revision == "20261206_0015"
     config = Config()
     config.set_main_option("script_location", str(MIGRATION_PATH.parent.parent))
-    assert ScriptDirectory.from_config(config).get_heads() == ["20261211_0016"]
+    script = ScriptDirectory.from_config(config)
+    heads = script.get_heads()
+    assert len(heads) == 1
+    # 0016 must remain on the (single) linear chain leading to the current head.
+    ancestry = {rev.revision for rev in script.walk_revisions(base="base", head=heads[0])}
+    assert "20261211_0016" in ancestry
 
 
 def test_migration_upgrade_and_downgrade_keep_existing_rows(tmp_path):

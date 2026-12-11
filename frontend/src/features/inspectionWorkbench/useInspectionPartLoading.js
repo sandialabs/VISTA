@@ -8,11 +8,9 @@ import { normalizeInspectionColumnWidths, normalizePanelLayout } from './flexLay
 import { buildProjectImageLookup } from './imageLookup';
 import {
   DEFAULT_INSPECTION_COLUMN_WIDTHS,
-  DEFAULT_INSPECTOR_HOTKEYS,
   DEFAULT_PANEL_LAYOUT,
   INSPECTION_VIEW_ALL_IMAGES_TAB,
 } from './inspectionConstants';
-import { normalizeInspectorHotkeys } from './inspectionUtils';
 import { ALL_PARTS_ID } from './useInspectionPartSelection';
 
 const SAVED_REVIEW_FILTERS = ['all', 'pass', 'reject_pending', 'reject_confirmed', 'none', 'manual'];
@@ -115,7 +113,6 @@ export default function useInspectionPartLoading({ projectId, setActiveInspectio
   const [error, setError] = useState(null);
   const [workspaceStateLoaded, setWorkspaceStateLoaded] = useState(false);
   const [workspaceHydration, setWorkspaceHydration] = useState({});
-  const [inspectorHotkeys, setInspectorHotkeys] = useState(DEFAULT_INSPECTOR_HOTKEYS);
   const [projectConfiguration, setProjectConfiguration] = useState(null);
   const [inspectionColumnWidths, setInspectionColumnWidths] = useState(DEFAULT_INSPECTION_COLUMN_WIDTHS);
   const [panelLayout, setPanelLayout] = useState(DEFAULT_PANEL_LAYOUT);
@@ -127,7 +124,6 @@ export default function useInspectionPartLoading({ projectId, setActiveInspectio
     setPanelLayout(normalizePanelLayout(savedState.panel_layout));
     setProjectConfiguration(config);
     setInspectionColumnWidths(normalizeInspectionColumnWidths(config?.inspection_layout?.column_widths));
-    setInspectorHotkeys(normalizeInspectorHotkeys(config?.process_settings?.configurable_hotkeys));
     setWorkspaceHydration(savedState);
     setBatches(loadedBatches);
     setParts(loadedParts);
@@ -146,7 +142,7 @@ export default function useInspectionPartLoading({ projectId, setActiveInspectio
   });
 
   return {
-    batches, error, inspectionColumnWidths, inspectorHotkeys, loading, panelLayout, partFilter,
+    batches, error, inspectionColumnWidths, loading, panelLayout, partFilter,
     parts, projectConfiguration, projectImageLookup, reviewFilter, selectedBatchId,
     selectedPartId, setError, setPartFilter, setParts, setProjectConfiguration, setProjectImageLookup,
     setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,

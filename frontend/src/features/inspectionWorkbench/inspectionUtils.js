@@ -3,7 +3,6 @@ import {
   MIDDLE_MOUSE_BUTTON,
   MIDDLE_MOUSE_BUTTONS_MASK,
   DEFAULT_OVERLAY_LAYERS,
-  DEFAULT_INSPECTOR_HOTKEYS,
 } from './inspectionConstants';
 
 export function loadImageElement(src) {
@@ -83,12 +82,3 @@ export function stopMiddleMouseDefault(event) {
   event.stopPropagation();
 }
 
-export function normalizeInspectorHotkeys(candidate) {
-  const normalized = { ...DEFAULT_INSPECTOR_HOTKEYS };
-  if (!candidate || typeof candidate !== 'object') return normalized;
-  Object.entries(DEFAULT_INSPECTOR_HOTKEYS).forEach(([binding, fallback]) => {
-    const raw = typeof candidate[binding] === 'string' ? candidate[binding].trim().toLowerCase() : fallback;
-    normalized[binding] = /^[a-z0-9]$/.test(raw) ? raw : fallback;
-  });
-  return normalized;
-}

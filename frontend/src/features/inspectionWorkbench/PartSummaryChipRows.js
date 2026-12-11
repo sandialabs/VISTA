@@ -10,9 +10,6 @@ export function PartSummaryChipRows({ row, chipFilters }) {
     collapsed,
     imageRefs = [],
     modalities = [],
-    showViewsRow,
-    showModalitiesRow,
-    showLayersRow,
     onSelect,
   } = row;
   const {
@@ -97,7 +94,7 @@ export function PartSummaryChipRows({ row, chipFilters }) {
 
   return (
     <>
-      {showViewsRow && primaryFilterValues.length > 0 && (
+      {primaryFilterValues.length > 0 && (
         <div className="part-summary-chip-group">
           <select
             id={`${rowId}-primary-metadata-filter-key`}
@@ -149,7 +146,7 @@ export function PartSummaryChipRows({ row, chipFilters }) {
           </div>
         </div>
       )}
-      {showModalitiesRow && modalityFilterValues.length > 0 && (
+      {modalityFilterValues.length > 0 && (
         <div className="part-summary-chip-group">
           <select
             id={`${rowId}-modality-metadata-filter-key`}
@@ -215,7 +212,7 @@ export function PartSummaryChipRows({ row, chipFilters }) {
           </div>
         </div>
       )}
-      {showLayersRow && secondaryFilterValues.length > 0 && (
+      {secondaryFilterValues.length > 0 && (
         <div className="part-summary-chip-group">
           <select
             id={`${rowId}-secondary-metadata-filter-key`}

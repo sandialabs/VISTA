@@ -12,6 +12,7 @@ from sqlalchemy import func as _func
 from sqlalchemy import select
 
 from core import models
+from core.project_types import project_type_for_read
 
 
 def tag_duplicate_filename(filename: str, occurrence: int) -> str:
@@ -280,7 +281,7 @@ async def collect_project_bundle_payload(
         project={
             "id": str(db_project.id),
             "name": db_project.name,
-            "project_type": db_project.project_type,
+            "project_type": project_type_for_read(db_project.project_type),
             "meta_group_id": db_project.meta_group_id,
         },
         total_images=image_totals.total_images,

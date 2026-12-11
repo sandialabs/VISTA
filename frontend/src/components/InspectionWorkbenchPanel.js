@@ -22,7 +22,6 @@ import {
   buildImageClassPaneEntries,
   resolveSelectedImageClassEntry,
 } from '../features/inspectionWorkbench/imageClassesPaneModel';
-import { isUiSectionEnabled } from '../utils/uiSections';
 import { NcrPane } from '../features/inspectionWorkbench/NcrPane';
 import useReadOnlyInspectionCleanup from '../features/inspectionWorkbench/useReadOnlyInspectionCleanup';
 import useCollapsedPartRows from '../features/inspectionWorkbench/useCollapsedPartRows';
@@ -110,7 +109,10 @@ import useMprFallbackOverlayCanvas from '../features/inspectionWorkbench/useMprF
 import useInspectionImageCollection from '../features/inspectionWorkbench/useInspectionImageCollection';
 import useInspectionLaunchFilters from '../features/inspectionWorkbench/useInspectionLaunchFilters';
 import useInspectionImageSortFilter from '../features/inspectionWorkbench/useInspectionImageSortFilter';
-import usePt3GuideSettings from '../features/inspectionWorkbench/usePt3GuideSettings';
+import {
+  PT3_3D_GUIDE_APPEARANCE as pt3GuideAppearance,
+  PT3_3D_GUIDE_SETTINGS as pt3GuideSettings,
+} from '../utils/pt3GuideSettings';
 import useInspectionAnnotationLayers, { useConfiguredDefectTypes } from '../features/inspectionWorkbench/useInspectionAnnotationLayers';
 import useInspectionHierarchy from '../features/inspectionWorkbench/useInspectionHierarchy';
 import useTileGeometryDragReset from '../features/inspectionWorkbench/useTileGeometryDragReset';
@@ -205,7 +207,6 @@ function InspectionWorkbenchPanel({
     startAnnotationDraft,
   } = useAnnotationDrafts();
   const [tileGeometryDragPreview, setTileGeometryDragPreview] = useState(null);
-  const [shortcutHelpVisible, setShortcutHelpVisible] = useState(false);
   const [normalizationTriageField, setNormalizationTriageField] = useState('');
   const [allPartsImageSortLayers, setAllPartsImageSortLayers] = useState([]);
   const tileSizeRangeInputRef = useRef(null);
@@ -270,13 +271,12 @@ function InspectionWorkbenchPanel({
     defaultTab: INSPECTION_VIEW_PARTS_TAB,
   });
   const {
-    batches, error, inspectionColumnWidths, inspectorHotkeys, loading, panelLayout, partFilter,
+    batches, error, inspectionColumnWidths, loading, panelLayout, partFilter,
     parts, projectConfiguration, projectImageLookup, reviewFilter, selectedBatchId,
     selectedPartId, setError, setPartFilter, setParts, setProjectConfiguration, setProjectImageLookup,
     setReviewFilter, setSelectedBatchId, setSelectedPartId, setSortMode, sortMode,
     workspaceHydration, workspaceStateLoaded,
   } = useInspectionPartLoading({ projectId, setActiveInspectionViewTab });
-  const { pt3GuideAppearance, pt3GuideSettings } = usePt3GuideSettings(projectConfiguration);
   const configuredDefectTypes = useConfiguredDefectTypes(projectConfiguration);
 
   const {
@@ -306,7 +306,7 @@ function InspectionWorkbenchPanel({
     workbenchFlexLayoutStyle,
   } = useInspectionLayoutModel({
     showNcrTab,
-    showImageClassesTab: isUiSectionEnabled(projectConfiguration || {}, 'inspection.image_classes'),
+    showImageClassesTab: true,
     activeRightTab,
     activeInspectionViewTab,
     inspectionColumnWidths,
@@ -579,7 +579,7 @@ function InspectionWorkbenchPanel({
     setHiddenSecondaryImageFilterValues, setImageEnabled,
     setMeasurementEntries, setModalityImageFilterKey, setNormalizationTriageField,
     setPrimaryImageFilterKey, setSecondaryImageFilterKey,
-    setShortcutHelpVisible, workspaceHydration,
+    workspaceHydration,
   });
 
   useInspectionAnnotationSync({
@@ -600,15 +600,14 @@ function InspectionWorkbenchPanel({
     mprReconstructionMode, normalizationTriageField, onInspectionShareStateChange, panelLayout,
     partFilter, primaryImageFilterKey, projectId, projectType, rayMarchSettings, readOnly,
     reviewFilter, secondaryImageFilterKey, selectedBatchId, selectedImageRef, selectedPart,
-    selectedPartId, shortcutHelpVisible, slicePosition, sortMode, viewportTransform,
+    selectedPartId, slicePosition, sortMode, viewportTransform,
     workspaceStateLoaded,
   });
 
   const {
     reviewSummary, updatePartAnnotationsState, updatePartReviewState,
   } = useInspectionPartReview({
-    inspectorHotkeys, mprFullscreenOpen, parts, projectId, readOnly, savingPartId, selectedPart,
-    setError, setParts, setSavingPartId, setShortcutHelpVisible,
+    parts, projectId, readOnly, setError, setParts, setSavingPartId,
   });
 
   const segmentationWorkbench = useInspectionSegmentationWorkbench({
@@ -926,9 +925,7 @@ function InspectionWorkbenchPanel({
                 detailsRef={workbenchDetailsRef}
                 selectedPart={selectedPart}
                 summary={{ batchCount: batches.length, partCount: parts.length, reviewSummary }}
-                inspectorHotkeys={inspectorHotkeys}
                 review={{ readOnly, savingPartId, onReview: updatePartReviewState }}
-                shortcutHelpVisible={shortcutHelpVisible}
                 onOpenPartSelection={() => setActiveWorkbenchModal('parts')}
                 onOpenMetadata={() => {
                   setActiveMetadataTab('nsipro');
@@ -969,21 +966,6 @@ function InspectionWorkbenchPanel({
                       </button>
                     </div>
                   </div>
-                  <p className="muted" data-testid="inspector-hotkey-hints">
-                    Hotkeys: pass ({inspectorHotkeys.accept_classification.toUpperCase()}), reject (
-                    {inspectorHotkeys.reject_classification.toUpperCase()}), shortcuts help (
-                    {inspectorHotkeys.toggle_shortcut_help.toUpperCase()}).
-                  </p>
-                  {shortcutHelpVisible && (
-                    <div className="workbench-notice" data-testid="shortcut-help-panel">
-                      <strong>Shortcut help</strong>
-                      <ul>
-                        <li>Mark Pass: {inspectorHotkeys.accept_classification.toUpperCase()}</li>
-                        <li>Reject: {inspectorHotkeys.reject_classification.toUpperCase()}</li>
-                        <li>Toggle this help: {inspectorHotkeys.toggle_shortcut_help.toUpperCase()}</li>
-                      </ul>
-                    </div>
-                  )}
                 </>
               ) : (
                 <div className="workbench-notice" data-testid="inspection-empty-state">

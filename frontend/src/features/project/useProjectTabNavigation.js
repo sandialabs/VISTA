@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { buildInspectionShareParams } from '../../components/InspectionWorkbenchPanel';
 import { DEFAULT_INTERFACE_HIERARCHY } from '../../utils/interfaceHierarchy';
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { PROJECT_DATA_TABS } from './projectTabs';
 import {
   buildInspectionShareSearch,
@@ -11,13 +10,14 @@ import {
 } from './projectTabRouting';
 import useInterfaceHierarchy from './useInterfaceHierarchy';
 
-function useVisibleTabs(interfaceHierarchy, projectConfiguration) {
-  const visibleMainTabs = useMemo(() => (interfaceHierarchy.mainTabs || []).filter((tabKey) => (
-    isUiSectionEnabled(projectConfiguration, `main.${tabKey}`)
-  )), [interfaceHierarchy.mainTabs, projectConfiguration]);
-  const visibleProjectDataTabs = useMemo(() => Object.entries(PROJECT_DATA_TABS).filter(([tabKey]) => (
-    isUiSectionEnabled(projectConfiguration, `project_data.${tabKey}`)
-  )), [projectConfiguration]);
+const ALL_PROJECT_DATA_TABS = Object.entries(PROJECT_DATA_TABS);
+
+function useVisibleTabs(interfaceHierarchy) {
+  const visibleMainTabs = useMemo(
+    () => interfaceHierarchy.mainTabs || [],
+    [interfaceHierarchy.mainTabs],
+  );
+  const visibleProjectDataTabs = ALL_PROJECT_DATA_TABS;
   const visibleProjectDataTabKeys = useMemo(
     () => visibleProjectDataTabs.map(([tabKey]) => tabKey),
     [visibleProjectDataTabs],
@@ -26,8 +26,7 @@ function useVisibleTabs(interfaceHierarchy, projectConfiguration) {
 }
 
 // Keeps the active main tab, Project Data subtab, and Inspection launch
-// filters in sync with the URL query, the interface hierarchy, and the
-// configured UI sections.
+// filters in sync with the URL query and the interface hierarchy.
 function useQueryTabSync({
   activeMainTab,
   activeProjectDataTab,
@@ -128,7 +127,7 @@ export default function useProjectTabNavigation({
     setActiveMainTab,
     validQueryMainTab: query.validQueryMainTab,
   });
-  const visibleTabs = useVisibleTabs(interfaceHierarchy, projectConfiguration);
+  const visibleTabs = useVisibleTabs(interfaceHierarchy);
   useQueryTabSync({
     activeMainTab,
     activeProjectDataTab,

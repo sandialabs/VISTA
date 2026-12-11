@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from core import models
-from core.project_types import DEFAULT_PROJECT_TYPE, normalize_project_type
+from core.project_types import (
+    DEFAULT_PROJECT_TYPE,
+    LEGACY_PROJECT_TYPE_ALIASES,
+    normalize_project_type,
+)
 from repositories import audit as audit_repository
 from repositories import project_metadata as project_metadata_repository
 from schemas import inspection_workspace as inspection_workspace_schemas
@@ -42,7 +46,6 @@ WORKSPACE_PANEL_LAYOUT_DEFAULTS = {
     },
 }
 WORKSPACE_INSPECTOR_DEFAULTS = {
-    "shortcut_help_visible": False,
     "normalization_triage_field": "",
     "image_enabled": True,
     "modalities": [],
@@ -95,12 +98,6 @@ def normalize_workspace_state(raw_state: object) -> dict:
 
     raw_inspector = safe_state.get("inspector")
     inspector_candidate = raw_inspector if isinstance(raw_inspector, dict) else {}
-    shortcut_help_visible = inspector_candidate.get("shortcut_help_visible")
-    normalized_shortcut_help_visible = (
-        shortcut_help_visible
-        if isinstance(shortcut_help_visible, bool)
-        else WORKSPACE_INSPECTOR_DEFAULTS["shortcut_help_visible"]
-    )
     normalization_triage_field = inspector_candidate.get("normalization_triage_field")
     normalized_triage_field = (
         str(normalization_triage_field).strip()
@@ -181,9 +178,14 @@ def normalize_workspace_state(raw_state: object) -> dict:
                     "value": value,
                 }
             )
+    # The retired shortcut-help toggle is dropped from older saved state.
+    inspector_candidate = {
+        key: value
+        for key, value in inspector_candidate.items()
+        if key != "shortcut_help_visible"
+    }
     safe_state["inspector"] = {
         **inspector_candidate,
-        "shortcut_help_visible": normalized_shortcut_help_visible,
         "normalization_triage_field": normalized_triage_field,
         "image_enabled": normalized_image_enabled,
         "modalities": normalized_modalities,
@@ -249,44 +251,13 @@ def default_project_configuration(
             },
         ],
         "defect_types": default_defect_types(project_type_name),
-        "process_settings": {
-            "require_disposition_on_submit": True,
-            "require_measurement_for_critical": False,
-            "require_second_reviewer_for_reject": False,
-            "configurable_hotkeys": {
-                "accept_classification": "a",
-                "reject_classification": "r",
-                "toggle_shortcut_help": "h",
-            },
-        },
         "display_settings": {
-            "default_colormap": "grayscale",
-            "anomaly_colormap": "viridis",
-            "grayscale_base_image": True,
             "inspection_tile_max_columns": 8,
-            "pt3_3d_guides": {
-                "crosshair_transparency_percent": 50,
-                "crosshair_line_width_px": 1.25,
-                "plane_outline_transparency_percent": 0,
-                "plane_outline_line_width_px": 1.25,
-            },
-        },
-        "phase_settings": {
-            "manual_phase_selection_enabled": False,
-            "manual_phase": "data_ingestion",
         },
         "metadata_parsers": {
             "nsipro": {
                 "parser_id": "default",
             },
-        },
-        "project_owner": {
-            "name": "",
-            "email": "",
-        },
-        "current_user": {
-            "username": "",
-            "sso_authenticated": False,
         },
         "interface_layout": {
             "default_model": None,
@@ -325,10 +296,7 @@ def prune_config_to_source_shape(
         return persisted_config
     pruned = dict(persisted_config)
     for optional_key in (
-        "phase_settings",
         "metadata_parsers",
-        "project_owner",
-        "current_user",
         "interface_layout",
         "calibration",
     ):
@@ -337,9 +305,71 @@ def prune_config_to_source_shape(
     return pruned
 
 
+# Configuration sections that were removed from VISTA. Stored configs and
+# backups created by older versions may still contain them; they are dropped
+# whenever a configuration is read, saved, cloned, or imported.
+RETIRED_CONFIGURATION_KEYS = (
+    "process_settings",
+    "phase_settings",
+    "project_owner",
+    "current_user",
+    "ui_sections",
+    "serial_number_scheme",
+)
+RETIRED_DISPLAY_SETTINGS_KEYS = (
+    "default_colormap",
+    "anomaly_colormap",
+    "grayscale_base_image",
+    "pt3_3d_guides",
+)
+
+
+def strip_retired_configuration_keys(config: object) -> dict:
+    """Return a shallow copy of config without retired sections."""
+    if not isinstance(config, dict):
+        return {}
+    stripped = {
+        key: value
+        for key, value in config.items()
+        if key not in RETIRED_CONFIGURATION_KEYS
+    }
+    stripped["display_settings"] = _sanitized_display_settings(
+        stripped.get("display_settings")
+    )
+    if not isinstance(stripped.get("ncr_configuration", {}), dict):
+        stripped["ncr_configuration"] = default_ncr_configuration()
+    return stripped
+
+
+DEFAULT_INSPECTION_TILE_MAX_COLUMNS = 8
+
+
+def _sanitized_display_settings(display_settings: object) -> dict:
+    """Drop retired display keys and repair malformed stored values.
+
+    Older versions (or imported archives) may hold non-object display settings
+    or an out-of-range tile column count; those would otherwise fail response
+    validation or be copied by clone.
+    """
+    source = display_settings if isinstance(display_settings, dict) else {}
+    sanitized = {
+        key: value
+        for key, value in source.items()
+        if key not in RETIRED_DISPLAY_SETTINGS_KEYS
+    }
+    columns = sanitized.get("inspection_tile_max_columns")
+    if (
+        isinstance(columns, bool)
+        or not isinstance(columns, int)
+        or not 1 <= columns <= 64
+    ):
+        sanitized["inspection_tile_max_columns"] = DEFAULT_INSPECTION_TILE_MAX_COLUMNS
+    return sanitized
+
+
 def configuration_for_project_type(config: dict, project_type: str | None) -> dict:
-    """Return config with keys not applicable to the project type removed."""
-    resolved = dict(config) if isinstance(config, dict) else {}
+    """Return config with retired keys and keys not applicable to the type removed."""
+    resolved = strip_retired_configuration_keys(config)
     if normalize_project_type_name(project_type) == "PT1":
         resolved.pop("file_naming_scheme", None)
     return resolved
@@ -375,20 +405,22 @@ def strip_optional_default_sections(config: dict) -> dict:
     if not isinstance(config, dict):
         return {}
     pruned = dict(config)
-    if pruned.get("phase_settings") == {
-        "manual_phase_selection_enabled": False,
-        "manual_phase": "data_ingestion",
-    }:
-        pruned.pop("phase_settings", None)
     if pruned.get("metadata_parsers") == {"nsipro": {"parser_id": "default"}}:
         pruned.pop("metadata_parsers", None)
-    if pruned.get("project_owner") == {"name": "", "email": ""}:
-        pruned.pop("project_owner", None)
-    if pruned.get("current_user") == {"username": "", "sso_authenticated": False}:
-        pruned.pop("current_user", None)
     if pruned.get("interface_layout") == {"default_model": None}:
         pruned.pop("interface_layout", None)
     return pruned
+
+
+def is_retired_project_type_metadata_key(key: object) -> bool:
+    """Return True for a layout-default key of a retired project type."""
+    if not isinstance(key, str):
+        return False
+    prefix = f"{PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX}:"
+    if not key.startswith(prefix):
+        return False
+    suffix = key[len(prefix) :].strip().upper()
+    return suffix in LEGACY_PROJECT_TYPE_ALIASES
 
 
 def project_type_interface_layout_metadata_key(project_type: str) -> str:
@@ -456,7 +488,16 @@ async def resolve_project_type_interface_layout_default(
         select(models.ProjectMetadata.value)
         .join(models.Project, models.Project.id == models.ProjectMetadata.project_id)
         .where(
-            models.Project.project_type == normalized_project_type,
+            func.upper(func.trim(models.Project.project_type)).in_(
+                [
+                    normalized_project_type,
+                    *(
+                        legacy
+                        for legacy, target in LEGACY_PROJECT_TYPE_ALIASES.items()
+                        if target == normalized_project_type
+                    ),
+                ]
+            ),
             models.ProjectMetadata.key == metadata_key,
         )
         .order_by(models.ProjectMetadata.updated_at.desc())
@@ -755,7 +796,7 @@ async def save_project_type_default_interface_layout(
 ) -> None:
     """Persist a project-type interface-layout default."""
     metadata_key = project_type_interface_layout_metadata_key(
-        project.project_type or "PT1"
+        normalize_project_type_name(project.project_type)
     )
     await project_metadata_repository.create_or_update_project_metadata(
         db=db,

@@ -15,7 +15,6 @@ import {
   fetchProjects,
   updateProjectConfiguration,
 } from '../../api/projects';
-import { fetchOptionalCurrentUser } from '../../api/users';
 import {
   EMPTY_CONFIG,
   normalizeProjectConfiguration,
@@ -185,26 +184,6 @@ export function useProjectConfigurationEditor({
   }, []);
 
   useEffect(() => {
-    if (readOnly) return undefined;
-    const loadCurrentUser = async () => {
-      try {
-        const data = await fetchOptionalCurrentUser();
-        const username = String(data?.email || data?.username || "").trim();
-        if (!username) return;
-        setConfig((previous) => ({
-          ...previous,
-          current_user: {
-            username,
-            sso_authenticated: true,
-          },
-        }));
-      } catch (_err) {}
-    };
-    loadCurrentUser();
-    return undefined;
-  }, [readOnly]);
-
-  useEffect(() => {
     const loadConfiguration = async () => {
       try {
         setLoading(true);
@@ -268,7 +247,7 @@ export function useProjectConfigurationEditor({
       setError(null);
       const payload = await updateProjectConfiguration(
         projectId,
-        toPersistedConfiguration(configurationToSave, currentProjectType || projectType),
+        toPersistedConfiguration(configurationToSave),
         { errorLabel: 'Failed to save project configuration' },
       );
       markConfigurationSynced(configurationToSave);
@@ -302,7 +281,7 @@ export function useProjectConfigurationEditor({
       setSaving(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentProjectType, markConfigurationSynced, onConfigurationSaved, projectId, projectImages, projectType, readOnly]);
+  }, [markConfigurationSynced, onConfigurationSaved, projectId, projectImages, readOnly]);
 
   const runAutosave = useCallback((statusLabel = 'Configuration autosaved.', { explicit = false } = {}) => {
     if (readOnly) return Promise.resolve(true);
@@ -366,7 +345,7 @@ export function useProjectConfigurationEditor({
     try {
       const payload = await updateProjectConfiguration(
         projectId,
-        toPersistedConfiguration(nextSaved, currentProjectType || projectType),
+        toPersistedConfiguration(nextSaved),
         { errorLabel: 'Failed to save the missing-calibration warning setting' },
       );
       // Only the settings are synced: any other unsaved edits stay pending
@@ -383,7 +362,7 @@ export function useProjectConfigurationEditor({
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
       return false;
     }
-  }, [currentProjectType, onConfigurationSaved, projectId, projectType, readOnly]);
+  }, [onConfigurationSaved, projectId, readOnly]);
 
   const hasPendingAutosave = useCallback(() => {
     if (!loadCompleteRef.current || readOnly) return false;

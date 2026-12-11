@@ -288,40 +288,16 @@ async function mockInspectionWorkbenchRoutes(page, {
       image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
       part_views: [{ id: `${type.toLowerCase()}-${scenario}-front`, label: 'Front', required_modalities: ['visual'], source: 'manual' }],
       defect_types: [{ name: `${scenario}-surface`, color: '#ef4444', definition: 'Synthetic defect taxonomy baseline' }],
-      process_settings: {
-        require_disposition_on_submit: true,
-        require_measurement_for_critical: scenario !== 'basic',
-        require_second_reviewer_for_reject: scenario === 'advanced',
-        configurable_hotkeys: {
-          accept_classification: 'a',
-          reject_classification: 'r',
-          toggle_shortcut_help: 'h',
-        },
-      },
       display_settings: {
-        default_colormap: scenario === 'basic' ? 'grayscale' : 'magma',
-        anomaly_colormap: 'viridis',
-        grayscale_base_image: true,
+        inspection_tile_max_columns: 8,
       },
     },
     'proj-copy': {
       image_modalities: [{ id: 'visual', label: 'Copied Visual', calibration_required: true }],
       part_views: [{ id: `${type.toLowerCase()}-${scenario}-copied-top`, label: 'Top', required_modalities: ['visual'], source: 'auto' }],
       defect_types: [{ name: `${scenario}-copied-defect`, color: '#22c55e', definition: 'Copied synthetic defect definition' }],
-      process_settings: {
-        require_disposition_on_submit: true,
-        require_measurement_for_critical: true,
-        require_second_reviewer_for_reject: true,
-        configurable_hotkeys: {
-          accept_classification: 'a',
-          reject_classification: 'r',
-          toggle_shortcut_help: 'h',
-        },
-      },
       display_settings: {
-        default_colormap: 'viridis',
-        anomaly_colormap: 'magma',
-        grayscale_base_image: true,
+        inspection_tile_max_columns: 8,
       },
     },
   };

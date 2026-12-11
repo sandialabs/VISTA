@@ -13,49 +13,31 @@ import {
   saveProjectTypeInterfaceLayoutDefault,
 } from '../api/projects';
 import {
-  PT1_HIDDEN_UI_SECTION_KEYS,
   isPt1ProjectType,
   normalizeConfigurationSection,
   normalizeProjectConfiguration,
-  normalizeProjectTypeSuffix,
 } from '../features/projectConfiguration/configurationSchema';
 import { getCloneConfigOrThrow } from '../features/projectConfiguration/cloneConfigValidation';
 import { useConfigEntryMutations } from '../features/projectConfiguration/useConfigEntryMutations';
 import { useProjectConfigurationEditor } from '../features/projectConfiguration/useProjectConfigurationEditor';
-import { useUiSectionSearch } from '../features/projectConfiguration/useUiSectionSearch';
-import { usePt3GuideSettings } from '../features/projectConfiguration/usePt3GuideSettings';
 import {
   buildExpectedFilenameExample,
   getFilenameConventionSegments,
 } from '../features/projectConfiguration/filenameConventionHelpers';
 import GeneralConfigurationPanel from './projectConfiguration/GeneralConfigurationPanel';
 import CalibrationConfigurationPanel from './projectConfiguration/CalibrationConfigurationPanel';
-import UiConfigurationPanel from './projectConfiguration/UiConfigurationPanel';
 import FilenameConventionPanel from './projectConfiguration/FilenameConventionPanel';
-import HotkeysConfigurationPanel from './projectConfiguration/HotkeysConfigurationPanel';
 import NcrConfigurationPanel from './projectConfiguration/NcrConfigurationPanel';
 import TransientStatusBanner from './TransientStatusBanner';
 import { isProjectReadOnly } from '../utils/projectLock';
+import { getProjectTypeLabel } from '../projectTypes';
 
+// Image (PT1) projects do not use a filename convention.
 const CONFIGURATION_SUBTABS = [
-  { id: 'general', label: 'General', sectionKey: 'project_configuration.general', panelId: 'configuration-general-panel' },
-  { id: 'calibration', label: 'Calibration', sectionKey: 'project_configuration.calibration', panelId: 'configuration-calibration-panel' },
-  { id: 'filenameConvention', label: 'Filename Convention', sectionKey: 'project_configuration.filename_convention', panelId: 'configuration-filename-convention-panel' },
-  { id: 'hotkeys', label: 'Hotkeys', sectionKey: 'project_configuration.hotkeys', panelId: 'configuration-hotkeys-panel' },
-  { id: 'uiConfiguration', label: 'UI Configuration', sectionKey: 'project_configuration.ui_configuration', panelId: 'configuration-ui-panel' },
-  { id: 'ncrConfiguration', label: 'NCR Configuration', sectionKey: 'project_configuration.ncr_configuration', panelId: 'configuration-ncr-panel' },
-];
-
-const GENERAL_CONFIGURATION_SECTIONS = [
-  'project_configuration.owner_section',
-  'project_configuration.user_section',
-  'project_configuration.process_settings',
-  'project_configuration.serial_scheme',
-  'project_configuration.project_phase_settings',
-  'project_configuration.defect_types',
-  'project_configuration.image_classes',
-  'project_configuration.display_options',
-  'project_configuration.copy_configuration',
+  { id: 'general', label: 'General', panelId: 'configuration-general-panel' },
+  { id: 'calibration', label: 'Calibration', panelId: 'configuration-calibration-panel' },
+  { id: 'filenameConvention', label: 'Filename Convention', panelId: 'configuration-filename-convention-panel', hiddenForPt1: true },
+  { id: 'ncrConfiguration', label: 'NCR Configuration', panelId: 'configuration-ncr-panel' },
 ];
 
 const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel({
@@ -119,56 +101,26 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     : ['', ''];
   const activeProjectType = projectType || currentProjectType;
   const isPt1Project = isPt1ProjectType(activeProjectType);
-  const projectTypeUiSections = useMemo(
-    () => normalizeConfigurationSection('ui_sections', config, activeProjectType),
-    [activeProjectType, config],
-  );
-  const hiddenUiSectionKeys = useMemo(
-    () => (isPt1Project ? PT1_HIDDEN_UI_SECTION_KEYS : new Set()),
-    [isPt1Project],
-  );
-  const {
-    uiSearchQuery,
-    setUiSearchQuery,
-    uiSearchIndex,
-    setUiSearchIndex,
-    expandedUiGroups,
-    toggleUiGroup,
-    uiSectionSearchResults,
-    selectedUiSectionSearchResult,
-  } = useUiSectionSearch(hiddenUiSectionKeys);
   const visibleConfigurationSubtabs = useMemo(
-    () => CONFIGURATION_SUBTABS.filter((subtab) => projectTypeUiSections[subtab.sectionKey] !== false),
-    [projectTypeUiSections],
+    () => CONFIGURATION_SUBTABS.filter((subtab) => !(subtab.hiddenForPt1 && isPt1Project)),
+    [isPt1Project],
   );
   const visibleConfigurationSubtabIds = useMemo(
     () => new Set(visibleConfigurationSubtabs.map((subtab) => subtab.id)),
     [visibleConfigurationSubtabs],
   );
-  const visibleGeneralSectionCount = useMemo(
-    () => GENERAL_CONFIGURATION_SECTIONS.filter((sectionKey) => projectTypeUiSections[sectionKey] !== false).length,
-    [projectTypeUiSections],
-  );
   // The calibration scale input only exists on the Calibration subtab. An
   // unfinished scale there is never applied to the configuration, so it must
-  // not keep blocking saves once that subtab is hidden or left.
-  const calibrationInputMounted = activeConfigurationSubtab === 'calibration'
-    && projectTypeUiSections['project_configuration.calibration'] !== false;
+  // not keep blocking saves once that subtab is left.
+  const calibrationInputMounted = activeConfigurationSubtab === 'calibration';
   useEffect(() => {
     if (!calibrationInputMounted) {
       updateCalibrationInputValidity(true);
     }
   }, [calibrationInputMounted, updateCalibrationInputValidity]);
-  const isPt3Project = normalizeProjectTypeSuffix(activeProjectType) === 'PT3';
-  const {
-    pt3GuideSettings,
-    pt3GuideSettingsAreDefault,
-    updatePt3GuideSetting,
-    resetPt3GuideSettings,
-  } = usePt3GuideSettings(config, setConfig);
 
   useEffect(() => {
-    if (visibleConfigurationSubtabs.length === 0 || visibleConfigurationSubtabIds.has(activeConfigurationSubtab)) {
+    if (visibleConfigurationSubtabIds.has(activeConfigurationSubtab)) {
       return;
     }
     setActiveConfigurationSubtab(visibleConfigurationSubtabs[0].id);
@@ -242,12 +194,12 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
       const payload = await saveProjectTypeInterfaceLayoutDefault(
         projectId,
         currentInterfaceLayout,
-        { errorLabel: `Failed to save ${projectType || 'project type'} interface default` },
+        { errorLabel: `Failed to save ${getProjectTypeLabel(activeProjectType)} interface default` },
       );
       if (payload?.config && typeof onConfigurationSaved === 'function') {
         onConfigurationSaved(payload.config);
       }
-      setStatusMessage(`Current interface saved as the default for ${projectType || 'this project type'}.`);
+      setStatusMessage(`Current interface saved as the default for ${getProjectTypeLabel(activeProjectType)} projects.`);
     } catch (err) {
       const message = err.message || 'Failed to save project type interface default';
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
@@ -316,9 +268,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
       <header className="workbench-header">
         <div>
           <h2>Project Configuration</h2>
-          <p>
-            Configure filename side and modality labels, defect definitions, process controls, and display options.
-          </p>
         </div>
       </header>
 
@@ -341,27 +290,21 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
 
       {!loading && !error && (
         <>
-          {visibleConfigurationSubtabs.length > 0 ? (
-            <div className="configuration-subtabs project-tabs" role="tablist" aria-label="Configuration sections">
-              {visibleConfigurationSubtabs.map((subtab) => (
-                <button
-                  key={subtab.id}
-                  type="button"
-                  className={`project-tab ${activeConfigurationSubtab === subtab.id ? 'active' : ''}`}
-                  role="tab"
-                  aria-selected={activeConfigurationSubtab === subtab.id}
-                  aria-controls={subtab.panelId}
-                  onClick={() => setActiveConfigurationSubtab(subtab.id)}
-                >
-                  {subtab.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <section className="part-detail-panel" aria-live="polite">
-              <p className="muted">No Project Configuration sections are enabled. Re-enable sections from a project default or administrator configuration.</p>
-            </section>
-          )}
+          <div className="configuration-subtabs project-tabs" role="tablist" aria-label="Configuration sections">
+            {visibleConfigurationSubtabs.map((subtab) => (
+              <button
+                key={subtab.id}
+                type="button"
+                className={`project-tab ${activeConfigurationSubtab === subtab.id ? 'active' : ''}`}
+                role="tab"
+                aria-selected={activeConfigurationSubtab === subtab.id}
+                aria-controls={subtab.panelId}
+                onClick={() => setActiveConfigurationSubtab(subtab.id)}
+              >
+                {subtab.label}
+              </button>
+            ))}
+          </div>
 
           {visibleConfigurationSubtabIds.has('general') && activeConfigurationSubtab === 'general' && (
             <GeneralConfigurationPanel
@@ -372,8 +315,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               setConfig={setConfig}
               readOnly={readOnly}
               saving={saving}
-              projectTypeUiSections={projectTypeUiSections}
-              visibleGeneralSectionCount={visibleGeneralSectionCount}
               addDefectType={addDefectType}
               updateDefectType={updateDefectType}
               removeDefectType={removeDefectType}
@@ -403,28 +344,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             />
           )}
 
-          {visibleConfigurationSubtabIds.has('uiConfiguration') && activeConfigurationSubtab === 'uiConfiguration' && (
-            <UiConfigurationPanel
-              projectTypeUiSections={projectTypeUiSections}
-              isPt3Project={isPt3Project}
-              uiSearchQuery={uiSearchQuery}
-              setUiSearchQuery={setUiSearchQuery}
-              uiSectionSearchResults={uiSectionSearchResults}
-              uiSearchIndex={uiSearchIndex}
-              setUiSearchIndex={setUiSearchIndex}
-              config={config}
-              setConfig={setConfig}
-              expandedUiGroups={expandedUiGroups}
-              toggleUiGroup={toggleUiGroup}
-              selectedUiSectionSearchResult={selectedUiSectionSearchResult}
-              hiddenUiSectionKeys={hiddenUiSectionKeys}
-              pt3GuideSettings={pt3GuideSettings}
-              pt3GuideSettingsAreDefault={pt3GuideSettingsAreDefault}
-              resetPt3GuideSettings={resetPt3GuideSettings}
-              updatePt3GuideSetting={updatePt3GuideSetting}
-            />
-          )}
-
           {visibleConfigurationSubtabIds.has('filenameConvention') && activeConfigurationSubtab === 'filenameConvention' && (
             <FilenameConventionPanel
               expectedFilenameExample={expectedFilenameExample}
@@ -435,7 +354,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               addFileNameEntry={addFileNameEntry}
               removeFileNameEntry={removeFileNameEntry}
               updateOverlayIndicator={updateOverlayIndicator}
-              projectTypeUiSections={projectTypeUiSections}
               config={config}
               saving={saving}
               addPartView={addPartView}
@@ -447,10 +365,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             />
           )}
 
-
-          {visibleConfigurationSubtabIds.has('hotkeys') && activeConfigurationSubtab === 'hotkeys' && (
-            <HotkeysConfigurationPanel config={config} setConfig={setConfig} />
-          )}
 
           {visibleConfigurationSubtabIds.has('ncrConfiguration') && activeConfigurationSubtab === 'ncrConfiguration' && (
             <NcrConfigurationPanel config={config} setConfig={setConfig} readOnly={readOnly} />
@@ -490,7 +404,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               >
                 {savingProjectTypeLayoutDefault
                   ? 'Saving Type Layout...'
-                  : `Save Current Interface as ${projectType || 'Type'} Default`}
+                  : `Save Current Interface as ${getProjectTypeLabel(activeProjectType)} Default`}
               </button>
             )}
             <span className="configuration-action-status" aria-live="polite">

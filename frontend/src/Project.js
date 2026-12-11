@@ -6,9 +6,7 @@ import InspectionWorkbenchPanel from './components/InspectionWorkbenchPanel';
 import AnalyzeWorkbenchTab from './components/AnalyzeWorkbenchTab';
 import ProjectConfigurationPanel from './components/ProjectConfigurationPanel';
 import ProjectReportTab from './components/ProjectReportTab';
-import ProjectPhaseFlow from './components/ProjectPhaseFlow';
 import { useInspectionWorkbenchSessionController } from './components/inspectionWorkbenchSession';
-import { resolveCurrentProjectPhase } from './utils/projectPhases';
 import { getProjectTypeLabel } from './projectTypes';
 import { MAIN_TAB_DEFINITIONS } from './features/project/projectTabs';
 import ProjectDataPanel from './features/project/ProjectDataPanel';
@@ -19,7 +17,6 @@ import useProjectDataCounts from './features/project/useProjectDataCounts';
 import useProjectDataTabLoads from './features/project/useProjectDataTabLoads';
 import useProjectRecord from './features/project/useProjectRecord';
 import useProjectRouteOwnership from './features/project/useProjectRouteOwnership';
-import useProjectShareLink from './features/project/useProjectShareLink';
 import useProjectTabNavigation from './features/project/useProjectTabNavigation';
 import useProjectUploadHandlers from './features/project/useProjectUploadHandlers';
 import useRecentlyDeletedOverlays from './features/project/useRecentlyDeletedOverlays';
@@ -62,7 +59,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
     session: inspectionMprSession,
     updateSession: handleInspectionMprSessionChange,
   } = useInspectionWorkbenchSessionController(id);
-  const { handleCopySessionLink, shareLinkMessage } = useProjectShareLink({ routeOwnership });
   const counts = useProjectDataCounts({
     isActiveProject: routeOwnership.isActiveProject,
     projectId: id,
@@ -128,12 +124,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
     return query ? `/?${query}` : '/';
   };
   const lockMessage = projectLockMessage(project);
-
-  const currentPhase = resolveCurrentProjectPhase({
-    phaseSettings: projectConfiguration?.phase_settings,
-    partsLoaded: counts.dataCounts.partsLoaded,
-    annotations: counts.dataCounts.annotations,
-  });
 
   const renderMainPanel = () => {
     if (activeMainTab === 'inspection') {
@@ -243,9 +233,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
                 <span className="back-icon">←</span>
                 <span>Back to Dashboard</span>
               </button>
-              <button className="back-btn share-link-btn" onClick={handleCopySessionLink}>
-                Copy session link
-              </button>
             </div>
             <div className="project-info">
               {project && (
@@ -274,7 +261,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           </div>
           <div className="project-header-bottom">
             {!loading && renderMainTabs('project-header-tabs')}
-            <ProjectPhaseFlow currentPhase={currentPhase} />
           </div>
         </div>
       </header>
@@ -303,12 +289,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
         {autosaveTabDelayMessage && (
           <div className="alert alert-info" role="status">
             {autosaveTabDelayMessage}
-          </div>
-        )}
-
-        {shareLinkMessage && (
-          <div className={`alert alert-${shareLinkMessage.type}`} role="status">
-            {shareLinkMessage.text}
           </div>
         )}
 

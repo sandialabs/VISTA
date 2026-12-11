@@ -630,7 +630,7 @@ async def upload_images_to_project_batch(
                     entry,
                     code="legacy_route_required",
                     detail=(
-                        "PT3 volume files must use the single-image upload endpoint "
+                        "CT volume files must use the single-image upload endpoint "
                         "so inspection-part assignment remains atomic"
                     ),
                 )

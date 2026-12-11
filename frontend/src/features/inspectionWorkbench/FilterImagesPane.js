@@ -1,11 +1,9 @@
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { ALL_PARTS_ID } from './useInspectionPartSelection';
 import { INSPECTION_FILTER_IMAGES_COLUMN } from './inspectionConstants';
 import { PartSummaryChipRows } from './PartSummaryChipRows';
 
 export function FilterImagesPane({ chipFilters, partRows }) {
   const {
-    projectConfiguration,
     collapsedPartIdSet,
     aggregatePartImageRefs,
     selectedBatchId,
@@ -17,9 +15,6 @@ export function FilterImagesPane({ chipFilters, partRows }) {
     aggregateLayerAvailability,
     setSelectedPartId,
   } = partRows;
-  const showViewsRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.views_row');
-  const showModalitiesRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.modalities_row');
-  const showLayersRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.layers_row');
   const isCollapsed = collapsedPartIdSet.has(ALL_PARTS_ID);
 
   return (
@@ -75,9 +70,6 @@ export function FilterImagesPane({ chipFilters, partRows }) {
                   imageRefs: aggregatePartImageRefs,
                   modalities: aggregateModalities,
                   layerAvailability: aggregateLayerAvailability,
-                  showViewsRow,
-                  showModalitiesRow,
-                  showLayersRow,
                   onSelect: () => setSelectedPartId(ALL_PARTS_ID),
                 }} />
               </div>

@@ -77,3 +77,7 @@ export function getPt3GuideAppearance(candidate = {}) {
     planeOutlineLineWidthPx: settings.plane_outline_line_width_px,
   };
 }
+
+// The 3D guide appearance is fixed; it is no longer configurable per project.
+export const PT3_3D_GUIDE_SETTINGS = normalizePt3GuideSettings(DEFAULT_PT3_3D_GUIDE_SETTINGS);
+export const PT3_3D_GUIDE_APPEARANCE = Object.freeze(getPt3GuideAppearance(PT3_3D_GUIDE_SETTINGS));

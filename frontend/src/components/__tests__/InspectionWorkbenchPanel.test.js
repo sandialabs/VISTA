@@ -21,12 +21,11 @@ import * as pt3VectorAnnotations from '../pt3VectorAnnotations';
 
 jest.setTimeout(90000);
 
-const projectTypes = ['PT1', 'PT2', 'PT3'];
+const projectTypes = ['PT1', 'PT3'];
 
 const scenarioByUser = [
   {
     user: 'basic',
-    hotkeys: { accept_classification: 'q', reject_classification: 'w', toggle_shortcut_help: 'e' },
     workspaceState: {
       selected_batch_id: 'batch-basic',
       defect_filter: 'all',
@@ -37,7 +36,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: false, width_px: 330, height_px: 350, orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: false,
         normalization_triage_field: '',
         image_enabled: true,
         modalities: ['visual'],
@@ -77,7 +75,6 @@ const scenarioByUser = [
   },
   {
     user: 'intermediate',
-    hotkeys: { accept_classification: 's', reject_classification: 'd', toggle_shortcut_help: 'f' },
     workspaceState: {
       selected_batch_id: 'batch-mid-a',
       defect_filter: 'critical_only',
@@ -96,7 +93,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: true, width_px: 390, height_px: 380, orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: true,
         normalization_triage_field: 'segmentation_runs',
         image_enabled: false,
         modalities: ['infrared'],
@@ -175,7 +171,6 @@ const scenarioByUser = [
   },
   {
     user: 'advanced',
-    hotkeys: { accept_classification: 'z', reject_classification: 'x', toggle_shortcut_help: 'c' },
     workspaceState: {
       selected_batch_id: 'batch-adv-a',
       defect_filter: 'has_defects',
@@ -194,7 +189,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: true, width_px: '400', height_px: '420', orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: 'yes',
         normalization_triage_field: 73,
         image_enabled: 'no',
         modalities: 'not-a-list',
@@ -277,11 +271,6 @@ const scenarioByUser = [
 function makeImageOrderScenario() {
   return {
     user: 'image-order',
-    hotkeys: {
-      accept_classification: 'a',
-      reject_classification: 'r',
-      toggle_shortcut_help: 'h',
-    },
     workspaceState: {
       selected_batch_id: 'batch-image-order',
       selected_part_id: 'part-image-order',
@@ -486,7 +475,6 @@ function mockWorkbenchFetch({
   batches,
   parts,
   workspaceState = {},
-  hotkeys,
   // Project calibration (config.calibration); null leaves images uncalibrated.
   calibration = defaultCalibration,
   projectImages = null,
@@ -604,20 +592,6 @@ function mockWorkbenchFetch({
           config: {
             ...(calibration ? { calibration } : {}),
             ...projectConfiguration,
-            ui_sections: {
-              'inspection.part_summary.views_row': true,
-              ...(projectConfiguration.ui_sections || {}),
-            },
-            process_settings: {
-              ...(projectConfiguration.process_settings || {}),
-              configurable_hotkeys: hotkeys
-                || projectConfiguration.process_settings?.configurable_hotkeys
-                || {
-                accept_classification: 'a',
-                reject_classification: 'r',
-                toggle_shortcut_help: 'h',
-                },
-            },
           },
         }),
       });
@@ -1095,7 +1069,6 @@ describe('InspectionWorkbenchPanel', () => {
       user: 'all-images-sort',
       batches: [{ id: 'batch-a', name: 'Batch A' }],
       workspaceState: { selected_part_id: 'part-sort-a' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       parts: ['a', 'b'].map((suffix) => ({
         id: `part-sort-${suffix}`,
         batch_id: 'batch-a',
@@ -2207,7 +2180,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_batch_id: 'batch-1',
         selected_part_id: 'part-new-project',
         inspector: {
-          shortcut_help_visible: false,
           normalization_triage_field: '',
           image_enabled: true,
           modalities: [],
@@ -2602,7 +2574,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('clears stale batch filter so unbatched selected part images stay visible', async () => {
     mockWorkbenchFetch({
       user: 'unbatched-selection',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: {
         selected_batch_id: 'batch-1',
         selected_part_id: 'part-unbatched',
@@ -2639,7 +2610,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('shows filename-decoded image to part mappings in inspection workbench', async () => {
     const decodedScenario = {
       user: 'filename-decoding',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: { selected_part_id: 'part-decoded-1' },
       batches: [],
       parts: [
@@ -2681,61 +2651,40 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByTestId('selected-image-panel')).toBeInTheDocument();
   });
 
-  test.each(projectTypes)('applies configurable inspector hotkeys for %s', async (projectType) => {
-    for (const scenario of scenarioByUser) {
-      const workspaceTracker = mockWorkbenchFetch(scenario);
-      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
+  test.each(projectTypes)('does not apply inspector hotkeys for %s', async (projectType) => {
+    const scenario = scenarioByUser[1];
+    const workspaceTracker = mockWorkbenchFetch(scenario);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('inspector-hotkey-hints')).toHaveTextContent(
-          new RegExp(`pass \\(${scenario.hotkeys.accept_classification.toUpperCase()}\\)`),
-        );
-      });
+    await waitFor(() => {
+      expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /^pass$/i })).toBeEnabled();
+    // Let any initial workspace/config persistence settle before sampling.
+    await act(async () => {});
+    const partUpdateCalls = () => global.fetch.mock.calls.filter(([url, options = {}]) => (
+      String(url).includes('/parts/') && String(options.method || 'GET').toUpperCase() === 'PATCH'
+    ));
+    const before = partUpdateCalls().length;
+    const reviewSummary = () => [
+      screen.queryByText(/Passed: \d+/)?.textContent,
+      screen.queryByText(/Rejected: \d+/)?.textContent,
+    ];
+    const summaryBefore = reviewSummary();
 
-      if (scenario.workspaceState?.inspector?.shortcut_help_visible === true) {
-        await waitFor(() => {
-          expect(screen.queryByTestId('shortcut-help-panel')).toBeInTheDocument();
-        });
-      }
+    await act(async () => {
+      ['a', 'r', 'h', 'A', 'R', 'H'].forEach((key) => fireEvent.keyDown(document, { key }));
+    });
 
-      fireEvent.keyDown(document, { key: scenario.hotkeys.toggle_shortcut_help });
-      if (scenario.workspaceState?.inspector?.shortcut_help_visible === true) {
-        expect(screen.queryByTestId('shortcut-help-panel')).not.toBeInTheDocument();
-      } else {
-        expect(screen.getByTestId('shortcut-help-panel')).toHaveTextContent('Shortcut help');
-      }
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.accept_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Passed: \d+/)).toBeInTheDocument();
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.reject_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Rejected: \d+/)).toBeInTheDocument();
-      });
-
-      await waitFor(() => {
-        expect(workspaceTracker.getWorkspaceSaves().length).toBeGreaterThan(0);
-      });
-      const savedVisibilityStates = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.shortcut_help_visible);
-      expect(savedVisibilityStates.every((value) => typeof value === 'boolean')).toBe(true);
-      const savedTriageFields = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.normalization_triage_field);
-      expect(savedTriageFields.every((value) => typeof value === 'string')).toBe(true);
-      const savedImageEnabledStates = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.image_enabled);
-      expect(savedImageEnabledStates.every((value) => typeof value === 'boolean')).toBe(true);
-      const savedModalities = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.modalities);
-      expect(savedModalities.every((value) => Array.isArray(value))).toBe(true);
-      unmount();
-    }
+    expect(partUpdateCalls()).toHaveLength(before);
+    expect(reviewSummary()).toEqual(summaryBefore);
+    expect(screen.queryByTestId('shortcut-help-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('inspector-hotkey-hints')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Shortcut help/i)).not.toBeInTheDocument();
+    expect(workspaceTracker.getConfigurationSaves().length).toBe(0);
+    workspaceTracker.getWorkspaceSaves().forEach((entry) => {
+      expect(entry?.state?.inspector || {}).not.toHaveProperty('shortcut_help_visible');
+    });
   });
 
   test('does not activate PT3 internal overlay layers when selecting a part', async () => {
@@ -3237,12 +3186,18 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
-  test('applies configured 3D guide appearance to legacy, renderer, and helper views', async () => {
-    const guideSettings = {
+  test('applies the fixed default 3D guide appearance to legacy, renderer, and helper views, ignoring legacy pt3_3d_guides config', async () => {
+    const legacyGuideSettings = {
       crosshair_transparency_percent: 75,
       crosshair_line_width_px: 4,
       plane_outline_transparency_percent: 40,
       plane_outline_line_width_px: 3,
+    };
+    const guideSettings = {
+      crosshair_transparency_percent: 50,
+      crosshair_line_width_px: 1.25,
+      plane_outline_transparency_percent: 0,
+      plane_outline_line_width_px: 1.25,
     };
     const locatorSpy = jest.spyOn(pt3SliceLocator, 'drawPt3SliceLocator')
       .mockReturnValue(null);
@@ -3257,7 +3212,7 @@ describe('InspectionWorkbenchPanel', () => {
       mockWorkbenchFetch({
         ...scenarioByUser[2],
         projectConfiguration: {
-          display_settings: { pt3_3d_guides: guideSettings },
+          display_settings: { pt3_3d_guides: legacyGuideSettings },
         },
       });
       render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -3266,12 +3221,12 @@ describe('InspectionWorkbenchPanel', () => {
       await waitFor(() => {
         const model = document.querySelector('.mpr-volume-model');
         expect(model).toBeInTheDocument();
-        expect(model.style.getPropertyValue('--pt3-crosshair-opacity')).toBe('0.25');
-        expect(model.style.getPropertyValue('--pt3-crosshair-line-width')).toBe('4px');
-        expect(model.style.getPropertyValue('--pt3-crosshair-half-line-width')).toBe('2px');
-        expect(model.style.getPropertyValue('--pt3-plane-outline-opacity')).toBe('0.6');
-        expect(model.style.getPropertyValue('--pt3-plane-outline-line-width')).toBe('3px');
-        expect(model.style.getPropertyValue('--pt3-inactive-plane-outline-line-width')).toBe('1.5px');
+        expect(model.style.getPropertyValue('--pt3-crosshair-opacity')).toBe('0.5');
+        expect(model.style.getPropertyValue('--pt3-crosshair-line-width')).toBe('1.25px');
+        expect(model.style.getPropertyValue('--pt3-crosshair-half-line-width')).toBe('0.625px');
+        expect(model.style.getPropertyValue('--pt3-plane-outline-opacity')).toBe('1');
+        expect(model.style.getPropertyValue('--pt3-plane-outline-line-width')).toBe('1.25px');
+        expect(model.style.getPropertyValue('--pt3-inactive-plane-outline-line-width')).toBe('0.625px');
       });
 
       fireEvent.click(screen.getByTestId('mpr-pane-sagittal'));
@@ -3898,31 +3853,6 @@ describe('InspectionWorkbenchPanel', () => {
     expect(shadedRect.getAttribute('fill-opacity') || shadedRect.getAttribute('fillOpacity')).toBe('0.5');
   });
 
-  test.each(projectTypes)('saves configurable hotkeys for progressive %s workflows', async (projectType) => {
-    for (const scenario of scenarioByUser) {
-      const workspaceTracker = mockWorkbenchFetch(scenario);
-      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('inspector-hotkey-hints')).toHaveTextContent(
-          new RegExp(`pass \\(${scenario.hotkeys.accept_classification.toUpperCase()}\\)`),
-        );
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.accept_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Passed: \d+/)).toBeInTheDocument();
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.reject_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Rejected: \d+/)).toBeInTheDocument();
-      });
-      expect(workspaceTracker.getConfigurationSaves().length).toBe(0);
-      unmount();
-    }
-  });
-
   test('applies configured inspection layout labels, placement, and dimensions', async () => {
     const scenario = scenarioByUser[0];
     mockWorkbenchFetch(scenario);
@@ -4006,7 +3936,7 @@ describe('InspectionWorkbenchPanel', () => {
     window.innerWidth = 1800;
     window.dispatchEvent(new Event('resize'));
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => {
       expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
@@ -4033,7 +3963,6 @@ describe('InspectionWorkbenchPanel', () => {
       batches: [],
       parts: [],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-empty" projectType="PT1" />);
@@ -4065,7 +3994,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('switches center pane between inspector images and selected image metadata', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => {
       expect(screen.getAllByText('Basic Part').length).toBeGreaterThan(0);
@@ -4092,7 +4021,6 @@ describe('InspectionWorkbenchPanel', () => {
       user: 'view-all-images',
       batches: [{ id: 'batch-a', name: 'Batch A' }, { id: 'batch-b', name: 'Batch B' }],
       workspaceState: { selected_part_id: 'part-all-a' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       parts: [
         {
           id: 'part-all-a',
@@ -4138,7 +4066,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('deletes annotations from the main annotations list', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('seed-basic'));
     fireEvent.click(screen.getByRole('button', { name: 'Delete annotation seed-basic' }));
@@ -4195,7 +4123,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4264,7 +4191,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' } },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4360,7 +4286,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_batch_id: 'batch-blackhat', selected_part_id: 'part-blackhat-1' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4684,20 +4609,31 @@ describe('InspectionWorkbenchPanel', () => {
     await waitFor(() => expect(within(list).getByRole('button', { name: /order-front.*classes: Crack$/ })).toBeInTheDocument());
   });
 
-  test('hides whole-image class labels when inspection.image_classes is disabled', async () => {
+  test('ignores legacy ui_sections that tried to hide NCRs, image classes, and part summary rows', async () => {
     mockWorkbenchFetch({
       ...makeImageOrderScenario(),
-      projectConfiguration: { ui_sections: { 'inspection.image_classes': false } },
+      projectConfiguration: {
+        ui_sections: {
+          'inspection.ncrs': false,
+          'inspection.image_classes': false,
+          'inspection.part_summary.views_row': false,
+          'inspection.part_summary.modalities_row': false,
+          'inspection.part_summary.layers_row': false,
+        },
+      },
     });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
-    expect(screen.queryByTestId('tile-image-classes')).not.toBeInTheDocument();
     const rightTabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
-    expect(within(rightTabBar).queryByRole('tab', { name: 'Classes' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByAltText('order-front.png view'));
-    expect(await screen.findByTestId('fullscreen-annotation-list')).toBeInTheDocument();
-    expect(screen.queryByTestId('fullscreen-image-classes')).not.toBeInTheDocument();
-    expect(global.fetch.mock.calls.some(([url]) => /\/classes$|classifications:query/.test(String(url)))).toBe(false);
+    await waitFor(() => {
+      expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
+    });
+    expect(screen.getByLabelText('Image Order Part view toggles')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image Order Part modality toggles')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image Order Part layer toggles')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(global.fetch.mock.calls.some(([url]) => /\/classes$/.test(String(url)))).toBe(true);
+    });
   });
 
   test('resets fullscreen zoom and closes the fullscreen image from the backdrop only', async () => {
@@ -6017,7 +5953,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getAllByText('5.00 mm').length).toBeGreaterThan(0));
@@ -6147,7 +6082,7 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
-  test('highlights, repositions, and deletes fullscreen measurement endpoints (PT2 lens)', async () => {
+  test('highlights, repositions, and deletes fullscreen measurement endpoints (Image lens)', async () => {
     mockWorkbenchFetch({
       ...scenarioByUser[0],
       parts: [{
@@ -6350,7 +6285,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: 'part-overlay-1',
         inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6407,7 +6341,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6489,7 +6422,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6613,7 +6545,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: '__all_parts__',
         inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6679,7 +6610,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6738,7 +6668,6 @@ describe('InspectionWorkbenchPanel', () => {
       projectConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual' }],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6791,7 +6720,6 @@ describe('InspectionWorkbenchPanel', () => {
       projectConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual' }],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6841,7 +6769,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual', 'thermal'], view_name: 'front' } },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6882,7 +6809,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6920,7 +6846,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6953,7 +6878,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -7015,7 +6939,6 @@ describe('InspectionWorkbenchPanel', () => {
         { id: 'capture-overlay', filename: 'capture-mask.png', created_at: '2026-01-03T00:00:00Z', metadata: { analysis_output: true } },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -7118,7 +7041,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_part_id: `part-${extension}-${bitDepth}-1` },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -7169,7 +7091,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: 'part-uint8',
         mpr: { display_window: { min: 64, max: 192 } },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -7214,7 +7135,6 @@ describe('InspectionWorkbenchPanel', () => {
           display_window: { min: 0, max: 255 },
         },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     const { container } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -7599,7 +7519,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_part_id: 'part-splat-config-1' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -9224,7 +9143,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('renders center pane tile fallbacks, and crop subtitles', async () => {
     const tileScenario = {
       user: 'tile-fallbacks',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: { selected_part_id: 'part-tiles-1' },
       batches: [],
       parts: [{
@@ -9271,7 +9189,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('shows hidden image placeholders when the saved inspector disables images', async () => {
     mockWorkbenchFetch(scenarioByUser[1]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getAllByText('Image hidden').length).toBeGreaterThan(0));
     expect(document.querySelector('.view-board img.inspection-view-image')).toBeNull();
   });

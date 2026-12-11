@@ -1,22 +1,17 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { updateProjectPart } from '../../api/parts';
 import { ALL_PARTS_ID, getPartReviewState } from './useInspectionPartSelection';
 
 /**
- * Part review mutations, review hotkeys, local annotation state updates, and the review summary.
+ * Part review mutations, local annotation state updates, and the review summary.
  */
 export default function useInspectionPartReview({
-  inspectorHotkeys,
-  mprFullscreenOpen,
   parts,
   projectId,
   readOnly,
-  savingPartId,
-  selectedPart,
   setError,
   setParts,
   setSavingPartId,
-  setShortcutHelpVisible,
 }) {
   const updatePartReviewState = useCallback(async (part, nextState) => {
     if (readOnly || !part?.id || String(part.id) === ALL_PARTS_ID) return;
@@ -47,40 +42,6 @@ export default function useInspectionPartReview({
       };
     }));
   }, [setParts]);
-
-  useEffect(() => {
-    if (!selectedPart?.id) return undefined;
-    const handleInspectorHotkeys = (event) => {
-      if (mprFullscreenOpen) return;
-      const focusedTag = event.target?.tagName?.toLowerCase();
-      if (focusedTag === 'input' || focusedTag === 'textarea' || focusedTag === 'select' || event.defaultPrevented) {
-        return;
-      }
-      const key = (event.key || '').toLowerCase();
-      if (key === inspectorHotkeys.toggle_shortcut_help) {
-        event.preventDefault();
-        setShortcutHelpVisible((prev) => !prev);
-        return;
-      }
-      if (savingPartId === selectedPart.id) return;
-      if (key === inspectorHotkeys.accept_classification) {
-        event.preventDefault();
-        updatePartReviewState(selectedPart, 'pass');
-      } else if (key === inspectorHotkeys.reject_classification) {
-        event.preventDefault();
-        updatePartReviewState(selectedPart, 'reject_confirmed');
-      }
-    };
-    document.addEventListener('keydown', handleInspectorHotkeys);
-    return () => document.removeEventListener('keydown', handleInspectorHotkeys);
-  }, [
-    inspectorHotkeys,
-    mprFullscreenOpen,
-    savingPartId,
-    selectedPart,
-    updatePartReviewState,
-    setShortcutHelpVisible,
-  ]);
 
   const reviewSummary = useMemo(() => {
     return parts.reduce(

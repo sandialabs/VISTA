@@ -1,4 +1,5 @@
 import React from 'react';
+import { getProjectTypeLabel } from '../../projectTypes';
 
 export default function CopyConfigurationSection({
   currentProjectType,
@@ -18,7 +19,7 @@ export default function CopyConfigurationSection({
       <p>
         Copy settings from another project into this one.
         {currentProjectType
-          ? ` Only ${currentProjectType} source projects are listed.`
+          ? ` Only ${getProjectTypeLabel(currentProjectType)} source projects are listed.`
           : ''}
       </p>
       {!hasCompatibleCopySources && (

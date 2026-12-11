@@ -496,22 +496,29 @@ def test_same_code_in_both_lists_is_allowed_and_resolves_per_list(client, ncr_pr
     assert body["disposition_code_description"] == "disposition"
 
 
-def test_ui_sections_limits(client, ncr_project):
+@pytest.mark.parametrize(
+    "legacy_ui_sections",
+    [
+        {f"s.{i}": True for i in range(501)},
+        {"x": "true"},
+        {"x": 1},
+        {"x": None},
+        {"": True},
+        {"k" * 129: True},
+        {"inspection.ncrs": False},
+    ],
+)
+def test_retired_ui_sections_are_accepted_and_dropped(
+    client, ncr_project, legacy_ui_sections
+):
+    """ui_sections was retired: former limit/type violations no longer 422 and
+    the key is never persisted or returned."""
     config = _get_config(client, ncr_project)
-    config["ui_sections"] = {f"s.{i}": True for i in range(501)}
-    assert _put_config(client, ncr_project, config).status_code == 422
-    config["ui_sections"] = {f"s.{i}": False for i in range(500)}
-    assert _put_config(client, ncr_project, config).status_code == 200
-    for bad in ({"x": "true"}, {"x": 1}, {"x": None}, {"": True}, {"k" * 129: True}):
-        config["ui_sections"] = bad
-        assert _put_config(client, ncr_project, config).status_code == 422, bad
-
-
-def test_ui_sections_persist(client, ncr_project):
-    config = _get_config(client, ncr_project)
-    config["ui_sections"] = {"inspection.ncrs": False}
-    assert _put_config(client, ncr_project, config).status_code == 200
-    assert _get_config(client, ncr_project)["ui_sections"] == {"inspection.ncrs": False}
+    config["ui_sections"] = legacy_ui_sections
+    resp = _put_config(client, ncr_project, config)
+    assert resp.status_code == 200, resp.text
+    assert "ui_sections" not in resp.json()["config"]
+    assert "ui_sections" not in _get_config(client, ncr_project)
 
 
 def test_legacy_config_without_ncr_configuration_create_is_422(client, ncr_project):
@@ -587,6 +594,7 @@ def test_malformed_stored_ui_sections_get_config_is_not_500(client, ncr_project)
         headers=ncr_project["inspector"],
     )
     assert resp.status_code == 200, resp.status_code
+    assert "ui_sections" not in resp.json()["config"]
 
 
 def test_clone_from_project_with_malformed_ncr_config_is_not_500(client, ncr_project):
@@ -599,7 +607,7 @@ def test_clone_from_project_with_malformed_ncr_config_is_not_500(client, ncr_pro
             "name": "Clone target",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
         headers=ncr_project["inspector"],
     ).json()["id"]
@@ -667,7 +675,7 @@ def test_part_from_other_project_cannot_be_used(client, ncr_project):
             "name": "O",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
         headers=ncr_project["inspector"],
     ).json()["id"]

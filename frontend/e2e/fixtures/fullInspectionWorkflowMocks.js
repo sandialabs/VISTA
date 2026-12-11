@@ -212,12 +212,7 @@ async function mockFullInspectionWorkflowRoutes(page) {
         contentType: 'application/json',
         body: JSON.stringify({
           project_id: projectId,
-          config: {
-            phase_settings: {
-              data_ingestion: { required_parts: 2 },
-              inspection: { required_annotations: 1 },
-            },
-          },
+          config: {},
         }),
       });
       return;

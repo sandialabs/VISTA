@@ -143,7 +143,7 @@ async function mockNcrRoutes(page, { users }) {
 
 test('configures NCR codes, then raises, approves, and edits an NCR from Inspection', async ({ page }) => {
   const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    type: 'PT1',
     scenario: 'basic',
   });
   const ncrState = await mockNcrRoutes(page, { users: ['inspector@example.com'] });
@@ -155,8 +155,9 @@ test('configures NCR codes, then raises, approves, and edits an NCR from Inspect
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
   const subtabs = page.getByRole('tablist', { name: 'Configuration sections' });
   await expect(subtabs.getByRole('tab', { name: 'General' })).toBeVisible();
-  await expect(subtabs.getByRole('tab', { name: 'Hotkeys' })).toBeVisible();
-  await expect(subtabs.getByRole('tab', { name: 'UI Configuration' })).toBeVisible();
+  // Hotkeys and UI Configuration subtabs were retired.
+  await expect(subtabs.getByRole('tab', { name: 'Hotkeys' })).toHaveCount(0);
+  await expect(subtabs.getByRole('tab', { name: 'UI Configuration' })).toHaveCount(0);
   await subtabs.getByRole('tab', { name: 'NCR Configuration' }).click();
   const ncrPanel = page.getByRole('tabpanel', { name: 'NCR configuration' });
   await expect(ncrPanel.getByRole('region', { name: 'Failure Codes' })).toBeVisible();

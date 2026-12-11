@@ -13,7 +13,7 @@ from utils import boto3_client as object_storage
 def test_project_bundle_json_supports_progressive_users_per_project_type(client):
     import json as _json
 
-    project_types = ("PT1", "PT2", "PT3")
+    project_types = ("PT1", "PT3")
     scenarios = (
         {
             "user": "basic",
@@ -189,7 +189,7 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     client, project_type
 ):
@@ -252,7 +252,7 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     assert payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"] == 0
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_bundle_json_flags_dropped_non_object_metadata_items(
     client, project_type
 ):
@@ -327,7 +327,7 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
             "name": "Bundle JSON Access",
             "description": "access check",
             "meta_group_id": "bundle-json-private",
-            "project_type": "PT2",
+            "project_type": "PT3",
         },
     )
     assert project_resp.status_code == 201
@@ -340,7 +340,7 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
 
 
 def test_project_bundle_archive_supports_progressive_users_per_project_type(client):
-    project_types = ("PT1", "PT2", "PT3")
+    project_types = ("PT1", "PT3")
     scenarios = (
         {
             "user": "basic",
@@ -494,7 +494,7 @@ def test_project_bundle_archive_respects_export_option_flags(client):
             "name": "Bundle Option Flags",
             "description": "option flag coverage",
             "meta_group_id": "bundle-options",
-            "project_type": "PT2",
+            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -544,7 +544,7 @@ def test_project_bundle_archive_streams_image_artifacts_as_valid_zip(
             "name": "Bundle Images Only",
             "description": "image artifact export coverage",
             "meta_group_id": "bundle-images",
-            "project_type": "PT2",
+            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -603,7 +603,7 @@ def test_project_backup_import_preview_and_restore_as_new(client):
             "name": "Restorable Project",
             "description": "round trip backup",
             "meta_group_id": "test-group",
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
     )
     assert project_resp.status_code == 201, project_resp.text
@@ -625,9 +625,25 @@ def test_project_backup_import_preview_and_restore_as_new(client):
         assert "manifest.json" in names
         assert f"projects/{project['id']}/project-backup.json" in names
 
+    # Simulate an archive produced before PT2 was retired: the import must map
+    # the legacy "PT2" project type onto PT1.
+    backup_path = f"projects/{project['id']}/project-backup.json"
+    legacy_buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(export_resp.content)) as source_archive:
+        with zipfile.ZipFile(legacy_buffer, "w", zipfile.ZIP_DEFLATED) as legacy:
+            for info in source_archive.infolist():
+                data = source_archive.read(info.filename)
+                if info.filename == backup_path:
+                    backup = _json.loads(data.decode("utf-8"))
+                    assert backup["project"]["project_type"] == "PT1"
+                    backup["project"]["project_type"] = "PT2"
+                    data = _json.dumps(backup).encode("utf-8")
+                legacy.writestr(info, data)
+    legacy_archive = legacy_buffer.getvalue()
+
     preview_resp = client.post(
         "/api/projects/import/preview",
-        files={"file": ("project.vistabundle", export_resp.content, "application/zip")},
+        files={"file": ("project.vistabundle", legacy_archive, "application/zip")},
     )
     assert preview_resp.status_code == 200, preview_resp.text
     preview = preview_resp.json()
@@ -637,7 +653,7 @@ def test_project_backup_import_preview_and_restore_as_new(client):
 
     import_resp = client.post(
         "/api/projects/import",
-        files={"file": ("project.vistabundle", export_resp.content, "application/zip")},
+        files={"file": ("project.vistabundle", legacy_archive, "application/zip")},
         data={"mode": "restore_as_new", "confirmation": "IMPORT"},
     )
     assert import_resp.status_code == 200, import_resp.text
@@ -649,7 +665,7 @@ def test_project_backup_import_preview_and_restore_as_new(client):
     assert restored_project_resp.status_code == 200, restored_project_resp.text
     restored_project = restored_project_resp.json()
     assert restored_project["name"].startswith("Restorable Project (Imported)")
-    assert restored_project["project_type"] == "PT2"
+    assert restored_project["project_type"] == "PT1"
 
     restored_images_resp = client.get(f"/api/projects/{new_project_id}/images")
     assert restored_images_resp.status_code == 200, restored_images_resp.text

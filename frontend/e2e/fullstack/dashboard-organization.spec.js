@@ -51,14 +51,14 @@ test.beforeAll(async () => {
   ids.bFolder = (await folder(`Line B Only ${RUN}`, null, GROUP_B)).id;
 
   ids.scan1 = (await project(`Blade scan 001 ${RUN}`, ids.batch7, { description: 'CT scan of blade root' })).id;
-  ids.scan2 = (await project(`Blade scan 002 ${RUN}`, ids.batch7, { project_type: 'PT2' })).id;
+  ids.scan2 = (await project(`Blade scan 002 ${RUN}`, ids.batch7, { project_type: 'PT3' })).id;
   ids.scan3 = (await project(`Blade scan 003 ${RUN}`, ids.batch8)).id;
   ids.housing = (await project(`Housing weld check ${RUN}`, ids.housings)).id;
   ids.legacyProject = (await project(`Old inspection ${RUN}`, ids.legacy)).id;
   // Plenty of root projects to show density.
   for (let i = 0; i < 45; i += 1) {
     // eslint-disable-next-line no-await-in-loop
-    await project(`Root project ${String(i).padStart(2, '0')} ${RUN}`, null, { project_type: ['PT1', 'PT2', 'PT3'][i % 3] });
+    await project(`Root project ${String(i).padStart(2, '0')} ${RUN}`, null, { project_type: ['PT1', 'PT3'][i % 2] });
   }
   await api(ctx, 'POST', `/api/folders/${ids.legacy}/archive`);
 });

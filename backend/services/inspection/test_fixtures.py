@@ -10,6 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.project_types import normalize_project_type, project_type_label
 from schemas import inspection_parts as inspection_part_schemas
 from services.errors import NotFoundError, ValidationFailedError
 from services.inspection import fixture_metadata, part_ingest, test_fixture_images
@@ -80,7 +81,7 @@ def _validate_fixture_request(project_type: str, fixture_id: str) -> None:
         raise ValidationFailedError("Unknown test-data fixture")
     if fixture_id == NIST_COCR_FIXTURE_ID and project_type != "PT3":
         raise ValidationFailedError(
-            "The nist-cocr fixture is only available for PT3 projects"
+            "The nist-cocr fixture is only available for CT projects"
         )
 
 
@@ -197,7 +198,7 @@ async def _load_pt3_slice(load: _FixtureLoad, file_path, index, nsipro_metadata)
 
 async def _load_pt3_stack_fixture(load: _FixtureLoad):
     if not PT3_TEST_STACK_ROOT.exists():
-        raise NotFoundError("PT3 test stack not found")
+        raise NotFoundError("CT test stack not found")
     volume_info = load_slice_stack(PT3_TEST_STACK_ROOT)
     nsipro_metadata = fixture_metadata.load_nsipro_metadata_fixture(PT3_TEST_STACK_ROOT)
     for index, file_path in enumerate(sorted(PT3_TEST_STACK_ROOT.glob("*.png"))):
@@ -215,17 +216,15 @@ async def _load_pt3_stack_fixture(load: _FixtureLoad):
         part_metadata["nsipro_metadata"] = nsipro_metadata
     return _single_part_payload(
         "PT3_SYNTH_MPR_BATCH01",
-        "Synthetic PT3 3D stack test data",
+        "Synthetic CT 3D stack test data",
         "SN3D0001",
-        "PT3 synthetic MPR stack",
+        "CT synthetic MPR stack",
         part_metadata,
     )
 
 
 def _hierarchy_fixture_paths(project_type: str) -> tuple[Path, list[Path]]:
     fixture_root = TEST_DATA_ROOT / project_type
-    if not fixture_root.exists() and project_type == "PT2":
-        fixture_root = TEST_DATA_ROOT / "PT1"
     if not fixture_root.exists():
         return fixture_root, []
     paths = sorted(
@@ -241,7 +240,7 @@ def _hierarchy_fixture_paths(project_type: str) -> tuple[Path, list[Path]]:
 async def _load_hierarchy_fixture(load: _FixtureLoad, project_type: str):
     fixture_root, fixture_paths = _hierarchy_fixture_paths(project_type)
     if not fixture_paths:
-        raise NotFoundError(f"{project_type} test data not found")
+        raise NotFoundError(f"{project_type_label(project_type)} test data not found")
     for file_path in fixture_paths:
         metadata = fixture_metadata.metadata_from_test_data_file(
             file_path, fixture_root
@@ -254,9 +253,8 @@ async def _load_hierarchy_fixture(load: _FixtureLoad, project_type: str):
             metadata_only_ok=False,
             flat=False,
         )
-    if project_type == "PT1":
-        return inspection_part_schemas.InspectionBulkIngestPayload()
-    return fixture_metadata.build_hierarchy_ingest_records(load.uploaded_records)
+    # Image (PT1) projects map images to parts manually after loading.
+    return inspection_part_schemas.InspectionBulkIngestPayload()
 
 
 async def _build_fixture_ingest_payload(load, project_type, fixture_id):
@@ -271,7 +269,7 @@ async def load_project_test_data(
     *, db, project, project_id: uuid.UUID, fixture: str | None, user_email: str
 ) -> dict:
     """Create fixture images, ingest their parts, and invalidate image caches."""
-    project_type = (project.project_type or "PT1").upper()
+    project_type = normalize_project_type(project.project_type)
     fixture_id = fixture or DEFAULT_PT3_FIXTURE_ID
     _validate_fixture_request(project_type, fixture_id)
     load = _FixtureLoad(db=db, project_id=project_id, user_email=user_email)

@@ -86,14 +86,12 @@ describe('useInspectionImageClasses', () => {
     queryProjectImageClassifications.mockResolvedValue([]);
   });
 
-  test('does nothing when the inspection.image_classes section is disabled', async () => {
+  test('stays enabled even when a legacy config tries to disable inspection.image_classes', async () => {
     const { result } = renderClasses({
       projectConfiguration: { ui_sections: { 'inspection.image_classes': false } },
     });
-    expect(result.current.enabled).toBe(false);
-    await act(async () => {});
-    expect(fetchProjectClasses).not.toHaveBeenCalled();
-    expect(queryProjectImageClassifications).not.toHaveBeenCalled();
+    expect(result.current.enabled).toBe(true);
+    await waitFor(() => expect(fetchProjectClasses).toHaveBeenCalledTimes(1));
   });
 
   test('does not load classes until there is an image to label', async () => {

@@ -1,4 +1,4 @@
-"""Derive built-in test-data image metadata and hierarchy ingest records."""
+"""Derive built-in test-data image metadata."""
 
 from __future__ import annotations
 
@@ -6,9 +6,7 @@ import re
 from pathlib import Path
 
 from metadata.nsipro_parsers import parse_nsipro_text
-from schemas import inspection_parts as inspection_part_schemas
 from utils.metadata_values import parse_metadata_boolean
-from utils.part_image_maps import user_image_descriptor_fields
 
 FALLBACK_HIERARCHY_KEYS = [
     "design_number",
@@ -136,109 +134,3 @@ REQUIRED_HIERARCHY_KEYS = (
     "lot_number",
     "serial_number",
 )
-
-
-def _hierarchy_part_key(metadata: dict) -> str | None:
-    if any(not metadata.get(key) for key in REQUIRED_HIERARCHY_KEYS):
-        return None
-    group_number = metadata.get("set_number") or metadata.get("batch_number")
-    if not group_number:
-        return None
-    return "_".join(
-        [
-            metadata["design_number"],
-            metadata["lot_number"],
-            group_number,
-            metadata["serial_number"],
-        ]
-    )
-
-
-def _new_hierarchy_part(metadata: dict) -> dict:
-    design, lot = metadata["design_number"], metadata["lot_number"]
-    batch_number = metadata.get("batch_number")
-    group_number = metadata.get("set_number") or batch_number
-    return {
-        "batch_name": "_".join([design, lot, batch_number]) if batch_number else None,
-        "batch_description": (
-            f"Design {design}, lot {lot}, batch {batch_number}"
-            if batch_number
-            else None
-        ),
-        "serial_number": metadata["serial_number"],
-        "display_name": " ".join(
-            [design, lot, group_number, metadata["serial_number"]]
-        ),
-        "metadata": {
-            "design_number": design,
-            "lot_number": lot,
-            "serial_number": metadata["serial_number"],
-            "source_images": [],
-            "source": "vista-test-data",
-        },
-    }
-
-
-def _add_record_to_part(part: dict, record: dict, metadata: dict) -> None:
-    part_metadata = part["metadata"]
-    for key in ("set_number", "batch_number"):
-        if metadata.get(key):
-            part_metadata[key] = metadata[key]
-    part_metadata["source_images"].append(
-        {
-            "filename": record["filename"],
-            **user_image_descriptor_fields(metadata),
-            "overlay": parse_metadata_boolean(metadata.get("overlay")),
-            "image_id": str(record["image_id"]),
-            **(
-                {"overlay_base_filename": metadata["overlay_base_filename"]}
-                if metadata.get("overlay_base_filename")
-                else {}
-            ),
-        }
-    )
-
-
-def _group_records_into_parts(uploaded_records: list[dict]) -> list[dict]:
-    parts_by_key: dict[str, dict] = {}
-    for record in uploaded_records:
-        metadata = record.get("metadata") or {}
-        part_key = _hierarchy_part_key(metadata)
-        if part_key is None:
-            continue
-        part = parts_by_key.setdefault(part_key, _new_hierarchy_part(metadata))
-        _add_record_to_part(part, record, metadata)
-    return list(parts_by_key.values())
-
-
-def build_hierarchy_ingest_records(
-    uploaded_records: list[dict],
-) -> inspection_part_schemas.InspectionBulkIngestPayload:
-    """Group hierarchy-named test images into batches and parts for ingest."""
-    batches_by_name: dict[str, inspection_part_schemas.InspectionIngestBatchRecord] = {}
-    unassigned_parts: list[inspection_part_schemas.InspectionIngestPartRecord] = []
-    for part in _group_records_into_parts(uploaded_records):
-        ingest_part = inspection_part_schemas.InspectionIngestPartRecord(
-            serial_number=part["serial_number"],
-            display_name=part["display_name"],
-            metadata=part["metadata"],
-        )
-        if not part["batch_name"]:
-            unassigned_parts.append(ingest_part)
-            continue
-        batch = batches_by_name.setdefault(
-            part["batch_name"],
-            inspection_part_schemas.InspectionIngestBatchRecord(
-                name=part["batch_name"],
-                description=part["batch_description"],
-                parts=[],
-            ),
-        )
-        batch.parts.append(ingest_part)
-    for batch in batches_by_name.values():
-        batch.parts.sort(key=lambda item: item.serial_number)
-    unassigned_parts.sort(key=lambda item: item.serial_number)
-    return inspection_part_schemas.InspectionBulkIngestPayload(
-        batches=list(batches_by_name.values()),
-        unassigned_parts=unassigned_parts,
-    )

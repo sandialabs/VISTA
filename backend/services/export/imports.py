@@ -13,6 +13,7 @@ from sqlalchemy import func as _func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
+from core.project_types import normalize_project_type
 from repositories import users as user_repository
 from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
@@ -59,6 +60,7 @@ def _split_imported_configuration(
     *,
     project_id: uuid.UUID,
     configuration: models.ProjectMetadata | None,
+    project_type: str | None,
     has_rules_row: bool,
     has_settings_row: bool,
 ) -> None:
@@ -71,7 +73,9 @@ def _split_imported_configuration(
     if configuration is None or not isinstance(configuration.value, dict):
         return
     stored, rules, settings = calibration_storage_split(configuration.value)
-    configuration.value = stored
+    configuration.value = workspace_service.configuration_for_project_type(
+        stored, project_type
+    )
     if rules is not None and not has_rules_row:
         db.add(
             models.ProjectMetadata(
@@ -304,7 +308,7 @@ async def import_project_backup_payload(
             name=project_name,
             description=source_project.get("description") or "",
             meta_group_id=target_group,
-            project_type=source_project.get("project_type") or "PT1",
+            project_type=normalize_project_type(source_project.get("project_type")),
             created_by=current_user.email,
             is_archived=bool(source_project.get("is_archived", False)),
             archived_at=None,
@@ -319,7 +323,7 @@ async def import_project_backup_payload(
         db_project = target_project
         if mode == "overwrite_active":
             await clear_project_import_data(db, db_project.id)
-            db_project.project_type = (
+            db_project.project_type = normalize_project_type(
                 source_project.get("project_type") or db_project.project_type
             )
             db_project.description = (
@@ -361,6 +365,9 @@ async def import_project_backup_payload(
     imported_keys: set[str] = set()
     for source_metadata in payload.get("project_metadata", []):
         source_key = source_metadata.get("key")
+        if workspace_service.is_retired_project_type_metadata_key(source_key):
+            # Interface-layout defaults for retired project types are never read.
+            continue
         imported_keys.add(str(source_key))
         key = export_bundle_service.dedupe_import_filename(
             source_key or "imported.metadata", metadata_key_counts
@@ -584,6 +591,7 @@ async def import_project_backup_payload(
         db,
         project_id=db_project.id,
         configuration=imported_configuration,
+        project_type=db_project.project_type,
         has_rules_row=calibration_storage.CALIBRATION_RULES_KEY in imported_keys,
         has_settings_row=calibration_storage.CALIBRATION_SETTINGS_KEY in imported_keys,
     )

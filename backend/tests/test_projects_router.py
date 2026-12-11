@@ -181,7 +181,7 @@ def test_archive_nonexistent_project_returns_404(client):
 def test_delete_project_requires_exact_confirmation_phrase_for_progressive_users(
     client,
 ):
-    project_type = "PT2"
+    project_type = "PT3"
     for scenario in SYNTHETIC_USERS:
         project_name = f"{project_type}-{scenario['suffix']}-Project"
         create_resp = client.post(
@@ -220,7 +220,7 @@ def test_delete_project_requires_exact_confirmation_phrase_for_progressive_users
 
 
 def test_delete_project_rejects_api_key_auth_for_progressive_users(client):
-    project_type = "PT2"
+    project_type = "PT3"
     for scenario in SYNTHETIC_USERS:
         project_name = f"{project_type}-{scenario['suffix']}-Governance"
         create_resp = client.post(
@@ -246,7 +246,7 @@ def test_delete_project_rejects_api_key_auth_for_progressive_users(client):
 
 
 def test_delete_project_rejects_group_unauthorized_user_for_progressive_users(client):
-    project_type = "PT2"
+    project_type = "PT3"
     for scenario in SYNTHETIC_USERS:
         project_name = f"{project_type}-{scenario['suffix']}-Restricted"
         create_resp = client.post(

@@ -7,10 +7,12 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 
 from core import models
+from core.project_types import project_type_for_read
 from services.export import bundles as export_bundle_service
 from services.export import report_ncrs as report_ncr_service
 from services.inspection.workspace import (
     PROJECT_CONFIGURATION_KEY,
+    configuration_for_project_type,
     default_project_configuration,
 )
 
@@ -227,6 +229,9 @@ async def collect_project_backup_payload(
         ):
             project_configuration = {**project_configuration, **metadata.value}
             break
+    project_configuration = configuration_for_project_type(
+        project_configuration, db_project.project_type
+    )
 
     part_overlay_filenames: set[str] = set()
     for part in part_rows:
@@ -297,7 +302,7 @@ async def collect_project_backup_payload(
             "name": db_project.name,
             "description": db_project.description or "",
             "meta_group_id": db_project.meta_group_id,
-            "project_type": db_project.project_type,
+            "project_type": project_type_for_read(db_project.project_type),
             "created_by": db_project.created_by or "",
             "is_archived": bool(db_project.is_archived),
             "archived_at": db_project.archived_at,

@@ -59,7 +59,7 @@ def test_load_test_data_rejects_nist_fixture_outside_pt3(client):
     assert response.status_code == 400
     assert (
         response.json()["detail"]
-        == "The nist-cocr fixture is only available for PT3 projects"
+        == "The nist-cocr fixture is only available for CT projects"
     )
 
 
@@ -92,6 +92,13 @@ def test_pt1_load_leaves_images_ungrouped_and_unassigned(client):
     assert repeat.status_code == 200, repeat.text
     assert repeat.json()["images_created"] == 0
     assert repeat.json()["images_received"] == 20
+    # Hierarchy batching was retired with PT2: reloading still ingests nothing.
+    assert repeat.json()["ingest"]["counters"]["batches_created"] == 0
+    assert repeat.json()["ingest"]["counters"]["parts_created"] == 0
+    assert client.get(f"/api/projects/{project_id}/parts", headers=headers).json() == []
+    assert (
+        client.get(f"/api/projects/{project_id}/batches", headers=headers).json() == []
+    )
 
 
 def test_pt1_upload_failure_returns_500(client):
@@ -108,31 +115,6 @@ def test_pt1_upload_exception_returns_500(client):
         response = _load(client, project_id, headers)
     assert response.status_code == 500
     assert response.json()["detail"] == "Failed to upload test data image"
-
-
-def test_pt2_load_builds_batches_from_hierarchy_filenames(client):
-    project_id, headers = _create_project(client, "PT2", "pt2-hierarchy")
-    with patch(UPLOAD_TARGET, return_value=True):
-        response = _load(client, project_id, headers)
-    assert response.status_code == 200, response.text
-    counters = response.json()["ingest"]["counters"]
-    assert counters["parts_created"] == counters["parts_received"] > 0
-    parts = client.get(f"/api/projects/{project_id}/parts", headers=headers).json()
-    for part in parts:
-        metadata = part["metadata"]
-        assert metadata["source"] == "vista-test-data"
-        assert metadata["source_images"]
-        for derived_key in (
-            "configured_views",
-            "modalities",
-            "view_images",
-            "overlay_images",
-        ):
-            assert derived_key not in metadata
-        # Filename tokens are stored exactly as written; no lower-casing.
-        for record in metadata["source_images"]:
-            assert record["filename"].split("_")[4] == record["side"]
-            assert record["filename"].split("_")[5] == record["modality"]
 
 
 def test_nist_load_reports_missing_volumes(client, monkeypatch, tmp_path):

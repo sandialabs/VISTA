@@ -17,7 +17,7 @@ def _headers(suffix):
     }
 
 
-def _create_project(client, suffix, project_type="PT2"):
+def _create_project(client, suffix, project_type="PT1"):
     headers = _headers(suffix)
     response = client.post(
         "/api/projects/",
@@ -485,7 +485,7 @@ def test_clone_recomputes_target_measurements(client):
             "name": "Calibration clone target",
             "description": None,
             "meta_group_id": json.loads(headers["X-User-Groups"])[0],
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -519,7 +519,7 @@ def test_clone_rejects_rules_that_conflict_on_target_images(client):
             "name": "Calibration clone conflict target",
             "description": None,
             "meta_group_id": json.loads(headers["X-User-Groups"])[0],
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
         headers=headers,
     ).json()["id"]

@@ -4,7 +4,6 @@ import './App.css';
 
 import ImageDisplay from './components/ImageDisplay';
 import ImageDeletionControls from './components/ImageDeletionControls';
-import { copyCurrentShareUrl } from './utils/shareLink';
 import { CALIBRATION_SOURCE, resolveImageCalibration } from './utils/calibration';
 import ImageNavigationSettings from './features/imageView/ImageNavigationSettings';
 import ImageViewHeader from './features/imageView/ImageViewHeader';
@@ -71,20 +70,6 @@ function ImageView() {
     isResizing,
     sidebarWidth,
   } = useResizableSidebar();
-  const [shareLinkMessage, setShareLinkMessage] = React.useState(null);
-
-  const handleCopySessionLink = useCallback(async () => {
-    try {
-      await copyCurrentShareUrl();
-      setShareLinkMessage({ type: 'success', text: 'Link copied to clipboard.' });
-    } catch (err) {
-      setShareLinkMessage({
-        type: 'error',
-        text: err?.message || 'Unable to copy link. Please copy the browser URL manually.',
-      });
-    }
-  }, []);
-
   const {
     autoSelectLatest,
     overlayOptions,
@@ -184,16 +169,9 @@ function ImageView() {
         currentUser={currentUser}
         filename={image ? image.filename : 'Loading...'}
         onBack={handleBack}
-        onCopySessionLink={handleCopySessionLink}
       />
 
       <div className="container" style={{ maxWidth: '100%', padding: 'var(--space-4)' }}>
-        {shareLinkMessage && (
-          <div className={`alert alert-${shareLinkMessage.type}`} role="status">
-            {shareLinkMessage.text}
-          </div>
-        )}
-
         {projectArchived === true && (
           <div className="archived-project-notice">
             <strong>This project is archived.</strong> It is read-only (archived itself or inside an archived folder). Classifications, comments, reviews, and other edits are disabled.

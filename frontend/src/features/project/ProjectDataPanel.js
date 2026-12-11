@@ -9,7 +9,6 @@ import RemoveImagesTab from '../../components/RemoveImagesTab';
 import UnloadPartsTab from '../../components/UnloadPartsTab';
 import OverlaysTab from '../../components/OverlaysTab';
 import ProjectDataMetadataTab from '../../components/ProjectDataMetadataTab';
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { IngestValidationPanel, RecentlyDeletedOverlaysPanel } from './ProjectDataActionPanels';
 import { resolveProjectCollectionReadiness } from './projectDataUtils';
 import { LazyProjectDataState } from './projectTabs';
@@ -63,9 +62,7 @@ function ProjectDataPanel({
 
   return (
     <>
-      {isUiSectionEnabled(projectConfiguration, 'project_data.summary') && (
-        <ProjectDataSummaryTab counts={dataCounts} loading={countsLoading} />
-      )}
+      <ProjectDataSummaryTab counts={dataCounts} loading={countsLoading} />
 
       <div className="project-data-subtabs project-tabs" role="tablist" aria-label="Project data sections">
         {visibleProjectDataTabs.map(([tabKey, definition]) => (
@@ -107,12 +104,10 @@ function ProjectDataPanel({
               </div>
             </div>
           )}
-          {isUiSectionEnabled(projectConfiguration, 'project_data.data_validation') && (
-            <IngestValidationPanel
-              ingestResult={ingestResult}
-              onRequestIngestValidation={requestIngestValidation}
-            />
-          )}
+          <IngestValidationPanel
+            ingestResult={ingestResult}
+            onRequestIngestValidation={requestIngestValidation}
+          />
         </div>
       )}
 

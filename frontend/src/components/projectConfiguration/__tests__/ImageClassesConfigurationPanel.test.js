@@ -313,9 +313,6 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
     setConfig: jest.fn(),
     readOnly: false,
     saving: false,
-    calibrationSectionVisible: false,
-    updateCalibrationInputValidity: jest.fn(),
-    visibleGeneralSectionCount: 1,
     addDefectType: jest.fn(),
     updateDefectType: jest.fn(),
     removeDefectType: jest.fn(),
@@ -329,16 +326,6 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
     copyingConfiguration: false,
     copyConfiguration: jest.fn(),
   };
-  const allOff = {
-    'project_configuration.owner_section': false,
-    'project_configuration.user_section': false,
-    'project_configuration.process_settings': false,
-    'project_configuration.serial_scheme': false,
-    'project_configuration.project_phase_settings': false,
-    'project_configuration.defect_types': false,
-    'project_configuration.display_options': false,
-    'project_configuration.copy_configuration': false,
-  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -347,12 +334,7 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
   });
 
   test('renders the Image Classes card inside the General grid, after Defect Types', async () => {
-    render(
-      <GeneralConfigurationPanel
-        {...baseProps}
-        projectTypeUiSections={{ ...allOff, 'project_configuration.defect_types': true }}
-      />,
-    );
+    render(<GeneralConfigurationPanel {...baseProps} />);
     const grid = screen.getByTestId('configuration-sections-grid');
     const section = within(grid).getByRole('region', { name: 'Image classes' });
     const defectTypes = within(grid).getByRole('region', { name: 'Defect types' });
@@ -361,20 +343,23 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
     expect(await within(section).findByDisplayValue('Porosity')).toBeInTheDocument();
   });
 
-  test('is hidden by project_configuration.image_classes = false', async () => {
+  test('is always shown and no longer honours a legacy image_classes ui_sections toggle', async () => {
     render(
       <GeneralConfigurationPanel
         {...baseProps}
-        projectTypeUiSections={{ ...allOff, 'project_configuration.image_classes': false }}
+        config={{
+          ...baseProps.config,
+          ui_sections: { 'project_configuration.image_classes': false },
+        }}
+        projectTypeUiSections={{ 'project_configuration.image_classes': false }}
       />,
     );
-    await act(async () => {});
-    expect(screen.queryByRole('region', { name: 'Image classes' })).not.toBeInTheDocument();
-    expect(fetchProjectClasses).not.toHaveBeenCalled();
+    expect(await screen.findByRole('region', { name: 'Image classes' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchProjectClasses).toHaveBeenCalledWith('p1', expect.anything()));
   });
 
   test('passes read-only through to the section', async () => {
-    render(<GeneralConfigurationPanel {...baseProps} readOnly projectTypeUiSections={allOff} />);
+    render(<GeneralConfigurationPanel {...baseProps} readOnly />);
     expect(await screen.findByDisplayValue('Porosity')).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'New image class name' })).not.toBeInTheDocument();
   });

@@ -37,7 +37,7 @@ async function setupProject(page, { configuration } = {}) {
     },
   };
   const mocks = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    type: 'PT1',
     scenario: 'basic',
     images: [
       { id: opticalImageId, filename: opticalFilename, size: 1000, metadata: { modality: 'optical', view: 'front' } },
@@ -82,13 +82,7 @@ const baseConfiguration = {
   ],
   part_views: [{ id: 'front', label: 'Front', required_modalities: ['optical'], source: 'manual' }],
   defect_types: [{ name: 'surface', color: '#ef4444', definition: '' }],
-  process_settings: {
-    require_disposition_on_submit: true,
-    require_measurement_for_critical: false,
-    require_second_reviewer_for_reject: false,
-    configurable_hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
-  },
-  display_settings: { default_colormap: 'grayscale', anomaly_colormap: 'viridis', grayscale_base_image: true },
+  display_settings: { inspection_tile_max_columns: 8 },
 };
 
 test.describe('Project calibration: simple and advanced', () => {

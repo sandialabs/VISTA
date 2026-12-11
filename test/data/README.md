@@ -32,5 +32,5 @@ create internal VISTA batch groupings.
 
 
 Additional `PT1/*_segmentation_true.txt` files are compact text overlay fixtures loaded by
-the PT1 and PT2 Load Test Data flows alongside the existing visual and heatmap
+the Image (PT1) Load Test Data flow alongside the existing visual and heatmap
 modalities.

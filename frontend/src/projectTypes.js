@@ -1,15 +1,22 @@
 // Centralized project type display metadata.
-// Update these labels when a deployment needs different user-facing names for PT1/PT2/PT3.
+// The stored/API values stay PT1/PT3; these are the user-facing names.
 export const PROJECT_TYPE_OPTIONS = [
-  { value: 'PT1', label: 'Project Type 1', shortLabel: 'PT1' },
-  { value: 'PT2', label: 'Project Type 2', shortLabel: 'PT2' },
-  { value: 'PT3', label: 'Project Type 3', shortLabel: 'PT3' },
+  { value: 'PT1', label: 'Image', shortLabel: 'Image' },
+  { value: 'PT3', label: 'CT', shortLabel: 'CT' },
 ];
 
 export const DEFAULT_PROJECT_TYPE = PROJECT_TYPE_OPTIONS[0].value;
 
+// Retired project type codes and the supported type they now map to.
+const LEGACY_PROJECT_TYPE_ALIASES = { PT2: 'PT1' };
+
+export function normalizeProjectTypeValue(projectType) {
+  const normalized = String(projectType || DEFAULT_PROJECT_TYPE).trim().toUpperCase();
+  const mapped = LEGACY_PROJECT_TYPE_ALIASES[normalized] || normalized;
+  return PROJECT_TYPE_OPTIONS.some((option) => option.value === mapped) ? mapped : DEFAULT_PROJECT_TYPE;
+}
+
 export function getProjectTypeLabel(projectType, { short = false } = {}) {
-  const option = PROJECT_TYPE_OPTIONS.find((item) => item.value === projectType);
-  if (!option) return projectType || DEFAULT_PROJECT_TYPE;
+  const option = PROJECT_TYPE_OPTIONS.find((item) => item.value === normalizeProjectTypeValue(projectType));
   return short ? option.shortLabel : option.label;
 }

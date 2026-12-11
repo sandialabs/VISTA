@@ -45,7 +45,7 @@ const NCRS = [
 
 test('View deleted shows deleted NCRs and stays checked across parts', async ({ page }) => {
   const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    type: 'PT1',
     scenario: 'basic',
     mockParts: PARTS,
     mockBatches: [],

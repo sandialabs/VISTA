@@ -1,7 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Project from '../Project';
-import { PROJECT_TYPE_OPTIONS } from '../projectTypes';
 
 let mockPendingAutosave = false;
 let mockSearch = '';
@@ -63,7 +62,6 @@ jest.mock('../components/ProjectConfigurationPanel', () => {
         </button>
         <button type="button" onClick={() => props.onActiveSubtabChange?.('general')}>Show general config</button>
         <button type="button" onClick={() => props.onActiveSubtabChange?.('filenameConvention')}>Show filename config</button>
-        <button type="button" onClick={() => props.onActiveSubtabChange?.('hotkeys')}>Show hotkeys config</button>
       </div>
     );
   });
@@ -184,7 +182,6 @@ jest.mock('../components/ProjectDataExportPanel', () => function MockProjectData
   );
 });
 jest.mock('../components/ProjectReportTab', () => () => <div>Project report</div>);
-jest.mock('../components/ProjectPhaseFlow', () => () => <div>Project phase flow</div>);
 jest.mock('../components/ImagesToPartsTab', () => ({ images = [], parts = [] }) => (
   <div>Images to parts ({images.length} images, {parts.length} parts)</div>
 ));
@@ -948,7 +945,7 @@ describe('Project route transition quarantine', () => {
         }));
       }
       if (url === '/api/projects/project-b/configuration') {
-        return Promise.resolve(jsonResponse({ config: { ui_sections: { 'main.report': true } } }));
+        return Promise.resolve(jsonResponse({ config: {} }));
       }
       if (String(url).startsWith('/interface-hierarchy.toml')) {
         return Promise.resolve({ ok: false, text: async () => '' });
@@ -980,7 +977,7 @@ describe('Project route transition quarantine', () => {
         overlay_layer_count: 999,
       }));
       deferredA.configuration.resolve(jsonResponse({
-        config: { ui_sections: { 'main.project_data': false, 'main.report': false } },
+        config: { display_settings: { inspection_tile_max_columns: 2 } },
       }));
       await Promise.resolve();
     });
@@ -1289,57 +1286,46 @@ describe('Project route ownership for project data actions', () => {
   });
 });
 
+function mockProjectFetch({ name = 'Header Project', projectType = 'PT1', config = {} } = {}) {
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/projects/proj-1') {
+      return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name, project_type: projectType }) });
+    }
+    if (url === '/api/projects/proj-1/metadata-dict') return Promise.resolve({ ok: true, json: async () => ({}) });
+    if (url === '/api/projects/proj-1/classes') return Promise.resolve({ ok: true, json: async () => [] });
+    if (String(url).startsWith('/api/projects/proj-1/images-page?')) {
+      return Promise.resolve({ ok: true, json: async () => ({ items: [], total: 0, next_cursor: null, has_more: false }) });
+    }
+    if (url === '/api/projects/proj-1/parts') return Promise.resolve({ ok: true, json: async () => [] });
+    if (url === '/api/projects/proj-1/export-bundle-json') return Promise.resolve({ ok: true, json: async () => ({ bundle_summary: {} }) });
+    if (url === '/api/projects/proj-1/configuration') return Promise.resolve({ ok: true, json: async () => ({ config }) });
+    if (String(url).startsWith('/interface-hierarchy.toml')) return Promise.resolve({ ok: false, text: async () => '' });
+    return Promise.resolve({ ok: true, json: async () => ({}) });
+  });
+}
+
+function resetProjectRouteState(search = '') {
+  mockPendingAutosave = false;
+  mockSearch = search;
+  mockNavigate.mockClear();
+  mockNavigate.mockImplementation(mockNavigateToLocation);
+  window.history.pushState({}, '', `/project/proj-1${search}`);
+}
+
 describe('Project title bar type label', () => {
-  const originalPt2ShortLabel = PROJECT_TYPE_OPTIONS.find((option) => option.value === 'PT2')?.shortLabel;
+  beforeEach(() => resetProjectRouteState());
+  afterEach(() => jest.clearAllMocks());
 
-  beforeEach(() => {
-    mockPendingAutosave = false;
-    mockSearch = '';
-    mockNavigate.mockClear();
-    mockNavigate.mockImplementation(mockNavigateToLocation);
-    window.history.pushState({}, '', '/project/proj-1');
-    const pt2Option = PROJECT_TYPE_OPTIONS.find((option) => option.value === 'PT2');
-    if (pt2Option) pt2Option.shortLabel = 'Config Short Type';
-    global.fetch = jest.fn((url) => {
-      if (url === '/api/projects/proj-1') {
-        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Configurable Type Project', project_type: 'PT2' }) });
-      }
-      if (url === '/api/projects/proj-1/metadata-dict') {
-        return Promise.resolve({ ok: true, json: async () => ({}) });
-      }
-      if (url === '/api/projects/proj-1/classes') {
-        return Promise.resolve({ ok: true, json: async () => [] });
-      }
-      if (String(url).startsWith('/api/projects/proj-1/images-page?')) {
-        return Promise.resolve({ ok: true, json: async () => ({ items: [], total: 0, next_cursor: null, has_more: false }) });
-      }
-      if (url === '/api/projects/proj-1/parts') {
-        return Promise.resolve({ ok: true, json: async () => [] });
-      }
-      if (url === '/api/projects/proj-1/export-bundle-json') {
-        return Promise.resolve({ ok: true, json: async () => ({ bundle_summary: {} }) });
-      }
-      if (url === '/api/projects/proj-1/configuration') {
-        return Promise.resolve({ ok: true, json: async () => ({ config: {} }) });
-      }
-      if (String(url).startsWith('/interface-hierarchy.toml')) {
-        return Promise.resolve({ ok: false, text: async () => '' });
-      }
-      return Promise.resolve({ ok: true, json: async () => ({}) });
-    });
-  });
-
-  afterEach(() => {
-    const pt2Option = PROJECT_TYPE_OPTIONS.find((option) => option.value === 'PT2');
-    if (pt2Option) pt2Option.shortLabel = originalPt2ShortLabel;
-    jest.clearAllMocks();
-  });
-
-  test('renders the configured short project type string instead of the raw project type code', async () => {
+  test.each([
+    ['PT1', 'Type: Image'],
+    ['PT3', 'Type: CT'],
+    ['PT2', 'Type: Image'],
+  ])('renders the user-facing label for %s', async (projectType, expectedText) => {
+    mockProjectFetch({ name: 'Configurable Type Project', projectType });
     render(<Project />);
 
-    expect(await screen.findByText('Type: Config Short Type')).toBeInTheDocument();
-    expect(screen.queryByText('Type: PT2')).not.toBeInTheDocument();
+    expect(await screen.findByText(expectedText)).toBeInTheDocument();
+    expect(screen.queryByText(`Type: ${projectType}`)).not.toBeInTheDocument();
   });
 });
 
@@ -1576,10 +1562,6 @@ describe('Project query parameter tab selection', () => {
     expect(screen.queryByText('Class manager')).not.toBeInTheDocument();
     expect(screen.queryByText('Metadata manager')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show hotkeys config' }));
-    expect(screen.queryByText('Class manager')).not.toBeInTheDocument();
-    expect(screen.queryByText('Metadata manager')).not.toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Show general config' }));
     expect(screen.queryByText('Class manager')).not.toBeInTheDocument();
     expect(screen.queryByText('Metadata manager')).not.toBeInTheDocument();
@@ -1603,103 +1585,57 @@ describe('Project query parameter tab selection', () => {
 
 });
 
-describe('Project session link sharing', () => {
-  beforeEach(() => {
-    mockPendingAutosave = false;
-    mockSearch = '?tab=inspection&image=image-7';
-    mockNavigate.mockClear();
-    mockNavigate.mockImplementation(mockNavigateToLocation);
-    window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
-    global.fetch = jest.fn((url) => {
-      if (url === '/api/projects/proj-1') return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Share Project', project_type: 'PT1' }) });
-      if (url === '/api/projects/proj-1/metadata-dict') return Promise.resolve({ ok: true, json: async () => ({}) });
-      if (url === '/api/projects/proj-1/classes') return Promise.resolve({ ok: true, json: async () => [] });
-      if (String(url).startsWith('/api/projects/proj-1/images-page?')) return Promise.resolve({ ok: true, json: async () => ({ items: [], total: 0, next_cursor: null, has_more: false }) });
-      if (url === '/api/projects/proj-1/parts') return Promise.resolve({ ok: true, json: async () => [] });
-      if (url === '/api/projects/proj-1/export-bundle-json') return Promise.resolve({ ok: true, json: async () => ({ bundle_summary: {} }) });
-      if (url === '/api/projects/proj-1/configuration') return Promise.resolve({ ok: true, json: async () => ({ config: {} }) });
-      if (String(url).startsWith('/interface-hierarchy.toml')) return Promise.resolve({ ok: false, text: async () => '' });
-      return Promise.resolve({ ok: true, json: async () => ({}) });
-    });
-  });
+describe('Project header removed features', () => {
+  beforeEach(() => resetProjectRouteState('?tab=inspection&image=image-7'));
+  afterEach(() => jest.clearAllMocks());
 
-  test('copies the exact current browser URL from the project header', async () => {
-    const writeText = jest.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-
+  test('does not render a Copy session link button', async () => {
+    mockProjectFetch({ name: 'Share Project' });
     render(<Project />);
     await waitFor(() => expect(screen.getByText('Share Project')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy session link' }));
+    expect(screen.queryByRole('button', { name: /copy session link/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Session link copied to clipboard.')).not.toBeInTheDocument();
+  });
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
-    await waitFor(() => expect(screen.getByText('Session link copied to clipboard.')).toBeInTheDocument());
+  test('does not render the project phase flow stepper', async () => {
+    mockProjectFetch({ name: 'Phase Project' });
+    render(<Project />);
+    await waitFor(() => expect(screen.getByText('Phase Project')).toBeInTheDocument());
+
+    expect(screen.queryByLabelText('Project phase flow')).not.toBeInTheDocument();
+    expect(screen.queryByText('Data Ingestion')).not.toBeInTheDocument();
+    expect(screen.queryByText('Part Inspection')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reporting')).not.toBeInTheDocument();
   });
 });
 
-describe('Project configurable UI sections', () => {
-  beforeEach(() => {
-    mockPendingAutosave = false;
-    mockSearch = '';
-    mockNavigate.mockClear();
-    mockNavigate.mockImplementation(mockNavigateToLocation);
-    window.history.pushState({}, '', '/project/proj-1');
-    global.fetch = jest.fn((url) => {
-      if (url === '/api/projects/proj-1') {
-        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Configurable UI Project', project_type: 'PT1' }) });
-      }
-      if (url === '/api/projects/proj-1/metadata-dict') {
-        return Promise.resolve({ ok: true, json: async () => ({}) });
-      }
-      if (url === '/api/projects/proj-1/classes') {
-        return Promise.resolve({ ok: true, json: async () => [] });
-      }
-      if (String(url).startsWith('/api/projects/proj-1/images-page?')) {
-        return Promise.resolve({ ok: true, json: async () => ({ items: [], total: 0, next_cursor: null, has_more: false }) });
-      }
-      if (url === '/api/projects/proj-1/parts') {
-        return Promise.resolve({ ok: true, json: async () => [] });
-      }
-      if (url === '/api/projects/proj-1/export-bundle-json') {
-        return Promise.resolve({ ok: true, json: async () => ({ bundle_summary: {} }) });
-      }
-      if (url === '/api/projects/proj-1/configuration') {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            config: {
-              ui_sections: {
-                'main.analyze': false,
-                'main.report': false,
-                'project_data.batches': false,
-                'project_data.data_validation': false,
-              },
-            },
-          }),
-        });
-      }
-      if (String(url).startsWith('/interface-hierarchy.toml')) {
-        return Promise.resolve({ ok: false, text: async () => '' });
-      }
-      return Promise.resolve({ ok: true, json: async () => ({}) });
+describe('Project legacy ui_sections configuration', () => {
+  beforeEach(() => resetProjectRouteState());
+  afterEach(() => jest.clearAllMocks());
+
+  test('ignores legacy ui_sections and keeps every main tab and Project Data section visible', async () => {
+    mockProjectFetch({
+      name: 'Configurable UI Project',
+      config: {
+        ui_sections: {
+          'main.analyze': false,
+          'main.report': false,
+          'project_data.batches': false,
+        },
+      },
     });
-  });
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  test('hides project tabs and Project Data sections disabled by configuration', async () => {
     render(<Project />);
 
     await waitFor(() => expect(screen.getByText('Project configuration editor')).toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Analyze' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('tab', { name: 'Report' })).not.toBeInTheDocument();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/proj-1/configuration', expect.anything()));
+    // Give the configuration response a chance to apply before asserting.
+    await act(async () => {});
+    expect(screen.getByRole('tab', { name: 'Analyze' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Report' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Project Data' }));
-
-    expect(screen.queryByRole('tab', { name: 'Batches' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Data Validation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Batches' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Images to Parts' })).toBeInTheDocument();
     expect(await screen.findByTestId('project-data-counts')).toBeInTheDocument();
   });

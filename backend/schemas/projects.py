@@ -5,7 +5,11 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from core.project_types import DEFAULT_PROJECT_TYPE, PROJECT_TYPE_PATTERN
+from core.project_types import (
+    DEFAULT_PROJECT_TYPE,
+    PROJECT_TYPE_PATTERN,
+    project_type_for_read,
+)
 
 
 class ProjectBase(BaseModel):
@@ -112,6 +116,12 @@ class Project(ProjectBase):
     locked_by_folder_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True, "populate_by_name": True}
+
+    @field_validator("project_type", mode="before")
+    @classmethod
+    def map_legacy_project_type_on_read(cls, v):
+        """Legacy or non-canonical stored types (e.g. PT2) read as a supported type."""
+        return project_type_for_read(v)
 
 
 class ProjectMoveRequest(BaseModel):
