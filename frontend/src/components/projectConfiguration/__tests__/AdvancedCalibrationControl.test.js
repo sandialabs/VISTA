@@ -155,6 +155,7 @@ describe('Advanced Calibration inside Project Calibration', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText('Pixels per inch'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per inch'));
     expect(onChangeSpy).toHaveBeenLastCalledWith({ rules: [rule('a', 'modality', 'acoustic', 500)] });
     expect(onValidityChange).toHaveBeenLastCalledWith(true);
     expect(screen.queryByText('Calibration must be a positive finite number.')).not.toBeInTheDocument();
@@ -164,6 +165,7 @@ describe('Advanced Calibration inside Project Calibration', () => {
     const onChangeSpy = jest.fn();
     render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'inches' }} />);
     fireEvent.change(screen.getByLabelText('Pixels per inch'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per inch'));
     expect(onChangeSpy).toHaveBeenLastCalledWith(null);
     expect(screen.getByText('NOT SET')).toBeInTheDocument();
     // The chosen unit is kept for the next scale typed in.
@@ -175,10 +177,90 @@ describe('Advanced Calibration inside Project Calibration', () => {
     const onChangeSpy = jest.fn();
     render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
     fireEvent.change(screen.getByLabelText('Pixels per millimeter'), { target: { value: '10' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per millimeter'));
     expect(onChangeSpy.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({
       pixels_per_mm: 10,
       rules: [rule('a', 'modality', 'optical', 5)],
     }));
+  });
+
+  test('typing in the simple scale does not apply it until the field is left', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    const input = screen.getByLabelText('Pixels per millimeter');
+    input.focus();
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.change(input, { target: { value: '12.5' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue(12.5);
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 12.5, unit: 'mm' }));
+  });
+
+  test('pressing Enter applies the simple scale', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    const input = screen.getByLabelText('Pixels per millimeter');
+    fireEvent.change(input, { target: { value: '8' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 8 }));
+    // Leaving afterwards without further edits does not apply it again.
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaving the simple scale unchanged or invalid does not apply it', () => {
+    const onChangeSpy = jest.fn();
+    const onValidityChange = jest.fn();
+    render(
+      <ProjectCalibrationControl
+        calibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm' }}
+        calibrationSettings={{}}
+        onChange={onChangeSpy}
+        onSettingsChange={() => {}}
+        onValidityChange={onValidityChange}
+      />,
+    );
+    const input = screen.getByLabelText('Pixels per millimeter');
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.change(input, { target: { value: '10' } });
+    fireEvent.blur(input);
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '-3' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.blur(input);
+    expect(onChangeSpy).not.toHaveBeenCalled();
+  });
+
+  test('an unfinished simple scale is applied when the control unmounts', () => {
+    const onChangeSpy = jest.fn();
+    const { unmount } = render(<Harness onChangeSpy={onChangeSpy} />);
+    fireEvent.change(screen.getByLabelText('Pixels per millimeter'), { target: { value: '4' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    unmount();
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 4 }));
+  });
+
+  test('the simple scale stays editable while other controls are disabled for a save', () => {
+    render(
+      <ProjectCalibrationControl
+        calibration={null}
+        calibrationSettings={{}}
+        disabled
+        scaleInputDisabled={false}
+        onChange={() => {}}
+        onSettingsChange={() => {}}
+        onValidityChange={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText('Pixels per millimeter')).toBeEnabled();
+    expect(screen.getByLabelText('Project calibration unit')).toBeDisabled();
   });
 
   test('flags duplicate key/value pairs case-insensitively', () => {

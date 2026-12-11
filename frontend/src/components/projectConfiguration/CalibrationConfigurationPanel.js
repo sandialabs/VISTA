@@ -23,6 +23,10 @@ export default function CalibrationConfigurationPanel({
         calibration={config.calibration}
         calibrationSettings={config.calibration_settings}
         disabled={readOnly || saving}
+        // A save in flight must not disable the scale field: disabling it
+        // drops focus while the user is still editing. Edits made during a
+        // save are picked up by the autosave loop.
+        scaleInputDisabled={readOnly}
         onChange={(calibration) => {
           setConfig((previous) => ({
             ...previous,

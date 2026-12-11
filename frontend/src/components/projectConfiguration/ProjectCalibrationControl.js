@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   CALIBRATION_MAX_PIXELS_PER_MM,
   CALIBRATION_MIN_PIXELS_PER_MM,
@@ -29,6 +29,7 @@ export default function ProjectCalibrationControl({
   calibration,
   calibrationSettings,
   disabled,
+  scaleInputDisabled = disabled,
   onChange,
   onSettingsChange,
   onValidityChange,
@@ -78,16 +79,12 @@ export default function ProjectCalibrationControl({
     onValidityChange,
   ]);
 
-  const updateScale = (nextDraft) => {
-    setDraftScale(nextDraft);
-    setScaleTouched(true);
-    if (String(nextDraft).trim() === '') {
-      // A blank scale means "no simple calibration": images that match no
-      // advanced calibration are measured in pixels. This is always valid.
-      onValidityChange(true);
-      if (simpleCalibrationIsSet) onChange(withoutSimpleCalibration(calibration));
-      return;
-    }
+  // Typing only updates the local draft and its validity. The scale is applied
+  // to the configuration (which triggers autosave) once the user finishes
+  // editing: on blur, on Enter, or when the control unmounts. Applying it on
+  // every keystroke autosaved mid-typing and took focus away from the field.
+  const evaluateScaleDraft = (nextDraft) => {
+    if (String(nextDraft).trim() === '') return { blank: true, valid: true };
     const pixelsPerSelectedUnit = Number(nextDraft);
     const selectedScaleIsValid = nextDraft !== ''
       && Number.isFinite(pixelsPerSelectedUnit)
@@ -96,12 +93,41 @@ export default function ProjectCalibrationControl({
       ? pixelsPerSelectedUnit
       : pixelsPerSelectedUnit / MM_PER_INCH;
     const pixelsPerInch = pixelsPerMm * MM_PER_INCH;
-    const nextScaleIsValid = selectedScaleIsValid
+    const valid = selectedScaleIsValid
       && areCalibrationScalesConsistent(pixelsPerMm, pixelsPerInch)
       && pixelsPerMm >= CALIBRATION_MIN_PIXELS_PER_MM
       && pixelsPerMm <= CALIBRATION_MAX_PIXELS_PER_MM;
-    onValidityChange(nextScaleIsValid);
-    if (!nextScaleIsValid) return;
+    return { blank: false, valid, pixelsPerMm, pixelsPerInch };
+  };
+
+  const updateScaleDraft = (nextDraft) => {
+    setDraftScale(nextDraft);
+    setScaleTouched(true);
+    onValidityChange(evaluateScaleDraft(nextDraft).valid);
+  };
+
+  const commitScale = () => {
+    if (!scaleTouched) return;
+    const { blank, valid, pixelsPerMm, pixelsPerInch } = evaluateScaleDraft(draftScale);
+    if (blank) {
+      // A blank scale means "no simple calibration": images that match no
+      // advanced calibration are measured in pixels. This is always valid.
+      if (simpleCalibrationIsSet) onChange(withoutSimpleCalibration(calibration));
+      return;
+    }
+    if (!valid) return;
+    const persistedPixelsPerMm = simpleCalibrationIsSet ? Number(calibration.pixels_per_mm) : null;
+    const persistedScale = simpleCalibrationIsSet
+      ? formatCalibrationScale(unit === 'inches' ? calibration.pixels_per_inch : calibration.pixels_per_mm)
+      : null;
+    // Leaving the field without changing the value must not trigger a save.
+    if (
+      simpleCalibrationIsSet
+      && calibration.unit === unit
+      && (persistedPixelsPerMm === pixelsPerMm || persistedScale === formatCalibrationScale(draftScale))
+    ) {
+      return;
+    }
     onChange({
       ...(calibration || {}),
       pixels_per_mm: pixelsPerMm,
@@ -110,6 +136,12 @@ export default function ProjectCalibrationControl({
       updated_at: new Date().toISOString(),
     });
   };
+
+  // Apply an unfinished draft if the control unmounts (for example when the
+  // subtab changes without the field losing focus first).
+  const commitScaleRef = useRef(commitScale);
+  commitScaleRef.current = commitScale;
+  useEffect(() => () => commitScaleRef.current(), []);
 
   const updateUnit = (nextUnit) => {
     setUnit(nextUnit);
@@ -257,8 +289,12 @@ export default function ProjectCalibrationControl({
                 step="any"
                 placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
                 value={draftScale}
-                disabled={disabled}
-                onChange={(event) => updateScale(event.target.value)}
+                disabled={scaleInputDisabled}
+                onChange={(event) => updateScaleDraft(event.target.value)}
+                onBlur={commitScale}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commitScale();
+                }}
               />
               <span>px/{unitSymbol}</span>
             </div>

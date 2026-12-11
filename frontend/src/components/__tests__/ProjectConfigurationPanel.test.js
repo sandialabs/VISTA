@@ -496,6 +496,7 @@ describe('ProjectConfigurationPanel', () => {
     fireEvent.change(screen.getByLabelText('Pixels per inch'), {
       target: { value: '508' },
     });
+    fireEvent.blur(screen.getByLabelText('Pixels per inch'));
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
     await waitFor(() => {
@@ -598,6 +599,7 @@ describe('ProjectConfigurationPanel', () => {
     render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openCalibrationSubtab();
     fireEvent.change(await screen.findByLabelText('Pixels per millimeter'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per millimeter'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
@@ -698,6 +700,7 @@ describe('ProjectConfigurationPanel', () => {
     await openCalibrationSubtab();
     const input = await screen.findByLabelText('Pixels per millimeter');
     fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
 
     expect(input).toHaveAttribute('aria-invalid', 'false');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -713,6 +716,32 @@ describe('ProjectConfigurationPanel', () => {
     );
     expect(JSON.parse(putCalls.at(-1)[1].body).config.calibration).toBeNull();
     expect(screen.queryByText(/before saving or leaving Configuration/i)).not.toBeInTheDocument();
+  });
+
+  test('does not autosave the scale while the user is still typing in it', async () => {
+    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+    await openCalibrationSubtab();
+    const input = await screen.findByLabelText('Pixels per millimeter');
+    const putCalls = () => global.fetch.mock.calls.filter(
+      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
+    );
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.change(input, { target: { value: '12' } });
+    // Wait past the autosave delay while the field keeps focus.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(putCalls()).toHaveLength(0);
+    expect(input).toHaveFocus();
+    expect(input).toBeEnabled();
+    expect(input).toHaveValue(12);
+
+    fireEvent.blur(input);
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    expect(JSON.parse(putCalls()[0][1].body).config.calibration).toEqual(expect.objectContaining({
+      pixels_per_mm: 12,
+      unit: 'mm',
+    }));
   });
 
   test('still blocks leaving while the scale holds an invalid number', async () => {
@@ -2244,6 +2273,7 @@ describe('ProjectConfigurationPanel', () => {
       await openCalibrationSubtab();
       const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
       fireEvent.change(within(card).getByLabelText('Pixels per millimeter'), { target: { value: '10' } });
+      fireEvent.blur(within(card).getByLabelText('Pixels per millimeter'));
       fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
       expect(await within(card).findByText('new-upload.png')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Project Calibration' })).toBeInTheDocument();

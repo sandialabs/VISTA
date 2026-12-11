@@ -115,6 +115,8 @@ test.describe('Project calibration: simple and advanced', () => {
     // Simple calibration: 1 in = 254 px (10 px/mm) is the fallback.
     await page.getByLabel('Project calibration unit').selectOption('inches');
     await page.getByLabel('Pixels per inch', { exact: true }).fill('254');
+    // The scale is applied (and autosaved) once the user finishes typing.
+    await page.getByLabel('Pixels per inch', { exact: true }).press('Enter');
     await expect(card.getByText('1 in = 254 px')).toBeVisible();
 
     await card.getByRole('button', { name: 'Add Calibration' }).click();
