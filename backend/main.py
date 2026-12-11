@@ -31,6 +31,7 @@ from routers import (
     folders,
     groups,
     image_classes,
+    image_text,
     images,
     inspection_ncrs,
     inspection_workbench,
@@ -361,6 +362,7 @@ def create_app() -> FastAPI:
 
     api_router.include_router(projects.router, prefix="/projects")
     api_router.include_router(images.router)
+    api_router.include_router(image_text.router)
     api_router.include_router(image_classes.router)
     api_router.include_router(comments.router)
     api_router.include_router(project_metadata.router)

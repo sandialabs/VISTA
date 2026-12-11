@@ -4,6 +4,8 @@ import { useProjectCan } from '../roles/RoleContext';
 import ImageScope from './ImageScope';
 import ProjectScope from './project/ProjectScope';
 import './metadataManager.css';
+import './current/current.css';
+import './edit/edit.css';
 
 const SCOPES = [
   { key: 'image', label: 'Image metadata' },

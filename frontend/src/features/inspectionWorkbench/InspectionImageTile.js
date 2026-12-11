@@ -4,6 +4,8 @@ import { getProjectImageRecord, getInspectionTileFilename, getImageMetadataOverl
 import { safeDecodeFilename } from './inspectionUtils';
 import { renderAnnotationOverlay, renderTileAnnotationEditingTargets } from './annotationOverlayRendering';
 import { AnnotationOverlaySvg } from './AnnotationOverlaySvg';
+import TextFileView from '../../components/TextFileView';
+import { isTextFile } from '../../utils/fileKinds';
 
 export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = false, selection, tileView, handlers }) {
   const {
@@ -62,6 +64,7 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                 const baseAltName = safeDecodeFilename(
                   baseRecord?.displayName || baseRecord?.filename || entry.overlayBaseFilename || '',
                 );
+                const isTileImageText = isTextFile(imageRecord);
                 const metadataOverlayLines = tabKey === 'image_metadata'
                   ? getImageMetadataOverlayLines(entry, projectImageLookup)
                   : [];
@@ -211,6 +214,7 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
 	                              imageId: String(imageId),
 	                              baseImageId: String(baseImageId),
                               label: tileLabel,
+                              isText: isTileImageText,
                             });
                           }}
                         >
@@ -221,13 +225,20 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                             loading="lazy"
                             style={tabKey === 'image_metadata' ? { opacity: metadataImageOpacity } : undefined}
                           />
-                          <img
-                            className="inspection-view-image analysis-overlay-image"
-                            src={`/api/images/${encodeURIComponent(String(imageId))}/content`}
-                            alt={`${imageAltName} overlay`}
-                            loading="lazy"
-                            style={{ opacity: tileOverlayOpacity * metadataImageOpacity }}
-                          />
+                          {isTileImageText ? (
+                            <TextFileView
+                              imageId={imageId}
+                              className="inspection-view-image-text inspection-overlay-text-panel"
+                            />
+                          ) : (
+                            <img
+                              className="inspection-view-image analysis-overlay-image"
+                              src={`/api/images/${encodeURIComponent(String(imageId))}/content`}
+                              alt={`${imageAltName} overlay`}
+                              loading="lazy"
+                              style={{ opacity: tileOverlayOpacity * metadataImageOpacity }}
+                            />
+                          )}
                           {tabKey === 'image_metadata' && metadataOverlayLines.length > 0 && (
                             <div className="inspection-tile-metadata-overlay" aria-label={`Metadata for ${imageDisplayName}`}>
                               {metadataOverlayLines.map(([key, value]) => (
@@ -255,16 +266,20 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                             }
                             if (handleTileAnnotationPointerDown(event, imageId)) return;
                             setSelectedImageRef(imageRef);
-                            setFullscreenImageModal({ imageId: String(imageId), label: tileLabel });
+                            setFullscreenImageModal({ imageId: String(imageId), label: tileLabel, isText: isTileImageText });
                           }}
                         >
-                          <img
-                            className="inspection-view-image"
-                            src={`/api/images/${encodeURIComponent(String(imageId))}/content`}
-                            alt={`${imageAltName} view`}
-                            loading="lazy"
-	                            style={entry.overlay || tabKey === 'image_metadata' ? { opacity: entry.overlay ? tileOverlayOpacity * metadataImageOpacity : metadataImageOpacity } : undefined}
-	                          />
+                          {isTileImageText ? (
+                            <TextFileView imageId={imageId} className="inspection-view-image-text" />
+                          ) : (
+                            <img
+                              className="inspection-view-image"
+                              src={`/api/images/${encodeURIComponent(String(imageId))}/content`}
+                              alt={`${imageAltName} view`}
+                              loading="lazy"
+	                              style={entry.overlay || tabKey === 'image_metadata' ? { opacity: entry.overlay ? tileOverlayOpacity * metadataImageOpacity : metadataImageOpacity } : undefined}
+	                            />
+                          )}
                           {tabKey === 'image_metadata' && metadataOverlayLines.length > 0 && (
                             <div className="inspection-tile-metadata-overlay" aria-label={`Metadata for ${imageDisplayName}`}>
                               {metadataOverlayLines.map(([key, value]) => (

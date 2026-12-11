@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from schemas.metadata_manager import MAX_KEY_LENGTH, MAX_VALUE_LENGTH, SelectionRequest
+from schemas.metadata_manager import (
+    MAX_KEY_LENGTH,
+    MAX_VALUE_LENGTH,
+    MetadataKeySummary,
+    SelectedImage,
+    SelectionNode,
+    SelectionRequest,
+    check_selection_bounds,
+)
 
 MAX_OPERATIONS = 20
 MAX_EXTRACT_KEYS = 30
@@ -17,7 +26,21 @@ Scalar = str | int | float | bool | None
 
 
 class _Strict(BaseModel):
+    """An operation. ``only`` narrows it to the matching images of the selection.
+
+    ``only`` is checked against each image as the earlier operations left it,
+    so a change staged for "images where grade is A" sees the current value.
+    """
+
     model_config = ConfigDict(extra="forbid")
+    only: SelectionNode | None = None
+
+    @model_validator(mode="after")
+    def _bounded_only(self) -> Any:
+        """Keep ``only`` trees as small as selections."""
+        if self.only is not None:
+            check_selection_bounds(self.only)
+        return self
 
     @field_validator("key", "new_key", mode="before", check_fields=False)
     @classmethod
@@ -100,8 +123,22 @@ class ExtractOp(_Strict):
         return keys
 
 
+class ExtractAfterKeyOp(_Strict):
+    """Set ``key`` from the filename text that follows the key's own name.
+
+    For ``grade`` and ``lot7_grade_A.png`` the value is ``A``; see
+    ``operations.value_after_key``. Images whose filename does not contain
+    the key name are left unchanged and reported as conflicts.
+    """
+
+    op: Literal["extract_after_key"]
+    key: Key
+    overwrite: bool = True
+
+
 Operation = Annotated[
-    SetOp | RemoveOp | RenameOp | ReplaceOp | ExtractOp, Field(discriminator="op")
+    SetOp | RemoveOp | RenameOp | ReplaceOp | ExtractOp | ExtractAfterKeyOp,
+    Field(discriminator="op"),
 ]
 
 
@@ -118,6 +155,7 @@ class PreviewRequest(ImageChangeRequest):
     limit: int = Field(default=PREVIEW_PAGE_LIMIT, ge=1, le=PREVIEW_PAGE_LIMIT)
     changed_only: bool = True
     key: str | None = Field(default=None, max_length=MAX_KEY_LENGTH)
+    view_image_id: uuid.UUID | None = None
 
 
 class KeyTotals(BaseModel):
@@ -161,3 +199,5 @@ class PreviewResult(BaseModel):
     item_total: int
     offset: int
     limit: int
+    after_keys: list[MetadataKeySummary] = Field(default_factory=list)
+    after_image: SelectedImage | None = None

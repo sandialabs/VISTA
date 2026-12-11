@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProjectScope from '../project/ProjectScope';
 import {
-  applyProjectChanges, applyRevert, fetchBatchItems, fetchHistory, previewProjectChanges, previewRevert,
+  applyProjectChanges, applyRevert, fetchBatchItems, fetchHistory, fetchProjectMetadata, previewProjectChanges, previewRevert,
 } from '../../../api/metadataManager';
 import { fetchProjects } from '../../../api/projects';
 import {
@@ -15,6 +15,7 @@ jest.mock('../../../api/metadataManager', () => ({
   applyRevert: jest.fn(),
   fetchBatchItems: jest.fn(),
   fetchHistory: jest.fn(),
+  fetchProjectMetadata: jest.fn(),
   previewProjectChanges: jest.fn(),
   previewRevert: jest.fn(),
 }));
@@ -35,6 +36,7 @@ beforeEach(() => {
     { id: 'p-3', name: 'Gamma', meta_group_id: 'h' },
   ]);
   fetchHistory.mockResolvedValue({ batches: [linkedBatch], total: 1 });
+  fetchProjectMetadata.mockResolvedValue({ entries: [{ key: 'program', value: 'X', truncated: false, category: 'user' }] });
   fetchBatchItems.mockResolvedValue({
     items: [{ id: 'it1', batch_id: 'b1', project_id: 'p-1', project_name: 'Alpha', project_key: 'parent_projects', image_id: null,
       filename: 'Alpha', changes: { parent_projects: { to: ['p-3'] } }, reverted: false }],
@@ -61,8 +63,9 @@ test('shows links by name, previews a reciprocal link and applies it', async () 
   const reload = jest.fn();
   render(<ProjectScope projectId="p-1" metadata={METADATA} parts={[]} canEdit onAssociationsChanged={reload} />);
   expect(await screen.findByText('Beta')).toBeInTheDocument();
-  expect(screen.getByRole('table', { name: 'Project metadata' })).toHaveTextContent('program');
-  expect(screen.getByRole('table', { name: 'Project metadata' })).not.toHaveTextContent('parent_projects');
+  const userTable = await screen.findByRole('table', { name: 'User supplied metadata' });
+  expect(userTable).toHaveTextContent('program');
+  expect(userTable).not.toHaveTextContent('parent_projects');
 
   await user.selectOptions(screen.getByLabelText('Kind of change'), 'link');
   await user.click(screen.getByRole('button', { name: 'Add change' }));

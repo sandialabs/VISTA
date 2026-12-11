@@ -144,3 +144,18 @@ class ProjectPreview(BaseModel):
     links: list[LinkPreview]
     conflicts: list[str]
     blocking: bool
+
+
+class ProjectMetadataEntry(BaseModel):
+    """One project metadata key, its value as text and its category."""
+
+    key: str
+    value: str
+    truncated: bool = False
+    category: Literal["user", "derived", "internal"]
+
+
+class ProjectMetadataResult(BaseModel):
+    """The project's metadata keys other than the parent and child links."""
+
+    entries: list[ProjectMetadataEntry]

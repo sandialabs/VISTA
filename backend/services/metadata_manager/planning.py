@@ -72,7 +72,7 @@ def plan_image_changes(
     apply = compile_operations(request.operations)
     planned = []
     for row in select_rows(rows, request.selection):
-        new, conflicts = apply(row.metadata, row.filename)
+        new, conflicts = apply(row)
         planned.append(
             PlannedImage(row, new, diff_metadata(row.metadata, new), conflicts)
         )

@@ -67,6 +67,26 @@ async def evaluate_selection(
 
 
 @router.post(
+    f"{PREFIX}/selection/metadata",
+    response_model=schemas.SelectionMetadataResult,
+    dependencies=[require_capability(C.METADATA_VIEW)],
+)
+async def selection_metadata(
+    project_id: uuid.UUID,
+    payload: schemas.SelectionMetadataRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: user_schemas.User = Depends(get_current_user),
+):
+    """Current metadata of the selected images, grouped by key (read-only)."""
+    await get_project_or_403(project_id, db, current_user)
+    rows = await row_service.load_image_rows(db, project_id)
+    matched = selection_service.select_rows(rows, payload.selection)
+    return key_service.summarize_selection(
+        total=len(rows), matched=matched, image_id=payload.image_id
+    )
+
+
+@router.post(
     f"{PREFIX}/preview",
     response_model=op_schemas.PreviewResult,
     dependencies=[require_capability(C.METADATA_MANAGER)],

@@ -134,12 +134,26 @@ Linking a project as a parent also lists this project as that project's child, a
 
 ### Metadata Manager
 
-Project Data > Metadata Manager changes the metadata of many images at once:
+Project Data > Metadata Manager changes the metadata of many images at once. It is one column, top to bottom:
 
-1. Select images: tick "All images", build conditions (filename contains, metadata key equals, and so on), or type them under "Advanced", for example `filename ^= lot7 AND key:grade = A`
-2. Add changes in order: set a value, remove, rename, find and replace, or extract values from the filename
-3. Click "Preview changes" to see every image's before and after values, then "Confirm and apply"
-4. Every change is recorded under History. Revert a whole version, one image, or go back to an earlier version; values edited since then can be kept or overwritten
+1. **Select images:** tick "All images", build conditions (filename contains, metadata key equals, and so on), or type them under "Advanced", for example `filename ^= lot7 AND key:grade = A`
+2. **Current metadata:** the metadata of the selected images (or, with "Show", of one of them). Change it in place:
+   - Double-click a value, type the new value (choose Text, Number, True or false, or Empty), and click Apply (or press Enter; Escape cancels). When the selected images do not all have that value, VISTA asks whether to change only the images that have it, all selected images, or cancel
+   - In the value editor, "Extract from filename" looks for the key's name in the filename (for example `grade` in `lot7_grade_A.png`) and proposes the text after it (`A`). Edit it if needed and Apply, or click "Repeat filename matching for all N selected images" to do the same for every selected image; images whose filename lacks the key are left unchanged and listed as conflicts
+   - Double-click a key to rename it or to remove it
+   - "Find and replace" replaces a whole value or text inside values of one key; "Add key" sets a new key
+   - Each Apply only stages the change: nothing is saved yet. Staged changes are listed in order, and Undo (greyed out until something is staged) removes the last one
+3. **Preview:** the metadata as it will be after the staged changes, with added, changed and removed keys marked. "Changes per image" lists every image's before and after values. Click "Confirm and apply" to save the staged changes as one recorded version
+
+Every change is recorded under History. Revert a whole version, one image, or go back to an earlier version; values edited since then can be kept or overwritten.
+
+Current metadata is shown in three sections:
+
+- **User supplied:** values people entered, such as lot number and modality, whether typed at upload, extracted from filenames, or set in the Metadata Manager
+- **Derived:** values VISTA read from the data file at upload, such as `pixel_dtype`, `bit_depth`, `width`, `height` and, for TIFF and volumes, `frame_count`; text files (for example segmentation `.txt` files) get `text_encoding` and `line_count`. Images uploaded before an inspection was added keep only what was recorded then
+- **Internal:** bookkeeping VISTA uses itself, such as `storage_status` and Analyze provenance. This section starts collapsed, and many images have none
+
+The Project metadata view shows the project's own keys the same way, followed by its list of changes (set, remove, rename, link a parent or child project) and its preview.
 
 Viewers can see the Metadata Manager and its history but cannot change anything.
 
@@ -169,6 +183,8 @@ Use cases:
 - JPEG (.jpg, .jpeg)
 - PNG (.png)
 - GIF (.gif)
+
+Text files stored with the images, such as segmentation `.txt` files (also `.csv`, `.json`, `.md`, `.log`, `.yaml`, `.xml`), are shown as text: the gallery thumbnail is a preview of the first lines, and the image view and Inspection tiles show the file's text (the first 256 KB of a large file).
 
 **Size Limits:**
 - Maximum file size: 10 MB (configurable by administrator)

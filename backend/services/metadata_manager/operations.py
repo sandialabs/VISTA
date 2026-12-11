@@ -14,10 +14,16 @@ from typing import Any
 
 from schemas import metadata_manager_ops as ops
 from services.metadata_manager.patterns import compile_user_pattern
-from services.metadata_manager.rows import value_text
+from services.metadata_manager.rows import ImageRow, value_text
+from services.metadata_manager.selection import compile_selection
 
 Applied = tuple[dict[str, Any], list[str]]
 Step = Callable[[dict[str, Any], str], list[str]]
+
+# Characters that end a value found after a key name in a filename, and the
+# separators skipped between the key name and its value.
+VALUE_DELIMITERS = "_- .,;()[]{}"
+KEY_VALUE_SEPARATORS = "_-=: "
 
 
 def strip_extension(name: str) -> str:
@@ -110,26 +116,91 @@ def _extract(op: ops.ExtractOp) -> Step:
     return step
 
 
+def _key_name_variants(key: str) -> list[str]:
+    """``lot_number`` also matches ``lot-number``, ``lot number``, ``lotnumber``."""
+    words = [word for word in re.split(r"[\s_\-]+", key.casefold()) if word]
+    variants = [key.casefold()]
+    for joiner in ("_", "-", " ", ""):
+        candidate = joiner.join(words)
+        if candidate and candidate not in variants:
+            variants.append(candidate)
+    return variants
+
+
+def value_after_key(filename: str, key: str) -> str | None:
+    """Return the filename text after the key's name, or None if it is absent.
+
+    The key name must start the filename or follow a non-alphanumeric
+    character (``lot`` does not match inside ``slot``). Separators such as
+    ``_``, ``-``, ``=``, ``:`` are skipped, and the value runs up to the next
+    delimiter (``_``, ``-``, space, ``.``, ...): ``grade`` in
+    ``lot7_grade_A.png`` gives ``A``; ``lot`` in ``lot7_grade_A`` gives ``7``.
+    The frontend mirrors this in ``edit/filenameValue.js``.
+    """
+    stem = strip_extension(filename)
+    folded = stem.casefold()
+    for name in _key_name_variants(key):
+        start = 0
+        while (index := folded.find(name, start)) >= 0:
+            start = index + 1
+            if index > 0 and folded[index - 1].isalnum():
+                continue
+            position = index + len(name)
+            while position < len(stem) and stem[position] in KEY_VALUE_SEPARATORS:
+                position += 1
+            end = position
+            while end < len(stem) and stem[end] not in VALUE_DELIMITERS:
+                end += 1
+            if end > position:
+                return stem[position:end]
+    return None
+
+
+def _extract_after_key(op: ops.ExtractAfterKeyOp) -> Step:
+    def step(metadata: dict[str, Any], filename: str) -> list[str]:
+        value = value_after_key(filename, op.key)
+        if value is None:
+            return [f"Extract {op.key} skipped: the filename does not contain it."]
+        if op.overwrite or op.key not in metadata:
+            metadata[op.key] = value
+        return []
+
+    return step
+
+
 _BUILDERS = {
     "set": _set,
     "remove": _remove,
     "rename": _rename,
     "replace": _replace,
     "extract": _extract,
+    "extract_after_key": _extract_after_key,
 }
 
 
 def compile_operations(
     operations: Sequence[ops.Operation],
-) -> Callable[[dict[str, Any], str], Applied]:
-    """Compile operations once into ``(metadata, filename) -> (new, conflicts)``."""
-    steps = [_BUILDERS[operation.op](operation) for operation in operations]
+) -> Callable[[ImageRow], Applied]:
+    """Compile operations once into ``row -> (new metadata, conflicts)``.
 
-    def apply(metadata: dict[str, Any], filename: str) -> Applied:
-        result = dict(metadata)
+    An operation with ``only`` runs on an image only when ``only`` matches
+    the image as the earlier operations left it.
+    """
+    steps = [
+        (
+            _BUILDERS[operation.op](operation),
+            compile_selection(operation.only) if operation.only is not None else None,
+        )
+        for operation in operations
+    ]
+
+    def apply(row: ImageRow) -> Applied:
+        result = dict(row.metadata)
         conflicts: list[str] = []
-        for step in steps:
-            conflicts.extend(step(result, filename))
+        for step, only in steps:
+            if only is not None and not only(ImageRow(row.id, row.filename, result)):
+                continue
+            conflicts.extend(step(result, row.filename))
         return result, conflicts
 
     return apply

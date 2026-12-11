@@ -6,7 +6,19 @@ export function formatWhen(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
 
+function describeScope(only) {
+  if (!only) return '';
+  if (only.type === 'images') return only.ids.length === 1 ? ' (1 image)' : ` (${only.ids.length} images)`;
+  if (only.type === 'metadata' && only.op === 'equals') return ` (where ${only.key} is ${only.value})`;
+  return ' (some images)';
+}
+
 function describeOperation(op) {
+  return `${describeAction(op)}${describeScope(op.only)}`;
+}
+
+function describeAction(op) {
+  if (op.op === 'extract_after_key') return `set ${op.key} from filename`;
   if (op.op === 'set') return `set ${op.key}`;
   if (op.op === 'remove') return `remove ${op.key}`;
   if (op.op === 'rename') return `rename ${op.key} to ${op.new_key}`;

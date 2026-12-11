@@ -59,6 +59,9 @@ def compile_selection(node: schemas.SelectionNode) -> Predicate:
         return _filename_predicate(node)
     if isinstance(node, schemas.MetadataTerm):
         return _metadata_predicate(node)
+    if isinstance(node, schemas.ImagesTerm):
+        ids = frozenset(node.ids)
+        return lambda row: row.id in ids
     if isinstance(node, schemas.NotNode):
         inner = compile_selection(node.child)
         return lambda row: not inner(row)

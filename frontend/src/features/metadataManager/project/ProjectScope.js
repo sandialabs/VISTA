@@ -1,45 +1,20 @@
 import React, { useId, useMemo, useState } from 'react';
 import { applyProjectChanges, previewProjectChanges } from '../../../api/metadataManager';
+import ProjectMetadataPane from '../current/ProjectMetadataPane';
 import HistoryPanel from '../history/HistoryPanel';
 import ProjectOperationsEditor from './ProjectOperationsEditor';
 import PartMetadataSources from './PartMetadataSources';
 import ProjectPreviewPanel from './ProjectPreviewPanel';
 import {
-  CHILD_KEY, duplicateLinkProblems, LINK_KEYS, linkedIds, PARENT_KEY, projectOperationProblems, toProjectRequestOperation,
+  duplicateLinkProblems, LINK_KEYS, projectOperationProblems, toProjectRequestOperation,
 } from './projectOperations';
 import useProjectNames from './useProjectNames';
 import './project.css';
 
-function show(value) {
-  if (typeof value === 'string') return value;
-  return JSON.stringify(value);
-}
-
-function CurrentMetadata({ metadata, nameOf }) {
-  const entries = Object.entries(metadata || {}).filter(([key]) => !LINK_KEYS.has(key)).sort(([a], [b]) => a.localeCompare(b));
-  const parents = linkedIds(metadata, PARENT_KEY);
-  const children = linkedIds(metadata, CHILD_KEY);
-  return (
-    <div className="mm-project-current">
-      <dl className="mm-project-links-current" aria-label="Project links">
-        <div><dt>Parents</dt><dd>{parents.length ? parents.map(nameOf).join(', ') : <span className="muted">none</span>}</dd></div>
-        <div><dt>Children</dt><dd>{children.length ? children.map(nameOf).join(', ') : <span className="muted">none</span>}</dd></div>
-      </dl>
-      {entries.length === 0 ? <p className="muted">This project has no other metadata keys.</p> : (
-        <table className="mm-key-totals" aria-label="Project metadata">
-          <thead><tr><th scope="col">Key</th><th scope="col">Value</th></tr></thead>
-          <tbody>
-            {entries.map(([key, value]) => (
-              <tr key={key}><td>{key}</td><td className="mm-project-value" title={show(value)}>{show(value)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
-/** Project metadata: current values and links, changes, preview, history. */
+/**
+ * Project metadata, one column: the current values and links, then the
+ * changes and their preview, history, and part metadata sources.
+ */
 export default function ProjectScope({ projectId, metadata, parts, canEdit, onAssociationsChanged, setError }) {
   const keyListId = useId();
   const projects = useProjectNames();
@@ -94,13 +69,10 @@ export default function ProjectScope({ projectId, metadata, parts, canEdit, onAs
 
   const keys = Object.keys(metadata || {}).filter((key) => !LINK_KEYS.has(key));
   return (
-    <div className="mm-scope-body">
+    <div className="mm-scope-body mm-single">
       <datalist id={keyListId}>{keys.map((key) => <option key={key} value={key} />)}</datalist>
-      <section className="mm-step" aria-labelledby="mm-project-current">
-        <h3 id="mm-project-current">Current project metadata</h3>
-        {projects.error && <p className="error-message" role="alert">{projects.error}</p>}
-        <CurrentMetadata metadata={metadata} nameOf={projects.nameOf} />
-      </section>
+      <ProjectMetadataPane projectId={projectId} metadata={metadata} nameOf={projects.nameOf}
+        refreshKey={historyKey} namesError={projects.error} />
 
       {!canEdit && (
         <p className="muted mm-readonly" role="note">

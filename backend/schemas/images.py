@@ -207,3 +207,14 @@ class ImageDeleteRequest(BaseModel):
 
     reason: str
     force: bool | None = False
+
+
+class ImageTextContent(BaseModel):
+    """Response body for reading a stored text file's content."""
+
+    filename: str
+    content_type: str
+    text: str
+    truncated: bool
+    line_count: int
+    encoding: str

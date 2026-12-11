@@ -283,6 +283,8 @@ User Request → Frontend (React)
 
 **Metadata Manager:**
 - Bulk metadata changes go through preview then apply: the client sends the preview token back, and the server re-plans and returns 409 if the data changed. Do not add a direct write path that skips the batch and item history (`services/metadata_manager/apply.py`, `project_apply.py`).
+- The image scope is one column: selection, Current metadata (edited in place, `edit/CurrentMetadataEditor.js`), Preview. Each double-click edit stages one operation with an optional `only` selection (`edit/stagedChanges.js`: `{type: 'images', ids}` for one image, or a metadata equals term for "images with value A"); `only` is evaluated against the metadata left by earlier operations. The preview runs automatically 400 ms after the staged list changes, and `PreviewResult.after_keys` (key summaries after the changes, for one image when `view_image_id` is sent) drives the Preview table. Confirm sends the same request without `view_image_id`. `extract_after_key` sets a key from the text after its name in the filename (`operations.value_after_key`, mirrored by `edit/filenameValue.js`; both are tested against `edit/__fixtures__/filenameValueCases.json`, so change them together).
+- The Current metadata pane groups keys as user supplied, derived or internal using `services/metadata_manager/categories.py`. A key not listed there is shown as user supplied, so when new code writes a key into image metadata from file inspection or for bookkeeping, add it to `DERIVED_KEYS` or `INTERNAL_KEYS` (or an internal prefix).
 - Project genealogy lives in the reserved project keys `parent_projects` and `child_projects`. Always change them with `link` / `unlink` operations so both projects stay reciprocal; set, rename and remove reject those keys.
 
 ### Caching Strategy
@@ -293,6 +295,8 @@ response caches:
 1. **Project image lists:** `GET /api/projects/{id}/images`, 30 minutes.
 2. **Image metadata:** `GET /api/images/{id}`, 1 hour.
 3. **Thumbnails:** `GET /api/images/{id}/thumbnail`, 24 hours.
+
+Text files stored as images (segmentation `.txt`, CSV, JSON; see `services/images/file_kinds.py`) are never opened with Pillow: the thumbnail is a rendered preview of the first lines, `/content` is served as `text/plain; charset=utf-8`, and `GET /api/images/{id}/text` returns the decoded text (capped at 256 KB, with `truncated`, `line_count` and `encoding`). The UI checks `utils/fileKinds.js` and renders `components/TextFileView.js` instead of an `<img>`.
 
 Every mutation that changes cached image data invalidates through
 `cache_manager` after it commits (see [Caching](#caching)).

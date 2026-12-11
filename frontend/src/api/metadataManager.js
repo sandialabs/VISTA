@@ -20,6 +20,15 @@ export function evaluateSelection(projectId, selection, options = {}) {
   return post(`${base(projectId)}/selection`, { selection }, options);
 }
 
+export function fetchSelectionMetadata(projectId, selection, imageId, options = {}) {
+  const payload = imageId ? { selection, image_id: imageId } : { selection };
+  return post(`${base(projectId)}/selection/metadata`, payload, options);
+}
+
+export function fetchProjectMetadata(projectId, options = {}) {
+  return apiJson(`${base(projectId)}/project/metadata`, options);
+}
+
 export function previewImageChanges(projectId, body, options = {}) {
   return post(`${base(projectId)}/preview`, body, options);
 }
