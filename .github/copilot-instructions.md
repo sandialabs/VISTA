@@ -78,13 +78,12 @@ These guidelines are for AI coding agents (like GitHub Copilot Chat) working in 
   - Reuse helper components instead of duplicating UI logic for images, classes, and analyses.
   - `FilenameMetadataExtractor.js` provides optional metadata extraction from filenames during upload (simple delimiter or regex mode). It is integrated into `ImageUploader.js` and merges extracted metadata with manually entered JSON (manual values take precedence).
 
-## Excel Export
+## Production Report
 
-- `GET /api/projects/{project_id}/export-excel` returns a styled `.xlsx` file (one row per non-deleted image).
-- Backend: `routers/export.py` (uses `openpyxl`); bulk-fetches classifications, comments, and users to avoid N+1 queries.
-- Frontend: shared download helper in `src/utils/downloadExcel.js`, used by both `Project.js` and `ProjectReport.js`.
-- Columns are fully dynamic: Filename (always), then one column per unique `metadata_json` key found across all project images, then Review Status / Reviewer / Review Date (most recent review), then Image Classes, then Comment. No hardcoded field names.
-- Tests: `backend/tests/test_export.py`.
+- `GET /api/projects/{project_id}/production-report?format=csv|xlsx|pdf&columns=...` returns one text row per inspection part. Service: `backend/services/export/production_report.py`. UI: `frontend/src/components/ProjectReportTab.js`.
+- Columns, in fixed order: part identifier, disposition, disposition by, NCR identifier / comment / failure code / disposition code / status / approver (on by default), images, annotations (off by default), number of NCRs (on by default, last). Several NCRs on a part are joined with `" | "`.
+- Who set a part's disposition is stored in `InspectionPart.review_state_updated_by/_at`; always change `review_state` through `repositories.inspection.apply_part_review_state`.
+- Tests: `backend/tests/test_production_report.py`.
 
 ## Image Grouping
 
@@ -252,7 +251,7 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
   - Users come from the server, never the client.
 - **Approval rules:** put any future role checks in `ensure_can_approve_ncr`.
 - **Frontend:** the Inspection `NCR` tab (`frontend/src/features/inspectionWorkbench/NcrPane.js`) sits next to Annotations. Keep right-tab selection out of the flexlayout model memo deps, or dragged splitters reset.
-- **Reports and backups:** reports (`ncrs` in report JSON v3, NCR PDF pages) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
+- **Reports and backups:** the production report (NCR columns per part) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
 - **ui_sections:** the backend config schema now persists `ui_sections`; they were previously dropped on save.
 
 ## Container Image Hardening (Phased)

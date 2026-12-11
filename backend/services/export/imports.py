@@ -30,6 +30,30 @@ class ImportAccessError(ForbiddenError, PermissionError):
     """Raised when the current user cannot import into the target group/project."""
 
 
+def _parse_optional_datetime(value) -> datetime | None:
+    """Parse an ISO timestamp from a backup, returning None when unusable."""
+    parsed = None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value:
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    if parsed is not None and parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+_PART_REVIEW_STATES = {
+    "unreviewed",
+    "in_review",
+    "pass",
+    "reject_pending",
+    "reject_confirmed",
+}
+
+
 def _split_imported_configuration(
     db: AsyncSession,
     *,
@@ -376,7 +400,18 @@ async def import_project_backup_payload(
             batch_id=batch_map.get(str(source_part.get("batch_id"))),
             serial_number=serial_number,
             display_name=source_part.get("display_name") or None,
-            review_state=source_part.get("review_state") or "unreviewed",
+            review_state=source_part.get("review_state")
+            if source_part.get("review_state") in _PART_REVIEW_STATES
+            else "unreviewed",
+            review_state_updated_by=(
+                source_part.get("review_state_updated_by")[:255]
+                if isinstance(source_part.get("review_state_updated_by"), str)
+                and source_part.get("review_state_updated_by")
+                else None
+            ),
+            review_state_updated_at=_parse_optional_datetime(
+                source_part.get("review_state_updated_at")
+            ),
             metadata_json=source_part.get("metadata_json")
             if isinstance(source_part.get("metadata_json"), dict)
             else {},

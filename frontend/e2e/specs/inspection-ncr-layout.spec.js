@@ -219,60 +219,34 @@ test('switching between Annotations and NCR keeps a dragged splitter width', asy
   expect(Math.abs((await box(rightPane)).width - dragged.width)).toBeLessThan(3);
 });
 
-test('Project Report shows a readable NCR table', async ({ page }) => {
+test('Project Report exports NCR columns in the production report', async ({ page }) => {
   const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
-  const ncrs = [
-    {
-      ncr_id: 'n1', ncr_label: 'NCR-0001', part_identifier: 'SN-BASIC-001', status: 'approved',
-      failure_code: 'FC-01', failure_code_description: 'Porosity',
-      disposition_code: 'RWK', disposition_code_description: 'Rework',
-      comment: 'Porosity cluster on the flange face, 3 pores over 0.5 mm.',
-      disposition_instructions: 'Blend per WI-12 and re-inspect with FPI.',
-      created_by: 'inspector@example.com', created_at: '2026-11-13T14:00:00Z',
-      approved_by: 'approver@example.com', approved_at: '2026-11-13T15:00:00Z',
-    },
-    {
-      ncr_id: 'n2', ncr_label: 'NCR-0002', part_identifier: 'SN-BASIC-001', status: 'open',
-      failure_code: 'FC-02', failure_code_description: 'Crack',
-      disposition_code: 'SCR', disposition_code_description: 'Scrap',
-      comment: 'Linear indication near the bore.', disposition_instructions: 'Scrap the part.',
-      created_by: 'inspector@example.com', created_at: '2026-11-13T16:00:00Z',
-      approved_by: null, approved_at: null,
-    },
-  ];
-  await page.route(/\/report-json\?schema_version=3$/, async (route) => {
+  const requests = [];
+  await page.route(/\/production-report\?/, async (route) => {
+    requests.push(new URL(route.request().url()).searchParams.get('columns'));
     await route.fulfill({
-      json: {
-        schema_version: 3,
-        project: { id: projectId, name: 'Inspection Workbench PT2', project_type: 'PT2', meta_group_id: 'qa-team' },
-        summary: { total_parts: 1, reviewed_parts: 0, unreviewed_parts: 1, part_status_counts: { pass: 0, reject: 0, unreviewed: 1 } },
-        parts: [{ part_id: 'part-basic-001', part_identifier: 'SN-BASIC-001', inspection_result: 'unreviewed' }],
-        ncrs,
-      },
+      status: 200,
+      headers: { 'content-type': 'text/csv; charset=utf-8' },
+      body: 'Part Identifier,NCR Status,NCR Approver\r\nSN-BASIC-001,Approved | Open,approver@example.com | \r\n',
     });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Report', exact: true }).click();
-  await page.getByLabel(/export\/report mode/i).selectOption('report_json');
-  await page.getByRole('button', { name: /run export\/report/i }).click();
-  const section = page.getByRole('region', { name: 'Nonconformance reports' });
-  await expect(section.getByRole('table')).toBeVisible();
-  await expect(section.getByRole('row')).toHaveCount(3);
-  // Every column must get real width (a fixed-layout table previously
-  // collapsed seven of the nine columns to zero).
-  const headers = section.getByRole('columnheader');
-  await expect(headers).toHaveCount(9);
-  for (let i = 0; i < 9; i += 1) {
-    expect((await box(headers.nth(i))).width).toBeGreaterThan(60);
-  }
-  const firstRow = section.getByRole('row').nth(1);
-  await expect(firstRow).toContainText('FC-01 - Porosity');
-  await expect(firstRow).toContainText('approver@example.com');
-  expect((await box(firstRow)).height).toBeLessThan(140);
-  await section.screenshot({ path: path.resolve(__dirname, '../../artifacts/ncr-project-report.png') });
-  const wrap = section.locator('.inspection-record-table-wrap');
-  expect(await wrap.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+  await page.getByLabel('File format').selectOption('csv');
+  await page.getByText('Advanced options').click();
+  const ncrBoxes = page.getByRole('checkbox', { name: /NCR/ });
+  await expect(ncrBoxes).toHaveCount(7);
+  for (let i = 0; i < 7; i += 1) await expect(ncrBoxes.nth(i)).toBeChecked();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export Production Report' }).click();
+  await downloadPromise;
+  expect(requests[0].split(',')).toEqual(expect.arrayContaining([
+    'ncr_identifier', 'ncr_comment', 'ncr_failure_code', 'ncr_disposition_code', 'ncr_status',
+    'ncr_approver', 'ncr_count',
+  ]));
+  await page.getByRole('region', { name: 'Project Report' })
+    .screenshot({ path: path.resolve(__dirname, '../../artifacts/ncr-project-report.png') });
 });
 
 test('adding a code row keeps the editor usable through autosave', async ({ page }) => {

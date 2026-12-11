@@ -150,6 +150,8 @@ class InspectionPart(InspectionPartBase):
     id: uuid.UUID
     project_id: uuid.UUID
     batch_id: uuid.UUID | None = None
+    review_state_updated_by: str | None = None
+    review_state_updated_at: datetime | None = None
     created_at: datetime
     updated_at: datetime | None = None
 

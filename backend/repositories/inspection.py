@@ -5,6 +5,7 @@
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -21,6 +22,28 @@ from schemas import inspection_parts as inspection_part_schemas
 from utils.part_image_maps import metadata_with_source_images
 
 logger = logging.getLogger(__name__)
+
+
+def apply_part_review_state(
+    part: models.InspectionPart,
+    review_state: str,
+    actor: str | None,
+    *,
+    record_unchanged: bool = False,
+) -> bool:
+    """Set ``part.review_state`` and record who changed it and when.
+
+    The actor/timestamp are recorded when the state actually changes, or
+    always when ``record_unchanged`` is true (an explicit user decision that
+    re-confirms the current state). Returns True when the actor was recorded.
+    """
+    changed = part.review_state != review_state
+    part.review_state = review_state
+    if changed or record_unchanged:
+        part.review_state_updated_by = (actor or "system")[:255]
+        part.review_state_updated_at = datetime.now(UTC)
+        return True
+    return False
 
 
 async def create_inspection_batch(
@@ -160,6 +183,9 @@ async def create_inspection_part(
     db_part = models.InspectionPart(
         project_id=project_id, metadata_json=metadata_payload, **payload
     )
+    if db_part.review_state and db_part.review_state != "unreviewed":
+        db_part.review_state_updated_by = (created_by or "system")[:255]
+        db_part.review_state_updated_at = datetime.now(UTC)
     db.add(db_part)
     if commit:
         await db.commit()
@@ -335,12 +361,15 @@ async def update_inspection_part_review_state(
     part_id: uuid.UUID,
     review_state: str,
     updated_by: str | None = None,
+    record_unchanged: bool = True,
 ) -> models.InspectionPart | None:
     part = await get_inspection_part(db=db, project_id=project_id, part_id=part_id)
     if not part:
         return None
 
-    part.review_state = review_state
+    apply_part_review_state(
+        part, review_state, updated_by, record_unchanged=record_unchanged
+    )
     await db.commit()
     await db.refresh(part)
     log_db_operation(

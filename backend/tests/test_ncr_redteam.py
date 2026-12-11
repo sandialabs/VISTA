@@ -13,8 +13,6 @@ from unittest.mock import patch
 
 import pytest
 
-from services.export.report_pdf import build_simple_report_pdf
-from tests.test_export_ncrs import _pdf_lines, _payload, _ncr_row
 from tests.test_inspection_ncrs import (  # noqa: F401
     NCR_CONFIG,
     VALID_NCR,
@@ -23,6 +21,7 @@ from tests.test_inspection_ncrs import (  # noqa: F401
     _ncrs_url,
     ncr_project,
 )
+from tests.test_production_report import _pdf_lines
 
 CONFIG_KEY = "inspection_workbench.project_configuration"
 
@@ -733,8 +732,8 @@ def test_outsider_cannot_read_reports_with_ncrs(client, ncr_project):
     outsider = _headers("outsider@example.com", "other")
     with patch("utils.dependencies.is_user_in_group", return_value=False):
         for path in (
-            "report-json",
-            "report-pdf",
+            "production-report?format=csv",
+            "production-report?format=pdf",
             "export-bundle-json",
             "export-bundle",
         ):
@@ -828,17 +827,14 @@ def test_deleted_part_keeps_ncr_in_reports(client, ncr_project):
     ).json()["ncrs"]
     assert len(rows) == 1
     assert rows[0]["part_serial_number"] == "SN-0001"
-    report = client.get(
-        f"/api/projects/{ncr_project['project_id']}/report-json",
-        headers=ncr_project["inspector"],
-    )
-    assert report.status_code == 200
-    assert report.json()["ncrs"][0]["part_identifier"] == "SN-0001"
-    pdf = client.get(
-        f"/api/projects/{ncr_project['project_id']}/report-pdf",
-        headers=ncr_project["inspector"],
-    )
-    assert pdf.status_code == 200
+    # The production report is one row per existing part, so the orphaned
+    # NCR is not listed there, but generating the report must still succeed.
+    for fmt in ("csv", "xlsx", "pdf"):
+        report = client.get(
+            f"/api/projects/{ncr_project['project_id']}/production-report?format={fmt}",
+            headers=ncr_project["inspector"],
+        )
+        assert report.status_code == 200, (fmt, report.text)
     bundle = client.get(
         f"/api/projects/{ncr_project['project_id']}/export-bundle",
         headers=ncr_project["inspector"],
@@ -904,7 +900,7 @@ def _nasty_ncr(client, ctx):
 def test_pdf_with_special_characters_is_well_formed(client, ncr_project):
     _nasty_ncr(client, ncr_project)
     resp = client.get(
-        f"/api/projects/{ncr_project['project_id']}/report-pdf",
+        f"/api/projects/{ncr_project['project_id']}/production-report?format=pdf",
         headers=ncr_project["inspector"],
     )
     assert resp.status_code == 200
@@ -921,24 +917,25 @@ def test_pdf_with_special_characters_is_well_formed(client, ncr_project):
     assert "\r" not in text
 
 
-def test_pdf_total_ncrs_counts_only_rendered_rows():
-    pdf = build_simple_report_pdf(_payload(["bad", None, 7, _ncr_row(1)]))
-    text = "\n".join(_pdf_lines(pdf))
-    assert "Total NCRs: 1" in text, [l for l in text.splitlines() if "Total NCRs" in l]
-
-
-def test_pdf_lines_fit_width_with_long_unbroken_fields():
-    row = _ncr_row(
-        1,
-        part_identifier="S" * 255,
-        failure_code="F" * 64,
-        failure_code_description="D" * 255,
-        comment="\U0001f525" * 300,
-        created_by="u" * 255 + "@example.com",
+def test_pdf_lines_fit_width_with_long_unbroken_fields(client, ncr_project):
+    client.post(
+        f"/api/projects/{ncr_project['project_id']}/parts",
+        json={"serial_number": "S" * 255},
+        headers=ncr_project["inspector"],
     )
-    pdf = build_simple_report_pdf(_payload([row]))
-    lines = _pdf_lines(pdf)
-    assert all(len(line) <= 84 for line in lines), max(len(l) for l in lines)
+    _create(
+        client,
+        ncr_project,
+        {**VALID_NCR, "comment": "\U0001f525" * 300},
+    )
+    resp = client.get(
+        f"/api/projects/{ncr_project['project_id']}/production-report"
+        "?format=pdf&columns=part_identifier,ncr_comment,images,annotations",
+        headers=ncr_project["inspector"],
+    )
+    assert resp.status_code == 200
+    lines = _pdf_lines(resp.content)
+    assert all(len(line) <= 180 for line in lines), max(len(l) for l in lines)
 
 
 def _bundle_toml(client, ctx):

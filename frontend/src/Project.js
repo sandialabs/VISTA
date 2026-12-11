@@ -211,7 +211,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
       );
     }
     if (activeMainTab === 'report') {
-      return <ProjectReportTab projectId={id} projectName={project?.name} setError={setActiveProjectError} />;
+      return <ProjectReportTab projectId={id} projectName={project?.name} />;
     }
     return null;
   };

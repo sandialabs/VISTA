@@ -34,46 +34,49 @@ function buildReviewStatus(parts, imageCount) {
   return summary;
 }
 
-function buildCanonicalReport(project, parts) {
-  const reportParts = [...parts]
-    .sort((left, right) => (
-      left.serial_number.localeCompare(right.serial_number)
-      || left.id.localeCompare(right.id)
-    ))
-    .map((part) => {
-      let inspectionResult = 'unreviewed';
-      if (part.review_state === 'pass') inspectionResult = 'pass';
-      else if (['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)) {
-        inspectionResult = 'reject';
-      }
-      return {
-        part_id: part.id,
-        part_identifier: part.serial_number,
-        inspection_result: inspectionResult,
-      };
-    });
-  const partStatusCounts = {
-    pass: reportParts.filter((part) => part.inspection_result === 'pass').length,
-    reject: reportParts.filter((part) => part.inspection_result === 'reject').length,
-    unreviewed: reportParts.filter((part) => part.inspection_result === 'unreviewed').length,
-  };
+const PRODUCTION_REPORT_HEADERS = {
+  part_identifier: 'Part Identifier',
+  part_disposition: 'Part Disposition',
+  disposition_by: 'Disposition By',
+  ncr_identifier: 'NCR Identifier',
+  ncr_comment: 'NCR Comment',
+  ncr_failure_code: 'NCR Failure Code',
+  ncr_disposition_code: 'NCR Disposition Code',
+  ncr_status: 'NCR Status',
+  ncr_approver: 'NCR Approver',
+  images: 'Images',
+  annotations: 'Annotations',
+  ncr_count: 'Number of NCRs',
+};
 
-  return {
-    schema_version: 3,
-    project: {
-      id: project.id,
-      name: project.name,
-      project_type: project.project_type,
-      meta_group_id: project.meta_group_id,
-    },
-    summary: {
-      total_parts: reportParts.length,
-      reviewed_parts: partStatusCounts.pass + partStatusCounts.reject,
-      unreviewed_parts: partStatusCounts.unreviewed,
-      part_status_counts: partStatusCounts,
-    },
-    parts: reportParts,
-  };
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function buildProductionReportCsv(parts, columns) {
+  const keys = Object.keys(PRODUCTION_REPORT_HEADERS).filter((key) => columns.includes(key));
+  const rows = [...parts]
+    .sort((left, right) => left.serial_number.localeCompare(right.serial_number) || left.id.localeCompare(right.id))
+    .map((part) => {
+      let disposition = 'Not reviewed';
+      if (part.review_state === 'pass') disposition = 'Pass';
+      else if (['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)) disposition = 'Reject';
+      const values = {
+        part_identifier: part.display_name || part.serial_number,
+        part_disposition: disposition,
+        disposition_by: part.review_state_updated_by || 'unknown',
+        images: (part.metadata?.source_images || []).map((image) => image.filename).join('; '),
+        annotations: (part.metadata?.annotations || [])
+          .filter((annotation) => !annotation.hidden)
+          .map((annotation) => `${annotation.defect_class}${annotation.comment ? `: ${annotation.comment}` : ''}`)
+          .join('; '),
+        ncr_count: '0',
+      };
+      return keys.map((key) => csvCell(values[key] ?? ''));
+    });
+  const lines = [keys.map((key) => PRODUCTION_REPORT_HEADERS[key]), ...rows].map((row) => row.join(','));
+  return `\ufeff${lines.join('\r\n')}\r\n`;
 }
 
 async function mockFullInspectionWorkflowRoutes(page) {
@@ -346,30 +349,26 @@ async function mockFullInspectionWorkflowRoutes(page) {
       return;
     }
 
-    if (url.endsWith(`/api/projects/${projectId}/report-json?schema_version=3`) && method === 'GET') {
-      const payload = buildCanonicalReport(projects[0] || initialProject, mutableParts);
-      reportRequests.push({ method: 'json', payload });
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(payload),
-      });
-      return;
-    }
-
-    if (url.endsWith(`/api/projects/${projectId}/report-pdf?schema_version=3`) && method === 'GET') {
-      reportRequests.push({ method: 'pdf' });
-      await route.fulfill({ status: 200, headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.4 synthetic' });
-      return;
-    }
-
-    if (url.endsWith(`/api/projects/${projectId}/report-with-images-pdf`) && method === 'GET') {
-      reportRequests.push({ method: 'pdf-images' });
-      await route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'application/pdf' },
-        body: '%PDF-1.4 synthetic image evidence',
-      });
+    if (url.includes(`/api/projects/${projectId}/production-report?`) && method === 'GET') {
+      const params = new URL(url).searchParams;
+      const format = params.get('format');
+      const columns = (params.get('columns') || '').split(',').filter(Boolean);
+      reportRequests.push({ format, columns });
+      if (format === 'csv') {
+        await route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'text/csv; charset=utf-8' },
+          body: buildProductionReportCsv(mutableParts, columns),
+        });
+      } else if (format === 'xlsx') {
+        await route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+          body: 'PK synthetic workbook',
+        });
+      } else {
+        await route.fulfill({ status: 200, headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.4 synthetic' });
+      }
       return;
     }
 

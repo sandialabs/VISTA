@@ -5,7 +5,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NcrPane } from '../../features/inspectionWorkbench/NcrPane';
 import { NcrHistory } from '../../features/inspectionWorkbench/NcrHistory';
 import { NcrEditorModal } from '../../features/inspectionWorkbench/NcrEditorModal';
-import ProjectReportNcrTable, { getReportNcrs } from '../ProjectReportNcrTable';
 import NcrConfigurationPanel from '../projectConfiguration/NcrConfigurationPanel';
 import {
   approvePartNcr,
@@ -111,12 +110,6 @@ describe('XSS and hostile text', () => {
     expect(document.querySelector('script')).toBeNull();
     expect(document.querySelector('img')).toBeNull();
     expect(window.__ncrXss).toBeUndefined();
-  });
-
-  test('report table renders text, not HTML', () => {
-    render(<ProjectReportNcrTable report={{ ncrs: [{ ...baseNcr(), part_identifier: XSS, comment: XSS }] }} />);
-    expect(document.querySelector('script')).toBeNull();
-    expect(document.querySelector('img')).toBeNull();
   });
 
   test('config panel inputs hold hostile values as values', () => {
@@ -333,25 +326,6 @@ describe('NcrEditorModal robustness', () => {
   test('read-only renders nothing', () => {
     renderEditor({ readOnly: true });
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-});
-
-describe('ProjectReportNcrTable robustness', () => {
-  test('drops malformed rows and tolerates missing ncrs', () => {
-    expect(getReportNcrs(null)).toEqual([]);
-    expect(getReportNcrs({ ncrs: 'x' })).toEqual([]);
-    expect(getReportNcrs({ ncrs: [null, 1, 'x', { ncr_label: 1 }, { ncr_label: 'NCR-1', part_identifier: 'p' }] }))
-      .toHaveLength(1);
-  });
-
-  test('deleted part (part_id null) row still renders', () => {
-    render(<ProjectReportNcrTable report={{ ncrs: [{ ...baseNcr(), part_id: null, part_identifier: 'SN-GONE' }] }} />);
-    expect(screen.getByText('SN-GONE')).toBeInTheDocument();
-  });
-
-  test('rows missing optional fields do not print "undefined"', () => {
-    render(<ProjectReportNcrTable report={{ ncrs: [{ ncr_label: 'NCR-0001', part_identifier: 'p' }] }} />);
-    expect(screen.getByRole('table')).not.toHaveTextContent('undefined');
   });
 });
 

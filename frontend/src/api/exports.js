@@ -21,11 +21,6 @@ export function fetchProjectExportBundleSummary(projectId, options = {}) {
   return apiJson(projectExportPath(projectId, '/export-bundle-json'), options);
 }
 
-export function fetchProjectReport(projectId, { schemaVersion = 3 } = {}, options = {}) {
-  const query = new URLSearchParams({ schema_version: String(schemaVersion) });
-  return apiJson(projectExportPath(projectId, `/report-json?${query.toString()}`), options);
-}
-
 export function fetchProjectExportBundleArchiveResponse(projectId, options = {}) {
   const path = projectExportPath(projectId, '/export-bundle');
   return apiFetch(path, options);
@@ -67,18 +62,10 @@ export function importProjectBundleFromS3(projectId, payload, options = {}) {
   });
 }
 
-export function fetchProjectReportPdfResponse(projectId, { schemaVersion = 3 } = {}, options = {}) {
-  const query = new URLSearchParams({ schema_version: String(schemaVersion) });
-  const path = projectExportPath(projectId, `/report-pdf?${query.toString()}`);
-  return apiFetch(path, options);
-}
-
-export function fetchProjectReportWithImagesPdfResponse(projectId, options = {}) {
-  const path = projectExportPath(projectId, '/report-with-images-pdf');
-  return apiFetch(path, options);
-}
-
-export function fetchProjectExcelExportResponse(projectId, options = {}) {
-  const path = projectExportPath(projectId, '/export-excel');
+export function fetchProductionReportResponse(projectId, { format = 'csv', columns = [] } = {}, options = {}) {
+  const query = new URLSearchParams({ format: String(format) });
+  const columnList = (Array.isArray(columns) ? columns : []).filter(Boolean).join(',');
+  if (columnList) query.set('columns', columnList);
+  const path = projectExportPath(projectId, `/production-report?${query.toString()}`);
   return apiFetch(path, options);
 }

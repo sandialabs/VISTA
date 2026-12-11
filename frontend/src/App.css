@@ -9392,6 +9392,68 @@ ul li:hover {
   align-items: end;
 }
 
+/* Project Report: uses the Project Configuration card layout. */
+.project-report-panel .workbench-controls-row > label {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.project-report-panel .workbench-controls-row > select {
+  flex: 0 1 140px;
+  min-width: 110px;
+  width: auto;
+}
+
+.production-report-advanced {
+  margin-top: 4px;
+  border-top: 1px solid #edf1f5;
+  padding-top: 10px;
+}
+
+.production-report-advanced > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #334155;
+}
+
+.production-report-columns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  border: 0;
+}
+
+.production-report-columns > legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.production-report-columns > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+/* Centre the box on the text line: drop UA margins/baseline offsets. */
+.production-report-columns input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.project-report-panel .alert {
+  margin: 8px 0 0;
+}
+
 .project-configuration-panel .config-entry-grid > label {
   min-width: 0;
 }
@@ -11892,568 +11954,6 @@ ul li:hover {
   image-rendering: auto;
 }
 
-/* Project report: compact industrial inspection ledger */
-.project-report-tab {
-  --report-ink: #172026;
-  --report-muted: #647078;
-  --report-rule: #c9d0d3;
-  --report-paper: #f6f6f1;
-  --report-pass: #18794e;
-  --report-reject: #b42318;
-  --report-unreviewed: #986a10;
-  position: relative;
-  overflow: hidden;
-  border-color: #cfd5d7;
-  background:
-    linear-gradient(rgba(23, 32, 38, 0.025) 1px, transparent 1px),
-    #ffffff;
-  background-size: 100% 28px;
-  color: var(--report-ink);
-}
-
-.project-report-tab::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: #27343a;
-  content: "";
-}
-
-.project-report-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 2px 0 16px;
-  border-bottom: 2px solid var(--report-ink);
-}
-
-.project-report-heading h2 {
-  margin: 2px 0 0;
-  color: var(--report-ink);
-  font-family: "Bahnschrift", "DIN Alternate", sans-serif;
-  font-size: clamp(1.45rem, 2vw, 2rem);
-  font-stretch: condensed;
-  letter-spacing: -0.025em;
-}
-
-.project-report-heading p {
-  max-width: 680px;
-}
-
-.project-report-kicker,
-.inspection-record-overline {
-  margin: 0;
-  color: var(--report-muted);
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.project-report-schema {
-  flex: 0 0 auto;
-  border: 1px solid var(--report-ink);
-  padding: 5px 8px 4px;
-  background: var(--report-ink);
-  color: #fff;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.project-report-command-bar {
-  display: grid;
-  grid-template-columns: max-content minmax(220px, 340px) max-content minmax(290px, max-content);
-  align-items: end;
-  gap: 10px;
-  padding: 14px 0;
-}
-
-.project-report-command-bar .btn,
-.project-report-command-bar .form-control {
-  min-height: 40px;
-  border-radius: 2px;
-}
-
-.project-report-evidence-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border: 1px solid #9b4c17;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.13), transparent 45%),
-    #c76220;
-  box-shadow: inset 0 -3px rgba(88, 35, 8, 0.2);
-  color: #fff;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-}
-
-.project-report-evidence-button:hover:not(:disabled) {
-  border-color: #71350f;
-  background-color: #ad5019;
-  color: #fff;
-}
-
-.project-report-evidence-button:focus-visible {
-  outline: 3px solid rgba(199, 98, 32, 0.3);
-  outline-offset: 2px;
-}
-
-.project-report-evidence-mark {
-  position: relative;
-  width: 17px;
-  height: 14px;
-  flex: 0 0 auto;
-  border: 2px solid currentColor;
-}
-
-.project-report-evidence-mark::before {
-  position: absolute;
-  inset: 3px auto auto 3px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  content: "";
-}
-
-.project-report-evidence-mark::after {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 8px;
-  height: 5px;
-  background: linear-gradient(145deg, transparent 44%, currentColor 45%);
-  content: "";
-}
-
-.project-report-mode {
-  display: grid;
-  gap: 4px;
-}
-
-.project-report-mode .form-label {
-  margin: 0;
-  color: var(--report-muted);
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.project-report-feedback {
-  min-height: 0;
-}
-
-.project-report-feedback .alert {
-  margin: 0 0 10px;
-  border-radius: 2px;
-}
-
-.project-report-progress {
-  margin-bottom: 10px;
-  border-left: 3px solid #285f78;
-  padding: 8px 10px;
-  background: #edf4f6;
-  color: #244d60;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.78rem;
-}
-
-.project-report-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.inspection-record {
-  margin-top: 6px;
-  border: 1px solid #aeb7ba;
-  border-top: 5px solid var(--report-ink);
-  background: var(--report-paper);
-  box-shadow: 0 10px 28px rgba(23, 32, 38, 0.09);
-}
-
-.inspection-record-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 20px 22px 17px;
-  border-bottom: 1px solid var(--report-rule);
-  background:
-    linear-gradient(90deg, transparent 0, transparent calc(100% - 72px), rgba(23, 32, 38, 0.04) calc(100% - 72px)),
-    #fbfbf7;
-}
-
-.inspection-record-header h3 {
-  margin: 5px 0 3px;
-  color: var(--report-ink);
-  font-family: "Bahnschrift", "DIN Alternate", sans-serif;
-  font-size: clamp(1.25rem, 2vw, 1.7rem);
-  font-stretch: condensed;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-
-.inspection-record-id {
-  margin: 0;
-  color: var(--report-muted);
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.72rem;
-  overflow-wrap: anywhere;
-}
-
-.inspection-record-progress {
-  display: flex;
-  align-items: baseline;
-  flex: 0 0 auto;
-  gap: 5px;
-  border-left: 1px solid var(--report-rule);
-  padding-left: 22px;
-  white-space: nowrap;
-}
-
-.inspection-record-progress strong {
-  font-family: "Bahnschrift", "DIN Alternate", sans-serif;
-  font-size: 2rem;
-  line-height: 1;
-}
-
-.inspection-record-progress span {
-  color: var(--report-muted);
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.72rem;
-}
-
-.inspection-record-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  border-bottom: 1px solid var(--report-rule);
-  background: #eceeea;
-}
-
-.inspection-record-summary > div {
-  min-width: 0;
-  padding: 12px 18px;
-  border-right: 1px solid var(--report-rule);
-}
-
-.inspection-record-summary > div:last-child {
-  border-right: 0;
-}
-
-.inspection-record-summary dt {
-  color: var(--report-muted);
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.inspection-record-summary dd {
-  margin: 3px 0 0;
-  color: var(--report-ink);
-  font-family: "Bahnschrift", "DIN Alternate", sans-serif;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.inspection-summary-pass {
-  box-shadow: inset 0 3px var(--report-pass);
-}
-
-.inspection-summary-reject {
-  box-shadow: inset 0 3px var(--report-reject);
-}
-
-.inspection-summary-unreviewed {
-  box-shadow: inset 0 3px var(--report-unreviewed);
-}
-
-.inspection-record-table-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.inspection-record-table {
-  width: 100%;
-  min-width: 420px;
-  border-collapse: collapse;
-  table-layout: fixed;
-  background: #fff;
-}
-
-.inspection-record-table caption {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  border: 0;
-  white-space: nowrap;
-}
-
-.inspection-record-table th,
-.inspection-record-table td {
-  border-bottom: 1px solid #d9dedd;
-  padding: 11px 16px;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.inspection-record-table thead th {
-  background: #303b40;
-  color: #f8faf9;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.inspection-record-table th:first-child {
-  width: 72%;
-}
-
-.inspection-record-table th:nth-child(2) {
-  width: 28%;
-}
-
-.inspection-record-table tbody tr:nth-child(even) {
-  background: #f4f5f1;
-}
-
-.inspection-record-table tbody tr:hover {
-  background: #edf2f0;
-}
-
-.inspection-record-table tbody th {
-  min-width: 0;
-  color: var(--report-ink);
-  font-weight: 600;
-}
-
-.inspection-part-cell {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-width: 0;
-}
-
-.inspection-part-index {
-  flex: 0 0 auto;
-  color: #8a9498;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.66rem;
-}
-
-.inspection-record-table code {
-  min-width: 0;
-  color: inherit;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 0.79rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.inspection-result {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.inspection-result-mark {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 auto;
-  border: 2px solid currentColor;
-}
-
-.inspection-result-pass {
-  color: var(--report-pass);
-}
-
-.inspection-result-pass .inspection-result-mark {
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.inspection-result-reject {
-  color: var(--report-reject);
-}
-
-.inspection-result-reject .inspection-result-mark {
-  background:
-    linear-gradient(45deg, transparent 41%, currentColor 42%, currentColor 58%, transparent 59%),
-    linear-gradient(-45deg, transparent 41%, currentColor 42%, currentColor 58%, transparent 59%);
-}
-
-.inspection-result-unreviewed {
-  color: var(--report-unreviewed);
-}
-
-.inspection-result-unreviewed .inspection-result-mark {
-  border-radius: 50%;
-  background: transparent;
-}
-
-.inspection-record-empty {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 150px;
-  padding: 28px;
-  background:
-    repeating-linear-gradient(-45deg, #f7f7f2, #f7f7f2 8px, #f1f2ed 8px, #f1f2ed 16px);
-}
-
-.inspection-record-empty > span {
-  border: 2px solid #8b969a;
-  padding: 8px;
-  color: #657176;
-  font-family: "Aptos Mono", "Cascadia Mono", monospace;
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.inspection-record-empty strong {
-  display: block;
-  color: var(--report-ink);
-}
-
-.inspection-record-empty p {
-  margin: 3px 0 0;
-  color: var(--report-muted);
-}
-
-.project-report-evidence-progress {
-  border-left-color: #c76220;
-  background: #fff3e9;
-  color: #7a3d17;
-}
-
-@media (max-width: 1040px) and (min-width: 721px) {
-  .project-report-command-bar {
-    grid-template-columns: max-content minmax(220px, 1fr) max-content;
-  }
-
-  .project-report-evidence-button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-}
-
-@media (max-width: 720px) {
-  .project-report-heading,
-  .inspection-record-header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .project-report-schema {
-    align-self: flex-start;
-  }
-
-  .project-report-command-bar {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-
-  .project-report-command-bar .btn {
-    width: 100%;
-  }
-
-  .inspection-record-progress {
-    border-top: 1px solid var(--report-rule);
-    border-left: 0;
-    padding-top: 12px;
-    padding-left: 0;
-  }
-
-  .inspection-record-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .inspection-record-summary > div:nth-child(2) {
-    border-right: 0;
-  }
-
-  .inspection-record-summary > div:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--report-rule);
-  }
-
-  .project-report-error {
-    align-items: stretch;
-    flex-direction: column;
-  }
-}
-
-@media (max-width: 480px) {
-  .inspection-record-table {
-    min-width: 0;
-  }
-
-  .inspection-record-table th,
-  .inspection-record-table td {
-    padding: 8px 5px;
-  }
-
-  .inspection-record-table thead th {
-    font-size: 0.58rem;
-    letter-spacing: 0.04em;
-  }
-
-  .inspection-record-table th:first-child {
-    width: 64%;
-  }
-
-  .inspection-record-table th:nth-child(2) {
-    width: 36%;
-  }
-
-  .inspection-part-cell {
-    gap: 5px;
-  }
-
-  .inspection-part-index {
-    display: none;
-  }
-
-  .inspection-record-table code,
-  .inspection-result {
-    font-size: 0.66rem;
-  }
-
-  .inspection-result {
-    gap: 4px;
-  }
-
-  .inspection-result-mark {
-    width: 7px;
-    height: 7px;
-    border-width: 1px;
-  }
-}
-
 .annotation-list-tabs {
   display: flex;
   gap: 2px;
@@ -12688,62 +12188,6 @@ ul li:hover {
 
 .pt3-side-tabs {
   margin-bottom: 6px;
-}
-
-.inspection-record-ncrs {
-  margin-top: 16px;
-}
-
-.inspection-record-ncrs h4 {
-  margin: 0 0 8px;
-}
-
-/* The parts table fixes two columns at 72%/28%; the NCR table has nine, so
-   size its columns explicitly and let it scroll horizontally when narrow. */
-.inspection-record-table.inspection-ncr-table {
-  min-width: 1040px;
-}
-
-.inspection-ncr-table td,
-.inspection-ncr-table th {
-  padding: 9px 10px;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-
-.inspection-record-table.inspection-ncr-table thead th:nth-child(n) {
-  width: auto;
-}
-
-.inspection-record-table.inspection-ncr-table thead th:nth-child(1) { width: 8%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(2) { width: 10%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(3) { width: 8%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(4) { width: 11%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(5) { width: 11%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(6) { width: 14%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(7) { width: 14%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(8) { width: 12%; }
-.inspection-record-table.inspection-ncr-table thead th:nth-child(9) { width: 12%; }
-
-.inspection-ncr-table td {
-  font-size: 0.8rem;
-}
-
-.ncr-actor-stamp {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.inspection-ncr-table .ncr-actor {
-  /* Break emails only at '@' or '.', never mid-word. */
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.ncr-actor-time {
-  color: #64748b;
-  font-size: 0.72rem;
 }
 
 /* NCR Configuration: compact code tables */

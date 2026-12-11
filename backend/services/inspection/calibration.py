@@ -24,6 +24,7 @@ from sqlalchemy import String, cast, or_, select
 
 from core import models
 from repositories import audit as audit_repository
+from repositories import inspection as inspection_repository
 from services.errors import UnprocessableError
 from services.inspection.annotations import (
     ANNOTATIONS_METADATA_KEY,
@@ -590,7 +591,9 @@ async def recompute_project_measurements(
                 ANNOTATIONS_METADATA_KEY: next_annotations,
             }
             if annotations_reject_part(next_annotations):
-                part.review_state = "reject_confirmed"
+                inspection_repository.apply_part_review_state(
+                    part, "reject_confirmed", RECALIBRATION_ACTOR
+                )
             updated_parts.append(part)
     return {
         "updated_part_ids": [str(part.id) for part in updated_parts],

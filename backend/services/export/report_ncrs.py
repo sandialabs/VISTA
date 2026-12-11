@@ -1,17 +1,13 @@
-"""NCR (nonconformance report) data for project reports and export bundles."""
+"""NCR (nonconformance report) rows for export bundles and project backups."""
 
 from __future__ import annotations
 
-import textwrap
 from datetime import datetime
 
 from sqlalchemy import select
 
 from core import models
 from services.inspection.ncr_serialization import serialize_history_entry, serialize_ncr
-
-NCR_PDF_LINE_WIDTH = 80
-NCR_PDF_LINES_PER_PAGE = 40
 
 
 def _iso(value):
@@ -99,85 +95,3 @@ def summarize_ncr_rows(rows: list[dict]) -> dict:
         "open": sum(1 for row in rows if row.get("status") == "open"),
         "approved": sum(1 for row in rows if row.get("status") == "approved"),
     }
-
-
-def _wrap(prefix: str, value: object, sanitize) -> list[str]:
-    text = sanitize(value)
-    width = max(10, NCR_PDF_LINE_WIDTH - len(prefix))
-    wrapped = textwrap.wrap(
-        text,
-        width=width,
-        replace_whitespace=True,
-        break_long_words=True,
-        break_on_hyphens=False,
-    ) or [""]
-    indent = " " * len(prefix)
-    return [f"{prefix}{wrapped[0]}", *(f"{indent}{line}" for line in wrapped[1:])]
-
-
-def _code_text(code, description) -> str:
-    return f"{code} - {description}" if description else str(code or "")
-
-
-def build_ncr_pdf_pages(rows: list[dict], sanitize) -> list[list[str]]:
-    """Return NCR section lines split into pages; empty when there are no NCRs.
-
-    ``sanitize`` is the report's PDF-safe text function, so NCR text gets the
-    same control-character and non-Latin escaping as the rest of the report.
-    """
-    if not rows:
-        return []
-    blocks: list[list[str]] = []
-    for row in rows:
-        status = "Approved" if row.get("status") == "approved" else "Open"
-        block = _wrap(
-            "",
-            f"{row.get('ncr_label', '')} | Serial: {row.get('part_identifier', '')}"
-            f" | Status: {status}",
-            sanitize,
-        )
-        block += _wrap(
-            "  Failure code: ",
-            _code_text(row.get("failure_code"), row.get("failure_code_description")),
-            sanitize,
-        )
-        block += _wrap(
-            "  Disposition code: ",
-            _code_text(
-                row.get("disposition_code"), row.get("disposition_code_description")
-            ),
-            sanitize,
-        )
-        block += _wrap("  Comment: ", row.get("comment", ""), sanitize)
-        block += _wrap(
-            "  Instructions: ", row.get("disposition_instructions", ""), sanitize
-        )
-        block += _wrap(
-            "  Created: ",
-            f"{row.get('created_by', '')} {row.get('created_at') or ''}",
-            sanitize,
-        )
-        if row.get("status") == "approved":
-            block += _wrap(
-                "  Approved: ",
-                f"{row.get('approved_by', '')} {row.get('approved_at') or ''}",
-                sanitize,
-            )
-        block.append("")
-        blocks.append(block)
-
-    pages: list[list[str]] = []
-    current: list[str] = []
-    for block in blocks:
-        if current and len(current) + len(block) > NCR_PDF_LINES_PER_PAGE:
-            pages.append(current)
-            current = []
-        for start in range(0, len(block), NCR_PDF_LINES_PER_PAGE):
-            chunk = block[start : start + NCR_PDF_LINES_PER_PAGE]
-            if current and len(current) + len(chunk) > NCR_PDF_LINES_PER_PAGE:
-                pages.append(current)
-                current = []
-            current.extend(chunk)
-    if current:
-        pages.append(current)
-    return pages

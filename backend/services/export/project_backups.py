@@ -356,6 +356,8 @@ async def collect_project_backup_payload(
                 "serial_number": part.serial_number,
                 "display_name": part.display_name or "",
                 "review_state": part.review_state,
+                "review_state_updated_by": part.review_state_updated_by or "",
+                "review_state_updated_at": part.review_state_updated_at,
                 "metadata_json": part.metadata_json
                 if isinstance(part.metadata_json, dict)
                 else {},

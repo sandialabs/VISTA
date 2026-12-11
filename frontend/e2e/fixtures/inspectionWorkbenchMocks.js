@@ -528,51 +528,17 @@ async function mockInspectionWorkbenchRoutes(page, {
       });
       return;
     }
-    if (url.endsWith(`/api/projects/${projectId}/report-json?schema_version=3`) && method === 'GET') {
-      const reportParts = mutableParts.map((part) => {
-        const inspectionResult = part.review_state === 'pass'
-          ? 'pass'
-          : ['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)
-            ? 'reject'
-            : 'unreviewed';
-        return {
-          part_id: part.id,
-          part_identifier: part.serial_number,
-          inspection_result: inspectionResult,
-        };
-      });
-      const partStatusCounts = {
-        pass: reportParts.filter((part) => part.inspection_result === 'pass').length,
-        reject: reportParts.filter((part) => part.inspection_result === 'reject').length,
-        unreviewed: reportParts.filter((part) => part.inspection_result === 'unreviewed').length,
+    if (url.includes(`/api/projects/${projectId}/production-report?`) && method === 'GET') {
+      const format = new URL(url).searchParams.get('format');
+      const contentTypes = {
+        csv: 'text/csv; charset=utf-8',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        pdf: 'application/pdf',
       };
       await route.fulfill({
         status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          schema_version: 3,
-          project: {
-            id: projectId,
-            name: `${type} inspection workbench project`,
-            project_type: type,
-            meta_group_id: 'qa-team',
-          },
-          summary: {
-            total_parts: reportParts.length,
-            reviewed_parts: partStatusCounts.pass + partStatusCounts.reject,
-            unreviewed_parts: partStatusCounts.unreviewed,
-            part_status_counts: partStatusCounts,
-          },
-          parts: reportParts,
-        }),
-      });
-      return;
-    }
-    if (url.endsWith(`/api/projects/${projectId}/report-pdf?schema_version=3`) && method === 'GET') {
-      await route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'application/pdf' },
-        body: '%PDF-1.4 synthetic',
+        headers: { 'content-type': contentTypes[format] || 'application/octet-stream' },
+        body: format === 'pdf' ? '%PDF-1.4 synthetic' : 'synthetic report',
       });
       return;
     }

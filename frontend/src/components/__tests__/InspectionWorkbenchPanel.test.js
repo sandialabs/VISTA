@@ -530,49 +530,11 @@ function mockWorkbenchFetch({
         }),
       });
     }
-    if (url.includes('/report-json')) {
-      const reportParts = mutableParts.map((part) => {
-        const inspectionResult = part.review_state === 'pass'
-          ? 'pass'
-          : ['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)
-            ? 'reject'
-            : 'unreviewed';
-        return {
-          part_id: part.id,
-          part_identifier: part.serial_number,
-          inspection_result: inspectionResult,
-        };
-      });
-      const partStatusCounts = {
-        pass: reportParts.filter((part) => part.inspection_result === 'pass').length,
-        reject: reportParts.filter((part) => part.inspection_result === 'reject').length,
-        unreviewed: reportParts.filter((part) => part.inspection_result === 'unreviewed').length,
-      };
+    if (url.includes('/production-report')) {
       return Promise.resolve({
         ok: true,
-        json: async () => ({
-          schema_version: 3,
-          project: {
-            id: 'proj-1',
-            name: 'Inspection workbench project',
-            project_type: 'PT1',
-            meta_group_id: 'inspection-test-group',
-          },
-          summary: {
-            total_parts: reportParts.length,
-            reviewed_parts: partStatusCounts.pass + partStatusCounts.reject,
-            unreviewed_parts: partStatusCounts.unreviewed,
-            part_status_counts: partStatusCounts,
-          },
-          parts: reportParts,
-        }),
-      });
-    }
-    if (url.includes('/report-pdf')) {
-      return Promise.resolve({
-        ok: true,
-        headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'application/pdf' : null) },
-        blob: async () => new Blob(['%PDF-1.4 synthetic']),
+        headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'text/csv; charset=utf-8' : null) },
+        blob: async () => new Blob(['Part Identifier\r\n']),
       });
     }
     if (url.includes('/ingest') && options.method === 'POST') {

@@ -217,6 +217,10 @@ class InspectionPart(Base):
     review_state = Column(
         String(50), nullable=False, server_default="unreviewed", index=True
     )
+    # Who last changed ``review_state`` (user email, or "system") and when.
+    # Null for parts whose disposition predates this tracking.
+    review_state_updated_by = Column(String(255), nullable=True)
+    review_state_updated_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

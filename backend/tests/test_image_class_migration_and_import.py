@@ -95,13 +95,17 @@ def test_migration_revision_chain():
     assert migration.down_revision == "20261116_0014"
 
 
-def test_migration_is_the_single_alembic_head():
+def test_migration_is_an_ancestor_of_the_single_alembic_head():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     config = Config()
     config.set_main_option("script_location", str(MIGRATION_PATH.parent.parent))
-    assert ScriptDirectory.from_config(config).get_heads() == ["20261206_0015"]
+    script = ScriptDirectory.from_config(config)
+    heads = script.get_heads()
+    assert len(heads) == 1
+    ancestors = {rev.revision for rev in script.walk_revisions("base", heads[0])}
+    assert "20261206_0015" in ancestors
 
 
 def test_migration_repairs_duplicates_then_enforces_uniqueness(legacy_engine):

@@ -282,16 +282,20 @@ Images can be reviewed through a four-status workflow that tracks inspection dec
 
 **Database:** `image_reviews` table with `id`, `image_id`, `project_id`, `reviewer_id`, `status`, `notes`, `created_at`, `updated_at`. Migration: `20260220_0003_add_image_reviews.py`.
 
-## Excel Export Feature
+## Production Report
 
-The export endpoint (`GET /api/projects/{project_id}/export-excel`) generates an Excel (.xlsx) file with one row per non-deleted image. Requires `openpyxl`.
+The Report tab has one control, **Export Production Report**, with a format picker ("Excel (.xlsx)" first and the default, then `.csv`, `.pdf`) and a collapsed "Advanced options" list of columns. It calls `GET /api/projects/{project_id}/production-report?format=csv|xlsx|pdf&columns=a,b,...`.
 
-**Columns (dynamic):** Filename (always first), one column per unique metadata key found across all project images (in order of first appearance), Review Status / Reviewer / Review Date (most recent review for the image), Image Classes, Comment. No columns are hardcoded -- the sheet structure adapts to whatever metadata users store on their images.
-
-**Key implementation details:**
-- Backend: `routers/export.py` -- uses bulk IN-clause queries to avoid N+1; metadata keys are collected dynamically from `metadata_json` and passed to `_build_workbook(project_name, rows, meta_keys)`
-- Frontend: `src/utils/downloadExcel.js` -- shared download utility used by both `Project.js` and `ProjectReport.js`
-- Tests: `tests/test_export.py` -- integration and unit tests for the endpoint and `_build_workbook`
+- **Rows:** one per inspection part (parts only; NCRs whose part was deleted are not listed). Text only, no images.
+- **Columns** (canonical order; request order is ignored; unknown keys are 422; no `columns` means the defaults):
+  - Default on: `part_identifier` (display name, else serial), `part_disposition` (Pass / Reject / Not reviewed; both reject states map to Reject), `disposition_by`, `ncr_identifier` (`NCR-0001` labels), `ncr_comment`, `ncr_failure_code`, `ncr_disposition_code`, `ncr_status` (Open / Approved), `ncr_approver`.
+  - Default off: `images` (filenames joined with `"; "`), `annotations` (`class @ filename (disposition): comment`, hidden annotations skipped).
+  - Last column, default on: `ncr_count` ("Number of NCRs", live NCRs only, `0` when none).
+- **Several NCRs on a part:** values are joined with `" | "` in NCR-number order, so the n-th value of each NCR column belongs to the same NCR. Deleted NCRs are excluded. The approver is blank while the NCR is Open.
+- **Usernames:** `disposition_by` and `ncr_approver` show `User.username` when set, otherwise the stored email. `disposition_by` is `"unknown"` for parts whose decision predates tracking.
+- **Disposition tracking:** `InspectionPart.review_state_updated_by/_at` (migration `20261211_0016`) are set through `repositories.inspection.apply_part_review_state` on every review-state write (PATCH, reject-part annotations, recalibration, creation with a non-default state). Backups round-trip them.
+- **Safety:** CSV/XLSX cells starting with `= + - @` are neutralized (CSV: leading `'`; XLSX: string type + quote prefix). The PDF is landscape Courier text with wrapped cells (capped per cell) and the header repeated on every page.
+- Code: `services/export/production_report.py`, `routers/export.py`, `frontend/src/components/ProjectReportTab.js`. Tests: `backend/tests/test_production_report.py`, `test_part_review_state_actor.py`, `frontend/src/components/__tests__/ProjectReportTab.test.js`.
 
 ## Image Grouping Feature
 
@@ -506,7 +510,7 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - **API:** `routers/inspection_ncrs.py` (`/projects/{id}/parts/{part_id}/ncrs[...]`, `/approve`, `/projects/{id}/ncrs`). Identity always comes from `current_user.email`; schemas forbid extra fields. Approval authorization is the single hook `ensure_can_approve_ncr` in `services/inspection/ncrs.py` (today: any user with write access); add role checks there.
 - **UI:** the Inspection right column has an `NCR` tab next to Annotations (`INSPECTION_NCR_TAB`, `NcrPane`, `NcrEditorModal`, `NcrHistory`, wired by `useInspectionNcrPane`/`useInspectionNcrs`). PT3 shows it as a side tab in `Pt3FocusedWorkbench`. The tab is hidden with the `inspection.ncrs` ui_section. Right-tab selection is read through a ref in `useInspectionLayoutModel`; do not add it to the model `useMemo` deps, because rebuilding the flexlayout model resets dragged splitter widths.
 - **Reports and exports:**
-  - Report JSON v3 has an additive `ncrs` list (live NCRs only), and the PDF adds NCR pages (`services/export/report_ncrs.py`). `ProjectReportNcrTable` renders the NCR section of the report.
+  - The production report shows each part's live NCRs (comment, codes, status, approver) joined per part. `services/export/report_ncrs.py` supplies NCR rows for bundles and backups.
   - Export bundles carry a `bundle_summary.ncrs` summary, `ncrs.toml` (gated by `include_metadata`), and all NCRs, including deleted ones, with full history in `project-backup.json`.
   - Backup import restores them (`services/export/ncr_import.py`). Records are validated, and appending into a project that already has NCRs renumbers the imported ones after the existing numbers.
 - **ui_sections persistence:** `InspectionProjectConfiguration` now declares `ui_sections` (strict booleans). Before this change Pydantic silently dropped UI Configuration toggles on every save. The editor does not persist the PT1-forced hidden keys (`features/projectConfiguration/persistedConfiguration.js`).

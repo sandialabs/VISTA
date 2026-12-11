@@ -1,4 +1,3 @@
-import io
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -9,10 +8,8 @@ from fastapi import (
     Depends,
     File,
     Form,
-    HTTPException,
     Query,
     UploadFile,
-    status,
 )
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,12 +22,9 @@ from schemas import users as user_schemas
 from services.export import backup_import as export_backup_import_service
 from services.export import backups as export_backup_service
 from services.export import bundles as export_bundle_service
-from services.export import excel as export_excel_service
+from services.export import production_report as export_production_report_service
 from services.export import project_backups as export_project_backup_service
-from services.export import report_payloads as export_report_payload_service
-from services.export import report_pdf as export_report_pdf_service
 from services.export import storage as export_storage_service
-from services.project_report_images import build_project_report_with_images_pdf
 from utils.dependencies import (
     ReadableProject,
     WritableProject,
@@ -44,158 +38,38 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Export"])
 
 
-@router.get("/projects/{project_id}/export-excel")
-async def export_project_excel(
+@router.get("/projects/{project_id}/production-report")
+async def export_project_production_report(
     project_id: uuid.UUID,
     db_project: ReadableProject,
+    format: str = Query(default="csv", max_length=16),
+    columns: str | None = Query(default=None, max_length=1024),
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
+    """Download the production report: one text row per inspection part.
+
+    ``format`` is ``csv``, ``xlsx`` or ``pdf``. ``columns`` is an optional
+    comma-separated list of column keys; when omitted the default columns
+    are used. Columns are always emitted in the canonical report order.
     """
-    Export all project image data as a Microsoft Excel (.xlsx) file.
-
-    Each image corresponds to one row. Columns are dynamic:
-    - Filename (always first)
-    - One column per unique metadata key found across all project images
-    - Review Status, Reviewer, Review Date (most recent review for the image)
-    - Image Classes (derived from classifications)
-    - Comment (derived from comments)
-    """
-
-    rows, all_meta_keys = await export_excel_service.collect_project_excel_rows(
-        db,
-        project_id,
-    )
-
-    # Generate Excel workbook
-    wb = export_excel_service.build_workbook(db_project.name, rows, all_meta_keys)
-
-    # Stream response
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    buffer.seek(0)
-
-    safe_name = "".join(
-        c if c.isalnum() or c in (" ", "-", "_") else "_" for c in db_project.name
-    ).strip()
-    filename = f"{safe_name}_export.xlsx"
-
-    logger.info(
-        "Excel export generated for project",
-        extra={
-            "row_count": len(rows),
-        },
-    )
-
-    return StreamingResponse(
-        buffer,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-        },
-    )
-
-
-@router.get("/projects/{project_id}/report-json")
-async def export_project_report_json(
-    project_id: uuid.UUID,
-    db_project: ReadableProject,
-    schema_version: int = Query(default=3),
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    if schema_version not in {2, 3}:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="schema_version must be 2 or 3",
-        )
-
-    if schema_version == 2:
-        report_payload = (
-            await export_report_payload_service.build_legacy_project_report_payload(
-                project_id=project_id,
-                db=db,
-                db_project=db_project,
-            )
-        )
-    else:
-        report_payload = (
-            await export_report_payload_service.build_project_report_payload(
-                project_id=project_id,
-                db=db,
-                db_project=db_project,
-                schema_version=schema_version,
-            )
-        )
-    return JSONResponse(content=report_payload)
-
-
-@router.get("/projects/{project_id}/report-pdf")
-async def export_project_report_pdf(
-    project_id: uuid.UUID,
-    db_project: ReadableProject,
-    schema_version: int = Query(default=3),
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    if schema_version not in {2, 3}:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="schema_version must be 2 or 3",
-        )
-    if schema_version == 2:
-        report_payload = (
-            await export_report_payload_service.build_legacy_project_report_payload(
-                project_id=project_id,
-                db=db,
-                db_project=db_project,
-            )
-        )
-        pdf_bytes = export_report_pdf_service.build_legacy_simple_report_pdf(
-            report_payload
-        )
-    else:
-        report_payload = (
-            await export_report_payload_service.build_project_report_payload(
-                project_id=project_id,
-                db=db,
-                db_project=db_project,
-                schema_version=schema_version,
-            )
-        )
-        pdf_bytes = export_report_pdf_service.build_simple_report_pdf(report_payload)
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": export_report_pdf_service.report_content_disposition(
-                db_project.name,
-                "report",
-            )
-        },
-    )
-
-
-@router.get("/projects/{project_id}/report-with-images-pdf")
-async def export_project_report_with_images_pdf(
-    project_id: uuid.UUID,
-    db_project: ReadableProject,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    report = await build_project_report_with_images_pdf(
-        project_id=project_id,
+    report = await export_production_report_service.build_production_report(
         db=db,
         project=db_project,
+        report_format=format,
+        columns=columns,
+    )
+    logger.info(
+        "Production report generated",
+        extra={"row_count": report.row_count, "format": format},
     )
     return Response(
-        content=report.pdf_bytes,
-        media_type="application/pdf",
+        content=report.content,
+        media_type=report.media_type,
         headers={
-            "Content-Disposition": export_report_pdf_service.report_content_disposition(
-                db_project.name,
-                "report-with-images",
-            )
+            "Content-Disposition": report.content_disposition,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

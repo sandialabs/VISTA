@@ -1,31 +1,18 @@
-"""NCRs in the project report (JSON and PDF) and the export bundle."""
+"""NCRs in the production report, the export bundle and backups."""
 
+import csv
 import io
 import json
-import re
 import zipfile
 
 import pytest
 
-from services.export.report_pdf import build_simple_report_pdf
-from tests.test_inspection_ncrs import VALID_NCR, _create, _ncrs_url, ncr_project  # noqa: F401
-
-
-def _pdf_lines(pdf_bytes: bytes) -> list[str]:
-    lines = []
-    for stream in re.findall(rb"stream\n(.*?)\nendstream", pdf_bytes, flags=re.DOTALL):
-        for encoded in re.findall(rb"^\((.*)\) Tj$", stream, flags=re.MULTILINE):
-            lines.append(
-                encoded.replace(rb"\(", b"(")
-                .replace(rb"\)", b")")
-                .replace(b"\\\\", b"\\")
-                .decode("latin-1")
-            )
-    return lines
-
-
-def _pdf_page_count(pdf_bytes: bytes) -> int:
-    return int(re.search(rb"/Count (\d+)", pdf_bytes).group(1))
+from tests.test_inspection_ncrs import (  # noqa: F401
+    VALID_NCR,
+    _create,
+    _ncrs_url,
+    ncr_project,
+)
 
 
 @pytest.fixture
@@ -49,103 +36,21 @@ def project_with_ncrs(client, ncr_project):  # noqa: F811
     return ncr_project
 
 
-def test_report_json_lists_live_ncrs_in_number_order(client, project_with_ncrs):
+def test_production_report_lists_live_ncrs_in_number_order(client, project_with_ncrs):
     ctx = project_with_ncrs
     resp = client.get(
-        f"/api/projects/{ctx['project_id']}/report-json", headers=ctx["inspector"]
+        f"/api/projects/{ctx['project_id']}/production-report?format=csv",
+        headers=ctx["inspector"],
     )
     assert resp.status_code == 200, resp.text
-    ncrs = resp.json()["ncrs"]
-    assert [row["ncr_label"] for row in ncrs] == ["NCR-0001", "NCR-0002"]
-    first = ncrs[0]
-    assert first["part_identifier"] == "SN-0001"
-    assert first["status"] == "approved"
-    assert first["approved_by"] == ctx["approver"]["X-User-Email"]
-    assert first["failure_code"] == "FC-01"
-    assert first["failure_code_description"] == "Porosity"
-    assert first["disposition_code"] == "RWK"
-    assert first["comment"] == VALID_NCR["comment"]
-    assert first["disposition_instructions"] == VALID_NCR["disposition_instructions"]
-    assert first["created_by"] == ctx["inspector"]["X-User-Email"]
-    assert ncrs[1]["status"] == "open"
-    assert ncrs[1]["approved_by"] is None
-    assert "history" not in first
-
-
-def test_report_pdf_includes_ncr_section(client, project_with_ncrs):
-    ctx = project_with_ncrs
-    resp = client.get(
-        f"/api/projects/{ctx['project_id']}/report-pdf", headers=ctx["inspector"]
-    )
-    assert resp.status_code == 200, resp.text
-    lines = _pdf_lines(resp.content)
-    text = "\n".join(lines)
-    assert "VISTA Inspection Report - Nonconformance Reports" in text
-    assert "Total NCRs: 2" in text
-    assert "NCR-0001 | Serial: SN-0001 | Status: Approved" in text
-    assert "NCR-0002 | Serial: SN-0001 | Status: Open" in text
-    assert "  Failure code: FC-01 - Porosity" in text
-    assert "  Comment: Crack near bore" in text
-    assert "NCR-0003" not in text
-    assert _pdf_page_count(resp.content) == 2
-    assert "Page 2 of 2" in text
-    assert all(len(line) <= 84 for line in lines)
-    assert sum(line.startswith("Part ") for line in lines) == 1
-
-
-def _payload(ncrs):
-    return {
-        "schema_version": 3,
-        "project": {"id": "p", "name": "PDF NCR", "project_type": "PT1"},
-        "summary": {"total_parts": 0, "reviewed_parts": 0, "unreviewed_parts": 0},
-        "parts": [],
-        "ncrs": ncrs,
-    }
-
-
-def _ncr_row(index, **overrides):
-    return {
-        "ncr_label": f"NCR-{index:04d}",
-        "part_identifier": "SN",
-        "status": "open",
-        "failure_code": "FC",
-        "failure_code_description": "",
-        "disposition_code": "DC",
-        "disposition_code_description": "",
-        "comment": "c",
-        "disposition_instructions": "i",
-        "created_by": "u@example.com",
-        "created_at": "2026-11-13T00:00:00",
-        **overrides,
-    }
-
-
-def test_report_pdf_without_ncrs_has_no_ncr_page():
-    pdf = build_simple_report_pdf(_payload([]))
-    assert _pdf_page_count(pdf) == 1
-    assert "Nonconformance" not in "\n".join(_pdf_lines(pdf))
-    legacy = build_simple_report_pdf({**_payload([]), "ncrs": None})
-    assert _pdf_page_count(legacy) == 1
-
-
-def test_report_pdf_wraps_escapes_and_paginates_long_ncrs():
-    long_comment = "Paren (test) and backslash \\ and caf\u00e9 \u4e2d " + "word " * 300
-    rows = [_ncr_row(1, comment=long_comment)] + [_ncr_row(i) for i in range(2, 30)]
-    pdf = build_simple_report_pdf(_payload(rows))
-    lines = _pdf_lines(pdf)
-    assert all(len(line) <= 84 for line in lines)
-    assert _pdf_page_count(pdf) > 2
-    text = "\n".join(lines)
-    assert "Paren (test) and backslash \\ and caf\u00e9 \\u4e2d" in text
-    assert "NCR-0029" in text
-    page_count = _pdf_page_count(pdf)
-    assert f"Page {page_count} of {page_count}" in text
-
-
-def test_report_pdf_ignores_malformed_ncr_rows():
-    pdf = build_simple_report_pdf(_payload(["bad", None, _ncr_row(1)]))
-    text = "\n".join(_pdf_lines(pdf))
-    assert "NCR-0001" in text
+    rows = list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))
+    header, row = rows[0], rows[1]
+    cell = dict(zip(header, row, strict=True))
+    assert cell["Part Identifier"] == "SN-0001"
+    assert cell["NCR Failure Code"] == "FC-01 | FC-02"
+    assert cell["NCR Status"] == "Approved | Open"
+    assert cell["NCR Approver"] == f"{ctx['approver']['X-User-Email']} | "
+    assert cell["NCR Comment"] == f"{VALID_NCR['comment']} | Crack near bore"
 
 
 def test_export_bundle_json_summarizes_live_ncrs(client, project_with_ncrs):
@@ -221,8 +126,10 @@ def test_project_without_ncrs_reports_empty_sections(client):
         },
         headers=headers,
     ).json()["id"]
-    report = client.get(f"/api/projects/{project_id}/report-json", headers=headers)
-    assert report.json()["ncrs"] == []
+    report = client.get(
+        f"/api/projects/{project_id}/production-report?format=csv", headers=headers
+    )
+    assert report.status_code == 200, report.text
     bundle = client.get(
         f"/api/projects/{project_id}/export-bundle-json", headers=headers
     )
