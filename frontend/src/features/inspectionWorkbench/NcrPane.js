@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { formatAnnotationTimestamp } from './annotationListHelpers';
-import { NcrEditorModal } from './NcrEditorModal';
+import { NcrEditorForm } from './NcrEditorForm';
 import { NcrHistory } from './NcrHistory';
 import { isDeletedNcr } from './useInspectionNcrs';
 
@@ -30,7 +31,7 @@ function NcrStatusBadge({ status, deleted = false }) {
   );
 }
 
-function NcrDetail({ detail, readOnly, busy, onEdit, onApprove, onDelete, onClose }) {
+function NcrDetail({ detail, readOnly, busy, onEdit, onApprove, onDelete, onClose, editButtonRef }) {
   const { ncr } = detail;
   const deleted = isDeletedNcr(ncr);
   return (
@@ -77,7 +78,13 @@ function NcrDetail({ detail, readOnly, busy, onEdit, onApprove, onDelete, onClos
       )}
       {!readOnly && !deleted && (
         <div className="ncr-detail-actions">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onEdit(ncr)}>
+          <button
+            ref={editButtonRef}
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => onEdit(ncr)}
+          >
             Edit
           </button>
           <button
@@ -141,12 +148,54 @@ export function NcrPane({
     await remove(ncr);
   };
 
+  const editorOpen = Boolean(editor) && !readOnly;
+  const addButtonRef = useRef(null);
+  const editButtonRef = useRef(null);
+  const lastEditorModeRef = useRef(null);
+  if (editorOpen) lastEditorModeRef.current = editor.mode;
+  const wasEditorOpenRef = useRef(editorOpen);
+  useEffect(() => {
+    const wasOpen = wasEditorOpenRef.current;
+    wasEditorOpenRef.current = editorOpen;
+    if (!wasOpen || editorOpen) return;
+    // The form just closed and took focus with it. Hand focus back to the
+    // button that opened it, but never steal focus the user moved elsewhere
+    // (e.g. clicking another part, which also closes the form).
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    if (active && active !== document.body) return;
+    const target = (lastEditorModeRef.current === 'edit' && editButtonRef.current) || addButtonRef.current;
+    if (target && !target.disabled) target.focus();
+  }, [editorOpen]);
+
+  if (editorOpen) {
+    // While adding/editing, the form takes over the pane in place of the
+    // controls, list, and detail panel; Cancel or Save brings them back.
+    return (
+      <section className="workbench-tabbed-panel ncr-pane ncr-pane-editing" data-layout-region="ncrs" aria-label="Nonconformance reports">
+        {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
+        <NcrEditorForm
+          editor={editor}
+          readOnly={readOnly}
+          busy={busy}
+          error={actionError}
+          failureCodes={failureCodes}
+          dispositionCodes={dispositionCodes}
+          selectedPart={selectedPart}
+          setDraft={setDraft}
+          onSave={saveEditor}
+          onClose={closeEditor}
+        />
+      </section>
+    );
+  }
+
   return (
     <section className="workbench-tabbed-panel ncr-pane" data-layout-region="ncrs" aria-label="Nonconformance reports">
       <div className="ncr-controls">
         <p className="muted">For selected part: {selectedPart?.serial_number || 'No part selected'}</p>
         {!readOnly && (
           <button
+            ref={addButtonRef}
             type="button"
             className="btn btn-primary"
             onClick={openCreate}
@@ -169,7 +218,7 @@ export function NcrPane({
           </p>
         )}
       </div>
-      {actionError && !editor && <div className="alert alert-error" role="alert">{actionError}</div>}
+      {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
       {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
       <ul className="measurement-list ncr-list" data-testid="ncr-list">
         {!selectedPart ? (
@@ -226,20 +275,9 @@ export function NcrPane({
           onApprove={approve}
           onDelete={handleDelete}
           onClose={closeDetail}
+          editButtonRef={editButtonRef}
         />
       )}
-      <NcrEditorModal
-        editor={editor}
-        readOnly={readOnly}
-        busy={busy}
-        error={actionError}
-        failureCodes={failureCodes}
-        dispositionCodes={dispositionCodes}
-        selectedPart={selectedPart}
-        setDraft={setDraft}
-        onSave={saveEditor}
-        onClose={closeEditor}
-      />
     </section>
   );
 }

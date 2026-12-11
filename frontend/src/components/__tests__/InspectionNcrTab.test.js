@@ -190,13 +190,13 @@ async function createNcrThroughForm({
   instructions = 'Blend and re-inspect',
 } = {}) {
   fireEvent.click(screen.getByRole('button', { name: 'Add NCR' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Add NCR' });
-  fireEvent.change(within(dialog).getByLabelText('Comment'), { target: { value: comment } });
-  fireEvent.change(within(dialog).getByLabelText('Failure code'), { target: { value: failure } });
-  fireEvent.change(within(dialog).getByLabelText('Disposition code'), { target: { value: disposition } });
-  fireEvent.change(within(dialog).getByLabelText('Disposition Instructions'), { target: { value: instructions } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add NCR' })).not.toBeInTheDocument());
+  const form = await screen.findByRole('region', { name: 'Add NCR' });
+  fireEvent.change(within(form).getByLabelText('Comment'), { target: { value: comment } });
+  fireEvent.change(within(form).getByLabelText('Failure code'), { target: { value: failure } });
+  fireEvent.change(within(form).getByLabelText('Disposition code'), { target: { value: disposition } });
+  fireEvent.change(within(form).getByLabelText('Disposition Instructions'), { target: { value: instructions } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Add NCR' })).not.toBeInTheDocument());
 }
 
 // Tab labels of the right column itself, not of tablists nested in its panes
@@ -230,23 +230,102 @@ describe('Inspection NCR tab', () => {
     expect(within(pane).getByText('No NCRs recorded for this part.')).toBeInTheDocument();
 
     fireEvent.click(within(pane).getByRole('button', { name: 'Add NCR' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add NCR' });
-    const failureOptions = within(within(dialog).getByLabelText('Failure code')).getAllByRole('option').map((o) => o.textContent);
+    const form = await screen.findByRole('region', { name: 'Add NCR' });
+    const failureOptions = within(within(form).getByLabelText('Failure code')).getAllByRole('option').map((o) => o.textContent);
     expect(failureOptions).toEqual(['Select failure code', 'FC-01 - Porosity', 'FC-02 - Crack']);
-    const dispositionOptions = within(within(dialog).getByLabelText('Disposition code')).getAllByRole('option').map((o) => o.textContent);
+    const dispositionOptions = within(within(form).getByLabelText('Disposition code')).getAllByRole('option').map((o) => o.textContent);
     expect(dispositionOptions).toEqual(['Select disposition code', 'RWK - Rework', 'SCR - Scrap']);
 
-    fireEvent.change(within(dialog).getByLabelText('Comment'), { target: { value: '   ' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const alert = await within(dialog).findByRole('alert');
+    fireEvent.change(within(form).getByLabelText('Comment'), { target: { value: '   ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    const alert = await within(form).findByRole('alert');
     expect(alert).toHaveTextContent('Comment is required.');
     expect(alert).toHaveTextContent('Failure code is required.');
     expect(alert).toHaveTextContent('Disposition code is required.');
     expect(alert).toHaveTextContent('Disposition instructions is required.');
     expect(global.fetch.mock.calls.some(([url, o = {}]) => url.includes('/ncrs') && o.method === 'POST')).toBe(false);
 
-    fireEvent.change(within(dialog).getByLabelText('Comment'), { target: { value: 'Fixed' } });
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Comment'), { target: { value: 'Fixed' } });
+    expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  describe('inline form (no modal)', () => {
+    test('opens inside the NCR pane in place of the list, with no dialog or overlay', async () => {
+      mockFetch();
+      const pane = await openNcrTab();
+      const addButton = within(pane).getByRole('button', { name: 'Add NCR' });
+      fireEvent.click(addButton);
+
+      const form = await within(pane).findByRole('region', { name: 'Add NCR' });
+      expect(pane).toContainElement(form);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+      expect(document.querySelector('.modal, .ncr-editor-backdrop')).toBeNull();
+      expect(within(form).getByRole('heading', { name: 'Add NCR' })).toBeInTheDocument();
+      expect(within(form).queryByRole('button', { name: 'Close NCR form' })).not.toBeInTheDocument();
+      expect(within(form).getByLabelText('Comment')).toHaveFocus();
+
+      // The list, controls, and detail are replaced while the form is open.
+      expect(within(pane).queryByTestId('ncr-list')).not.toBeInTheDocument();
+      expect(within(pane).queryByRole('button', { name: 'Add NCR' })).not.toBeInTheDocument();
+      expect(within(pane).queryByRole('checkbox', { name: 'View deleted' })).not.toBeInTheDocument();
+
+      fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      expect(within(pane).queryByRole('region', { name: 'Add NCR' })).not.toBeInTheDocument();
+      expect(within(pane).getByTestId('ncr-list')).toBeInTheDocument();
+      expect(within(pane).getByRole('button', { name: 'Add NCR' })).toHaveFocus();
+      expect(global.fetch.mock.calls.some(([url, o = {}]) => url.includes('/ncrs') && o.method === 'POST')).toBe(false);
+    });
+
+    test('has no Escape (or other) hotkey: Escape keeps the form open and the draft intact', async () => {
+      mockFetch();
+      const pane = await openNcrTab();
+      fireEvent.click(within(pane).getByRole('button', { name: 'Add NCR' }));
+      const form = await within(pane).findByRole('region', { name: 'Add NCR' });
+      const comment = within(form).getByLabelText('Comment');
+      fireEvent.change(comment, { target: { value: 'Draft text' } });
+
+      fireEvent.keyDown(comment, { key: 'Escape' });
+      fireEvent.keyDown(within(form).getByRole('button', { name: 'Save' }), { key: 'Escape' });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      fireEvent.keyDown(comment, { key: 'Enter', ctrlKey: true });
+      fireEvent.keyDown(comment, { key: 's', ctrlKey: true });
+
+      expect(within(pane).getByRole('region', { name: 'Add NCR' })).toBeInTheDocument();
+      expect(within(form).getByLabelText('Comment')).toHaveValue('Draft text');
+      expect(global.fetch.mock.calls.some(([url, o = {}]) => url.includes('/ncrs') && o.method === 'POST')).toBe(false);
+    });
+
+    test('Save returns to the list and Edit opens inline, returning focus to Edit on Cancel', async () => {
+      mockFetch();
+      const pane = await openNcrTab();
+      await createNcrThroughForm();
+      expect(within(pane).getByTestId('ncr-list')).toHaveTextContent('NCR-0001');
+
+      fireEvent.click(within(pane).getByRole('button', { name: 'View NCR-0001' }));
+      const detail = await within(pane).findByRole('region', { name: 'NCR-0001 details' });
+      fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
+      const form = await within(pane).findByRole('region', { name: 'Edit NCR-0001' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(within(pane).queryByRole('region', { name: 'NCR-0001 details' })).not.toBeInTheDocument();
+      expect(within(form).getByLabelText('Comment')).toHaveValue('Porosity cluster on flange');
+
+      fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      const detailAgain = within(pane).getByRole('region', { name: 'NCR-0001 details' });
+      expect(within(detailAgain).getByRole('button', { name: 'Edit' })).toHaveFocus();
+    });
+
+    test('switching part while the form is open discards it and shows the new part list', async () => {
+      mockFetch();
+      const pane = await openNcrTab();
+      fireEvent.click(within(pane).getByRole('button', { name: 'Add NCR' }));
+      await within(pane).findByRole('region', { name: 'Add NCR' });
+      fireEvent.click(screen.getAllByText('SN-002')[0]);
+      const paneAfter = await screen.findByRole('region', { name: 'Nonconformance reports' });
+      await within(paneAfter).findByText('For selected part: SN-002');
+      expect(within(paneAfter).queryByRole('region', { name: 'Add NCR' })).not.toBeInTheDocument();
+      expect(within(paneAfter).getByTestId('ncr-list')).toBeInTheDocument();
+    });
   });
 
   test('creates an NCR, lists it, and shows creator in history', async () => {
@@ -296,13 +375,13 @@ describe('Inspection NCR tab', () => {
 
     backend.state.user = 'editor@example.com';
     fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit NCR-0001' });
-    expect(within(dialog).getByRole('note')).toHaveTextContent('Saving changes will revoke the approval');
-    expect(within(dialog).getByLabelText('Comment')).toHaveValue('Porosity cluster on flange');
-    fireEvent.change(within(dialog).getByLabelText('Disposition code'), { target: { value: 'SCR' } });
-    fireEvent.change(within(dialog).getByLabelText('Disposition Instructions'), { target: { value: 'Scrap the part' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit NCR-0001' })).not.toBeInTheDocument());
+    const form = await screen.findByRole('region', { name: 'Edit NCR-0001' });
+    expect(within(form).getByRole('note')).toHaveTextContent('Saving changes will revoke the approval');
+    expect(within(form).getByLabelText('Comment')).toHaveValue('Porosity cluster on flange');
+    fireEvent.change(within(form).getByLabelText('Disposition code'), { target: { value: 'SCR' } });
+    fireEvent.change(within(form).getByLabelText('Disposition Instructions'), { target: { value: 'Scrap the part' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Edit NCR-0001' })).not.toBeInTheDocument());
 
     const patchCall = global.fetch.mock.calls.find(([, o = {}]) => o.method === 'PATCH');
     expect(JSON.parse(patchCall[1].body)).toEqual(expect.objectContaining({
@@ -379,9 +458,9 @@ describe('Inspection NCR tab', () => {
     const detail = await screen.findByRole('region', { name: 'NCR-0001 details' });
     await waitFor(() => expect(detail).toHaveTextContent('FC-OLD - Retired code'));
     fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit NCR-0001' });
-    expect(within(dialog).getByLabelText('Failure code')).toHaveValue('FC-OLD');
-    expect(within(dialog).getByRole('option', { name: 'FC-OLD - Retired code (no longer configured)' })).toBeInTheDocument();
+    const form = await screen.findByRole('region', { name: 'Edit NCR-0001' });
+    expect(within(form).getByLabelText('Failure code')).toHaveValue('FC-OLD');
+    expect(within(form).getByRole('option', { name: 'FC-OLD - Retired code (no longer configured)' })).toBeInTheDocument();
   });
 
   test('read-only projects show NCRs without Add, Edit, Approve, or Delete', async () => {

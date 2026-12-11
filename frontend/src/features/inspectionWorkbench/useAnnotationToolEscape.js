@@ -9,9 +9,10 @@ const isTextEntryTarget = (target) => {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 };
 
-// Escape belongs to any other open dialog (sort menu, NCR editor,
-// annotation editor, ...), even when focus is outside it, so the
-// drawing tool only reacts when no such dialog is showing.
+// Escape belongs to any other open dialog (sort menu, annotation editor,
+// ...), even when focus is outside it, so the drawing tool only reacts when
+// no such dialog is showing. The NCR form is inline in its pane (not a
+// dialog) and has no Escape handling of its own.
 const isOtherDialogOpen = () => typeof document !== 'undefined'
   && Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
 

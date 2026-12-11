@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NcrPane } from '../../features/inspectionWorkbench/NcrPane';
 import { NcrHistory } from '../../features/inspectionWorkbench/NcrHistory';
-import { NcrEditorModal } from '../../features/inspectionWorkbench/NcrEditorModal';
+import { NcrEditorForm } from '../../features/inspectionWorkbench/NcrEditorForm';
 import NcrConfigurationPanel from '../projectConfiguration/NcrConfigurationPanel';
 import {
   approvePartNcr,
@@ -236,6 +236,8 @@ describe('NcrPane robustness', () => {
       { readOnly: true },
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('ncr-editor')).toBeNull();
+    expect(screen.getByTestId('ncr-list')).toBeInTheDocument();
     ['Add NCR', 'Edit', 'Approve', 'Delete'].forEach((name) => {
       expect(screen.queryByRole('button', { name })).toBeNull();
     });
@@ -262,7 +264,7 @@ describe('NcrPane robustness', () => {
   });
 });
 
-describe('NcrEditorModal robustness', () => {
+describe('NcrEditorForm robustness', () => {
   const editor = (overrides = {}) => ({
     mode: 'create', ncr: null, draft: { comment: '', failure_code: '', disposition_code: '', disposition_instructions: '' }, ...overrides,
   });
@@ -271,7 +273,7 @@ describe('NcrEditorModal robustness', () => {
     const onSave = jest.fn();
     const onClose = jest.fn();
     render(
-      <NcrEditorModal
+      <NcrEditorForm
         editor={editor()}
         readOnly={false}
         busy={false}
@@ -310,11 +312,43 @@ describe('NcrEditorModal robustness', () => {
     expect(screen.getByLabelText('Failure code')).toHaveValue('fc');
   });
 
-  test('busy prevents backdrop-click and Cancel close', () => {
+  test('busy prevents Cancel close', () => {
     const { onClose } = renderEditor({ busy: true });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(document.querySelector('.modal'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('renders inline: no dialog, portal, backdrop, or close (x) button', () => {
+    renderEditor();
+    const form = screen.getByRole('region', { name: 'Add NCR' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[aria-modal]')).toBeNull();
+    expect(document.querySelector('.modal, .modal-content, .ncr-editor-backdrop')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close NCR form' })).toBeNull();
+    // Rendered where it is mounted, not portalled to document.body.
+    expect(form.parentElement).not.toBe(document.body);
+  });
+
+  test('has no hotkeys: Escape and other keys never close or save', () => {
+    const { onClose, onSave } = renderEditor();
+    const comment = screen.getByLabelText('Comment');
+    ['Escape', 'Enter', 'Esc'].forEach((key) => {
+      fireEvent.keyDown(comment, { key });
+      fireEvent.keyDown(document, { key });
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Save' }), { key });
+    });
+    fireEvent.keyDown(comment, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(comment, { key: 'Enter', metaKey: true });
+    fireEvent.keyDown(comment, { key: 's', ctrlKey: true });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  test('Escape is not swallowed (default not prevented) so other features still see it', () => {
+    renderEditor();
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    screen.getByLabelText('Comment').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   test('submitting while busy does not call onSave again (Enter key)', () => {
@@ -325,7 +359,8 @@ describe('NcrEditorModal robustness', () => {
 
   test('read-only renders nothing', () => {
     renderEditor({ readOnly: true });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('ncr-editor')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
 

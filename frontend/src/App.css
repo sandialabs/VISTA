@@ -12366,40 +12366,48 @@ ul li:hover {
   }
 }
 
-/* NCR form modal: above the sticky project header, scrolls internally. */
-.ncr-editor-backdrop.modal {
-  z-index: 1500;
-  padding: 16px;
-  box-sizing: border-box;
-}
-
-.ncr-editor-modal.modal-content {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100%);
-  max-height: calc(100vh - 32px);
-  margin: auto;
-  overflow: hidden;
-}
-
-.ncr-editor-modal .ncr-editor-form {
+/* NCR form, inline in the NCR pane (no modal): the fields scroll inside the
+   pane and the Cancel/Save row stays visible at the bottom. */
+.ncr-editor-inline {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0;
+  gap: 6px;
 }
 
-.ncr-editor-modal .ncr-editor-fields {
+.ncr-editor-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ncr-editor-inline .ncr-editor-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ncr-editor-inline .ncr-editor-fields {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-6);
+  padding-right: 2px;
 }
 
-.ncr-editor-modal .modal-footer {
+.ncr-editor-inline .ncr-editor-fields .muted {
+  margin: 0;
+}
+
+.ncr-editor-actions {
   flex: 0 0 auto;
-  padding: 12px var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-light);
 }
 
 /* Transient status banner: overlaid at the top, fixed while scrolling,
