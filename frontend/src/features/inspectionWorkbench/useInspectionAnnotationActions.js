@@ -42,7 +42,6 @@ export function useInspectionAnnotationActions({
   setAnnotations,
   setSelectedAnnotationId,
   setAnnotationToolMode,
-  setTileCalibrationPromptImageId,
   cancelAnnotationDraft,
   resetAnnotationDraft,
   closeOtherAnnotationModal,
@@ -87,7 +86,6 @@ export function useInspectionAnnotationActions({
     if (readOnly) return;
     setAnnotationToolMode((prev) => (prev === mode ? '' : mode));
     cancelAnnotationDraft('tile');
-    setTileCalibrationPromptImageId(null);
     cancelAnnotationDraft('mpr');
   };
 
@@ -95,7 +93,6 @@ export function useInspectionAnnotationActions({
   const turnOffTileAnnotationTool = () => {
     setAnnotationToolMode('');
     cancelAnnotationDraft('tile');
-    setTileCalibrationPromptImageId(null);
     cancelAnnotationDraft('mpr');
   };
 

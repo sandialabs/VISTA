@@ -1,4 +1,11 @@
-import { chainEdges, makeNode, nodeChainId, OUTPUT_METHOD_ID, SOURCE_METHOD_ID } from './workflowGraph';
+import {
+  chainEdges,
+  makeNode,
+  migrateSourceNodeLabel,
+  nodeChainId,
+  OUTPUT_METHOD_ID,
+  SOURCE_METHOD_ID,
+} from './workflowGraph';
 import { normalizeWorkflowNodes } from './workflowParameters';
 
 const DEFAULT_WORKFLOW_NAME = 'Part image analysis workflow';
@@ -71,6 +78,7 @@ export function restoreSavedWorkflow(savedValue, methods, fallbackNodes, inputSo
       nodes: fallbackNodes,
       processImageIds: loadedImageIds,
       exampleImageId: loadedImageIds[0] || '',
+      selectionQuery: '',
     };
   }
   const methodById = new Map(methods.map((method) => [method.id, method]));
@@ -80,7 +88,7 @@ export function restoreSavedWorkflow(savedValue, methods, fallbackNodes, inputSo
       const method = methodById.get(node.method_id);
       return makeNode(method, index, {
         id: String(node.id),
-        label: node.label || method.name,
+        label: (node.method_id === SOURCE_METHOD_ID ? migrateSourceNodeLabel(node.label) : node.label) || method.name,
         chain_id: node.chain_id || 'chain-1',
         parameters: node.parameters && typeof node.parameters === 'object' ? node.parameters : {},
         x: Number.isFinite(node.x) ? node.x : undefined,
@@ -93,16 +101,20 @@ export function restoreSavedWorkflow(savedValue, methods, fallbackNodes, inputSo
   const savedProcessIds = Array.isArray(savedValue.process_image_ids)
     ? savedValue.process_image_ids.map(String).filter((id) => loadedImageSet.has(id))
     : [];
-  const processImageIds = savedProcessIds.length > 0 ? savedProcessIds : loadedImageIds;
+  const savedQuery = typeof savedValue.selection_query === 'string' ? savedValue.selection_query.trim() : '';
+  // With a query, an empty set is a real result (nothing matched); without
+  // one, an empty set means "all images" as before.
+  const processImageIds = savedProcessIds.length > 0 || savedQuery ? savedProcessIds : loadedImageIds;
   const savedExample = String(savedValue.example_image_id || '');
   return {
     nodes: safeNodes,
     processImageIds,
     exampleImageId: loadedImageSet.has(savedExample) ? savedExample : processImageIds[0] || '',
+    selectionQuery: savedQuery,
   };
 }
 
-export function workflowMetadataValue({ nodes, processImageIds, exampleImageId }) {
+export function workflowMetadataValue({ nodes, processImageIds, exampleImageId, selectionQuery = '' }) {
   return {
     version: 1,
     name: DEFAULT_WORKFLOW_NAME,
@@ -117,6 +129,9 @@ export function workflowMetadataValue({ nodes, processImageIds, exampleImageId }
     })),
     process_image_ids: processImageIds,
     example_image_id: exampleImageId || '',
+    // Input Images metadata query (shared by every Input Images block); the
+    // matching images, plus manual changes, are stored in process_image_ids.
+    selection_query: selectionQuery || '',
     updated_at: new Date().toISOString(),
   };
 }

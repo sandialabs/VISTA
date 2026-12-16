@@ -1,99 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  fetchProjectExportBundleArchiveResponse,
-  fetchProjectExportBundleSummary,
-  fetchProjectReport,
-  fetchProjectReportPdfResponse,
-  fetchProjectReportWithImagesPdfResponse,
-} from '../api/exports';
-import { downloadExcel } from '../utils/downloadExcel';
-import ProjectReportNcrTable from './ProjectReportNcrTable';
+import { fetchProductionReportResponse } from '../api/exports';
 
-const EXPORT_ACTIONS = {
-  bundle_summary: 'bundle_summary',
-  bundle_archive: 'bundle_archive',
-  report_json: 'report_json',
-  report_pdf: 'report_pdf',
-};
+export const REPORT_FORMATS = [
+  {
+    value: 'xlsx',
+    label: 'Excel (.xlsx)',
+    extension: '.xlsx',
+    mimePattern: /^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet(?:\s*;|$)/i,
+  },
+  { value: 'csv', label: '.csv', extension: '.csv', mimePattern: /^text\/csv(?:\s*;|$)/i },
+  { value: 'pdf', label: '.pdf', extension: '.pdf', mimePattern: /^application\/pdf(?:\s*;|$)/i },
+];
 
-const REPORT_RESULTS = new Set(['pass', 'reject', 'unreviewed']);
+// Order matches the backend column order; the report always uses this order.
+export const REPORT_COLUMNS = [
+  { key: 'part_identifier', label: 'Part identifier', defaultChecked: true },
+  { key: 'part_disposition', label: 'Part disposition (Pass / Reject / Not reviewed)', defaultChecked: true },
+  { key: 'disposition_by', label: 'Username of person who made disposition decision', defaultChecked: true },
+  { key: 'ncr_identifier', label: 'NCR identifier', defaultChecked: true },
+  { key: 'ncr_comment', label: 'NCR comment', defaultChecked: true },
+  { key: 'ncr_failure_code', label: 'NCR failure code', defaultChecked: true },
+  { key: 'ncr_disposition_code', label: 'NCR disposition code', defaultChecked: true },
+  { key: 'ncr_status', label: 'NCR status (Open / Approved)', defaultChecked: true },
+  { key: 'ncr_approver', label: 'Username of NCR approver', defaultChecked: true },
+  { key: 'images', label: 'Images / filenames affiliated with part', defaultChecked: false },
+  { key: 'annotations', label: 'Annotations affiliated with part', defaultChecked: false },
+  { key: 'ncr_count', label: 'Number of NCRs', defaultChecked: true },
+];
 
-function isNonNegativeInteger(value) {
-  return Number.isInteger(value) && value >= 0;
+function defaultSelection() {
+  return Object.fromEntries(REPORT_COLUMNS.map((column) => [column.key, column.defaultChecked]));
 }
 
-function validateReportPayload(payload) {
-  if (
-    !payload
-    || typeof payload !== 'object'
-    || payload.schema_version !== 3
-    || !payload.project
-    || typeof payload.project !== 'object'
-    || typeof payload.project.id !== 'string'
-    || typeof payload.project.name !== 'string'
-    || typeof payload.project.project_type !== 'string'
-    || typeof payload.project.meta_group_id !== 'string'
-    || !payload.summary
-    || typeof payload.summary !== 'object'
-    || !Array.isArray(payload.parts)
-  ) {
-    throw new Error('Report response did not match the v3 inspection report contract.');
-  }
-
-  const summary = payload.summary;
-  const counts = summary.part_status_counts;
-  if (
-    !isNonNegativeInteger(summary.total_parts)
-    || !isNonNegativeInteger(summary.reviewed_parts)
-    || !isNonNegativeInteger(summary.unreviewed_parts)
-    || !counts
-    || typeof counts !== 'object'
-    || !isNonNegativeInteger(counts.pass)
-    || !isNonNegativeInteger(counts.reject)
-    || !isNonNegativeInteger(counts.unreviewed)
-  ) {
-    throw new Error('Report response did not match the v3 inspection report contract.');
-  }
-
-  const computedCounts = { pass: 0, reject: 0, unreviewed: 0 };
-  const partIds = new Set();
-  const partIdentifiers = new Set();
-  payload.parts.forEach((part) => {
-    if (
-      !part
-      || typeof part !== 'object'
-      || Object.keys(part).length !== 3
-      || !['part_id', 'part_identifier', 'inspection_result'].every((key) => Object.hasOwn(part, key))
-      || typeof part.part_id !== 'string'
-      || typeof part.part_identifier !== 'string'
-      || !REPORT_RESULTS.has(part.inspection_result)
-    ) {
-      throw new Error('Report response did not match the v3 inspection report contract.');
-    }
-    if (partIds.has(part.part_id) || partIdentifiers.has(part.part_identifier)) {
-      throw new Error('Report response did not match the v3 inspection report contract.');
-    }
-    partIds.add(part.part_id);
-    partIdentifiers.add(part.part_identifier);
-    computedCounts[part.inspection_result] += 1;
-  });
-
-  const computedReviewed = computedCounts.pass + computedCounts.reject;
-  if (
-    summary.total_parts !== payload.parts.length
-    || summary.reviewed_parts !== computedReviewed
-    || summary.unreviewed_parts !== computedCounts.unreviewed
-    || counts.pass !== computedCounts.pass
-    || counts.reject !== computedCounts.reject
-    || counts.unreviewed !== computedCounts.unreviewed
-  ) {
-    throw new Error('Report response did not match the v3 inspection report contract.');
-  }
-
-  return payload;
-}
-
-function safeReportFilename(projectName, reportStem = 'report') {
+export function productionReportFilename(projectName, extension) {
   const sanitized = Array.from(String(projectName || 'project')
     .trim()
     .replace(/[<>:"/\\|?*]/g, '_'))
@@ -101,387 +40,167 @@ function safeReportFilename(projectName, reportStem = 'report') {
     .join('')
     .replace(/[.\s]+$/g, '')
     .slice(0, 120);
-  return `${sanitized || 'project'}-${reportStem}.pdf`;
+  return `${sanitized || 'project'}-production-report.${extension}`;
 }
 
-function resultLabel(result) {
-  if (result === 'pass') return 'Pass';
-  if (result === 'reject') return 'Reject';
-  return 'Unreviewed';
-}
-
-async function readBlobPrefix(blob, byteCount) {
-  const prefix = blob.slice(0, byteCount);
-  let buffer;
-  if (typeof prefix.arrayBuffer === 'function') {
-    buffer = await prefix.arrayBuffer();
-  } else {
-    buffer = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error || new Error('Unable to read PDF report.'));
-      reader.readAsArrayBuffer(prefix);
-    });
+async function responseErrorMessage(resp) {
+  try {
+    const body = await resp.clone().json();
+    if (typeof body?.detail === 'string' && body.detail) return body.detail;
+  } catch {
+    // Non-JSON error body; fall through to the status message.
   }
-  return String.fromCharCode(...new Uint8Array(buffer));
+  return `Failed to export production report (${resp.status})`;
 }
 
-async function downloadValidatedPdf({
-  requestPdf,
-  filename,
-  requestErrorLabel,
-  invalidResponseMessage,
-  isCurrent = () => true,
-}) {
+function triggerDownload(blob, filename) {
   let objectUrl = null;
   let link = null;
   try {
-    const resp = await requestPdf();
-    if (!isCurrent()) return null;
-    if (!resp.ok) throw new Error(`${requestErrorLabel} (${resp.status})`);
-    const contentType = resp.headers.get('content-type') || '';
-    if (!/^application\/pdf(?:\s*;|$)/i.test(contentType)) {
-      throw new Error(invalidResponseMessage);
-    }
-    const blob = await resp.blob();
-    if (!isCurrent()) return null;
-    if (blob.size === 0 || await readBlobPrefix(blob, 5) !== '%PDF-') {
-      throw new Error(invalidResponseMessage);
-    }
     objectUrl = window.URL.createObjectURL(blob);
-    if (!isCurrent()) return null;
     link = document.createElement('a');
     link.href = objectUrl;
     link.download = filename;
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
-    return blob.size;
   } finally {
     if (link?.parentNode) link.parentNode.removeChild(link);
     if (objectUrl) window.URL.revokeObjectURL(objectUrl);
   }
 }
 
-function ProjectReportTab({ projectId, projectName, setError }) {
-  const [bundleExport, setBundleExport] = useState({ loading: false, error: null, payload: null });
-  const [bundleArchive, setBundleArchive] = useState({ loading: false, error: null, details: null });
-  const [reportExport, setReportExport] = useState({ loading: false, error: null, payload: null });
-  const [pdfDownload, setPdfDownload] = useState({ loading: false, error: null, sizeBytes: null });
-  const [imageReportDownload, setImageReportDownload] = useState({ loading: false, error: null, sizeBytes: null });
-  const [exportAction, setExportAction] = useState(EXPORT_ACTIONS.bundle_summary);
-  const [exportingExcel, setExportingExcel] = useState(false);
-  const imageReportRequestPending = useRef(false);
-  const reportRequestGeneration = useRef(0);
-  const reportRequestControllers = useRef(new Set());
+function ProjectReportTab({ projectId, projectName }) {
+  const [format, setFormat] = useState(REPORT_FORMATS[0].value);
+  const [selection, setSelection] = useState(defaultSelection);
+  const [status, setStatus] = useState({ loading: false, error: null, success: null });
+  const pendingRef = useRef(false);
+  const controllerRef = useRef(null);
 
   useEffect(() => {
-    const controllers = reportRequestControllers.current;
-    reportRequestGeneration.current += 1;
-    controllers.forEach((controller) => controller.abort());
-    controllers.clear();
-    imageReportRequestPending.current = false;
-    setReportExport({ loading: false, error: null, payload: null });
-    setPdfDownload({ loading: false, error: null, sizeBytes: null });
-    setImageReportDownload({ loading: false, error: null, sizeBytes: null });
+    setStatus({ loading: false, error: null, success: null });
+    pendingRef.current = false;
     return () => {
-      reportRequestGeneration.current += 1;
-      controllers.forEach((controller) => controller.abort());
-      controllers.clear();
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      pendingRef.current = false;
     };
   }, [projectId]);
 
-  const beginReportRequest = () => {
-    const generation = reportRequestGeneration.current;
+  const selectedColumns = REPORT_COLUMNS.filter((column) => selection[column.key]).map((column) => column.key);
+  const noColumns = selectedColumns.length === 0;
+  const formatInfo = REPORT_FORMATS.find((entry) => entry.value === format) || REPORT_FORMATS[0];
+
+  const toggleColumn = (key) => {
+    setSelection((previous) => ({ ...previous, [key]: !previous[key] }));
+  };
+
+  const handleExport = async () => {
+    if (pendingRef.current || noColumns) return;
+    pendingRef.current = true;
     const controller = new AbortController();
-    reportRequestControllers.current.add(controller);
-    return {
-      controller,
-      isCurrent: () => (
-        generation === reportRequestGeneration.current && !controller.signal.aborted
-      ),
-    };
-  };
-
-  const requestExportBundleSummary = async () => {
+    controllerRef.current = controller;
+    const isCurrent = () => controllerRef.current === controller && !controller.signal.aborted;
+    setStatus({ loading: true, error: null, success: null });
     try {
-      setBundleExport({ loading: true, error: null, payload: null });
-      const payload = await fetchProjectExportBundleSummary(projectId);
-      setBundleExport({ loading: false, error: null, payload });
-    } catch (err) {
-      setBundleExport({ loading: false, error: err.message || 'Failed to generate export bundle summary', payload: null });
-    }
-  };
-
-  const requestExportBundleArchive = async () => {
-    try {
-      setBundleArchive({ loading: true, error: null, details: null });
-      const resp = await fetchProjectExportBundleArchiveResponse(projectId);
-      if (!resp.ok) throw new Error(`Failed to generate export bundle archive (${resp.status})`);
-      const archiveBlob = await resp.blob();
-      setBundleArchive({
-        loading: false,
-        error: null,
-        details: { sizeBytes: archiveBlob.size, contentType: resp.headers.get('content-type') || 'application/octet-stream' },
-      });
-    } catch (err) {
-      setBundleArchive({ loading: false, error: err.message || 'Failed to generate export bundle archive', details: null });
-    }
-  };
-
-  const requestProjectReportJson = async () => {
-    const request = beginReportRequest();
-    try {
-      setReportExport((current) => ({ loading: true, error: null, payload: current.payload }));
-      const payload = validateReportPayload(await fetchProjectReport(
+      const resp = await fetchProductionReportResponse(
         projectId,
-        { schemaVersion: 3 },
-        { signal: request.controller.signal },
-      ));
-      if (!request.isCurrent()) return;
-      setReportExport({ loading: false, error: null, payload });
+        { format: formatInfo.value, columns: selectedColumns },
+        { signal: controller.signal },
+      );
+      if (!isCurrent()) return;
+      if (!resp.ok) throw new Error(await responseErrorMessage(resp));
+      const contentType = resp.headers.get('content-type') || '';
+      if (!formatInfo.mimePattern.test(contentType)) {
+        throw new Error('The server did not return a valid production report.');
+      }
+      const blob = await resp.blob();
+      if (!isCurrent()) return;
+      if (blob.size === 0) throw new Error('The server returned an empty production report.');
+      triggerDownload(blob, productionReportFilename(projectName, formatInfo.value));
+      setStatus({ loading: false, error: null, success: `Production report downloaded (${formatInfo.extension}).` });
     } catch (err) {
-      if (!request.isCurrent() || err.name === 'AbortError') return;
-      setReportExport((current) => ({
-        loading: false,
-        error: err.message || 'Failed to generate report',
-        payload: current.payload,
-      }));
+      if (!isCurrent() || err?.name === 'AbortError') return;
+      setStatus({ loading: false, error: err?.message || 'Failed to export production report', success: null });
     } finally {
-      reportRequestControllers.current.delete(request.controller);
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        pendingRef.current = false;
+      }
     }
   };
-
-  const requestProjectReportPdf = async () => {
-    const request = beginReportRequest();
-    try {
-      setPdfDownload({ loading: true, error: null, sizeBytes: null });
-      const sizeBytes = await downloadValidatedPdf({
-        requestPdf: () => fetchProjectReportPdfResponse(
-          projectId,
-          { schemaVersion: 3 },
-          { signal: request.controller.signal },
-        ),
-        filename: safeReportFilename(projectName),
-        requestErrorLabel: 'Failed to generate PDF report',
-        invalidResponseMessage: 'The server did not return a valid PDF report.',
-        isCurrent: request.isCurrent,
-      });
-      if (!request.isCurrent() || sizeBytes === null) return;
-      setPdfDownload({ loading: false, error: null, sizeBytes });
-    } catch (err) {
-      if (!request.isCurrent() || err.name === 'AbortError') return;
-      setPdfDownload({
-        loading: false,
-        error: err.message || 'Failed to generate PDF report',
-        sizeBytes: null,
-      });
-    } finally {
-      reportRequestControllers.current.delete(request.controller);
-    }
-  };
-
-  const requestProjectReportWithImagesPdf = async () => {
-    if (imageReportRequestPending.current) return;
-    imageReportRequestPending.current = true;
-    const request = beginReportRequest();
-    try {
-      setImageReportDownload({ loading: true, error: null, sizeBytes: null });
-      const sizeBytes = await downloadValidatedPdf({
-        requestPdf: () => fetchProjectReportWithImagesPdfResponse(projectId, {
-          signal: request.controller.signal,
-        }),
-        filename: safeReportFilename(projectName, 'report-with-images'),
-        requestErrorLabel: 'Failed to generate report with images',
-        invalidResponseMessage: 'The server did not return a valid PDF report with images.',
-        isCurrent: request.isCurrent,
-      });
-      if (!request.isCurrent() || sizeBytes === null) return;
-      setImageReportDownload({ loading: false, error: null, sizeBytes });
-    } catch (err) {
-      if (!request.isCurrent() || err.name === 'AbortError') return;
-      setImageReportDownload({
-        loading: false,
-        error: err.message || 'Failed to generate report with images',
-        sizeBytes: null,
-      });
-    } finally {
-      reportRequestControllers.current.delete(request.controller);
-      if (request.isCurrent()) imageReportRequestPending.current = false;
-    }
-  };
-
-  const runProjectExportAction = async () => {
-    if (exportAction === EXPORT_ACTIONS.bundle_summary) return requestExportBundleSummary();
-    if (exportAction === EXPORT_ACTIONS.bundle_archive) return requestExportBundleArchive();
-    if (exportAction === EXPORT_ACTIONS.report_pdf) return requestProjectReportPdf();
-    return requestProjectReportJson();
-  };
-
-  const handleExportExcel = async () => {
-    try {
-      setExportingExcel(true);
-      await downloadExcel(projectId, projectName);
-    } catch (err) {
-      setError?.(`Export failed: ${err.message}`);
-    } finally {
-      setExportingExcel(false);
-    }
-  };
-
-  const actionLoading = bundleExport.loading || bundleArchive.loading || reportExport.loading || pdfDownload.loading;
-  const report = reportExport.payload;
-  const statusCounts = report?.summary?.part_status_counts;
 
   return (
-    <section className="workbench-panel project-report-tab" aria-label="Project report and export">
-      <header className="workbench-header project-report-heading">
+    <section className="workbench-panel project-configuration-panel project-report-panel" aria-label="Project Report">
+      <header className="workbench-header">
         <div>
-          <p className="project-report-kicker">Inspection record / export station</p>
           <h2>Project Report</h2>
-          <p>Generate a concise part disposition record or export the underlying project data.</p>
         </div>
-        <span className="project-report-schema" aria-label="Report schema version 3">Schema 03</span>
       </header>
 
-      <div className="project-report-command-bar">
-        <button type="button" className="btn btn-primary" onClick={handleExportExcel} disabled={exportingExcel}>
-          {exportingExcel ? 'Exporting…' : 'Export Data (Excel)'}
-        </button>
-        <div className="project-report-mode">
-          <label htmlFor="project-report-mode" className="form-label">Export/report mode</label>
+      <section className="part-detail-panel" aria-label="Export Production Report">
+        <h3>Export Production Report</h3>
+        <p>One row per part, text only.</p>
+        <div className="workbench-controls-row">
+          <label htmlFor="production-report-format">File format</label>
           <select
-            id="project-report-mode"
+            id="production-report-format"
             className="form-control"
-            value={exportAction}
-            onChange={(event) => setExportAction(event.target.value)}
+            value={format}
+            onChange={(event) => setFormat(event.target.value)}
+            disabled={status.loading}
           >
-            <option value={EXPORT_ACTIONS.bundle_summary}>Export bundle summary</option>
-            <option value={EXPORT_ACTIONS.bundle_archive}>Export bundle archive</option>
-            <option value={EXPORT_ACTIONS.report_json}>Project report JSON</option>
-            <option value={EXPORT_ACTIONS.report_pdf}>Project report PDF</option>
+            {REPORT_FORMATS.map((entry) => (
+              <option key={entry.value} value={entry.value}>{entry.label}</option>
+            ))}
           </select>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleExport}
+            disabled={status.loading || noColumns}
+          >
+            {status.loading ? 'Exporting…' : 'Export Production Report'}
+          </button>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={runProjectExportAction} disabled={actionLoading}>
-          {actionLoading ? 'Running…' : 'Run Export/Report'}
-        </button>
-        <button
-          type="button"
-          className="btn project-report-evidence-button"
-          onClick={requestProjectReportWithImagesPdf}
-          disabled={imageReportDownload.loading}
-        >
-          <span className="project-report-evidence-mark" aria-hidden="true" />
-          {imageReportDownload.loading
-            ? 'Preparing report with images…'
-            : 'Download report with images (PDF)'}
-        </button>
-      </div>
 
-      <div className="project-report-feedback" aria-live="polite">
-        {actionLoading && <div className="project-report-progress" role="status">Preparing export…</div>}
-        {imageReportDownload.loading && (
-          <div className="project-report-progress project-report-evidence-progress" role="status">
-            Preparing image evidence report…
-          </div>
-        )}
-        {bundleExport.error && <div className="alert alert-error" role="alert">{bundleExport.error}</div>}
-        {bundleArchive.error && <div className="alert alert-error" role="alert">{bundleArchive.error}</div>}
-        {pdfDownload.error && <div className="alert alert-error" role="alert">{pdfDownload.error}</div>}
-        {imageReportDownload.error && <div className="alert alert-error" role="alert">{imageReportDownload.error}</div>}
-        {reportExport.error && (
-          <div className="alert alert-error project-report-error" role="alert">
-            <span>{reportExport.error}</span>
-            <button type="button" className="btn btn-small btn-secondary" onClick={requestProjectReportJson}>
-              Retry report
+        <details className="production-report-advanced">
+          <summary>Advanced options</summary>
+          <fieldset className="production-report-columns">
+            <legend>Report columns</legend>
+            {REPORT_COLUMNS.map((column) => (
+              <label key={column.key}>
+                <input
+                  type="checkbox"
+                  name={column.key}
+                  checked={Boolean(selection[column.key])}
+                  onChange={() => toggleColumn(column.key)}
+                  disabled={status.loading}
+                />
+                {column.label}
+              </label>
+            ))}
+          </fieldset>
+          <div className="workbench-controls-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-small"
+              onClick={() => setSelection(defaultSelection())}
+              disabled={status.loading}
+            >
+              Reset to defaults
             </button>
           </div>
-        )}
-        {bundleExport.payload && <div className="alert alert-success">Export summary generated.</div>}
-        {bundleArchive.details && <div className="alert alert-success">Export archive ready: {bundleArchive.details.sizeBytes} bytes.</div>}
-        {pdfDownload.sizeBytes !== null && <div className="alert alert-success">PDF report downloaded: {pdfDownload.sizeBytes} bytes.</div>}
-        {imageReportDownload.sizeBytes !== null && (
-          <div className="alert alert-success">
-            Report with images downloaded: {imageReportDownload.sizeBytes} bytes.
-          </div>
-        )}
-      </div>
+        </details>
 
-      {report && (
-        <article className="inspection-record" aria-labelledby="inspection-record-title">
-          <header className="inspection-record-header">
-            <div>
-              <p className="inspection-record-overline">VISTA / final inspection disposition</p>
-              <h3 id="inspection-record-title">{report.project.name || projectName || 'Project'}</h3>
-              <p className="inspection-record-id">Project ID · {report.project.id || projectId}</p>
-            </div>
-            <div className="inspection-record-progress" aria-label={`${report.summary.reviewed_parts} of ${report.summary.total_parts} parts reviewed`}>
-              <strong>{report.summary.reviewed_parts}</strong>
-              <span>/ {report.summary.total_parts} reviewed</span>
-            </div>
-          </header>
-
-          <dl className="inspection-record-summary" aria-label="Inspection result summary">
-            <div>
-              <dt>Total parts</dt>
-              <dd>{report.summary.total_parts}</dd>
-            </div>
-            <div className="inspection-summary-pass">
-              <dt>Pass</dt>
-              <dd>{statusCounts.pass}</dd>
-            </div>
-            <div className="inspection-summary-reject">
-              <dt>Reject</dt>
-              <dd>{statusCounts.reject}</dd>
-            </div>
-            <div className="inspection-summary-unreviewed">
-              <dt>Unreviewed</dt>
-              <dd>{statusCounts.unreviewed}</dd>
-            </div>
-          </dl>
-
-          {report.parts.length === 0 ? (
-            <div className="inspection-record-empty" role="status">
-              <span aria-hidden="true">00</span>
-              <div>
-                <strong>No parts to report</strong>
-                <p>This project has no inspection parts yet.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="inspection-record-table-wrap">
-              <table className="inspection-record-table">
-                <caption>Inspection results by part</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Part</th>
-                    <th scope="col">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.parts.map((part, index) => (
-                    <tr key={`${part.part_id}-${index}`}>
-                      <th scope="row">
-                        <span className="inspection-part-cell">
-                          <span className="inspection-part-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                          <code>{part.part_identifier}</code>
-                        </span>
-                      </th>
-                      <td>
-                        <span className={`inspection-result inspection-result-${part.inspection_result}`}>
-                          <span className="inspection-result-mark" aria-hidden="true" />
-                          {resultLabel(part.inspection_result)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <div aria-live="polite">
+          {noColumns && (
+            <p className="muted" role="status">Select at least one column to export.</p>
           )}
-          <ProjectReportNcrTable report={report} />
-        </article>
-      )}
+          {status.error && <div className="alert alert-error" role="alert">{status.error}</div>}
+          {status.success && <div className="alert alert-success" role="status">{status.success}</div>}
+        </div>
+      </section>
     </section>
   );
 }

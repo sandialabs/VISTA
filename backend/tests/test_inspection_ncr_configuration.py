@@ -1,4 +1,4 @@
-"""Project configuration contracts for NCR code lists and UI section toggles."""
+"""Project configuration contracts for NCR code lists (and retired UI section toggles)."""
 
 import pytest
 
@@ -7,7 +7,7 @@ def _headers(slug: str) -> dict:
     return {"X-User-Id": f"{slug}@example.com", "X-User-Groups": f'["{slug}"]'}
 
 
-def _create_project(client, headers, group, project_type="PT2", name=None):
+def _create_project(client, headers, group, project_type="PT1", name=None):
     resp = client.post(
         "/api/projects/",
         json={
@@ -173,29 +173,32 @@ def test_clone_replaces_existing_target_ncr_code_lists(client):
     assert _get_config(client, target_id, headers)["ncr_configuration"] == NCR_CONFIG
 
 
-def test_ui_sections_survive_save_and_reload(client):
-    """Regression: ui_sections used to be silently dropped by the backend schema."""
+def test_legacy_ui_sections_are_accepted_and_dropped(client):
+    """ui_sections was retired: saving it must succeed but it is never persisted."""
     headers = _headers("ncr-cfg-ui-sections")
     project_id = _create_project(client, headers, "ncr-cfg-ui-sections")
     config = _get_config(client, project_id, headers)
-    ui_sections = {
+    config["ui_sections"] = {
         "main.inspection": True,
         "project_configuration.hotkeys": False,
         "project_configuration.ncr_configuration": False,
     }
-    config["ui_sections"] = ui_sections
+    config["ncr_configuration"] = NCR_CONFIG
     save = _put_config(client, project_id, headers, config)
     assert save.status_code == 200, save.text
-    assert save.json()["config"]["ui_sections"] == ui_sections
-    assert _get_config(client, project_id, headers)["ui_sections"] == ui_sections
+    assert "ui_sections" not in save.json()["config"]
+    reloaded = _get_config(client, project_id, headers)
+    assert "ui_sections" not in reloaded
+    assert reloaded["ncr_configuration"] == NCR_CONFIG
 
 
-def test_clone_copies_ui_sections(client):
+def test_clone_does_not_carry_retired_ui_sections(client):
     headers = _headers("ncr-cfg-ui-clone")
     source_id = _create_project(client, headers, "ncr-cfg-ui-clone", name="Source")
     target_id = _create_project(client, headers, "ncr-cfg-ui-clone", name="Target")
     source_config = _get_config(client, source_id, headers)
     source_config["ui_sections"] = {"project_configuration.hotkeys": False}
+    source_config["ncr_configuration"] = NCR_CONFIG
     assert _put_config(client, source_id, headers, source_config).status_code == 200
     clone = client.post(
         f"/api/projects/{target_id}/configuration/clone",
@@ -203,9 +206,9 @@ def test_clone_copies_ui_sections(client):
         headers=headers,
     )
     assert clone.status_code == 200, clone.text
-    assert _get_config(client, target_id, headers)["ui_sections"] == {
-        "project_configuration.hotkeys": False
-    }
+    target_config = _get_config(client, target_id, headers)
+    assert "ui_sections" not in target_config
+    assert target_config["ncr_configuration"] == NCR_CONFIG
 
 
 @pytest.mark.parametrize(
@@ -217,10 +220,12 @@ def test_clone_copies_ui_sections(client):
         ["main.inspection"],
     ],
 )
-def test_invalid_ui_sections_are_rejected(client, ui_sections):
+def test_previously_invalid_ui_sections_are_ignored(client, ui_sections):
     headers = _headers("ncr-cfg-ui-invalid")
     project_id = _create_project(client, headers, "ncr-cfg-ui-invalid")
     config = _get_config(client, project_id, headers)
     config["ui_sections"] = ui_sections
     resp = _put_config(client, project_id, headers, config)
-    assert resp.status_code == 422, resp.text
+    assert resp.status_code == 200, resp.text
+    assert "ui_sections" not in resp.json()["config"]
+    assert "ui_sections" not in _get_config(client, project_id, headers)

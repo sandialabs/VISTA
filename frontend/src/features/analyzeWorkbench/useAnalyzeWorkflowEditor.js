@@ -19,6 +19,7 @@ import {
   workflowMetadataValue,
 } from './workflowSerialization';
 import { imageIdsForPart, sanitizeAnalyzeInputSource } from './inputSelectionHelpers';
+import { evaluateSelectionQuery } from './imageSelectionQuery';
 
 function useProcessImageSelection(inputSource, setExampleImageId) {
   const [processImageIds, setProcessImageIds] = useState([]);
@@ -68,6 +69,8 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
   const [status, setStatus] = useState({ loading: true, message: 'Loading analyze workspace...', result: null });
   const [dragPayload, setDragPayload] = useState(null);
   const [exampleImageId, setExampleImageId] = useState('');
+  // Applied Input Images metadata query ('' = no query, all images).
+  const [selectionQuery, setSelectionQuery] = useState('');
   const {
     processImageIds,
     setProcessImageIds,
@@ -111,6 +114,7 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
         restoreGraph(restored.nodes);
         setProcessImageIds(restored.processImageIds);
         setExampleImageId(restored.exampleImageId);
+        setSelectionQuery(restored.selectionQuery);
         setWorkflowStateLoaded(true);
         setStatus({
           loading: false,
@@ -139,14 +143,31 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
         await updateProjectMetadata(
           projectId,
           ANALYZE_WORKFLOW_METADATA_KEY,
-          workflowMetadataValue({ nodes, processImageIds, exampleImageId }),
+          workflowMetadataValue({ nodes, processImageIds, exampleImageId, selectionQuery }),
         );
       } catch (_err) {
         // Analyze workflow persistence is best-effort; users can keep editing if the save fails.
       }
     }, 350);
     return () => clearTimeout(saveHandle);
-  }, [exampleImageId, nodes, processImageIds, projectId, status.loading, workflowStateLoaded]);
+  }, [exampleImageId, nodes, processImageIds, projectId, selectionQuery, status.loading, workflowStateLoaded]);
+
+  // Replace the process set with the images matching `query` (blank = all
+  // images). Manual add/remove afterwards adjusts this set. Returns the
+  // evaluation, plus the example image chosen for the new set.
+  const applySelectionQuery = useCallback((query) => {
+    const text = String(query ?? '').trim();
+    const result = evaluateSelectionQuery(text, loadedImages);
+    if (!result.ok) return { ...result, exampleImageId };
+    const matchSet = new Set(result.matchIds);
+    const nextExample = exampleImageId && matchSet.has(String(exampleImageId))
+      ? exampleImageId
+      : result.matchIds[0] || '';
+    setSelectionQuery(text);
+    setProcessImageIds(result.matchIds);
+    setExampleImageId(nextExample);
+    return { ...result, exampleImageId: nextExample };
+  }, [exampleImageId, loadedImages, setProcessImageIds]);
 
   const handleDragStart = useCallback((payload) => {
     setDragPayload(payload);
@@ -174,6 +195,9 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
     const controller = new AbortController();
     activeRunRef.current = { runId, controller };
     try {
+      if (runScope !== 'example' && selectionQuery && processImageIds.length === 0) {
+        throw new Error('No images match the Input Images query. Change the query or add images manually.');
+      }
       const selectedIds = processImageIds.length > 0 ? processImageIds : loadedImages.map(imageIdFor).filter(Boolean);
       const runLabel = runScope === 'example' ? 'example image' : `${selectedIds.length || 0} configured images`;
       setStatus({ loading: true, message: mode === 'execute' ? `Running ${runLabel}...` : 'Validating workflow...', result: null });
@@ -217,7 +241,7 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
     } finally {
       if (activeRunRef.current?.runId === runId) activeRunRef.current = null;
     }
-  }, [activeRunRef, exampleImageId, inputSource, loadedImages, methodById, nodes, pollAnalyzeRun, processImageIds, projectId, setError]);
+  }, [activeRunRef, exampleImageId, inputSource, loadedImages, methodById, nodes, pollAnalyzeRun, processImageIds, projectId, selectionQuery, setError]);
 
   return {
     methods,
@@ -230,6 +254,8 @@ export default function useAnalyzeWorkflowEditor({ projectId, setError, nodes, r
     processImageIds,
     exampleImageId,
     setExampleImageId,
+    selectionQuery,
+    applySelectionQuery,
     loadedImages,
     processImageSet,
     stagedImages,

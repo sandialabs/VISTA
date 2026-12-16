@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, useReducer } from 'react';
 import FilenameMetadataExtractor, { isFilenameConventionEnabled } from './FilenameMetadataExtractor';
+import { normalizeProjectTypeValue } from '../projectTypes';
 import AssociatedMetadataPanel from './AssociatedMetadataPanel';
 import UploadActionsPanel from './UploadActionsPanel';
 import { getConfiguredNsiproParserId } from '../metadata/nsiproParsers';
@@ -32,7 +33,7 @@ import {
 const S3_PICKER_PAGE_SIZE = 100;
 
 function normalizeProjectType(value = 'PT1') {
-  return String(value || 'PT1').trim().toUpperCase() || 'PT1';
+  return normalizeProjectTypeValue(value);
 }
 
 function isPt1ProjectType(value) {

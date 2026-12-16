@@ -26,19 +26,13 @@ for (const viewport of [{ width: 1600, height: 1000 }, { width: 1280, height: 80
   test(`NCR tab and form lay out cleanly at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     const longComment = 'Very long unbroken text '.repeat(40) + 'X'.repeat(300);
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT2',
+      type: 'PT1',
       scenario: 'basic',
       mockConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
         part_views: [{ id: 'front', label: 'Front', required_modalities: ['visual'], source: 'manual' }],
         defect_types: [{ name: 'surface', color: '#ef4444', definition: '' }],
-        process_settings: {
-          require_disposition_on_submit: true,
-          require_measurement_for_critical: false,
-          require_second_reviewer_for_reject: false,
-          configurable_hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
-        },
-        display_settings: { default_colormap: 'grayscale', anomaly_colormap: 'viridis', grayscale_base_image: true },
+        display_settings: { inspection_tile_max_columns: 8 },
         ncr_configuration: NCR_CONFIGURATION,
       },
     });
@@ -124,33 +118,42 @@ for (const viewport of [{ width: 1600, height: 1000 }, { width: 1280, height: 80
     }
 
     await detail.getByRole('button', { name: 'Edit' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Edit NCR-0001' });
-    await expect(dialog).toBeVisible();
-    await page.waitForTimeout(500); // open animation slides up 20px
-    const dialogBox = await box(dialog);
-    expect(inside(dialogBox, { x: 0, y: 0, ...viewport })).toBeTruthy();
+    // The edit form opens inline in the NCR pane, not as a modal.
+    const form = pane.getByRole('region', { name: 'Edit NCR-0001' });
+    await expect(form).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const editingPaneBox = await box(pane);
+    const formBox = await box(form);
+    expect(inside(formBox, editingPaneBox)).toBeTruthy();
     const labels = ['Comment', 'Failure code', 'Disposition code', 'Disposition Instructions'];
     let previousBottom = -Infinity;
     for (const label of labels) {
-      const field = dialog.getByLabel(label);
+      const field = form.getByLabel(label);
+      await field.scrollIntoViewIfNeeded();
       await expect(field).toBeVisible();
       const fieldBox = await box(field);
       expect(fieldBox.width).toBeGreaterThan(150);
-      expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width + 1);
-      // Fields stack vertically without overlapping.
-      expect(fieldBox.y).toBeGreaterThanOrEqual(previousBottom - 1);
-      previousBottom = fieldBox.y + fieldBox.height;
+      expect(fieldBox.x).toBeGreaterThanOrEqual(editingPaneBox.x - 1);
+      expect(fieldBox.x + fieldBox.width).toBeLessThanOrEqual(editingPaneBox.x + editingPaneBox.width + 1);
+      // Fields stack vertically without overlapping (compare in scroll space).
+      const top = await field.evaluate((el) => el.offsetTop);
+      expect(top).toBeGreaterThanOrEqual(previousBottom - 1);
+      previousBottom = top + fieldBox.height;
     }
-    const save = dialog.getByRole('button', { name: 'Save' });
-    await save.scrollIntoViewIfNeeded();
+    // Save stays visible at the bottom of the pane without scrolling the form.
+    const save = form.getByRole('button', { name: 'Save' });
     await expect(save).toBeVisible();
     await expect(save).toBeInViewport();
-    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(inside(await box(save), editingPaneBox)).toBeTruthy();
+    expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toBeHidden();
+    await expect(pane.getByRole('region', { name: 'NCR-0001 details' })).toBeVisible();
   });
 }
 
 test('NCR Configuration subtab lays out its two code lists', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
@@ -187,7 +190,7 @@ test('NCR Configuration subtab lays out its two code lists', async ({ page }) =>
 });
 
 test('switching between Annotations and NCR keeps a dragged splitter width', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.route(/\/api\/projects\/[^/]+\/parts\/[^/]+\/ncrs$/, (route) => route.fulfill({ json: { ncrs: [] } }));
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
@@ -219,64 +222,38 @@ test('switching between Annotations and NCR keeps a dragged splitter width', asy
   expect(Math.abs((await box(rightPane)).width - dragged.width)).toBeLessThan(3);
 });
 
-test('Project Report shows a readable NCR table', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
-  const ncrs = [
-    {
-      ncr_id: 'n1', ncr_label: 'NCR-0001', part_identifier: 'SN-BASIC-001', status: 'approved',
-      failure_code: 'FC-01', failure_code_description: 'Porosity',
-      disposition_code: 'RWK', disposition_code_description: 'Rework',
-      comment: 'Porosity cluster on the flange face, 3 pores over 0.5 mm.',
-      disposition_instructions: 'Blend per WI-12 and re-inspect with FPI.',
-      created_by: 'inspector@example.com', created_at: '2026-11-13T14:00:00Z',
-      approved_by: 'approver@example.com', approved_at: '2026-11-13T15:00:00Z',
-    },
-    {
-      ncr_id: 'n2', ncr_label: 'NCR-0002', part_identifier: 'SN-BASIC-001', status: 'open',
-      failure_code: 'FC-02', failure_code_description: 'Crack',
-      disposition_code: 'SCR', disposition_code_description: 'Scrap',
-      comment: 'Linear indication near the bore.', disposition_instructions: 'Scrap the part.',
-      created_by: 'inspector@example.com', created_at: '2026-11-13T16:00:00Z',
-      approved_by: null, approved_at: null,
-    },
-  ];
-  await page.route(/\/report-json\?schema_version=3$/, async (route) => {
+test('Project Report exports NCR columns in the production report', async ({ page }) => {
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+  const requests = [];
+  await page.route(/\/production-report\?/, async (route) => {
+    requests.push(new URL(route.request().url()).searchParams.get('columns'));
     await route.fulfill({
-      json: {
-        schema_version: 3,
-        project: { id: projectId, name: 'Inspection Workbench PT2', project_type: 'PT2', meta_group_id: 'qa-team' },
-        summary: { total_parts: 1, reviewed_parts: 0, unreviewed_parts: 1, part_status_counts: { pass: 0, reject: 0, unreviewed: 1 } },
-        parts: [{ part_id: 'part-basic-001', part_identifier: 'SN-BASIC-001', inspection_result: 'unreviewed' }],
-        ncrs,
-      },
+      status: 200,
+      headers: { 'content-type': 'text/csv; charset=utf-8' },
+      body: 'Part Identifier,NCR Status,NCR Approver\r\nSN-BASIC-001,Approved | Open,approver@example.com | \r\n',
     });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Report', exact: true }).click();
-  await page.getByLabel(/export\/report mode/i).selectOption('report_json');
-  await page.getByRole('button', { name: /run export\/report/i }).click();
-  const section = page.getByRole('region', { name: 'Nonconformance reports' });
-  await expect(section.getByRole('table')).toBeVisible();
-  await expect(section.getByRole('row')).toHaveCount(3);
-  // Every column must get real width (a fixed-layout table previously
-  // collapsed seven of the nine columns to zero).
-  const headers = section.getByRole('columnheader');
-  await expect(headers).toHaveCount(9);
-  for (let i = 0; i < 9; i += 1) {
-    expect((await box(headers.nth(i))).width).toBeGreaterThan(60);
-  }
-  const firstRow = section.getByRole('row').nth(1);
-  await expect(firstRow).toContainText('FC-01 - Porosity');
-  await expect(firstRow).toContainText('approver@example.com');
-  expect((await box(firstRow)).height).toBeLessThan(140);
-  await section.screenshot({ path: path.resolve(__dirname, '../../artifacts/ncr-project-report.png') });
-  const wrap = section.locator('.inspection-record-table-wrap');
-  expect(await wrap.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+  await page.getByLabel('File format').selectOption('csv');
+  await page.getByText('Advanced options').click();
+  const ncrBoxes = page.getByRole('checkbox', { name: /NCR/ });
+  await expect(ncrBoxes).toHaveCount(7);
+  for (let i = 0; i < 7; i += 1) await expect(ncrBoxes.nth(i)).toBeChecked();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export Production Report' }).click();
+  await downloadPromise;
+  expect(requests[0].split(',')).toEqual(expect.arrayContaining([
+    'ncr_identifier', 'ncr_comment', 'ncr_failure_code', 'ncr_disposition_code', 'ncr_status',
+    'ncr_approver', 'ncr_count',
+  ]));
+  await page.getByRole('region', { name: 'Project Report' })
+    .screenshot({ path: path.resolve(__dirname, '../../artifacts/ncr-project-report.png') });
 });
 
 test('adding a code row keeps the editor usable through autosave', async ({ page }) => {
-  const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
@@ -321,43 +298,74 @@ test('adding a code row keeps the editor usable through autosave', async ({ page
   await expect(page.getByTestId('configuration-validation-error')).toHaveCount(0);
 });
 
-test('Add NCR dialog sits above the project header and scrolls in short windows', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+test('Add NCR form opens inline in the NCR pane, fits short windows, and leaves images usable', async ({ page }) => {
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.route(/\/api\/projects\/[^/]+\/parts\/[^/]+\/ncrs$/, (route) => route.fulfill({ json: { ncrs: [] } }));
   for (const viewport of [{ width: 1440, height: 760 }, { width: 1280, height: 600 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Inspection', exact: true }).click();
     await page.locator('.flexlayout__tab_button').filter({ hasText: /^NCR$/ }).click();
-    await page.getByRole('button', { name: 'Add NCR' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add NCR' });
-    await expect(dialog).toBeVisible();
-    await page.waitForTimeout(500); // open animation slides up 20px
-    // Rendered at the document root, outside the flexlayout pane.
-    expect(await dialog.evaluate((el) => el.closest('.flexlayout__layout') === null)).toBe(true);
-    const dialogBox = await box(dialog);
-    expect(dialogBox.y).toBeGreaterThanOrEqual(0);
-    expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(viewport.height + 1);
-    // The title is the topmost element at its position (not under the header).
-    const title = dialog.getByRole('heading', { name: 'Add NCR' });
-    const titleBox = await box(title);
+    const pane = page.getByRole('region', { name: 'Nonconformance reports' });
+    const paneBefore = await box(pane);
+    await pane.getByRole('button', { name: 'Add NCR' }).click();
+    const form = pane.getByRole('region', { name: 'Add NCR' });
+    await expect(form).toBeVisible();
+    // No modal: nothing with dialog semantics, no backdrop, rendered in the pane.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.modal, .ncr-editor-backdrop, [aria-modal="true"]')).toHaveCount(0);
+    expect(await form.evaluate((el) => el.closest('.flexlayout__layout') !== null)).toBe(true);
+    expect(await form.evaluate((el) => el.closest('[data-layout-region="ncrs"]') !== null)).toBe(true);
+    // The list and the Add button are replaced by the form.
+    await expect(pane.getByTestId('ncr-list')).toHaveCount(0);
+    await expect(pane.getByRole('button', { name: 'Add NCR' })).toHaveCount(0);
+    // The pane keeps its slot: the form does not resize the layout.
+    const paneBox = await box(pane);
+    for (const key of ['x', 'y', 'width', 'height']) {
+      expect(Math.abs(paneBox[key] - paneBefore[key])).toBeLessThan(2);
+    }
+    expect(inside(await box(form), paneBox)).toBeTruthy();
+    const title = form.getByRole('heading', { name: 'Add NCR' });
+    await expect(title).toBeVisible();
+    await expect(form.getByLabel('Comment')).toBeFocused();
+    expect((await box(form.getByLabel('Comment'))).height).toBeGreaterThan(70);
+    const save = form.getByRole('button', { name: 'Save' });
+    await expect(save).toBeInViewport();
+    expect(inside(await box(save), paneBox)).toBeTruthy();
+    await form.getByLabel('Disposition Instructions').scrollIntoViewIfNeeded();
+    expect((await box(form.getByLabel('Disposition Instructions'))).height).toBeGreaterThan(70);
+
+    // Nothing covers the rest of the workbench: the element at the centre of
+    // the image workspace belongs to the workspace, not to an overlay.
+    const workspace = page.locator('[data-layout-region="center"], [data-layout-region="visual_workspace"]').first();
+    await expect(workspace).toBeVisible();
+    const workspaceBox = await box(workspace);
     expect(await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y);
-      return Boolean(el && el.closest('.ncr-editor-modal'));
-    }, { x: titleBox.x + 5, y: titleBox.y + titleBox.height / 2 })).toBe(true);
-    await expect(dialog.getByLabel('Comment')).toBeFocused();
-    expect((await box(dialog.getByLabel('Comment'))).height).toBeGreaterThan(70);
-    const save = dialog.getByRole('button', { name: 'Save' });
-    await expect(save).toBeInViewport();
-    await dialog.getByLabel('Disposition Instructions').scrollIntoViewIfNeeded();
-    expect((await box(dialog.getByLabel('Disposition Instructions'))).height).toBeGreaterThan(70);
+      return Boolean(el && el.closest('[data-layout-region="center"], [data-layout-region="visual_workspace"]')
+        && !el.closest('.modal'));
+    }, { x: workspaceBox.x + workspaceBox.width / 2, y: workspaceBox.y + workspaceBox.height / 2 })).toBe(true);
+
+    // No hotkeys: Escape (in a field or elsewhere) leaves the form and draft alone.
+    await form.getByLabel('Comment').fill('Draft kept');
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await save.focus();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Escape');
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel('Comment')).toHaveValue('Draft kept');
+    await page.screenshot({ path: path.resolve(__dirname, `../../artifacts/ncr-inline-form-${viewport.width}x${viewport.height}.png`) });
+
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toBeHidden();
+    await expect(pane.getByTestId('ncr-list')).toBeVisible();
+    await expect(pane.getByRole('button', { name: 'Add NCR' })).toBeFocused();
   }
 });
 
 test('NCR code rows are compact, aligned, and do not shift when typing', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();

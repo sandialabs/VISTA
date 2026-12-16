@@ -143,7 +143,7 @@ async function mockNcrRoutes(page, { users }) {
 
 test('configures NCR codes, then raises, approves, and edits an NCR from Inspection', async ({ page }) => {
   const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    type: 'PT1',
     scenario: 'basic',
   });
   const ncrState = await mockNcrRoutes(page, { users: ['inspector@example.com'] });
@@ -155,8 +155,9 @@ test('configures NCR codes, then raises, approves, and edits an NCR from Inspect
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
   const subtabs = page.getByRole('tablist', { name: 'Configuration sections' });
   await expect(subtabs.getByRole('tab', { name: 'General' })).toBeVisible();
-  await expect(subtabs.getByRole('tab', { name: 'Hotkeys' })).toBeVisible();
-  await expect(subtabs.getByRole('tab', { name: 'UI Configuration' })).toBeVisible();
+  // Hotkeys and UI Configuration subtabs were retired.
+  await expect(subtabs.getByRole('tab', { name: 'Hotkeys' })).toHaveCount(0);
+  await expect(subtabs.getByRole('tab', { name: 'UI Configuration' })).toHaveCount(0);
   await subtabs.getByRole('tab', { name: 'NCR Configuration' }).click();
   const ncrPanel = page.getByRole('tabpanel', { name: 'NCR configuration' });
   await expect(ncrPanel.getByRole('region', { name: 'Failure Codes' })).toBeVisible();
@@ -190,21 +191,24 @@ test('configures NCR codes, then raises, approves, and edits an NCR from Inspect
   await expect(pane.getByText('No NCRs recorded for this part.')).toBeVisible();
 
   await pane.getByRole('button', { name: 'Add NCR' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add NCR' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Failure code').locator('option')).toHaveText([
+  // The form opens inline in the NCR pane (no modal), in place of the list.
+  const form = pane.getByRole('region', { name: 'Add NCR' });
+  await expect(form).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(pane.getByTestId('ncr-list')).toHaveCount(0);
+  await expect(form.getByLabel('Failure code').locator('option')).toHaveText([
     'Select failure code', 'FC-01 - Porosity', 'FC-02 - Crack',
   ]);
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Comment is required.');
-  await dialog.getByLabel('Comment').fill('Porosity cluster on the flange face, 3 pores over 0.5 mm.');
-  await dialog.getByLabel('Failure code').selectOption('FC-01');
-  await dialog.getByLabel('Disposition code').selectOption('RWK');
-  await dialog.getByLabel('Disposition Instructions').fill('Blend per WI-12 and re-inspect with FPI.');
-  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('alert')).toContainText('Comment is required.');
+  await form.getByLabel('Comment').fill('Porosity cluster on the flange face, 3 pores over 0.5 mm.');
+  await form.getByLabel('Failure code').selectOption('FC-01');
+  await form.getByLabel('Disposition code').selectOption('RWK');
+  await form.getByLabel('Disposition Instructions').fill('Blend per WI-12 and re-inspect with FPI.');
+  await expect(form.getByRole('alert')).toHaveCount(0);
   await page.screenshot({ path: path.join(artifactDir, 'ncr-add-form.png') });
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
 
   const list = pane.getByTestId('ncr-list');
   await expect(list).toContainText('NCR-0001');
@@ -223,12 +227,14 @@ test('configures NCR codes, then raises, approves, and edits an NCR from Inspect
 
   ncrState.user = 'editor@example.com';
   await detail.getByRole('button', { name: 'Edit' }).click();
-  const editDialog = page.getByRole('dialog', { name: 'Edit NCR-0001' });
-  await expect(editDialog.getByRole('note')).toContainText('revoke the approval');
-  await editDialog.getByLabel('Disposition code').selectOption('SCR');
-  await editDialog.getByLabel('Disposition Instructions').fill('Scrap; porosity exceeds rework limits.');
-  await editDialog.getByRole('button', { name: 'Save' }).click();
-  await expect(editDialog).toBeHidden();
+  const editForm = pane.getByRole('region', { name: 'Edit NCR-0001' });
+  await expect(editForm).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(editForm.getByRole('note')).toContainText('revoke the approval');
+  await editForm.getByLabel('Disposition code').selectOption('SCR');
+  await editForm.getByLabel('Disposition Instructions').fill('Scrap; porosity exceeds rework limits.');
+  await editForm.getByRole('button', { name: 'Save' }).click();
+  await expect(editForm).toBeHidden();
 
   await expect(list.getByTestId('ncr-status')).toHaveText('Open');
   await expect(list).toContainText('Last edited by editor@example.com');

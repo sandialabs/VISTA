@@ -5,8 +5,8 @@ import useRouteRequestOwnership, { isAbortError } from '../../utils/useRouteRequ
 
 const EMPTY_IMAGE_STATE = { routeInstanceKey: null, value: null };
 
-// Owns the image record, loading, error, and calibration state for the
-// current route instance. The image fetch is a route-owned request, so it
+// Owns the image record, loading, and error state for the current route
+// instance. The image fetch is a route-owned request, so it
 // uses useRouteRequestOwnership keyed by the route instance to guarantee a
 // stale response from a previous image/project cannot update state.
 export default function useImageRecordLoader({
@@ -22,13 +22,6 @@ export default function useImageRecordLoader({
     : null;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [calibrationState, setCalibrationState] = useState({
-    routeInstanceKey: null,
-    value: null,
-  });
-  const calibration = calibrationState.routeInstanceKey === routeInstanceKey
-    ? calibrationState.value
-    : null;
 
   const {
     beginRequest,
@@ -43,22 +36,6 @@ export default function useImageRecordLoader({
   const setRouteError = useCallback((nextError) => {
     if (activeRouteInstanceKeyRef.current !== routeInstanceKey) return;
     setError(nextError);
-  }, [activeRouteInstanceKeyRef, routeInstanceKey]);
-
-  const setRouteCalibration = useCallback((nextCalibrationOrUpdater) => {
-    if (activeRouteInstanceKeyRef.current !== routeInstanceKey) return;
-    setCalibrationState((previousState) => {
-      if (activeRouteInstanceKeyRef.current !== routeInstanceKey) return previousState;
-      const previousCalibration = previousState.routeInstanceKey === routeInstanceKey
-        ? previousState.value
-        : null;
-      return {
-        routeInstanceKey,
-        value: typeof nextCalibrationOrUpdater === 'function'
-          ? nextCalibrationOrUpdater(previousCalibration)
-          : nextCalibrationOrUpdater,
-      };
-    });
   }, [activeRouteInstanceKeyRef, routeInstanceKey]);
 
   const updateCurrentImage = useCallback((nextImageOrUpdater) => {
@@ -95,7 +72,6 @@ export default function useImageRecordLoader({
   // aborted on navigation via useRouteRequestOwnership.
   useEffect(() => {
     const expectedRouteInstanceKey = routeInstanceKey;
-    setCalibrationState({ routeInstanceKey: expectedRouteInstanceKey, value: null });
 
     if (!imageId || !projectId) {
       setError('Image ID or Project ID is missing.');
@@ -171,12 +147,10 @@ export default function useImageRecordLoader({
   }, [beginRequest, imageId, isCurrent, projectId, routeInstanceKey]);
 
   return {
-    calibration,
     error,
     image,
     loading,
     setError,
-    setRouteCalibration,
     setRouteError,
     setRouteLoading,
     updateCurrentImage,

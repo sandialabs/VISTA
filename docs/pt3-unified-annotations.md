@@ -74,7 +74,7 @@ The source-image PATCH contract gains optional `hidden`. Existing crop metadata 
 - Press-drag-release creates lines and boxes.
 - Drag line endpoints or box corners to resize. Drag line bodies or box interiors to translate while clamping the complete geometry to source bounds.
 - Pointer movement only updates a local preview; one PATCH is sent on release. Cancellation restores the persisted geometry.
-- Creation of calibrated measurements is blocked by the existing calibration dialog when calibration is missing. PT3 MPR uses the backing volume image identity.
+- Measurements are never blocked by missing calibration; uncalibrated images measure in pixels and show a non-blocking banner. PT3 MPR uses the backing volume image identity.
 - Geometry PATCHes merge existing geometry and metadata so axis, slice, color, opacity, and future fields survive edits.
 
 ## 3D vector-segment rendering
@@ -99,7 +99,7 @@ The 3D viewer projects extrusion surfaces with the same metadata, spacing, direc
 
 1. Pure geometry tests cover contain letterboxes, mirrors, round trips, endpoint/corner resize, body translation, bounds clamping, and safe pointer capture.
 2. Backend tests cover annotation-kind compatibility, segment range validation, and overlay visibility updates that preserve unrelated metadata.
-3. UI tests cover removal of the five MPR actions, segment persistence/list integration, slice-range editing, per-item visibility, PT3 Crop suppression, and calibration gating.
+3. UI tests cover removal of the five MPR actions, segment persistence/list integration, slice-range editing, per-item visibility, PT3 Crop suppression, and pixel fallback without calibration.
 4. MPR tests render rectangular segments, lines, and boxes at matching compact/fullscreen source coordinates, including mirrored axes.
 5. 3D tests verify the explicit axial/coronal/sagittal voxel mapping and shared camera projection.
 6. Browser QA creates and reloads a segment, checks below/min/inside/max/above slice visibility, drags measurement and box geometry, toggles each annotation kind, and visually compares compact/fullscreen registration.

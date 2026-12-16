@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import locks, models
+from core.project_types import LEGACY_PROJECT_TYPE_ALIASES, map_legacy_project_type
 from repositories import projects as project_repository
 from repositories.audit import log_db_operation
 from schemas import folders as folder_schemas
@@ -963,7 +964,17 @@ async def list_items(
         pattern = _like_pattern(q)
         pq = pq.where(models.Project.search_text.like(pattern, escape="\\"))
     if project_type:
-        pq = pq.where(models.Project.project_type == project_type.strip().upper())
+        # Match on the normalized type so legacy rows (e.g. PT2, now Image/PT1)
+        # and mis-cased values are filtered the same way they are displayed.
+        # Unknown filter values match nothing rather than defaulting to PT1.
+        wanted = map_legacy_project_type(project_type)
+        stored_type = func.upper(func.trim(models.Project.project_type))
+        aliases = [
+            legacy
+            for legacy, target in LEGACY_PROJECT_TYPE_ALIASES.items()
+            if target == wanted
+        ]
+        pq = pq.where(stored_type.in_([wanted, *aliases]))
     if created_by:
         pq = pq.where(
             func.lower(models.Project.created_by) == created_by.strip().lower()

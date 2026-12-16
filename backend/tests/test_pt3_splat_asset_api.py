@@ -1323,7 +1323,7 @@ async def test_pending_recompute_keeps_previous_asset_downloadable(
     assert Path(response.path) == asset_path
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2"])
+@pytest.mark.parametrize("project_type", ["PT1"])
 def test_pt3_reconstruction_routes_reject_non_pt3_projects(client, project_type):
     group = f"{project_type.lower()}-pt3-reconstruction-boundary"
     headers = {
@@ -1353,11 +1353,11 @@ def test_pt3_reconstruction_routes_reject_non_pt3_projects(client, project_type)
     route_contracts = [
         (
             "volume-splat-assets",
-            "Volume splat assets are only supported for PT3 projects",
+            "Volume splat assets are only supported for CT projects",
         ),
         (
             "real-gaussian-splat-assets",
-            "Real Gaussian splat assets are only supported for PT3 projects",
+            "Real Gaussian splat assets are only supported for CT projects",
         ),
     ]
     for route, expected_detail in route_contracts:

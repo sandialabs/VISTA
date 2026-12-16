@@ -20,7 +20,7 @@ describe('workflowGraphReducer', () => {
     expect(added).toMatchObject({ id: 'segmentation.yolo.placeholder-5', chain_id: 'chain-1', x: 520, parameters: { checkpoint_id: 'c' } });
     expect(state.selectedNodeIds).toEqual([added.id]);
     const sourced = run(restored, { type: 'addNode', method: SOURCE, parameters: {} });
-    expect(sourced.nodes[sourced.nodes.length - 1]).toMatchObject({ label: 'Loaded Part Images 2', chain_id: 'chain-2', x: 72, y: 236 });
+    expect(sourced.nodes[sourced.nodes.length - 1]).toMatchObject({ label: 'Input Images 2', chain_id: 'chain-2', x: 72, y: 236 });
   });
 
   it('drags a node to another lane, re-lays out on drop, and suppresses the trailing click', () => {

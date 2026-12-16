@@ -35,7 +35,6 @@ export function useFullscreenAnnotationPointer({
     fullscreenAnnotationDragRef,
     fullscreenBackingImageId,
     fullscreenBoxActive,
-    fullscreenCalibrationPromptVisible,
     fullscreenCropActive,
     fullscreenEditingBoxCorner,
     fullscreenEditingEndpoint,
@@ -125,7 +124,6 @@ export function useFullscreenAnnotationPointer({
     !fullscreenEditingEndpoint?.lineId
     && !fullscreenEditingBoxCorner?.boxId
     && !fullscreenAnnotationDragRef.current
-    && !fullscreenCalibrationPromptVisible
   );
 
   const handleFullscreenPanMouseDown = (event) => {

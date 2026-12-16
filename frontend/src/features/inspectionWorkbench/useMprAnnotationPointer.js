@@ -26,7 +26,6 @@ export function useMprAnnotationPointer({
   annotationToolMode,
   applyMprNavigationSession,
   slicePosition,
-  requireCalibrationForAnnotation,
   annotationDraftsRef,
   startAnnotationDraft,
   storedMprMeasurementLinesBySlice,
@@ -92,8 +91,6 @@ export function useMprAnnotationPointer({
     const sliceIndex = Number(slicePosition[axis] || 0);
     const position = getMprAnnotationPointerPosition(event, axis, sliceIndex);
     if (!position) return true;
-    if (annotationToolMode === 'measure'
-      && !requireCalibrationForAnnotation(position.imageId, { surface: 'tile', toolMode: annotationToolMode })) return true;
     if (annotationToolMode === 'measure') {
       const measurePoint = annotationDraftsRef.current.mpr.measure;
       const firstPoint = measurePoint?.axis === axis ? measurePoint : null;

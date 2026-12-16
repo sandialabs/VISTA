@@ -1,92 +1,47 @@
 import { useCallback } from 'react';
-import { isValidCalibration, resolveMeasurementCalibration } from '../../utils/calibration';
+import { CALIBRATION_SOURCE, resolveImageCalibration } from '../../utils/calibration';
+
+const NONE_RESOLUTION = Object.freeze({
+  source: CALIBRATION_SOURCE.NONE,
+  calibration: null,
+  ruleIds: [],
+});
 
 /**
- * Resolves the measurement calibration for an image from project metadata, image records, configuration, and session overrides.
+ * Resolves the measurement calibration for an image from the project
+ * configuration (simple calibration plus metadata-keyed advanced rules).
+ *
+ * Calibration is never required: annotations on uncalibrated or conflicting
+ * images are measured in pixels.
  */
 export function useInspectionCalibrationLookup({
   projectConfiguration,
   projectImageLookup,
-  projectMetadata,
-  sessionCalibrationByImageId,
 }) {
-  const getCalibrationForImage = useCallback((imageId) => {
+  const getCalibrationStatusForImage = useCallback((imageId) => {
     const key = String(imageId || '');
-    return resolveMeasurementCalibration(
-      projectMetadata,
-      projectImageLookup[key],
-      projectConfiguration,
-      sessionCalibrationByImageId[key],
-    );
-  }, [projectConfiguration, projectImageLookup, projectMetadata, sessionCalibrationByImageId]);
+    if (!key) return NONE_RESOLUTION;
+    return resolveImageCalibration(projectImageLookup?.[key], projectConfiguration);
+  }, [projectConfiguration, projectImageLookup]);
+  const getCalibrationForImage = useCallback(
+    (imageId) => getCalibrationStatusForImage(imageId).calibration,
+    [getCalibrationStatusForImage],
+  );
+  const missingCalibrationWarningSuppressed = projectConfiguration
+    ?.calibration_settings?.suppress_missing_calibration_warning === true;
   return {
     getCalibrationForImage,
+    getCalibrationStatusForImage,
+    missingCalibrationWarningSuppressed,
   };
 }
 
 /**
- * Annotation image-id normalization, session calibration updates, and the calibration requirement check for annotation tools.
+ * Annotations are owned by the exact image that was drawn on. Overlays and
+ * same-view images are never mapped to a shared base image, so this only
+ * normalizes the id.
  */
-export function useInspectionCalibrationActions({
-  annotationToolMode,
-  fullscreenSession,
-  getCalibrationForImage,
-  readOnly,
-  setProjectMetadata,
-  setSessionCalibrationByImageId,
-  setTileCalibrationPromptImageId,
-  tileCalibrationPromptImageId,
-}) {
-  const { fullscreenBackingImageId, promptFullscreenCalibration, resumeFullscreenMeasure } = fullscreenSession;
-  // Annotations and calibration prompts are owned by the exact image that was
-  // drawn on. Overlays and same-view images are never mapped to a shared base
-  // image, so this only normalizes the id.
+export function useInspectionCalibrationActions() {
   const getAnnotationSourceImageIdForImage = useCallback((imageId) => String(imageId || ''), []);
-  const applySessionCalibration = useCallback((imageId, calibration) => {
-    if (readOnly) return false;
-    if (!imageId || !isValidCalibration(calibration)) return false;
-    const key = String(imageId);
-    setSessionCalibrationByImageId((prev) => ({ ...prev, [key]: calibration }));
-    setProjectMetadata((prev) => ({
-      ...(prev && typeof prev === 'object' ? prev : {}),
-      calibration_default: prev?.calibration_default || calibration,
-    }));
-    return true;
-  }, [readOnly, setProjectMetadata, setSessionCalibrationByImageId]);
-
-  const handleFullscreenCalibrationChange = useCallback((calibration) => {
-    if (!applySessionCalibration(fullscreenBackingImageId, calibration)) return;
-    resumeFullscreenMeasure();
-  }, [applySessionCalibration, fullscreenBackingImageId, resumeFullscreenMeasure]);
-
-  const handleTileCalibrationChange = useCallback((calibration) => {
-    if (!applySessionCalibration(tileCalibrationPromptImageId, calibration)) return;
-    setTileCalibrationPromptImageId(null);
-  }, [applySessionCalibration, tileCalibrationPromptImageId, setTileCalibrationPromptImageId]);
-
-  const requireCalibrationForAnnotation = useCallback((imageId, { surface = 'tile', toolMode = annotationToolMode } = {}) => {
-    if (readOnly) return false;
-    if (toolMode === 'crop') return true;
-    const annotationImageId = getAnnotationSourceImageIdForImage(imageId);
-    if (getCalibrationForImage(annotationImageId)) return true;
-    if (surface === 'fullscreen') {
-      promptFullscreenCalibration();
-    } else {
-      setTileCalibrationPromptImageId(annotationImageId ? String(annotationImageId) : null);
-    }
-    return false;
-  }, [
-    annotationToolMode,
-    getAnnotationSourceImageIdForImage,
-    getCalibrationForImage,
-    promptFullscreenCalibration,
-    readOnly,
-    setTileCalibrationPromptImageId,
-  ]);
-  return {
-    getAnnotationSourceImageIdForImage,
-    handleFullscreenCalibrationChange,
-    handleTileCalibrationChange,
-    requireCalibrationForAnnotation,
-  };
+  return { getAnnotationSourceImageIdForImage };
 }

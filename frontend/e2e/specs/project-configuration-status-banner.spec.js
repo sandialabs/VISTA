@@ -6,14 +6,13 @@ const artifact = (name) => path.resolve(__dirname, '../../artifacts', name);
 
 test('Save Configuration shows a transient overlay banner that does not shift the page', async ({ page }) => {
   const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    type: 'PT1',
     scenario: 'basic',
   });
   await page.setViewportSize({ width: 1440, height: 700 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
-  await page.getByRole('tab', { name: 'Hotkeys' }).click();
-  await page.getByLabel('Accept hotkey').fill('q');
+  await page.getByLabel('Maximum inspection images per row').fill('5');
 
   // While a change is pending, the status is shown quietly in the action bar.
   const actionStatus = page.locator('.configuration-action-status');
@@ -31,6 +30,7 @@ test('Save Configuration shows a transient overlay banner that does not shift th
   const banner = page.getByTestId('transient-status');
   await expect(banner).toHaveText(/Configuration (saved|autosaved)\./);
   await expect.poll(() => getSavedConfigurations().length).toBeGreaterThan(0);
+  expect(getSavedConfigurations().at(-1).payload.config.display_settings.inspection_tile_max_columns).toBe(5);
 
   // Overlaid: fixed at the top of the viewport, outside the page flow.
   const bannerBox = await banner.boundingBox();
@@ -57,14 +57,13 @@ test('Save Configuration shows a transient overlay banner that does not shift th
 });
 
 test('the banner can be dismissed early and restarts for a new message', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
   const saveButton = page.getByRole('button', { name: 'Save Configuration' });
 
-  await page.getByRole('tab', { name: 'Hotkeys' }).click();
-  await page.getByLabel('Accept hotkey').fill('q');
+  await page.getByLabel('Maximum inspection images per row').fill('5');
   await saveButton.click();
   const banner = page.getByTestId('transient-status');
   await expect(banner).toBeVisible();
