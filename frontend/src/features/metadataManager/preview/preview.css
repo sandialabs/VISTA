@@ -1,0 +1,93 @@
+/* Metadata Manager preview: counts, per-key totals and the diff list. */
+
+.mm-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.mm-counts div {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  min-width: 7rem;
+}
+
+.mm-counts dt {
+  font-size: 0.75rem;
+  color: var(--secondary-color);
+}
+
+.mm-counts dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.mm-key-totals {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+
+.mm-key-totals th,
+.mm-key-totals td {
+  border-bottom: 1px solid var(--border-light);
+  padding: 3px 12px 3px 0;
+  text-align: left;
+}
+
+.mm-key-totals tr.active td {
+  background: var(--primary-light);
+}
+
+.mm-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary-color);
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}
+
+.mm-virtual {
+  overflow-y: auto;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  margin-top: 8px;
+}
+
+.mm-virtual-row {
+  border-bottom: 1px solid var(--border-light);
+  box-sizing: border-box;
+}
+
+.mm-diff-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mm-diff-file {
+  flex: 0 0 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-family-mono);
+}
+
+.mm-diff-changes {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mm-conflict {
+  color: #b45309;
+}

@@ -17,14 +17,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import models
 from core.database import get_db
 from core.group_auth_helper import is_user_in_group
+from core.roles import Capability as C
 from schemas import export as export_schemas
 from schemas import users as user_schemas
+from services import roles as role_service
 from services.export import backup_import as export_backup_import_service
 from services.export import backups as export_backup_service
 from services.export import bundles as export_bundle_service
 from services.export import production_report as export_production_report_service
 from services.export import project_backups as export_project_backup_service
 from services.export import storage as export_storage_service
+from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
     WritableProject,
@@ -89,7 +92,10 @@ async def export_project_bundle_json(
     return JSONResponse(content=bundle_payload)
 
 
-@router.post("/projects/{project_id}/export-bundle/s3")
+@router.post(
+    "/projects/{project_id}/export-bundle/s3",
+    dependencies=[require_capability(C.REPORTING_VIEW)],
+)
 async def export_project_bundle_archive_to_s3(
     project_id: uuid.UUID,
     db_project: ReadableProject,
@@ -219,7 +225,7 @@ async def _preview_backup(file: UploadFile) -> dict:
         await file.close()
 
 
-@router.post("/projects/import")
+@router.post("/projects/import", dependencies=[require_capability(C.PROJECT_CREATE)])
 async def import_project_backup(
     file: UploadFile = File(...),
     mode: str = Form("restore_as_new"),
@@ -237,6 +243,9 @@ async def _restore_backup_as_new(
     db: AsyncSession,
     current_user: user_schemas.User,
 ) -> dict:
+    # Restoring as new creates projects: the caller needs project.create in
+    # each target group, not just membership.
+    await role_service.assigned_roles(db, current_user)
     try:
         return await export_backup_import_service.import_project_backup_archive(
             file_obj=file.file,
@@ -244,8 +253,11 @@ async def _restore_backup_as_new(
             confirmation=confirmation,
             db=db,
             current_user=current_user,
-            can_access_group=lambda email, group: is_user_in_group(
-                email, group, current_user
+            can_access_group=lambda email, group: (
+                is_user_in_group(email, group, current_user)
+                and role_service.has_loaded_capability(
+                    current_user, group, C.PROJECT_CREATE
+                )
             ),
         )
     finally:
@@ -259,7 +271,9 @@ async def _download_s3_backup(s3_url: str) -> UploadFile:
     )
 
 
-@router.post("/projects/{project_id}/import/s3")
+@router.post(
+    "/projects/{project_id}/import/s3", dependencies=[require_capability(C.DATA_UPLOAD)]
+)
 async def import_project_backup_into_active_project_from_s3(
     project_id: uuid.UUID,
     db_project: WritableProject,
@@ -277,7 +291,9 @@ async def import_project_backup_into_active_project_from_s3(
     )
 
 
-@router.post("/projects/{project_id}/import")
+@router.post(
+    "/projects/{project_id}/import", dependencies=[require_capability(C.DATA_UPLOAD)]
+)
 async def import_project_backup_into_active_project(
     project_id: uuid.UUID,
     db_project: WritableProject,
@@ -378,7 +394,9 @@ async def preview_dashboard_backup_import(
     return await _preview_backup(file)
 
 
-@router.post("/dashboard/import/s3")
+@router.post(
+    "/dashboard/import/s3", dependencies=[require_capability(C.PROJECT_CREATE)]
+)
 async def import_dashboard_backup_from_s3(
     payload: export_schemas.S3DashboardImportRequest,
     db: AsyncSession = Depends(get_db),
@@ -393,7 +411,7 @@ async def import_dashboard_backup_from_s3(
     )
 
 
-@router.post("/dashboard/import")
+@router.post("/dashboard/import", dependencies=[require_capability(C.PROJECT_CREATE)])
 async def import_dashboard_backup(
     file: UploadFile = File(...),
     mode: str = Form("restore_as_new"),

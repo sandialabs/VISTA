@@ -1,3 +1,4 @@
+import { rolesResponse } from '../../roles/__fixtures__/rolesResponse';
 /* global jest */
 /**
  * In-memory fake of the dashboard API for Jest.
@@ -31,9 +32,11 @@ export function createDashboardBackend({
   folders = [],
   projects = [],
   fallback = null,
+  role = 'administrator',
 } = {}) {
   const state = {
     email,
+    role,
     groups: [...groups],
     folders: folders.map((f) => ({
       parent_id: null,
@@ -217,6 +220,7 @@ export function createDashboardBackend({
 
     if (p === '/api/users/me') return jsonResponse({ email: state.email });
     if (p === '/api/users/me/groups' || p === '/api/users/me/access-groups') return jsonResponse(state.groups);
+    if (p === '/api/me/roles') return jsonResponse(rolesResponse(state.groups, state.role));
 
     if (p === '/api/folders/tree') {
       const group = url.searchParams.get('meta_group_id');
@@ -376,7 +380,7 @@ export function createDashboardBackend({
     if (p === '/api/projects/' && method === 'GET') {
       return jsonResponse(state.projects.filter((pr) => !projectLocked(pr)).map(decorateProject));
     }
-    m = p.match(/^\/api\/projects\/([^/]+)(?:\/(move|archive|unarchive))?$/);
+    m = p.match(/^\/api\/projects\/([^/]+)(?:\/(move|archive|unarchive|change-group))?$/);
     if (m) {
       const pr = state.projects.find((x) => x.id === m[1]);
       if (!pr) return errorResponse(404, 'Project not found');
@@ -384,6 +388,10 @@ export function createDashboardBackend({
       if (action === 'move') {
         const bad = moveProjectImpl(pr, body.folder_id || null);
         return bad ? errorResponse(...bad) : jsonResponse(decorateProject(pr));
+      }
+      if (action === 'change-group') {
+        Object.assign(pr, { meta_group_id: body.meta_group_id, folder_id: null });
+        return jsonResponse(decorateProject(pr));
       }
       if (action === 'archive' || action === 'unarchive') {
         pr.is_archived = action === 'archive';

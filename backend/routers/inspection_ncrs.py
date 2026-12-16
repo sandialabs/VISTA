@@ -7,9 +7,11 @@ from pydantic import StrictInt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.roles import Capability as C
 from schemas import inspection_ncrs as ncr_schemas
 from schemas import users as user_schemas
 from services.inspection import ncrs as ncr_service
+from utils.capabilities import require_capability
 from utils.dependencies import ReadableProject, WritableProject, get_current_user
 
 router = APIRouter(tags=["Inspection NCRs"])
@@ -73,6 +75,7 @@ async def list_part_ncrs(
     PART_NCRS_PATH,
     response_model=ncr_schemas.InspectionNcrDetail,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_part_ncr(
     part_id: uuid.UUID,
@@ -110,7 +113,11 @@ async def get_part_ncr(
     )
 
 
-@router.patch(PART_NCR_PATH, response_model=ncr_schemas.InspectionNcrDetail)
+@router.patch(
+    PART_NCR_PATH,
+    response_model=ncr_schemas.InspectionNcrDetail,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
+)
 async def update_part_ncr(
     part_id: uuid.UUID,
     ncr_id: uuid.UUID,
@@ -130,7 +137,11 @@ async def update_part_ncr(
     )
 
 
-@router.post(PART_NCR_PATH + "/approve", response_model=ncr_schemas.InspectionNcrDetail)
+@router.post(
+    PART_NCR_PATH + "/approve",
+    response_model=ncr_schemas.InspectionNcrDetail,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
+)
 async def approve_part_ncr(
     part_id: uuid.UUID,
     ncr_id: uuid.UUID,
@@ -150,7 +161,11 @@ async def approve_part_ncr(
     )
 
 
-@router.delete(PART_NCR_PATH, status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    PART_NCR_PATH,
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.ANNOTATIONS_DELETE)],
+)
 async def delete_part_ncr(
     part_id: uuid.UUID,
     ncr_id: uuid.UUID,

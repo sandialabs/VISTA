@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from core import group_snapshot
-from core.config import settings
+from core.config import parse_bootstrap_admins, settings
 from core.config import settings as _app_settings
 from core.database import create_db_and_tables
 from core.group_auth import run_auth_startup_self_test
@@ -31,13 +31,18 @@ from routers import (
     folders,
     groups,
     image_classes,
+    image_text,
     images,
     inspection_ncrs,
     inspection_workbench,
+    metadata_manager,
+    metadata_manager_history,
+    metadata_manager_project,
     ml_analyses,
     project_metadata,
     projects,
     reviews,
+    roles,
     users,
 )
 from services.errors import ServiceError
@@ -151,6 +156,17 @@ def setup_logging():
 logger = setup_logging()
 
 
+def _log_role_bootstrap() -> None:
+    """Report how many bootstrap Administrators are configured (never the emails)."""
+    emails, malformed = parse_bootstrap_admins(settings.ROLE_BOOTSTRAP_ADMINS)
+    logger.info("ROLE_BOOTSTRAP_ADMINS: %d bootstrap administrator(s)", len(emails))
+    if malformed:
+        logger.warning(
+            "ROLE_BOOTSTRAP_ADMINS: ignored %d entry(ies) that are not emails",
+            malformed,
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
@@ -161,6 +177,7 @@ async def lifespan(app: FastAPI):
     # guards by flipping FAST_TEST_MODE=true.
     settings.validate_production_safety()
     run_auth_startup_self_test()
+    _log_role_bootstrap()
     if settings.FAST_TEST_MODE:
         logger.info(
             "FAST_TEST_MODE enabled: skipping DB table creation and S3 bucket checks."
@@ -345,9 +362,13 @@ def create_app() -> FastAPI:
 
     api_router.include_router(projects.router, prefix="/projects")
     api_router.include_router(images.router)
+    api_router.include_router(image_text.router)
     api_router.include_router(image_classes.router)
     api_router.include_router(comments.router)
     api_router.include_router(project_metadata.router)
+    api_router.include_router(metadata_manager.router)
+    api_router.include_router(metadata_manager_history.router)
+    api_router.include_router(metadata_manager_project.router)
     api_router.include_router(ml_analyses.router)
     api_router.include_router(export.router)
     api_router.include_router(users.router, prefix="/users")
@@ -359,6 +380,7 @@ def create_app() -> FastAPI:
     api_router.include_router(analyze.router)
     api_router.include_router(dashboard_settings.router)
     api_router.include_router(folders.router)
+    api_router.include_router(roles.router)
 
     # Add health check endpoint (no auth required)
     @app.get("/api/health")

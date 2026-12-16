@@ -3,6 +3,8 @@ import BoundingBoxOverlay from './BoundingBoxOverlay';
 import HeatmapOverlay from './HeatmapOverlay';
 import MeasurementTool from './MeasurementTool';
 import MeasurementOverlay from './MeasurementOverlay';
+import TextFileView from './TextFileView';
+import { isTextFile } from '../utils/fileKinds';
 import {
   deleteProjectImage,
   fetchImageContentResponse,
@@ -350,6 +352,8 @@ function ImageDisplay({
           className="view-image deleted-image"
           ref={attachRef ? imgRef : null}
         />
+      ) : isTextFile(image) ? (
+        <TextFileView imageId={imageId} className="view-image-text" />
       ) : (
         <img
           src={`/api/images/${imageId}/content`}

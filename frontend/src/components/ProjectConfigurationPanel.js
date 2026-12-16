@@ -49,8 +49,10 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   onConfigurationSaved = null,
   onProjectUpdated = null,
   onActiveSubtabChange = null,
+  roleReadOnly = false,
 }, ref) {
-  const readOnly = isProjectReadOnly(project);
+  // Archived projects, and roles that may only view the configuration.
+  const readOnly = isProjectReadOnly(project) || roleReadOnly;
 
   const {
     config,
@@ -390,7 +392,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             <button
               className="btn btn-secondary"
               type="button"
-              disabled={!currentInterfaceLayout || savingInterfaceLayoutDefault}
+              disabled={readOnly || !currentInterfaceLayout || savingInterfaceLayoutDefault}
               onClick={saveInterfaceLayoutAsProjectDefault}
             >
               {savingInterfaceLayoutDefault ? 'Saving Layout...' : 'Save Current Interface as Project Default'}
@@ -399,7 +401,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               <button
                 className="btn btn-secondary"
                 type="button"
-                disabled={!currentInterfaceLayout || savingProjectTypeLayoutDefault}
+                disabled={readOnly || !currentInterfaceLayout || savingProjectTypeLayoutDefault}
                 onClick={saveInterfaceLayoutAsProjectTypeDefault}
               >
                 {savingProjectTypeLayoutDefault

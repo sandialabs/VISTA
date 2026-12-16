@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import models
 from schemas import images as image_schemas
 from services.errors import ServiceError, ValidationFailedError
+from services.images import file_kinds, header_metadata
+from services.images.header_metadata import dtype_from_pillow_mode
 from utils import cache_manager
 from utils.serialization import to_data_instance_schema
 from utils.transactions import commit_database_transaction
@@ -91,34 +93,6 @@ def flatten_image_extrema(extrema: Any) -> list[tuple[float, float]]:
         ):
             ranges.append((float(channel_range[0]), float(channel_range[1])))
     return ranges
-
-
-def dtype_from_pillow_mode(image: Image.Image) -> tuple[str | None, int | None, bool]:
-    """Infer (numpy dtype name, bit depth, signedness) from a Pillow image mode."""
-    mode = str(image.mode or "")
-    bits_per_sample = image.tag_v2.get(258) if hasattr(image, "tag_v2") else None
-    if isinstance(bits_per_sample, tuple) and bits_per_sample:
-        bits_per_sample = bits_per_sample[0]
-    try:
-        bit_depth = int(bits_per_sample) if bits_per_sample is not None else None
-    except TypeError, ValueError:
-        bit_depth = None
-
-    if mode in {"I;16", "I;16L", "I;16B", "I;16N"}:
-        return "uint16", bit_depth or 16, False
-    if mode == "I":
-        return "int32", bit_depth or 32, True
-    if mode == "F":
-        return "float32", bit_depth or 32, True
-    if mode in {"L", "P"}:
-        return "uint8", bit_depth or 8, False
-    if mode == "1":
-        return "bool", 1, False
-    if bit_depth and bit_depth > 8:
-        return f"uint{bit_depth}", bit_depth, False
-    if bit_depth:
-        return f"uint{bit_depth}", bit_depth, False
-    return None, None, False
 
 
 def should_scan_image_intensity(
@@ -410,37 +384,36 @@ def inspect_upload_image_metadata(
     *,
     validate_ordinary_header: bool = False,
 ) -> dict[str, Any]:
-    """Inspect PNG/TIFF metadata with a single Pillow open per upload."""
+    """Inspect an image with a single Pillow open per upload.
+
+    PNG and TIFF get color layout, dimensionality and value ranges; every
+    image also gets its pixel size, dtype and bit depth from the header.
+    """
     filename = (file.filename or "").lower()
     suffix = Path(filename).suffix
     is_tiff = any(filename.endswith(ext) for ext in TIFF_EXTENSIONS)
     is_png = any(filename.endswith(ext) for ext in PNG_EXTENSIONS)
     is_ordinary_image = suffix in ORDINARY_IMAGE_EXTENSIONS
-    if (
-        not is_tiff
-        and not is_png
-        and not (validate_ordinary_header and is_ordinary_image)
-    ):
+    if not is_ordinary_image:
         return {}
 
     try:
         file.file.seek(0)
         with Image.open(file.file) as image:
-            metadata = (
-                image_color_metadata_from_open_image(image)
-                if (is_tiff or is_png)
-                else {}
-            )
+            metadata = image_color_metadata_from_open_image(image)
+            metadata.update(header_metadata.image_size_metadata(image))
             if is_tiff:
                 metadata.update(tiff_dimensionality_metadata_from_open_image(image))
             if is_tiff or is_png:
                 with contextlib.suppress(Exception):
                     metadata.update(image_intensity_metadata_from_open_image(image))
+            for key, value in header_metadata.header_dtype_metadata(image).items():
+                metadata.setdefault(key, value)
             return metadata
     except Exception as exc:
         if is_tiff:
             raise ValidationFailedError(f"Invalid TIFF image data: {exc}") from exc
-        if validate_ordinary_header and is_ordinary_image:
+        if validate_ordinary_header:
             raise ValidationFailedError(
                 "Invalid image data: the file header could not be read"
             ) from exc
@@ -485,6 +458,7 @@ def inspect_upload_file(
     metadata.update(
         inspect_voxel_upload_metadata(file, file_size=file_size, limits=limits)
     )
+    metadata.update(file_kinds.inspect_text_upload_metadata(file))
     return metadata, file_size
 
 

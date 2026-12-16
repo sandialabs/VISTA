@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import ml_analyses as ml_analysis_repository
 from schemas import ml_analyses as ml_analysis_schemas
 from schemas import users as user_schemas
+from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
     get_image_or_403,
@@ -58,7 +60,7 @@ async def get_artifact_download_url(
         import uuid as uuid_lib
 
         analysis_id = uuid_lib.UUID(analysis_id_str)
-    except (ValueError, IndexError):
+    except ValueError, IndexError:
         raise HTTPException(status_code=400, detail="Invalid analysis ID in path")
 
     # Verify user has access to the analysis
@@ -116,7 +118,7 @@ async def get_artifact_content(
         import uuid as uuid_lib
 
         analysis_id = uuid_lib.UUID(analysis_id_str)
-    except (ValueError, IndexError):
+    except ValueError, IndexError:
         raise HTTPException(status_code=400, detail="Invalid analysis ID in path")
 
     # Verify user has access to the analysis
@@ -181,6 +183,7 @@ async def get_artifact_content(
     "/images/{image_id}/analyses",
     response_model=ml_analysis_schemas.MLAnalysis,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def create_ml_analysis(
     image_id: uuid.UUID,
@@ -387,7 +390,9 @@ VALID_STATUS_TRANSITIONS = {
 
 
 @router.patch(
-    "/analyses/{analysis_id}/status", response_model=ml_analysis_schemas.MLAnalysis
+    "/analyses/{analysis_id}/status",
+    response_model=ml_analysis_schemas.MLAnalysis,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def update_ml_analysis_status(
     analysis_id: uuid.UUID,
@@ -456,6 +461,7 @@ class BulkAnnotationsPayload(BaseModel):
 @router.post(
     "/analyses/{analysis_id}/annotations:bulk",
     response_model=ml_analysis_schemas.MLAnnotationList,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def bulk_upload_annotations(
     analysis_id: uuid.UUID,
@@ -518,7 +524,9 @@ class PresignResponse(BaseModel):
 
 
 @router.post(
-    "/analyses/{analysis_id}/artifacts/presign", response_model=PresignResponse
+    "/analyses/{analysis_id}/artifacts/presign",
+    response_model=PresignResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def presign_artifact_upload(
     analysis_id: uuid.UUID,
@@ -584,7 +592,9 @@ class FinalizeRequest(BaseModel):
 
 
 @router.post(
-    "/analyses/{analysis_id}/finalize", response_model=ml_analysis_schemas.MLAnalysis
+    "/analyses/{analysis_id}/finalize",
+    response_model=ml_analysis_schemas.MLAnalysis,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def finalize_analysis(
     analysis_id: uuid.UUID,

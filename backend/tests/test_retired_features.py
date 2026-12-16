@@ -82,8 +82,11 @@ def test_migration_revision_chain_and_single_head():
     assert migration.down_revision == "20261211_0016"
     config = Config()
     config.set_main_option("script_location", str(MIGRATION_PATH.parent.parent))
-    heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ["20261211_0017"]
+    script = ScriptDirectory.from_config(config)
+    heads = script.get_heads()
+    assert len(heads) == 1
+    ancestry = {rev.revision for rev in script.walk_revisions("base", heads[0])}
+    assert "20261211_0017" in ancestry
 
 
 def test_migration_converts_pt2_projects_to_pt1(legacy_engine):

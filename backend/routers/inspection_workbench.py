@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from core.project_types import normalize_project_type
+from core.roles import Capability as C
 from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
 from schemas import inspection_parts as inspection_part_schemas
@@ -14,6 +15,7 @@ from schemas import inspection_pt3 as inspection_pt3_schemas
 from schemas import inspection_volumes as inspection_volume_schemas
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import users as user_schemas
+from services import roles as role_service
 from services.inspection import annotations as inspection_annotation_service
 from services.inspection import batches as inspection_batch_service
 from services.inspection import measurements as inspection_measurement_service
@@ -32,6 +34,7 @@ from services.inspection import (
 from services.inspection import part_images as inspection_part_image_service
 from services.inspection import parts as inspection_part_service
 from services.inspection import workspace as inspection_workspace_service
+from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
     WritableProject,
@@ -79,6 +82,7 @@ def _normalize_layout_model(candidate: object) -> dict:
     "/projects/{project_id}/batches",
     response_model=inspection_part_schemas.InspectionBatch,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def create_inspection_batch(
     project_id: uuid.UUID,
@@ -112,7 +116,9 @@ async def list_inspection_batches(
 
 
 @router.delete(
-    "/projects/{project_id}/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/projects/{project_id}/batches/{batch_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def delete_inspection_batch(
     project_id: uuid.UUID,
@@ -133,6 +139,7 @@ async def delete_inspection_batch(
 @router.patch(
     "/projects/{project_id}/batches/{batch_id}",
     response_model=inspection_part_schemas.InspectionBatch,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def update_inspection_batch(
     project_id: uuid.UUID,
@@ -155,6 +162,7 @@ async def update_inspection_batch(
     "/projects/{project_id}/parts",
     response_model=inspection_part_schemas.InspectionPart,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def create_inspection_part(
     project_id: uuid.UUID,
@@ -191,7 +199,11 @@ async def list_inspection_parts(
     )
 
 
-@router.delete("/projects/{project_id}/parts", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/projects/{project_id}/parts",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
+)
 async def delete_all_inspection_parts(
     project_id: uuid.UUID,
     project: WritableProject,
@@ -209,6 +221,7 @@ async def delete_all_inspection_parts(
 @router.put(
     "/projects/{project_id}/parts/{part_id}/image-display-order",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def update_inspection_part_image_display_order(
     project_id: uuid.UUID,
@@ -233,6 +246,7 @@ async def update_inspection_part_image_display_order(
 @router.put(
     "/projects/{project_id}/parts/{part_id}/metadata-sources",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def update_inspection_part_metadata_sources(
     project_id: uuid.UUID,
@@ -255,6 +269,7 @@ async def update_inspection_part_metadata_sources(
 @router.post(
     "/projects/{project_id}/parts/{part_id}/volume-splat-assets",
     response_model=inspection_pt3_schemas.PT3SplatGenerationStatus,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_pt3_volume_splat_asset(
     project_id: uuid.UUID,
@@ -297,6 +312,7 @@ async def get_pt3_part_volume_splat_status(
     "/projects/{project_id}/parts/{part_id}/real-gaussian-splat-assets",
     response_model=inspection_pt3_schemas.PT3RealSplatGenerationStatus,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_pt3_real_gaussian_splat_asset(
     project_id: uuid.UUID,
@@ -388,6 +404,7 @@ async def get_pt3_volume_splat_asset(
 @router.patch(
     "/projects/{project_id}/parts/{part_id}",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def update_inspection_part_review_state(
     project_id: uuid.UUID,
@@ -397,6 +414,16 @@ async def update_inspection_part_review_state(
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
+    part = await inspection_repository.get_inspection_part(
+        db=db, project_id=project_id, part_id=part_id
+    )
+    await role_service.ensure_can_set_review_state(
+        db,
+        current_user,
+        project.meta_group_id,
+        part.review_state if part is not None else None,
+        payload.review_state,
+    )
     return await inspection_annotation_service.update_part_review_state(
         db=db,
         project_id=project_id,
@@ -407,7 +434,9 @@ async def update_inspection_part_review_state(
 
 
 @router.delete(
-    "/projects/{project_id}/parts/{part_id}", status_code=status.HTTP_204_NO_CONTENT
+    "/projects/{project_id}/parts/{part_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def delete_inspection_part(
     project_id: uuid.UUID,
@@ -428,6 +457,7 @@ async def delete_inspection_part(
 @router.post(
     "/projects/{project_id}/parts/image-assignments",
     response_model=inspection_part_schemas.InspectionPartImageAssignmentResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def assign_image_to_part(
     project_id: uuid.UUID,
@@ -447,6 +477,7 @@ async def assign_image_to_part(
 @router.post(
     "/projects/{project_id}/parts/overlay-assignments",
     response_model=inspection_part_schemas.InspectionOverlayAssignmentResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def assign_overlay_to_base_image(
     project_id: uuid.UUID,
@@ -463,6 +494,7 @@ async def assign_overlay_to_base_image(
 @router.post(
     "/projects/{project_id}/parts/batch-assignments",
     response_model=inspection_part_schemas.InspectionPartBatchAssignmentResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def assign_part_to_batch(
     project_id: uuid.UUID,
@@ -484,6 +516,7 @@ async def assign_part_to_batch(
 @router.patch(
     "/projects/{project_id}/parts/{part_id}/source-images/{image_ref:path}",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def update_inspection_part_source_image(
     project_id: uuid.UUID,
@@ -507,6 +540,7 @@ async def update_inspection_part_source_image(
 @router.patch(
     "/projects/{project_id}/parts/{part_id}/manual-flag",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def update_inspection_part_manual_flag(
     project_id: uuid.UUID,
@@ -534,6 +568,7 @@ async def update_inspection_part_manual_flag(
     "/projects/{project_id}/parts/{part_id}/segmentation-runs",
     response_model=inspection_volume_schemas.InspectionSegmentationInvokeResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def invoke_part_segmentation(
     project_id: uuid.UUID,
@@ -556,6 +591,7 @@ async def invoke_part_segmentation(
 @router.post(
     "/projects/{project_id}/parts/{part_id}/slice-segmentation",
     response_model=inspection_volume_schemas.InspectionSliceSegmentationResponse,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def segment_inspection_slice(
     project_id: uuid.UUID,
@@ -574,6 +610,7 @@ async def segment_inspection_slice(
     "/projects/{project_id}/parts/{part_id}/measurement-runs",
     response_model=inspection_volume_schemas.InspectionMeasurementInvokeResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def invoke_ai_measurements(
     project_id: uuid.UUID,
@@ -627,6 +664,7 @@ async def list_part_annotations(
     "/projects/{project_id}/parts/{part_id}/annotations",
     response_model=inspection_annotation_schemas.InspectionAnnotation,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def create_part_annotation(
     project_id: uuid.UUID,
@@ -659,6 +697,7 @@ async def create_part_annotation(
 @router.patch(
     "/projects/{project_id}/parts/{part_id}/annotations/{annotation_id}",
     response_model=inspection_annotation_schemas.InspectionAnnotation,
+    dependencies=[require_capability(C.INSPECTION_WORK)],
 )
 async def update_part_annotation(
     project_id: uuid.UUID,
@@ -693,6 +732,7 @@ async def update_part_annotation(
 @router.delete(
     "/projects/{project_id}/parts/{part_id}/annotations/{annotation_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.ANNOTATIONS_DELETE)],
 )
 async def delete_part_annotation(
     project_id: uuid.UUID,
@@ -742,6 +782,7 @@ async def get_inspection_workspace_state(
 @router.put(
     "/projects/{project_id}/workspace-state",
     response_model=inspection_workspace_schemas.InspectionWorkspaceStateResponse,
+    dependencies=[require_capability(C.INSPECTION_VIEW)],
 )
 async def update_inspection_workspace_state(
     project_id: uuid.UUID,
@@ -778,6 +819,7 @@ async def get_project_configuration(
     "/projects/{project_id}/configuration",
     response_model=inspection_workspace_schemas.InspectionProjectConfigurationResponse,
     response_model_exclude_unset=True,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
 )
 async def update_project_configuration(
     project_id: uuid.UUID,
@@ -799,6 +841,7 @@ async def update_project_configuration(
     "/projects/{project_id}/configuration/interface-layout/default",
     response_model=inspection_workspace_schemas.InspectionProjectConfigurationResponse,
     response_model_exclude_unset=True,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
 )
 async def save_project_default_interface_layout(
     project_id: uuid.UUID,
@@ -819,6 +862,7 @@ async def save_project_default_interface_layout(
 @router.post(
     "/projects/{project_id}/configuration/interface-layout/project-type-default",
     response_model=inspection_workspace_schemas.InspectionProjectConfigurationResponse,
+    dependencies=[require_capability(C.CONFIG_EDIT)],
 )
 async def save_project_type_default_interface_layout(
     project_id: uuid.UUID,
@@ -859,6 +903,7 @@ async def save_project_type_default_interface_layout(
 
 @router.post(
     "/projects/{project_id}/configuration/clone",
+    dependencies=[require_capability(C.CONFIG_EDIT)],
 )
 async def clone_project_configuration(
     project_id: uuid.UUID,
@@ -898,6 +943,7 @@ async def clone_project_configuration(
 
 @router.post(
     "/projects/{project_id}/load-test-data",
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def load_project_test_data(
     project_id: uuid.UUID,
@@ -918,6 +964,7 @@ async def load_project_test_data(
 @router.post(
     "/projects/{project_id}/ingest",
     response_model=inspection_part_schemas.InspectionBulkIngestResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def bulk_ingest_project_parts(
     project_id: uuid.UUID,

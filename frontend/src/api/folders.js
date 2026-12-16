@@ -78,6 +78,14 @@ export function moveProject(projectId, folderId, options = {}) {
   );
 }
 
+// Administrators only: move a project to another access group's dashboard root.
+export function changeProjectGroup(projectId, metaGroupId, options = {}) {
+  return apiJson(
+    `/api/projects/${encodePathSegment(projectId)}/change-group`,
+    jsonBody('POST', { meta_group_id: metaGroupId }, options),
+  );
+}
+
 export function bulkMove(items, targetFolderId, options = {}) {
   return apiJson(
     '/api/dashboard/bulk/move',

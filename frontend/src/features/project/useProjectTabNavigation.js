@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { buildInspectionShareParams } from '../../components/InspectionWorkbenchPanel';
 import { DEFAULT_INTERFACE_HIERARCHY } from '../../utils/interfaceHierarchy';
+import { canSeeMainTab, canSeeProjectDataTab } from '../roles/capabilities';
 import { PROJECT_DATA_TABS } from './projectTabs';
 import {
   buildInspectionShareSearch,
@@ -10,14 +11,15 @@ import {
 } from './projectTabRouting';
 import useInterfaceHierarchy from './useInterfaceHierarchy';
 
-const ALL_PROJECT_DATA_TABS = Object.entries(PROJECT_DATA_TABS);
-
-function useVisibleTabs(interfaceHierarchy) {
-  const visibleMainTabs = useMemo(
-    () => interfaceHierarchy.mainTabs || [],
-    [interfaceHierarchy.mainTabs],
-  );
-  const visibleProjectDataTabs = ALL_PROJECT_DATA_TABS;
+// A tab is visible when the user's role in the project's group allows it
+// (`capabilities`; null allows all).
+function useVisibleTabs(interfaceHierarchy, capabilities) {
+  const visibleMainTabs = useMemo(() => (interfaceHierarchy.mainTabs || []).filter((tabKey) => (
+    !capabilities || canSeeMainTab(capabilities, tabKey)
+  )), [capabilities, interfaceHierarchy.mainTabs]);
+  const visibleProjectDataTabs = useMemo(() => Object.entries(PROJECT_DATA_TABS).filter(([tabKey]) => (
+    !capabilities || canSeeProjectDataTab(capabilities, tabKey)
+  )), [capabilities]);
   const visibleProjectDataTabKeys = useMemo(
     () => visibleProjectDataTabs.map(([tabKey]) => tabKey),
     [visibleProjectDataTabs],
@@ -112,6 +114,7 @@ function useMainTabChange({
 }
 
 export default function useProjectTabNavigation({
+  capabilities = null,
   location,
   navigate,
   projectConfiguration,
@@ -127,7 +130,7 @@ export default function useProjectTabNavigation({
     setActiveMainTab,
     validQueryMainTab: query.validQueryMainTab,
   });
-  const visibleTabs = useVisibleTabs(interfaceHierarchy);
+  const visibleTabs = useVisibleTabs(interfaceHierarchy, capabilities);
   useQueryTabSync({
     activeMainTab,
     activeProjectDataTab,

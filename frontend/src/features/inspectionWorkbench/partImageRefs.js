@@ -2,6 +2,7 @@ import { ALL_PARTS_ID } from './useInspectionPartSelection';
 import { parseMetadataBoolean } from '../../utils/imageIdentity';
 import { getProjectImageRecord, isDeletedProjectImageRecord } from './imageLookup';
 import { safeDecodeFilename } from './inspectionUtils';
+import { isTextFile } from '../../utils/fileKinds';
 import { isServerVolumeDescriptor, isVolumeFileEntry } from './volumeDescriptors';
 import { formatAnnotationTimestamp } from './annotationListHelpers';
 import { getInspectionImageOrderKey, applyInspectionImageDisplayOrder } from './imageSorting';
@@ -97,7 +98,8 @@ export function getShellImageLayers(part, projectImageLookup = {}) {
         filename: entry.filename || entry.imageRef,
       });
       const imageId = record?.id;
-      if (!imageId || isDeletedProjectImageRecord(record)) return null;
+      // Text files (segmentation .txt and the like) are not images.
+      if (!imageId || isDeletedProjectImageRecord(record) || isTextFile(record)) return null;
       return {
         label: entry.label,
         filename: entry.filename,

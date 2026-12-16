@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from core.config import settings
 from core.database import (
+    get_db,
     get_current_database_url,
     normalize_async_database_url,
     switch_database_url,
@@ -12,7 +13,22 @@ from core.database import (
 from core.models import DataInstance, InspectionPart, Project
 from schemas import projects as project_schemas
 from schemas import users as user_schemas
-from utils.dependencies import require_authenticated_user
+from services import roles as role_service
+from utils.dependencies import get_accessible_group_ids, require_authenticated_user
+
+SWITCH_DATABASE_DETAIL = (
+    "Only an Administrator can preview or switch the dashboard database."
+)
+
+
+async def _require_administrator(db: AsyncSession, user: user_schemas.User) -> None:
+    """Switching databases affects every group: require an Administrator."""
+    groups = await get_accessible_group_ids(db, user)
+    if not await role_service.is_administrator_anywhere(db, user, groups):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=SWITCH_DATABASE_DETAIL
+        )
+
 
 router = APIRouter(
     prefix="/dashboard/settings",
@@ -135,8 +151,10 @@ async def read_dashboard_version():
 @router.post("/database-url/preview", response_model=DatabaseUrlPreviewResponse)
 async def preview_database_url(
     payload: DatabaseUrlRequest,
-    _current_user: user_schemas.User = Depends(require_authenticated_user),
+    current_user: user_schemas.User = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
 ):
+    await _require_administrator(db, current_user)
     try:
         return await _load_dashboard_preview(payload.database_url)
     except Exception as exc:
@@ -149,8 +167,10 @@ async def preview_database_url(
 @router.post("/database-url/accept", response_model=DatabaseUrlResponse)
 async def accept_database_url(
     payload: DatabaseUrlRequest,
-    _current_user: user_schemas.User = Depends(require_authenticated_user),
+    current_user: user_schemas.User = Depends(require_authenticated_user),
+    db: AsyncSession = Depends(get_db),
 ):
+    await _require_administrator(db, current_user)
     try:
         accepted_url = await switch_database_url(payload.database_url)
     except Exception as exc:

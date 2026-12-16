@@ -1,0 +1,151 @@
+/* Metadata Manager: single-pane editing of Current metadata and the Preview. */
+
+.mm-editable {
+  cursor: text;
+  border-radius: var(--radius-sm);
+  padding: 0 2px;
+  outline-offset: 1px;
+}
+
+.mm-editable:hover {
+  background: var(--primary-light);
+}
+
+.mm-editable:focus-visible {
+  outline: 2px solid var(--primary-color);
+}
+
+.mm-inline-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: normal;
+}
+
+.mm-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-inline-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  width: auto;
+}
+
+.mm-inline-type {
+  flex: 0 1 9rem;
+  width: auto;
+}
+
+.mm-danger-link,
+.mm-danger-link:hover {
+  color: var(--error-color);
+}
+
+.mm-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mm-toolbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-toolbar-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  font-size: 0.875rem;
+}
+
+.mm-toolbar-form .form-control {
+  width: auto;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.mm-toolbar-form .error-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mm-staged {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+
+.mm-staged h4 {
+  font-size: 0.9rem;
+  margin: 0 0 4px;
+}
+
+.mm-staged ol {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.mm-staged li {
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.mm-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.mm-badge-added {
+  background: var(--success-light, #dcfce7);
+  color: var(--success-color, #166534);
+}
+
+.mm-badge-changed {
+  background: var(--primary-light);
+  color: var(--primary-hover);
+}
+
+.mm-badge-removed {
+  background: var(--error-light, #fee2e2);
+  color: var(--error-color);
+}
+
+.mm-preview-changed td,
+.mm-preview-added td {
+  background: var(--primary-light);
+}
+
+.mm-removed-values {
+  text-decoration: line-through;
+  color: var(--secondary-color);
+}
+
+.mm-preview-details {
+  margin-top: 10px;
+}
+
+.mm-preview-details > summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+}

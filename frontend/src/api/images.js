@@ -4,6 +4,10 @@ export function fetchImage(imageId, options = {}) {
   return apiJson(`/api/images/${encodePathSegment(imageId)}`, options);
 }
 
+export function fetchImageText(imageId, options = {}) {
+  return apiJson(`/api/images/${encodePathSegment(imageId)}/text`, options);
+}
+
 export function fetchImageComments(imageId, options = {}) {
   return apiJson(`/api/images/${encodePathSegment(imageId)}/comments`, options);
 }

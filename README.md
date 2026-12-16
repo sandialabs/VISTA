@@ -17,9 +17,11 @@ A full-stack web application for managing, classifying, and collaborating on vis
 ## Features
 
 - **Project Organization** - Group images into projects with team-based access control
+- **User Roles** - Administrator, Engineer, Technologist, Operator and Viewer roles per access group, managed from the dashboard account menu
 - **Image Classification** - Apply custom labels and categories to organize images
 - **Team Collaboration** - Add comments and share insights with your team
 - **Metadata Management** - Store custom key-value metadata for projects and images
+- **Metadata Manager** - Select images by filename and metadata rules, change their metadata in bulk with a preview, link parent and child projects, and revert any recorded change
 - **ML Analysis Integration** - Visualize machine learning results with interactive overlays (bounding boxes, heatmaps)
 - **Inspection Workbench** - Organize images into batches and parts, annotate and measure findings, and review 2D or 3D CT-stack data side by side across parts
 - **Safe Deletion** - Two-stage deletion with 60-day recovery period
@@ -159,6 +161,10 @@ X_PROXY_SECRET_HEADER=X-Proxy-Secret
 # user's last groups apply to their API-key requests (see docs/production/proxy-setup.md)
 X_USER_GROUPS_HEADER=X-Forwarded-Groups
 GROUPS_SNAPSHOT_TTL_SECONDS=604800
+# Initial Administrators (comma-separated emails, supplied by the deployer).
+# Users without an assigned role are Engineers in their access groups.
+# See docs/admin/configuration.md "User Roles and Bootstrap Administrators".
+ROLE_BOOTSTRAP_ADMINS=
 ```
 
 **ML Analysis (Optional):**

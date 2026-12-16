@@ -1,4 +1,8 @@
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
+
 export function FullscreenAnnotationList({ readOnly, projectType, model, tools, annotations, fullscreenHandlers, handlers }) {
+  const can = useProjectCan();
   const {
     isMprFullscreen,
     fullscreenAnnotationItems,
@@ -81,7 +85,7 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
 	                            {croppingAnnotationId === annotation.id ? '…' : 'Crop'}
 	                          </button>
 	                        )}
-	                        {!readOnly && inspectionItem?.source.resource !== 'source_image' && (
+	                        {!readOnly && can(CAP.ANNOTATIONS_DELETE) && inspectionItem?.source.resource !== 'source_image' && (
 	                          <button
 	                            type="button"
 	                            className="inspection-fullscreen-annotation-delete"

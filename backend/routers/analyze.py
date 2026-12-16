@@ -31,6 +31,7 @@ from analyze_toolbox import (
 from core import models
 from core.config import settings
 from core.database import AsyncSessionLocal, get_db
+from core.roles import Capability as C
 from schemas import analyze as analyze_schemas
 from schemas import inspection_parts as inspection_part_schemas
 from schemas import users as user_schemas
@@ -47,6 +48,7 @@ from services.checkpoints import (
     list_checkpoint_response,
     workflow_with_checkpoint_paths,
 )
+from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
     get_project_or_403,
@@ -291,6 +293,7 @@ async def get_analyze_input_source(
 @router.post(
     "/projects/{project_id}/analyze/checkpoints/diagnose",
     response_model=analyze_schemas.CheckpointDiagnosticsResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def diagnose_checkpoint_upload(
     project_id: uuid.UUID,
@@ -314,6 +317,7 @@ async def diagnose_checkpoint_upload(
     "/projects/{project_id}/analyze/checkpoints",
     response_model=analyze_schemas.CheckpointRecordResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def create_checkpoint_upload(
     project_id: uuid.UUID,
@@ -408,6 +412,7 @@ async def list_recently_deleted_analyze_overlays(
 @router.delete(
     "/projects/{project_id}/analyze/overlays/{overlay_image_id}",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def delete_analyze_overlay(
     project_id: uuid.UUID,
@@ -429,6 +434,7 @@ async def delete_analyze_overlay(
 @router.post(
     "/projects/{project_id}/analyze/overlays/{overlay_image_id}/restore",
     response_model=inspection_part_schemas.InspectionPart,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def restore_analyze_overlay(
     project_id: uuid.UUID,
@@ -449,6 +455,7 @@ async def restore_analyze_overlay(
 @router.post(
     "/projects/{project_id}/analyze/workflows/validate",
     response_model=ToolboxExecutionResult,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def validate_analyze_workflow(
     project_id: uuid.UUID,
@@ -478,6 +485,7 @@ async def validate_analyze_workflow(
 @router.post(
     "/projects/{project_id}/analyze/workflows/execute",
     response_model=ToolboxExecutionResult,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def execute_analyze_workflow(
     project_id: uuid.UUID,
@@ -528,6 +536,7 @@ async def execute_analyze_workflow(
 @router.post(
     "/projects/{project_id}/analyze/workflows/start",
     response_model=analyze_schemas.AnalyzeRunStartResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def start_analyze_workflow(
     project_id: uuid.UUID,
@@ -572,6 +581,7 @@ async def get_analyze_run_status(
 @router.post(
     "/projects/{project_id}/analyze/runs/{run_id}/stop",
     response_model=analyze_schemas.AnalyzeRunStatusResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def stop_analyze_run(
     project_id: uuid.UUID,

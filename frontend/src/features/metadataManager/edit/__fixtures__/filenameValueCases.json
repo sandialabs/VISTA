@@ -1,0 +1,19 @@
+{
+  "description": "Shared cases for the value found after a key name in a filename. Used by backend/tests/test_metadata_manager_staging.py (operations.value_after_key) and the Jest tests of edit/filenameValue.js, so both implementations agree.",
+  "cases": [
+    { "filename": "lot7_grade_A.png", "key": "grade", "expected": "A" },
+    { "filename": "lot7_grade_A.png", "key": "lot", "expected": "7" },
+    { "filename": "LOT7_GRADE_a.png", "key": "grade", "expected": "a" },
+    { "filename": "part-grade=B2-x.tif", "key": "grade", "expected": "B2" },
+    { "filename": "run_lot_number-0042_side_back.jpg", "key": "lot_number", "expected": "0042" },
+    { "filename": "run_lotnumber42.jpg", "key": "lot_number", "expected": "42" },
+    { "filename": "run lot number 17.jpg", "key": "lot number", "expected": "17" },
+    { "filename": "slot9_lot3.png", "key": "lot", "expected": "3" },
+    { "filename": "slot9.png", "key": "lot", "expected": null },
+    { "filename": "grade_.png", "key": "grade", "expected": null },
+    { "filename": "grade_.png_grade_C.png", "key": "grade", "expected": "C" },
+    { "filename": "D1001_LOT01_SET01_SN0001_back_visual_false.jpg", "key": "lot", "expected": "01" },
+    { "filename": "D1001_LOT01_SET01_SN0001_back_visual_false.jpg", "key": "lot_number", "expected": null },
+    { "filename": "noextension_grade_Z", "key": "grade", "expected": "Z" }
+  ]
+}

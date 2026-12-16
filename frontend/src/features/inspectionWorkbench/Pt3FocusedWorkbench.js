@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { canChangeReviewState } from '../roles/capabilities';
+import { useProjectCapabilities } from '../roles/RoleContext';
 
 function Pt3FocusedContext({ selectedPart, summary }) {
   const { batchCount, partCount, reviewSummary } = summary;
@@ -21,11 +23,16 @@ const REVIEW_BUTTONS = [
 
 function Pt3ReviewButtons({ selectedPart, review }) {
   const { readOnly, savingPartId, onReview } = review;
+  const capabilities = useProjectCapabilities();
   return REVIEW_BUTTONS.map(({ className, state, label }) => (
     <button
       key={state}
       className={className}
-      disabled={readOnly || savingPartId === selectedPart.id}
+      disabled={
+        readOnly
+        || savingPartId === selectedPart.id
+        || !canChangeReviewState(capabilities, selectedPart.review_state, state)
+      }
       onClick={() => onReview(selectedPart, state)}
     >
       {label}

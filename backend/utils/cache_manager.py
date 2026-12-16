@@ -208,6 +208,15 @@ def invalidate_images(
     _clear_patterns_best_effort(patterns)
 
 
+def invalidate_image_metadata(
+    project_id: uuid.UUID, image_ids: Iterable[uuid.UUID] = ()
+) -> None:
+    """Drop a project's image lists and cached metadata (thumbnails are kept)."""
+    patterns = [_project_images_prefix(project_id)]
+    patterns.extend(_image_prefix(image_id) for image_id in image_ids)
+    _clear_patterns_best_effort(patterns)
+
+
 def _clear_patterns_best_effort(patterns: list[str]) -> None:
     """Cache failures must not turn a committed mutation into an HTTP failure."""
     try:
