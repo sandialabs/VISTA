@@ -12,6 +12,7 @@ from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
 from schemas import inspection_parts as inspection_part_schemas
 from schemas import inspection_pt3 as inspection_pt3_schemas
+from schemas import inspection_measurements as inspection_measurement_schemas
 from schemas import inspection_volumes as inspection_volume_schemas
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import users as user_schemas
@@ -608,7 +609,7 @@ async def segment_inspection_slice(
 
 @router.post(
     "/projects/{project_id}/parts/{part_id}/measurement-runs",
-    response_model=inspection_volume_schemas.InspectionMeasurementInvokeResponse,
+    response_model=inspection_measurement_schemas.InspectionMeasurementInvokeResponse,
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[require_capability(C.INSPECTION_WORK)],
 )
@@ -616,7 +617,7 @@ async def invoke_ai_measurements(
     project_id: uuid.UUID,
     project: WritableProject,
     part_id: uuid.UUID,
-    payload: inspection_volume_schemas.InspectionMeasurementInvokeRequest,
+    payload: inspection_measurement_schemas.InspectionMeasurementInvokeRequest,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):

@@ -19,6 +19,8 @@ from typing import BinaryIO, Literal
 import numpy as np
 from PIL import Image
 
+from services.images.header_metadata import image_color_layout as _image_color_layout
+
 SLICE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 IMPLICIT_VOLUME_EXTENSIONS = {".npy", ".npz", ".tif", ".tiff"}
 MAX_NPY_HEADER_BYTES = 64 * 1024
@@ -163,21 +165,6 @@ def _volume_layout_from_array_shape(
         return (int(shape[0]), int(shape[1]), int(shape[2])), channel_count, color_mode
     raise ValueError(
         "NumPy volume must have shape [z, y, x], [z, y, x, 3] (RGB), or [z, y, x, 4] (RGBA)"
-    )
-
-
-def _image_color_layout(
-    image: Image.Image,
-) -> tuple[int, Literal["scalar", "rgb", "rgba"]]:
-    if image.mode == "RGB":
-        return 3, "rgb"
-    if image.mode == "RGBA":
-        return 4, "rgba"
-    if len(image.getbands()) == 1:
-        return 1, "scalar"
-    raise ValueError(
-        f"Unsupported volume image pixel mode {image.mode!r}: expected a "
-        "single-band scalar, RGB, or RGBA image"
     )
 
 
@@ -595,7 +582,7 @@ def _inspect_npy_header(
     )
     try:
         data_offset = int(file_obj.tell())
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         data_offset = 6 + 2 + (2 if major == 1 else 4) + header_len
     if available_bytes is not None and data_offset + payload_bytes > available_bytes:
         raise ValueError("NumPy array payload is truncated")

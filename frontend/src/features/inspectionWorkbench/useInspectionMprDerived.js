@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { getMprAxisMirrorScale } from '../../components/pt3VolumeGeometry';
 import { getMprDimensions } from './volumeDescriptors';
-import { getPartDisplayValueDomain, getSplatParametersForPart } from './displayDomain';
+import { getPartDisplayValueDomain } from './displayDomain';
+import { getSplatParametersForPart } from './pt3SplatViewerProps';
 import { getMprFallbackModelZoom } from './mprGeometry';
 
 // Derives the selected part's MPR dimensions, display value domain, splat

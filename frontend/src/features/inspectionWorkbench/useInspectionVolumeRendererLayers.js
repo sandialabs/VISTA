@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { MPR_FALLBACK_MODEL_SIZE, MPR_VOLUME_RENDERER_MAX_SLICES } from './mprConstants';
 import { getMprFallbackModelCoordinate } from './mprGeometry';
-import { getOverlayStackResourceId, getShellImageLayers } from './partImageRefs';
 import { useMprVolumeCaches } from './useMprVolumeCache';
 import {
   getAlignedVolumeOverlayRendererStacks,
+  getOverlayStackResourceId,
   getServerVolumeSliceUrl,
+  getShellImageLayers,
   getVolumeRendererSliceIndices,
   hasMprVolumeSource,
   isServerVolumeDescriptor,

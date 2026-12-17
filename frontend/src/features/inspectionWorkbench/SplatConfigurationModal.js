@@ -1,4 +1,5 @@
-import { getDefaultSplatParameters, getNormalizedDisplayDomain, formatWindowValue } from './displayDomain';
+import { getNormalizedDisplayDomain, formatWindowValue } from './displayDomain';
+import { getDefaultSplatParameters } from './pt3SplatViewerProps';
 import { clampRange } from './inspectionUtils';
 
 export function SplatConfigurationModal(props) {

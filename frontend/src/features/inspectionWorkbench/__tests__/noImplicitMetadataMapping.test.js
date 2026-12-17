@@ -12,9 +12,8 @@ import {
   getModalities,
   getPartImageRefs,
   getPartSummaryModalities,
-  getShellImageLayers,
 } from '../partImageRefs';
-import { getVolumeOverlayStacks } from '../volumeDescriptors';
+import { getShellImageLayers, getVolumeOverlayStacks } from '../volumeDescriptors';
 import { buildPartSummaryChipModel } from '../partSummaryChipModel';
 
 const refsFor = (sourceImages, extraMetadata = {}) => getPartImageRefs({

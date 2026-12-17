@@ -17,6 +17,7 @@ from services.errors import (
     UpstreamError,
     UpstreamTimeoutError,
     ValidationFailedError,
+    storage_read_error,
 )
 from services.images import file_kinds
 from services.images import metadata as image_metadata_service
@@ -226,7 +227,7 @@ async def get_image_content(
         try:
             return await _fetch_content(client, internal_url, db_image, convert)
         except httpx.HTTPError as exc:
-            raise image_volume_source_service.storage_read_error(exc) from exc
+            raise storage_read_error(exc) from exc
         except ServiceError:
             raise
         except Exception as exc:

@@ -2,9 +2,9 @@ import {
   getAggregatePartImageRefs,
   getAnnotationSourceImageId,
   getPartImageRefs,
-  getShellImageLayers,
   isInspectionItemForImageEntry,
 } from '../partImageRefs';
+import { getShellImageLayers } from '../volumeDescriptors';
 
 // An Analyze output stored in source_images and another in analysis_outputs
 // both sit at index 0 of their list; their tile ids (React keys) must differ.

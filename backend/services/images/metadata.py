@@ -20,13 +20,13 @@ from schemas import images as image_schemas
 from services.errors import ServiceError, ValidationFailedError
 from services.images import file_kinds, header_metadata
 from services.images.header_metadata import dtype_from_pillow_mode
+from services.images.header_metadata import image_color_layout as _image_color_layout
 from utils import cache_manager
 from utils.serialization import to_data_instance_schema
 from utils.transactions import commit_database_transaction
 from utils.volume_loader import (
     REFERENCE_VOLUME_READ_LIMITS,
     VolumeReadLimits,
-    _image_color_layout,
     _inspect_npy_header,
     _inspect_npz_archive,
     preflight_zip_archive,

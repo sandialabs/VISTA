@@ -6,7 +6,7 @@ JPEG, BMP, GIF and WebP, which have no deeper inspection.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from PIL import Image
 
@@ -14,6 +14,22 @@ from PIL import Image
 EIGHT_BIT_MODES = frozenset(
     {"RGB", "RGBA", "RGBX", "CMYK", "LA", "PA", "YCbCr", "LAB", "HSV"}
 )
+
+
+def image_color_layout(
+    image: Image.Image,
+) -> tuple[int, Literal["scalar", "rgb", "rgba"]]:
+    """Return (channel count, color layout) or raise for unsupported modes."""
+    if image.mode == "RGB":
+        return 3, "rgb"
+    if image.mode == "RGBA":
+        return 4, "rgba"
+    if len(image.getbands()) == 1:
+        return 1, "scalar"
+    raise ValueError(
+        f"Unsupported volume image pixel mode {image.mode!r}: expected a "
+        "single-band scalar, RGB, or RGBA image"
+    )
 
 
 def dtype_from_pillow_mode(image: Image.Image) -> tuple[str | None, int | None, bool]:

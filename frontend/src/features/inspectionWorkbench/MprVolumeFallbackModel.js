@@ -1,7 +1,7 @@
 import { MprWindowedImage } from './MprWindowedImage';
 import { MPR_AXIS_CONFIG, MPR_RECONSTRUCTION_MODES } from './mprConstants';
 import { getFraction } from './mprGeometry';
-import { getOverlayStackResourceId } from './partImageRefs';
+import { getOverlayStackResourceId } from './volumeDescriptors';
 
 export function MprVolumeFallbackModel({ navigation, volume, display, handlers }) {
   const {

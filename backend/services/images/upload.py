@@ -36,7 +36,7 @@ from utils.boto3_client import (
 )
 from utils.serialization import data_instance_schema_from_values
 from utils.transactions import commit_database_transaction
-from utils.volume_loader import MAX_VOLUME_LOAD_BYTES, REFERENCE_VOLUME_READ_LIMITS
+from utils.volume_loader import REFERENCE_VOLUME_READ_LIMITS
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,8 @@ DEFAULT_BATCH_METADATA_MAX_DEPTH = 32
 DEFAULT_BATCH_METADATA_MAX_ITEMS = 10_000
 DEFAULT_BATCH_METADATA_MAX_STRING_BYTES = 1024 * 1024
 DEFAULT_BATCH_METADATA_MAX_KEY_BYTES = 4096
-MAX_UPLOAD_BYTES = MAX_VOLUME_LOAD_BYTES
+# Fallback when the MAX_UPLOAD_BYTES setting is invalid; mirrors core.config.
+MAX_UPLOAD_BYTES = int(2.5 * 1024 * 1024 * 1024)
 
 
 def _format_byte_limit(byte_count: int) -> str:

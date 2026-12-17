@@ -9,7 +9,9 @@ import {
   MPR_VOLUME_RENDER_SUMMARY_VERSION,
   MPR_VOLUME_RENDERER_MAX_SLICES,
 } from './mprConstants';
-import { getProjectImageRecord } from './imageLookup';
+import { getProjectImageRecord, isDeletedProjectImageRecord } from './imageLookup';
+import { getPartImageRefs } from './partImageRefs';
+import { isTextFile } from '../../utils/fileKinds';
 import { clampRange } from './inspectionUtils';
 import { getMprFallbackModelCoordinate } from './mprGeometry';
 
@@ -541,4 +543,36 @@ export function getMprAxisImageDimensions(axis, dimensions = {}, volumeCache = n
     width: Math.max(1, resolvedDimensions.sagittal || 1),
     height: Math.max(1, resolvedDimensions.coronal || 1),
   };
+}
+
+// Shell layers are 2D images drawn behind the reconstruction. A volume file
+// (.npy, .npz, 3D TIFF, ...) is never one of them: its `/content` URL would
+// download the whole file, which large volumes avoid by loading slice by slice.
+export function getShellImageLayers(part, projectImageLookup = {}) {
+  return getPartImageRefs(part, projectImageLookup)
+    .filter((entry) => !entry.overlay && !entry.cropChild)
+    .filter((entry) => !isVolumeFileEntry(entry, projectImageLookup))
+    .map((entry) => {
+      const record = getProjectImageRecord(projectImageLookup, {
+        image_id: entry.imageId,
+        filename: entry.filename || entry.imageRef,
+      });
+      const imageId = record?.id;
+      // Text files (segmentation .txt and the like) are not images.
+      if (!imageId || isDeletedProjectImageRecord(record) || isTextFile(record)) return null;
+      return {
+        label: entry.label,
+        filename: entry.filename,
+        id: String(imageId),
+        url: `/api/images/${encodeURIComponent(String(imageId))}/content`,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function getOverlayStackResourceId(stack) {
+  if (isServerVolumeDescriptor(stack)) return String(stack.imageId || stack.id || '').trim();
+  const entries = Array.isArray(stack?.stack) ? stack.stack : (Array.isArray(stack) ? stack : []);
+  const first = entries[0] || {};
+  return String(first.imageId || first.id || stack?.id || '').trim();
 }

@@ -17,7 +17,7 @@ import httpx
 
 from core import models
 from core.config import settings
-from services.errors import ServiceError, UpstreamError, UpstreamTimeoutError
+from services.errors import ServiceError, storage_read_error
 from utils.pt3_test_fixtures import resolve_pt3_test_fixture_file
 from utils.volume_cache import (
     VolumeSourceIdentity,
@@ -35,13 +35,6 @@ class VolumeSourceAccess:
 
     inline_image_bytes: Callable[[models.DataInstance], bytes | None]
     get_presigned_download_url: Callable[..., str | None]
-
-
-def storage_read_error(exc: Exception) -> ServiceError:
-    """Map an object-storage failure to a client-safe upstream error."""
-    if isinstance(exc, httpx.TimeoutException) or getattr(exc, "timed_out", False):
-        return UpstreamTimeoutError("Object storage request timed out")
-    return UpstreamError("Unable to retrieve image data from object storage")
 
 
 def _image_metadata(db_image: models.DataInstance) -> dict:
