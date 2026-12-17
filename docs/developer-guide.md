@@ -792,6 +792,19 @@ The application uses pure CSS (no CSS-in-JS or frameworks):
 /* Use BEM naming convention for clarity */
 ```
 
+### Data Sensitivity Banner
+
+Projects that hold sensitive data can show a marking at the top and bottom of every project-scoped page (project tabs, group and ungrouped galleries, image viewer). The setting is part of the project configuration:
+
+```json
+"data_sensitivity": { "enabled": true, "text": "CUI // SENSITIVE", "color": "#502B85" }
+```
+
+- Edited in Project Configuration > General > Data Sensitivity (`components/projectConfiguration/DataSensitivitySection.js`). The color picker and the hex text box stay in sync.
+- Validated by `backend/schemas/data_sensitivity.py`: text is trimmed, at most 200 characters, has no control characters, and is required when enabled; color must be `#RRGGBB` and is stored in upper case. Older configs get the disabled default on read.
+- Rendered by `components/DataSensitivityBanner.js` in page flow. The color is the banner background; the text is black or white, whichever contrasts more. Pages that do not already load the config use `features/dataSensitivity/useProjectDataSensitivity.js`.
+- Reads need project read access; saves need the `config.edit` capability. Reports and exports do not include the marking.
+
 ## Database
 
 ### Models

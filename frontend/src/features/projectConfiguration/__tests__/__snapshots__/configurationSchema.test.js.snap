@@ -35,6 +35,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -74,6 +79,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -113,6 +123,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -208,6 +223,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -303,6 +323,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -342,6 +367,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -381,6 +411,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -435,6 +470,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   },
   \\"calibration\\": {
     \\"pixels_per_mm\\": 10,
@@ -555,6 +595,11 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
   },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
+  },
   \\"calibration\\": {
     \\"pixels_per_mm\\": 10,
     \\"pixels_per_inch\\": 254,
@@ -603,6 +648,11 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -681,6 +731,11 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -776,6 +831,11 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -873,6 +933,11 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -968,6 +1033,11 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -1063,6 +1133,11 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;
@@ -1140,6 +1215,11 @@ exports[`normalizeProjectConfiguration characterization pins EMPTY_CONFIG 1`] = 
   \\"ncr_configuration\\": {
     \\"failure_codes\\": [],
     \\"disposition_codes\\": []
+  },
+  \\"data_sensitivity\\": {
+    \\"enabled\\": false,
+    \\"text\\": \\"\\",
+    \\"color\\": \\"#007A33\\"
   }
 }"
 `;

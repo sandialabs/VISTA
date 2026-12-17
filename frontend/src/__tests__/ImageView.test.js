@@ -189,6 +189,25 @@ describe('ImageView', () => {
       expect(screen.getByTestId('image-display')).toHaveTextContent('test-image.jpg');
     });
 
+    test('shows the project data sensitivity marking at the top and bottom', async () => {
+      fetch.mockImplementation((url) => {
+        if (url === '/api/users/me') return Promise.resolve({ ok: false, status: 401 });
+        if (url === `/api/images/${mockParams.imageId}`) return Promise.resolve({ ok: true, json: async () => mockRegularImage });
+        if (url === '/api/projects/test-project-id/configuration') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ config: { data_sensitivity: { enabled: true, text: 'CUI // SENSITIVE', color: '#502B85' } } }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: async () => [] });
+      });
+
+      renderImageView();
+
+      expect(await screen.findByRole('note', { name: 'Data sensitivity marking (top)' })).toHaveTextContent('CUI // SENSITIVE');
+      expect(screen.getByRole('note', { name: 'Data sensitivity marking (bottom)' })).toHaveTextContent('CUI // SENSITIVE');
+    });
+
     test('sets document title correctly for regular images', async () => {
       fetch.mockImplementation((url) => {
         if (url === '/api/users/me') return Promise.resolve({ ok: false, status: 401 });

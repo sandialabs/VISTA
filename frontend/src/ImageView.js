@@ -4,6 +4,8 @@ import './App.css';
 
 import ImageDisplay from './components/ImageDisplay';
 import ImageDeletionControls from './components/ImageDeletionControls';
+import DataSensitivityBanner from './components/DataSensitivityBanner';
+import useProjectDataSensitivity from './features/dataSensitivity/useProjectDataSensitivity';
 import { CALIBRATION_SOURCE, resolveImageCalibration } from './utils/calibration';
 import ImageNavigationSettings from './features/imageView/ImageNavigationSettings';
 import ImageViewHeader from './features/imageView/ImageViewHeader';
@@ -163,8 +165,11 @@ function ImageView() {
     skipDeletedImages,
   });
 
+  const dataSensitivity = useProjectDataSensitivity(projectId || image?.project_id || null);
+
   return (
     <div className="App" style={{ maxWidth: '100%', padding: '0' }}>
+      <DataSensitivityBanner setting={dataSensitivity} position="top" />
       <ImageViewHeader
         currentUser={currentUser}
         filename={image ? image.filename : 'Loading...'}
@@ -281,6 +286,7 @@ function ImageView() {
           />
         </div>
       </div>
+      <DataSensitivityBanner setting={dataSensitivity} position="bottom" />
     </div>
   );
 }

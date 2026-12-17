@@ -122,6 +122,45 @@ body {
   flex-direction: column;
 }
 
+/* Data sensitivity marking (Project Configuration > General) */
+.data-sensitivity-banner {
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 3px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Keep the bottom marking at the window bottom on short pages. */
+.App > .data-sensitivity-banner-bottom {
+  margin-top: auto;
+}
+
+.data-sensitivity-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.data-sensitivity-preview .data-sensitivity-banner {
+  border-radius: 4px;
+}
+
+.data-sensitivity-error {
+  margin: 4px 0 0;
+  color: #b91c1c;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
 /* Header Styles */
 .App-header {
   background: linear-gradient(135deg, var(--gray-900) 0%, var(--gray-800) 100%);

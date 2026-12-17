@@ -1,5 +1,10 @@
 import { normalizeProjectTypeValue } from '../../projectTypes';
 import {
+  DEFAULT_DATA_SENSITIVITY,
+  normalizeDataSensitivity,
+  validateDataSensitivity,
+} from '../dataSensitivity/dataSensitivity';
+import {
   CALIBRATION_METADATA_KEY_MAX_LENGTH,
   CALIBRATION_METADATA_VALUE_MAX_LENGTH,
   CALIBRATION_MAX_PIXELS_PER_MM,
@@ -355,6 +360,11 @@ export const CONFIGURATION_SECTIONS = Object.freeze({
     default: DEFAULT_NCR_CONFIGURATION,
     normalize: normalizeNcrConfiguration,
     validate: validateNcrConfiguration,
+  },
+  data_sensitivity: {
+    default: DEFAULT_DATA_SENSITIVITY,
+    normalize: normalizeDataSensitivity,
+    validate: validateDataSensitivity,
   },
 });
 

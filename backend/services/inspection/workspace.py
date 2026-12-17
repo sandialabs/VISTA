@@ -16,6 +16,7 @@ from repositories import audit as audit_repository
 from repositories import project_metadata as project_metadata_repository
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import project_metadata as project_metadata_schemas
+from schemas.data_sensitivity import default_data_sensitivity
 from services.inspection import calibration as calibration_service
 from services.inspection import calibration_storage
 
@@ -263,6 +264,7 @@ def default_project_configuration(
             "default_model": None,
         },
         "ncr_configuration": default_ncr_configuration(),
+        "data_sensitivity": default_data_sensitivity(),
     }
     if project_type_name != "PT1":
         config["file_naming_scheme"] = {
@@ -529,6 +531,8 @@ async def get_project_configuration(*, db, project_id, project) -> dict:
     # so clients always see the code lists.
     if not isinstance(resolved_config.get("ncr_configuration"), dict):
         resolved_config["ncr_configuration"] = default_ncr_configuration()
+    if not isinstance(resolved_config.get("data_sensitivity"), dict):
+        resolved_config["data_sensitivity"] = default_data_sensitivity()
     interface_layout = resolved_config.get("interface_layout")
     has_project_default_layout = isinstance(interface_layout, dict) and isinstance(
         interface_layout.get("default_model"), dict

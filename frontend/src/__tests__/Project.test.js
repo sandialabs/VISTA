@@ -319,6 +319,26 @@ describe('Project image summary loading', () => {
     jest.clearAllMocks();
   });
 
+  test('shows the data sensitivity marking at the top and bottom of the project page', async () => {
+    const defaultFetch = global.fetch.getMockImplementation();
+    global.fetch.mockImplementation((url, options) => {
+      if (url === '/api/projects/proj-1/configuration') {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ config: { data_sensitivity: { enabled: true, text: 'CUI // SENSITIVE', color: '#C8102E' } } }),
+        });
+      }
+      return defaultFetch(url, options);
+    });
+
+    render(<Project />);
+
+    const top = await screen.findByRole('note', { name: 'Data sensitivity marking (top)' });
+    expect(top).toHaveTextContent('CUI // SENSITIVE');
+    expect(top).toHaveStyle({ backgroundColor: '#C8102E', color: '#FFFFFF' });
+    expect(screen.getByRole('note', { name: 'Data sensitivity marking (bottom)' })).toHaveTextContent('CUI // SENSITIVE');
+  });
+
   test('hands the full project and a route-guarded update callback to Project Configuration', async () => {
     mockSearch = '?tab=project_configuration';
     window.history.pushState({}, '', `/project/proj-1${mockSearch}`);

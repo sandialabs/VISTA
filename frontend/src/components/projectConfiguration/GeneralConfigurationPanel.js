@@ -3,6 +3,7 @@ import ProjectAccessGroupControl from './ProjectAccessGroupControl';
 import DefectTypesSection from './DefectTypesSection';
 import ImageClassesConfigurationPanel from './ImageClassesConfigurationPanel';
 import DisplaySettingsSection from './DisplaySettingsSection';
+import DataSensitivitySection from './DataSensitivitySection';
 import CopyConfigurationSection from './CopyConfigurationSection';
 
 export default function GeneralConfigurationPanel({
@@ -51,6 +52,8 @@ export default function GeneralConfigurationPanel({
       <ImageClassesConfigurationPanel projectId={projectId} readOnly={readOnly} />
 
       <DisplaySettingsSection config={config} setConfig={setConfig} />
+
+      <DataSensitivitySection config={config} setConfig={setConfig} disabled={readOnly || saving} />
 
       <CopyConfigurationSection
         currentProjectType={currentProjectType}

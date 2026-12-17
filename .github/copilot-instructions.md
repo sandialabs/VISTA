@@ -280,6 +280,12 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - **Reports and backups:** the production report (NCR columns per part) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
 - **ui_sections:** retired with the other per-section UI visibility toggles; the backend ignores and strips them, and every section is always shown.
 
+## Data Sensitivity Banner
+
+- **Config:** project config `data_sensitivity` is `{enabled, text, color}` (`backend/schemas/data_sensitivity.py`). Text is at most 200 characters and required when enabled; color is `#RRGGBB`, stored in upper case. It is edited in the Project Configuration > General "Data Sensitivity" card (`DataSensitivitySection.js`: checkbox, text, color picker synced with a hex box).
+- **Display:** `DataSensitivityBanner` renders at the top and bottom of every project-scoped page (`Project.js`, `GroupGalleryView.js`, `ImageView.js`), in page flow. The color is the background and the text is black or white for contrast. Pages without a loaded config use `useProjectDataSensitivity(projectId)`.
+- The Dashboard and exports show no marking.
+
 ## Container Image Hardening (Phased)
 
 - Phase 1: the production `Dockerfile` builds the React bundle in a separate `ui` stage (`ubi9/nodejs-22`, pinned by digest, `ARG UBI_NODEJS`). Only `/app/frontend/build` is copied into `final` (`COPY --from=ui`). Node and npm are no longer installed in `base`, so the runtime image has none (about 300 fewer High findings). Do not add `nodejs`/`npm` back to `base`; `test_container_build_config.py` guards this.

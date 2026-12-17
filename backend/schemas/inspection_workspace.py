@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
+from schemas.data_sensitivity import InspectionProjectDataSensitivityConfig
+
 
 class InspectionWorkspaceStatePayload(BaseModel):
     state: dict[str, Any] = Field(default_factory=dict)
@@ -344,6 +346,9 @@ class InspectionProjectConfiguration(BaseModel):
     )
     ncr_configuration: InspectionProjectNcrConfiguration = Field(
         default_factory=InspectionProjectNcrConfiguration
+    )
+    data_sensitivity: InspectionProjectDataSensitivityConfig = Field(
+        default_factory=InspectionProjectDataSensitivityConfig
     )
 
 

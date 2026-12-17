@@ -6,6 +6,7 @@ import InspectionWorkbenchPanel from './components/InspectionWorkbenchPanel';
 import AnalyzeWorkbenchTab from './components/AnalyzeWorkbenchTab';
 import ProjectConfigurationPanel from './components/ProjectConfigurationPanel';
 import ProjectReportTab from './components/ProjectReportTab';
+import DataSensitivityBanner from './components/DataSensitivityBanner';
 import { useInspectionWorkbenchSessionController } from './components/inspectionWorkbenchSession';
 import { getProjectTypeLabel } from './projectTypes';
 import { MAIN_TAB_DEFINITIONS } from './features/project/projectTabs';
@@ -236,6 +237,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
   return (
     <ProjectRoleProvider groupId={project?.meta_group_id}>
     <div className="App">
+      <DataSensitivityBanner setting={projectConfiguration?.data_sensitivity} position="top" />
       <header className="project-header">
         <div className="project-header-content">
           <div className="project-header-top">
@@ -318,6 +320,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           </div>
         )}
       </div>
+      <DataSensitivityBanner setting={projectConfiguration?.data_sensitivity} position="bottom" />
     </div>
     </ProjectRoleProvider>
   );
