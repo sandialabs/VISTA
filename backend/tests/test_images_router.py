@@ -1,7 +1,5 @@
 import asyncio
 import io
-import json
-import struct
 import threading
 import uuid
 import zipfile
@@ -14,7 +12,6 @@ from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import utils.boto3_client as boto3_client_module
-import utils.volume_loader as volume_loader_module
 from routers import images as images_router
 from schemas.images import DataInstance
 from schemas.inspection_volumes import VolumeConnectedSelectionRequest
@@ -29,6 +26,7 @@ from services.images import volume_rendering as image_volume_rendering_service
 from services.images import volume_serving as image_volume_serving
 from services.images import volume_sources as image_volume_source_service
 from services.images import volumes as image_volume_service
+from tests.legacy_volume_records import seed_legacy_volume_upload
 from utils import cache_manager
 
 
@@ -236,8 +234,9 @@ def test_upload_ordinary_rgb_image_skips_pixel_extrema_scan(
     assert response.status_code == 201, response.text
     assert open_calls == 1
     assert extrema_calls == 0
-    if pil_format == "TIFF":
-        assert response.json()["metadata"]["tiff_dimensionality"] == "2d"
+    metadata = response.json()["metadata"]
+    assert "tiff_dimensionality" not in metadata
+    assert "load_mode" not in metadata
 
 
 def test_upload_scalar_png_preserves_exact_intensity_metadata(client):
@@ -278,9 +277,9 @@ def test_upload_big_endian_uint16_tiff_accepts_unsupported_extrema_mode(client):
 
     assert response.status_code == 201, response.text
     metadata = response.json()["metadata"]
-    assert metadata["tiff_dimensionality"] == "2d"
-    assert metadata["load_mode"] == "single_image"
-    assert metadata["frame_count"] == 1
+    assert metadata["pixel_dtype"] == "uint16"
+    for retired_key in ("tiff_dimensionality", "load_mode", "frame_count"):
+        assert retired_key not in metadata
     assert "pixel_value_range" not in metadata
 
 
@@ -364,20 +363,19 @@ def test_legacy_upload_storage_failures_remove_ambiguous_target(
     assert client.get(f"/api/projects/{pid}/images").json() == []
 
 
-@pytest.mark.parametrize("failure_point", ["database", "group", "autoassign"])
+@pytest.mark.parametrize("failure_point", ["database", "group"])
 def test_legacy_upload_precommit_failures_roll_back_and_remove_object(
     client,
     monkeypatch,
     failure_point,
 ):
-    project_type = "PT3" if failure_point == "autoassign" else "PT1"
     project = client.post(
         "/api/projects/",
         json={
             "name": f"legacy-{failure_point}-failure",
             "description": None,
             "meta_group_id": "g",
-            "project_type": project_type,
+            "project_type": "PT1",
         },
     )
     assert project.status_code == 201
@@ -411,23 +409,8 @@ def test_legacy_upload_precommit_failures_roll_back_and_remove_object(
             image_upload_service, "resolve_batch_image_groups", fail_group_resolution
         )
         request_data["group_identifier"] = "part-a"
-    else:
 
-        async def fail_autoassign(**_kwargs):
-            raise RuntimeError("part assignment failed")
-
-        monkeypatch.setattr(
-            image_volume_service,
-            "autoassign_pt3_volume_upload_to_part",
-            fail_autoassign,
-        )
-
-    if failure_point == "autoassign":
-        payload = io.BytesIO()
-        np.save(payload, np.zeros((2, 3, 4), dtype=np.uint16))
-        upload_file = ("volume.npy", payload.getvalue(), "application/octet-stream")
-    else:
-        upload_file = ("image.png", _make_png_bytes(), "image/png")
+    upload_file = ("image.png", _make_png_bytes(), "image/png")
     response = client.post(
         f"/api/projects/{pid}/images",
         files={"file": upload_file},
@@ -438,44 +421,6 @@ def test_legacy_upload_precommit_failures_roll_back_and_remove_object(
     assert response.json()["detail"] == "Unable to save uploaded image record"
     assert deleted_keys == uploaded_keys
     assert client.get(f"/api/projects/{pid}/images").json() == []
-    if failure_point == "autoassign":
-        assert client.get(f"/api/projects/{pid}/parts").json() == []
-
-
-def test_legacy_upload_commits_image_group_and_pt3_autoassignment_once(
-    client, monkeypatch
-):
-    project = client.post(
-        "/api/projects/",
-        json={
-            "name": "legacy-one-transaction",
-            "description": None,
-            "meta_group_id": "g",
-            "project_type": "PT3",
-        },
-    )
-    pid = project.json()["id"]
-    original_commit = AsyncSession.commit
-    commit_calls = 0
-
-    async def tracked_commit(session, *args, **kwargs):
-        nonlocal commit_calls
-        commit_calls += 1
-        return await original_commit(session, *args, **kwargs)
-
-    monkeypatch.setattr(AsyncSession, "commit", tracked_commit)
-    payload = io.BytesIO()
-    np.save(payload, np.zeros((2, 3, 4), dtype=np.uint16))
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("volume.npy", payload.getvalue(), "application/octet-stream")},
-        data={"group_identifier": "part-a"},
-    )
-
-    assert response.status_code == 201, response.text
-    assert commit_calls == 1
-    assert response.json()["group_id"]
-    assert len(client.get(f"/api/projects/{pid}/parts").json()) == 1
 
 
 def test_legacy_upload_cache_failure_does_not_report_false_500(client, monkeypatch):
@@ -502,338 +447,7 @@ def test_legacy_upload_cache_failure_does_not_report_false_500(client, monkeypat
     assert [item["id"] for item in listed.json()] == [response.json()["id"]]
 
 
-def test_pt3_upload_numpy_volume_autoassigns_part_named_for_file(client):
-    pr = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 NPY Auto Part",
-            "description": None,
-            "meta_group_id": "g",
-            "project_type": "PT3",
-        },
-    )
-    pid = pr.json()["id"]
-
-    voxel_array = np.zeros((3, 4, 5), dtype=np.uint16)
-    payload = io.BytesIO()
-    np.save(payload, voxel_array)
-    payload.seek(0)
-
-    upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("volume.npy", payload, "application/octet-stream")},
-    )
-    assert upload.status_code == 201
-    image_id = upload.json()["id"]
-
-    parts = client.get(f"/api/projects/{pid}/parts")
-    assert parts.status_code == 200
-    body = parts.json()
-    assert len(body) == 1
-    part = body[0]
-    assert part["serial_number"] == "volume"
-    assert part["display_name"] == "volume"
-    assert part["metadata"]["source_images"] == [
-        {
-            "filename": "volume.npy",
-            "image_id": image_id,
-            "overlay": False,
-            "slice_axis": None,
-            "slice_index": None,
-            "load_mode": "volume",
-            "frame_count": 3,
-            "volume_shape": {"axial": 3, "coronal": 4, "sagittal": 5},
-            "pixel_dtype": "uint16",
-            "voxel_dtype": "uint16",
-            "bit_depth": 16,
-            "bits_per_sample": 16,
-            "channel_count": 1,
-            "color_mode": "scalar",
-            "metadata": {
-                "load_mode": "volume",
-                "frame_count": 3,
-                "volume_shape": {"axial": 3, "coronal": 4, "sagittal": 5},
-                "pixel_dtype": "uint16",
-                "voxel_dtype": "uint16",
-                "bit_depth": 16,
-                "bits_per_sample": 16,
-                "channel_count": 1,
-                "color_mode": "scalar",
-            },
-        }
-    ]
-
-
-def test_pt3_same_filename_volume_uploads_retain_both_image_ids(client):
-    project = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 duplicate volume names",
-            "description": None,
-            "meta_group_id": "g",
-            "project_type": "PT3",
-        },
-    )
-    assert project.status_code == 201, project.text
-    pid = project.json()["id"]
-
-    uploads = []
-    for fill_value in (1, 2):
-        payload = io.BytesIO()
-        np.save(payload, np.full((2, 3, 4), fill_value, dtype=np.uint16))
-        payload.seek(0)
-        response = client.post(
-            f"/api/projects/{pid}/images",
-            files={
-                "file": (
-                    "volume.npy",
-                    payload,
-                    "application/octet-stream",
-                )
-            },
-            data={"metadata": json.dumps({"overlay": "false"})},
-        )
-        assert response.status_code == 201, response.text
-        uploads.append(response.json())
-
-    upload_ids = [upload["id"] for upload in uploads]
-    assert len(set(upload_ids)) == 2
-
-    parts_response = client.get(f"/api/projects/{pid}/parts")
-    assert parts_response.status_code == 200, parts_response.text
-    assert len(parts_response.json()) == 1
-    source_images = parts_response.json()[0]["metadata"]["source_images"]
-    assert [record["image_id"] for record in source_images] == upload_ids
-    assert [record["filename"] for record in source_images] == [
-        "volume.npy",
-        "volume.npy",
-    ]
-    assert [record["overlay"] for record in source_images] == [False, False]
-
-    listed_response = client.get(f"/api/projects/{pid}/images")
-    assert listed_response.status_code == 200, listed_response.text
-    assert {
-        image["id"]
-        for image in listed_response.json()
-        if image["filename"] == "volume.npy"
-    } == set(upload_ids)
-
-
-def test_pt3_upload_multipage_tiff_autoassigns_part_named_for_file(client):
-    pr = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 TIFF Auto Part",
-            "description": None,
-            "meta_group_id": "g",
-            "project_type": "PT3",
-        },
-    )
-    pid = pr.json()["id"]
-
-    upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={
-            "file": (
-                "stack.tif",
-                _make_tiff_bytes(frame_count=2, size=(6, 7)),
-                "image/tiff",
-            )
-        },
-    )
-    assert upload.status_code == 201
-    image_id = upload.json()["id"]
-
-    parts = client.get(f"/api/projects/{pid}/parts")
-    assert parts.status_code == 200
-    body = parts.json()
-    assert len(body) == 1
-    part = body[0]
-    assert part["serial_number"] == "stack"
-    source = part["metadata"]["source_images"][0]
-    assert source["filename"] == "stack.tif"
-    assert source["image_id"] == image_id
-    assert source["load_mode"] == "volume"
-    assert source["tiff_dimensionality"] == "3d"
-    assert source["frame_count"] == 2
-    assert source["volume_shape"] == {"axial": 2, "coronal": 7, "sagittal": 6}
-
-
-def test_pt1_upload_numpy_volume_does_not_autoassign_part(client):
-    pid = _create_project(client, name="PT1 NPY No Auto Part")
-    payload = io.BytesIO()
-    np.save(payload, np.zeros((3, 4, 5), dtype=np.uint8))
-    payload.seek(0)
-
-    upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("volume.npy", payload, "application/octet-stream")},
-    )
-    assert upload.status_code == 201
-
-    parts = client.get(f"/api/projects/{pid}/parts")
-    assert parts.status_code == 200
-    assert parts.json() == []
-
-
-def test_upload_numpy_voxel_data_accepts_3d_arrays(client):
-    pr = client.post(
-        "/api/projects/", json={"name": "P5", "description": None, "meta_group_id": "g"}
-    )
-    pid = pr.json()["id"]
-
-    voxel_array = np.zeros((8, 16, 16), dtype=np.float32)
-    payload = io.BytesIO()
-    np.save(payload, voxel_array)
-    payload.seek(0)
-
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("volume.npy", payload, "application/octet-stream")},
-    )
-    assert r.status_code == 201
-    assert r.json()["filename"] == "volume.npy"
-
-
-@pytest.mark.parametrize(
-    "extension,channel_count,color_mode",
-    [
-        ("npy", 3, "rgb"),
-        ("npz", 4, "rgba"),
-        ("inspiro", 3, "rgb"),
-    ],
-)
-def test_upload_color_voxel_data_records_spatial_shape_and_color_layout(
-    client, extension, channel_count, color_mode
-):
-    pid = _create_project(client, name=f"color-{extension}-{color_mode}")
-    array = np.zeros((2, 3, 4, channel_count), dtype=np.uint8)
-    payload = io.BytesIO()
-    if extension == "npy":
-        np.save(payload, array)
-    else:
-        np.savez(payload, voxels=array)
-    payload.seek(0)
-
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": (f"volume.{extension}", payload, "application/octet-stream")},
-    )
-
-    assert response.status_code == 201, response.text
-    metadata = response.json().get("metadata") or {}
-    assert metadata["volume_shape"] == {"axial": 2, "coronal": 3, "sagittal": 4}
-    assert metadata["channel_count"] == channel_count
-    assert metadata["color_mode"] == color_mode
-
-
-@pytest.mark.parametrize(
-    "dtype,expected_dtype,expected_bit_depth",
-    [
-        (np.uint8, "uint8", 8),
-        (np.uint16, "uint16", 16),
-        (np.uint32, "uint32", 32),
-        (np.float32, "float32", 32),
-    ],
-)
-def test_upload_numpy_voxel_data_records_dtype_bit_depth_for_display_window(
-    client, dtype, expected_dtype, expected_bit_depth
-):
-    pid = _create_project(client, name=f"npy-{expected_bit_depth}-bit")
-
-    voxel_array = np.arange(2 * 3 * 4, dtype=dtype).reshape((2, 3, 4))
-    payload = io.BytesIO()
-    np.save(payload, voxel_array)
-    payload.seek(0)
-
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={
-            "file": (
-                f"volume-{expected_bit_depth}.npy",
-                payload,
-                "application/octet-stream",
-            )
-        },
-    )
-
-    assert r.status_code == 201
-    metadata = r.json().get("metadata") or {}
-    assert metadata.get("pixel_dtype") == expected_dtype
-    assert metadata.get("voxel_dtype") == expected_dtype
-    assert metadata.get("bit_depth") == expected_bit_depth
-    assert metadata.get("bits_per_sample") == expected_bit_depth
-    assert metadata.get("volume_shape") == {"axial": 2, "coronal": 3, "sagittal": 4}
-    assert metadata.get("frame_count") == 2
-    assert metadata.get("load_mode") == "volume"
-    if np.issubdtype(np.dtype(dtype), np.floating):
-        assert metadata.get("signed") is True
-
-
-def test_upload_numpy_voxel_data_derived_dtype_metadata_overrides_client_metadata(
-    client,
-):
-    pid = _create_project(client, name="npy-derived-metadata")
-
-    voxel_array = np.arange(2 * 2 * 2, dtype=np.uint16).reshape((2, 2, 2))
-    payload = io.BytesIO()
-    np.save(payload, voxel_array)
-    payload.seek(0)
-
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("volume-overrides.npy", payload, "application/octet-stream")},
-        data={
-            "metadata": json.dumps(
-                {"pixel_dtype": "uint8", "voxel_dtype": "uint8", "bit_depth": 8}
-            )
-        },
-    )
-
-    assert r.status_code == 201
-    metadata = r.json().get("metadata") or {}
-    assert metadata.get("pixel_dtype") == "uint16"
-    assert metadata.get("voxel_dtype") == "uint16"
-    assert metadata.get("bit_depth") == 16
-    assert metadata.get("bits_per_sample") == 16
-
-
-def test_upload_numpy_voxel_data_rejects_non_3d_arrays(client):
-    pr = client.post(
-        "/api/projects/", json={"name": "P6", "description": None, "meta_group_id": "g"}
-    )
-    pid = pr.json()["id"]
-
-    voxel_array = np.zeros((16, 16), dtype=np.float32)
-    payload = io.BytesIO()
-    np.save(payload, voxel_array)
-    payload.seek(0)
-
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("invalid_volume.npy", payload, "application/octet-stream")},
-    )
-    assert r.status_code == 400
-    assert "Invalid 3D voxel data" in str(r.json())
-
-
-@pytest.mark.parametrize("shape", [(0, 3, 4), (2, 0, 4), (2, 3, 0), (2, 3, 0, 4)])
-def test_upload_numpy_voxel_data_rejects_zero_spatial_dimensions(client, shape):
-    pid = _create_project(client, name="zero-dimensional-volume")
-    payload = io.BytesIO()
-    np.save(payload, np.zeros(shape, dtype=np.uint8))
-    payload.seek(0)
-
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("zero.npy", payload, "application/octet-stream")},
-    )
-
-    assert response.status_code == 400
-    assert "Volume dimensions must be positive integers" in response.json()["detail"]
-
-
-def test_upload_tiff_marks_2d_load_mode(client):
+def test_upload_single_frame_tiff_has_no_volume_metadata(client):
     pr = client.post(
         "/api/projects/",
         json={"name": "Tiff2D", "description": None, "meta_group_id": "g"},
@@ -847,28 +461,16 @@ def test_upload_tiff_marks_2d_load_mode(client):
     )
     assert r.status_code == 201
     metadata = r.json().get("metadata") or {}
-    assert metadata.get("tiff_dimensionality") == "2d"
-    assert metadata.get("load_mode") == "single_image"
-    assert metadata.get("volume_shape") is None
-    assert metadata.get("interpretation") is None
-
-
-def test_upload_tiff_marks_3d_load_mode(client):
-    pr = client.post(
-        "/api/projects/",
-        json={"name": "Tiff3D", "description": None, "meta_group_id": "g"},
-    )
-    pid = pr.json()["id"]
-
-    payload = _make_tiff_bytes(frame_count=4)
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("stack.tiff", payload, "image/tiff")},
-    )
-    assert r.status_code == 201
-    metadata = r.json().get("metadata") or {}
-    assert metadata.get("tiff_dimensionality") == "3d"
-    assert metadata.get("load_mode") == "volume"
+    assert metadata["width"] == 10 and metadata["height"] == 10
+    for retired_key in (
+        "tiff_dimensionality",
+        "load_mode",
+        "frame_count",
+        "volume_shape",
+        "voxel_dtype",
+        "interpretation",
+    ):
+        assert retired_key not in metadata
 
 
 def test_tiff_volume_metadata_reports_single_frame_tiff_as_voxel_array():
@@ -895,46 +497,8 @@ def test_tiff_volume_metadata_reports_multiframe_tiff_as_stack():
     assert metadata["interpretation"] == "stack_of_2d_images"
 
 
-def test_stale_single_frame_tiff_metadata_is_repaired_on_project_load(client):
-    pid = _create_project(client, name="repair-stale-tiff-metadata")
-    upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("slice.tif", _make_tiff_bytes(frame_count=1), "image/tiff")},
-    )
-    assert upload.status_code == 201, upload.text
-    image_id = upload.json()["id"]
-    stale_updates = {
-        "load_mode": "volume",
-        "tiff_dimensionality": "3d",
-        "frame_count": 1,
-        "volume_shape": {"axial": 1, "coronal": 10, "sagittal": 10},
-        "interpretation": "stack_of_2d_images",
-    }
-    for key, value in stale_updates.items():
-        response = client.put(
-            f"/api/images/{image_id}/metadata", json={"key": key, "value": value}
-        )
-        assert response.status_code == 200, response.text
-
-    loaded = client.get(f"/api/projects/{pid}/images")
-
-    assert loaded.status_code == 200, loaded.text
-    metadata = next(image for image in loaded.json() if image["id"] == image_id)[
-        "metadata"
-    ]
-    assert metadata["tiff_dimensionality"] == "2d"
-    assert metadata["load_mode"] == "single_image"
-    assert metadata["frame_count"] == 1
-    assert "volume_shape" not in metadata
-    assert "interpretation" not in metadata
-
-    persisted = client.get(f"/api/images/{image_id}")
-    assert persisted.status_code == 200, persisted.text
-    assert "interpretation" not in persisted.json()["metadata"]
-
-
 @pytest.mark.parametrize("mode,color", [("LA", (10, 20)), ("CMYK", (1, 2, 3, 4))])
-def test_upload_and_volume_decode_reject_unsupported_multiband_tiff_modes(
+def test_upload_rejects_multiband_tiff_stack_and_volume_decode_rejects_mode(
     client, mode, color
 ):
     pid = _create_project(client, name=f"unsupported-{mode}-tiff")
@@ -955,7 +519,9 @@ def test_upload_and_volume_decode_reject_unsupported_multiband_tiff_modes(
     )
 
     assert response.status_code == 400
-    assert f"Unsupported volume image pixel mode '{mode}'" in response.json()["detail"]
+    assert response.json()["detail"] == (
+        "Multi-frame TIFF stacks are not supported; upload single-frame images"
+    )
     with pytest.raises(ValueError, match=rf"pixel mode '{mode}'.*scalar, RGB, or RGBA"):
         image_volume_service.load_tiff_volume(raw_payload)
 
@@ -976,17 +542,8 @@ def test_convert_uint16_tiff_to_web_format_preserves_relative_contrast():
     assert len(set(pixels)) > 2
 
 
-def test_upload_uint16_tiff_records_actual_intensity_range_for_pt3_window(client):
-    pr = client.post(
-        "/api/projects/",
-        json={
-            "name": "Tiff16PT3",
-            "description": None,
-            "meta_group_id": "g",
-            "project_type": "PT3",
-        },
-    )
-    pid = pr.json()["id"]
+def test_upload_uint16_tiff_records_actual_intensity_range(client):
+    pid = _create_project(client, name="Tiff16")
 
     payload = _make_uint16_tiff_bytes([[1024, 2048], [4096, 12000]])
     r = client.post(
@@ -995,10 +552,8 @@ def test_upload_uint16_tiff_records_actual_intensity_range_for_pt3_window(client
     )
     assert r.status_code == 201
     metadata = r.json().get("metadata") or {}
-    assert metadata.get("tiff_dimensionality") == "2d"
-    assert metadata.get("load_mode") == "single_image"
     assert metadata.get("pixel_dtype") == "uint16"
-    assert metadata.get("voxel_dtype") == "uint16"
+    assert "voxel_dtype" not in metadata
     assert metadata.get("bit_depth") == 16
     assert metadata.get("bits_per_sample") == 16
     assert metadata.get("pixel_value_range") == {"min": 1024, "max": 12000}
@@ -1073,7 +628,7 @@ def test_upload_variable_bit_depth_scalar_images_records_actual_display_window_m
     assert r.status_code == 201
     metadata = r.json().get("metadata") or {}
     assert metadata.get("pixel_dtype") == expected_dtype
-    assert metadata.get("voxel_dtype") == expected_dtype
+    assert "voxel_dtype" not in metadata
     assert metadata.get("bit_depth") == expected_bit_depth
     assert metadata.get("bits_per_sample") == expected_bit_depth
     assert metadata.get("pixel_value_range") == expected_range
@@ -1187,204 +742,6 @@ def test_upload_image_cancelled_after_successful_commit_preserves_storage(
     listed = client.get(f"/api/projects/{pid}/images")
     assert listed.status_code == 200
     assert [item["filename"] for item in listed.json()] == ["committed.png"]
-
-
-def test_upload_inspiro_voxel_data_accepts_3d_arrays(client):
-    pr = client.post(
-        "/api/projects/", json={"name": "P7", "description": None, "meta_group_id": "g"}
-    )
-    pid = pr.json()["id"]
-
-    npy_bytes = io.BytesIO()
-    np.save(npy_bytes, np.zeros((4, 8, 8), dtype=np.uint16))
-    npy_bytes.seek(0)
-
-    payload = io.BytesIO()
-    with zipfile.ZipFile(
-        payload, mode="w", compression=zipfile.ZIP_DEFLATED
-    ) as archive:
-        archive.writestr("voxels.npy", npy_bytes.getvalue())
-    payload.seek(0)
-
-    r = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("scan.inspiro", payload, "application/octet-stream")},
-    )
-    assert r.status_code == 201
-    assert r.json()["filename"] == "scan.inspiro"
-
-
-@pytest.mark.parametrize(
-    ("members", "limits", "expected_detail"),
-    [
-        (
-            [("first.npy", b"x"), ("second.bin", b"y")],
-            {"max_container_members": 1, "max_decoded_bytes": 1024},
-            "member limit",
-        ),
-        (
-            [("voxels.npy", b"x" * 256)],
-            {"max_container_members": 4, "max_decoded_bytes": 64},
-            "uncompressed bytes",
-        ),
-    ],
-)
-def test_voxel_archive_preflight_rejects_declared_bombs_before_opening_members(
-    client,
-    monkeypatch,
-    members,
-    limits,
-    expected_detail,
-):
-    from utils.volume_loader import VolumeReadLimits
-
-    pid = _create_project(client, name=f"archive-preflight-{expected_detail}")
-    payload = io.BytesIO()
-    with zipfile.ZipFile(
-        payload, mode="w", compression=zipfile.ZIP_DEFLATED
-    ) as archive:
-        for name, value in members:
-            archive.writestr(name, value)
-    payload.seek(0)
-    monkeypatch.setattr(
-        image_upload_service,
-        "REFERENCE_VOLUME_READ_LIMITS",
-        VolumeReadLimits(
-            max_voxels=100,
-            max_decoded_bytes=limits["max_decoded_bytes"],
-            max_source_bytes=4096,
-            max_container_members=limits["max_container_members"],
-        ),
-    )
-    member_open_calls = 0
-
-    def forbidden_member_open(*_args, **_kwargs):
-        nonlocal member_open_calls
-        member_open_calls += 1
-        raise AssertionError("rejected archive members must never be inflated")
-
-    monkeypatch.setattr(zipfile.ZipFile, "open", forbidden_member_open)
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("bomb.npz", payload, "application/octet-stream")},
-    )
-
-    assert response.status_code == 400
-    assert expected_detail in response.json()["detail"]
-    assert member_open_calls == 0
-
-
-def test_voxel_upload_rejects_declared_member_bomb_before_zipfile_construction(
-    client,
-    monkeypatch,
-):
-    pid = _create_project(client, name="archive-central-directory-preflight")
-    payload = struct.pack(
-        "<4s4H2LH",
-        b"PK\x05\x06",
-        0,
-        0,
-        image_upload_service.REFERENCE_VOLUME_READ_LIMITS.max_container_members + 1,
-        image_upload_service.REFERENCE_VOLUME_READ_LIMITS.max_container_members + 1,
-        0,
-        0,
-        0,
-    )
-    zipfile_constructor_calls = 0
-
-    def forbidden_zipfile_constructor(*_args, **_kwargs):
-        nonlocal zipfile_constructor_calls
-        zipfile_constructor_calls += 1
-        raise AssertionError(
-            "unsafe archive must be rejected before ZipFile construction"
-        )
-
-    monkeypatch.setattr(zipfile, "ZipFile", forbidden_zipfile_constructor)
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("bomb.npz", payload, "application/octet-stream")},
-    )
-
-    assert response.status_code == 400
-    assert "configured/built-in" in response.json()["detail"]
-    assert "member limit" in response.json()["detail"]
-    assert zipfile_constructor_calls == 0
-
-
-def test_voxel_archive_preflight_reads_only_bounded_npy_header_chunks(
-    client, monkeypatch
-):
-    pid = _create_project(client, name="archive-bounded-header")
-    array_bytes = io.BytesIO()
-    np.save(array_bytes, np.zeros((2, 3, 4), dtype=np.uint16))
-    payload = io.BytesIO()
-    with zipfile.ZipFile(
-        payload, mode="w", compression=zipfile.ZIP_DEFLATED
-    ) as archive:
-        archive.writestr("voxels.npy", array_bytes.getvalue())
-    payload.seek(0)
-    original_read = zipfile.ZipExtFile.read
-    requested_sizes = []
-
-    def bounded_read(member, size=-1):
-        requested_sizes.append(size)
-        assert 0 <= size <= volume_loader_module.MAX_NPY_HEADER_BYTES
-        return original_read(member, size)
-
-    monkeypatch.setattr(zipfile.ZipExtFile, "read", bounded_read)
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("safe.npz", payload, "application/octet-stream")},
-    )
-
-    assert response.status_code == 201, response.text
-    assert requested_sizes
-    assert -1 not in requested_sizes
-
-
-def test_e2e_supported_3d_numpy_formats_upload_and_volume_introspection(client):
-    pid = _create_project(client, name="3d-all")
-
-    volume = np.arange(4 * 6 * 8, dtype=np.uint16).reshape((4, 6, 8))
-
-    npy_payload = io.BytesIO()
-    np.save(npy_payload, volume)
-    npy_payload.seek(0)
-    npy_upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("synthetic.npy", npy_payload, "application/octet-stream")},
-    )
-    assert npy_upload.status_code == 201
-
-    npz_payload = io.BytesIO()
-    np.savez(npz_payload, voxels=volume)
-    npz_payload.seek(0)
-    npz_upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("synthetic.npz", npz_payload, "application/octet-stream")},
-    )
-    assert npz_upload.status_code == 201
-
-    inspiro_payload = io.BytesIO()
-    with zipfile.ZipFile(
-        inspiro_payload, mode="w", compression=zipfile.ZIP_DEFLATED
-    ) as archive:
-        array_buf = io.BytesIO()
-        np.save(array_buf, volume)
-        archive.writestr("voxels.npy", array_buf.getvalue())
-    inspiro_payload.seek(0)
-    inspiro_upload = client.post(
-        f"/api/projects/{pid}/images",
-        files={
-            "file": ("synthetic.inspiro", inspiro_payload, "application/octet-stream")
-        },
-    )
-    assert inspiro_upload.status_code == 201
-
-    listed = client.get(f"/api/projects/{pid}/images")
-    assert listed.status_code == 200
-    filenames = {item["filename"] for item in listed.json()}
-    assert {"synthetic.npy", "synthetic.npz", "synthetic.inspiro"}.issubset(filenames)
 
 
 def test_npz_volume_decode_rejects_declared_expansion_before_member_read(monkeypatch):
@@ -1553,11 +910,14 @@ def test_list_project_s3_files_filters_supported_objects(client, monkeypatch):
         assert prefix == "incoming"
         assert kwargs["key_filter"]("incoming/a.png") is True
         assert kwargs["key_filter"]("incoming/readme.txt") is False
+        assert kwargs["key_filter"]("incoming/volume.npy") is False
         return [
             {"key": "incoming/a.png", "size": 12},
             {"key": "incoming/readme.txt", "size": 4},
             {"key": "incoming/folder/", "size": 0},
             {"key": "incoming/volume.npy", "size": 20},
+            {"key": "incoming/scan.NPZ", "size": 20},
+            {"key": "incoming/scan.inspiro", "size": 20},
         ]
 
     monkeypatch.setattr("services.images.s3_imports.list_s3_objects", fake_list_s3_objects)
@@ -1569,10 +929,7 @@ def test_list_project_s3_files_filters_supported_objects(client, monkeypatch):
     body = response.json()
     assert body["bucket"] == "source-bucket"
     assert body["prefix"] == "incoming"
-    assert [obj["key"] for obj in body["objects"]] == [
-        "incoming/a.png",
-        "incoming/volume.npy",
-    ]
+    assert [obj["key"] for obj in body["objects"]] == ["incoming/a.png"]
 
 
 def test_import_project_s3_files_creates_image_records(client, monkeypatch):
@@ -1997,14 +1354,14 @@ def test_import_project_s3_files_reports_oversized_object_limit(client, monkeypa
 
     response = client.post(
         f"/api/projects/{pid}/s3/import",
-        json={"s3_url": "s3://source-bucket/incoming", "keys": ["incoming/volume.npy"]},
+        json={"s3_url": "s3://source-bucket/incoming", "keys": ["incoming/big.png"]},
     )
 
     assert response.status_code == 201
     body = response.json()
     assert body["imported"] == []
-    assert body["failed"][0]["key"] == "incoming/volume.npy"
-    assert "volume.npy is too large" in body["failed"][0]["error"]
+    assert body["failed"][0]["key"] == "incoming/big.png"
+    assert "big.png is too large" in body["failed"][0]["error"]
     assert "built-in upload size limit" in body["failed"][0]["error"]
 
 
@@ -2376,7 +1733,7 @@ def test_list_s3_objects_skips_more_than_five_thousand_unsupported_keys_before_v
     ]
     supported = [
         {"Key": "incoming/late-a.png", "Size": 12},
-        {"Key": "incoming/late-b.npy", "Size": 24},
+        {"Key": "incoming/late-b.jpg", "Size": 24},
     ]
     raw_objects = unsupported + supported
 
@@ -2399,13 +1756,13 @@ def test_list_s3_objects_skips_more_than_five_thousand_unsupported_keys_before_v
             "source-bucket",
             "incoming",
             max_keys=3,
-            key_filter=lambda key: key.endswith((".png", ".npy")),
+            key_filter=lambda key: key.endswith((".png", ".jpg")),
         )
     )
 
     assert [item["key"] for item in listed] == [
         "incoming/late-a.png",
-        "incoming/late-b.npy",
+        "incoming/late-b.jpg",
     ]
     assert listed.scan_truncated is False
 
@@ -2501,7 +1858,8 @@ def test_numpy_volume_metadata_and_axis_slice_endpoints(client, monkeypatch, tmp
     payload = io.BytesIO()
     np.save(payload, volume)
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("volume.npy", payload, "application/octet-stream")},
     )
@@ -2554,7 +1912,8 @@ def test_numpy_volume_connected_selection_is_true_3d_and_guarded(
     np.save(payload, volume)
     raw_payload = payload.getvalue()
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("connected.npy", payload, "application/octet-stream")},
     )
@@ -2693,7 +2052,8 @@ def test_volume_connected_selection_rejects_known_oversized_materialized_source_
 ):
     pid = _create_project(client, name="volume-connected-source-budget")
     payload = _make_tiff_bytes(frame_count=2, size=(2, 2))
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("volume.tiff", payload, "image/tiff")},
     )
@@ -2921,7 +2281,8 @@ def test_volume_connected_selection_unexpected_failure_is_logged_and_sanitized(
 ):
     pid = _create_project(client, name="volume-connected-unexpected-error")
     tiff_payload = _make_tiff_bytes(frame_count=2, size=(2, 2)).getvalue()
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("volume.tiff", io.BytesIO(tiff_payload), "image/tiff")},
     )
@@ -3056,7 +2417,8 @@ def test_color_numpy_volume_metadata_and_axis_slices_preserve_uint8_channels(
     np.save(payload, volume)
     raw_payload = payload.getvalue()
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={
             "file": (f"volume-{color_mode}.npy", payload, "application/octet-stream")
@@ -3113,7 +2475,8 @@ def test_binary_rgba_segment_volume_is_visible_on_every_axis(
     np.save(payload, volume)
     raw_payload = payload.getvalue()
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("segments-rgba.npy", payload, "application/octet-stream")},
     )
@@ -3167,7 +2530,8 @@ def test_sparse_rgba_render_summary_is_bounded_cached_and_channel_representative
     np.save(payload, volume)
     raw_payload = payload.getvalue()
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("sparse-segments.npy", payload, "application/octet-stream")},
     )
@@ -3306,7 +2670,8 @@ def test_numpy_volume_metadata_fallback_reads_only_bounded_header(
     payload = io.BytesIO()
     np.save(payload, volume)
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("legacy-volume.npy", payload, "application/octet-stream")},
     )
@@ -3405,7 +2770,8 @@ def test_legacy_rgba_npy_metadata_uses_header_for_authoritative_layout(
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4, 4), dtype=np.uint8))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("legacy-rgba.npy", payload, "application/octet-stream")},
     )
@@ -3453,7 +2819,8 @@ def test_invalid_persisted_npy_metadata_falls_back_to_header(
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint16))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("invalid-fast-path.npy", payload, "application/octet-stream")},
     )
@@ -3492,7 +2859,8 @@ def test_legacy_tiff_volume_metadata_uses_persisted_shape_without_decoding(
     client, monkeypatch
 ):
     pid = _create_project(client, name="legacy-tiff-volume-metadata")
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={
             "file": ("legacy-stack.tif", _make_tiff_bytes(frame_count=3), "image/tiff")
@@ -3535,7 +2903,8 @@ def test_missing_tiff_volume_metadata_is_rebuilt_from_source(client, monkeypatch
     payload = _make_tiff_bytes(frame_count=2)
     raw_payload = payload.getvalue()
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("rebuild-stack.tif", payload, "image/tiff")},
     )
@@ -3626,7 +2995,8 @@ def test_npy_volume_slice_storage_error_keeps_safe_status_and_detail(
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint8))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("private.npy", payload, "application/octet-stream")},
     )
@@ -3686,7 +3056,8 @@ def test_volume_metadata_cache_failure_is_sanitized_server_error(client, monkeyp
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint8))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("cache-error.npy", payload, "application/octet-stream")},
     )
@@ -3717,7 +3088,8 @@ def test_volume_slice_cache_failure_is_sanitized_server_error(client, monkeypatc
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint8))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("cache-error.npy", payload, "application/octet-stream")},
     )
@@ -3744,7 +3116,8 @@ def test_malformed_npy_volume_remains_client_error(client, monkeypatch):
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint8))
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("malformed.npy", payload, "application/octet-stream")},
     )
@@ -3772,7 +3145,8 @@ def test_uint16_constant_nonzero_volume_slice_renders_visible_pixels(
     payload = io.BytesIO()
     np.save(payload, volume)
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("constant-uint16.npy", payload, "application/octet-stream")},
     )
@@ -3805,7 +3179,8 @@ def test_volume_slice_cache_reuses_rendered_png_for_repeated_slice(
     payload = io.BytesIO()
     np.save(payload, volume)
     payload.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{pid}/images",
         files={"file": ("cache-uint16.npy", payload, "application/octet-stream")},
     )

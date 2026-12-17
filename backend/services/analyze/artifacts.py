@@ -89,55 +89,6 @@ async def store_analysis_artifact_image(
     )
 
 
-async def store_analysis_artifact_volume(
-    *,
-    project_id: uuid.UUID,
-    source_image_id: uuid.UUID,
-    source_filename: str,
-    artifact: dict[str, Any],
-    db: AsyncSession,
-    current_user: Any,
-) -> models.DataInstance:
-    """Persist a volume artifact produced by Analyze as a data instance."""
-    object_key = str(artifact.get("object_key") or "").strip()
-    if not object_key:
-        raise ValueError("Analyze volume artifact is missing object_key")
-    source_stem = Path(source_filename or str(source_image_id)).stem
-    output_id = uuid.uuid4()
-    filename = str(
-        artifact.get("filename") or f"{source_stem}_{output_id.hex[:8]}_prediction.npy"
-    )
-    content_type = str(artifact.get("content_type") or "application/octet-stream")
-    artifact_metadata = (
-        artifact.get("metadata") if isinstance(artifact.get("metadata"), dict) else {}
-    )
-    metadata = {
-        **artifact_metadata,
-        "analysis_output": True,
-        "analysis_output_kind": artifact.get("kind") or "volume_overlay",
-        "analysis_source_image_id": str(source_image_id),
-        "analysis_detections": artifact.get("detections")
-        if isinstance(artifact.get("detections"), list)
-        else [],
-        "overlay": True,
-        "storage_status": "uploaded",
-        "object_storage_key": object_key,
-    }
-    return await image_repository.create_data_instance(
-        db=db,
-        data_instance=image_schemas.DataInstanceCreate(
-            project_id=project_id,
-            filename=filename,
-            object_storage_key=object_key,
-            content_type=content_type,
-            size_bytes=artifact.get("size_bytes"),
-            metadata=metadata,
-            uploaded_by_user_id=current_user.email,
-        ),
-        created_by=current_user.email,
-    )
-
-
 async def attach_analysis_outputs_to_parts(
     *,
     project_id: uuid.UUID,
@@ -159,7 +110,9 @@ async def attach_analysis_outputs_to_parts(
 
     for node_result in result.node_results:
         for artifact in node_result.artifacts:
-            if artifact.get("kind") not in {"overlay_image", "volume_overlay"}:
+            # Only 2D overlay images are persisted; retired 3D volume overlay
+            # artifacts (``volume_overlay``) are ignored.
+            if artifact.get("kind") != "overlay_image":
                 continue
             summary = (
                 node_result.summary if isinstance(node_result.summary, dict) else {}
@@ -177,26 +130,16 @@ async def attach_analysis_outputs_to_parts(
                 continue
             if artifact_identity:
                 attached_artifact_keys.add(artifact_identity)
-            if artifact.get("kind") == "volume_overlay":
-                image = await store_analysis_artifact_volume(
-                    project_id=project_id,
-                    source_image_id=source_record.image_id,
-                    source_filename=source_record.filename,
-                    artifact=artifact,
-                    db=db,
-                    current_user=current_user,
-                )
-            else:
-                image = await store_analysis_artifact_image(
-                    project_id=project_id,
-                    source_image_id=source_record.image_id,
-                    source_filename=source_record.filename,
-                    artifact=artifact,
-                    db=db,
-                    current_user=current_user,
-                    bucket_name=bucket_name,
-                    upload_file_to_s3=upload_file_to_s3,
-                )
+            image = await store_analysis_artifact_image(
+                project_id=project_id,
+                source_image_id=source_record.image_id,
+                source_filename=source_record.filename,
+                artifact=artifact,
+                db=db,
+                current_user=current_user,
+                bucket_name=bucket_name,
+                upload_file_to_s3=upload_file_to_s3,
+            )
             artifact_metadata = (
                 artifact.get("metadata")
                 if isinstance(artifact.get("metadata"), dict)

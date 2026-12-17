@@ -3,7 +3,6 @@ import {
   buildAnnotationStylePayload,
   buildBoxAnnotationPayload,
   buildBoxGeometryUpdatePayload,
-  buildCubeAnnotationPayload,
   buildManualAnnotationPayload,
   buildMeasurementAnnotationPayload,
   buildMeasurementLineUpdatePayload,
@@ -53,19 +52,6 @@ describe('inspectionAnnotationPayloads', () => {
       bbox: { x: 1, y: 2, width: 10, height: 20 },
     });
     expect(buildBoxAnnotationPayload({ box, pixelsPerMm: 0 }).measurements).toEqual({ width_px: 10, height_px: 20 });
-  });
-
-  test('builds cube payloads only across distinct slices', () => {
-    const firstBox = { x: 0, y: 0, width: 4, height: 4, sliceIndex: 2, imageWidth: 10, imageHeight: 10 };
-    const secondBox = { x: 2, y: 1, width: 4, height: 5, sliceIndex: 5 };
-    expect(buildCubeAnnotationPayload({ axis: 'axial', firstBox, secondBox: { ...secondBox, sliceIndex: 2 } })).toBeNull();
-    const payload = buildCubeAnnotationPayload({ axis: 'axial', firstBox, secondBox, color: '#abc' });
-    expect(payload).toMatchObject({
-      defect_class: '3D Box', modality: 'volume', image_id: null,
-      measurements: { width_px: 6, height_px: 6, depth_slices: 3 },
-      geometry: { cube: { axis: 'axial', startSlice: 2, endSlice: 5, imageWidth: 10, imageHeight: 10 } },
-      bbox: { x: 0, y: 0, width: 6, height: 6 },
-    });
   });
 
   test('builds geometry update payloads that keep existing geometry and metadata', () => {

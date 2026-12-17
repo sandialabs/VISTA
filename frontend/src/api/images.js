@@ -105,23 +105,6 @@ export function fetchImageDownloadResponse(imageId, options = {}) {
   return apiFetch(path, options);
 }
 
-export function fetchImageVolumeMetadata(imageId, options = {}) {
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-metadata`, options);
-}
-
-export function fetchImageVolumeRenderSummary(imageId, summaryVersion, options = {}) {
-  const query = new URLSearchParams({ summary: summaryVersion });
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-render-summary?${query.toString()}`, options);
-}
-
-export function runImageVolumeConnectedSelection(imageId, payload, options = {}) {
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-connected-selection`, {
-    ...options,
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
 export function restoreProjectImage(projectId, imageId, options = {}) {
   return apiJson(`/api/projects/${encodePathSegment(projectId)}/images/${encodePathSegment(imageId)}/restore`, {
     ...options,

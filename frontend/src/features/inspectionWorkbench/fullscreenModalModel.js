@@ -1,8 +1,5 @@
 import { getAnnotationBoxHeightLabel, getAnnotationBoxWidthLabel, getMeasurementLineLabel, isFiniteAnnotationBox, isFiniteMeasurementLine } from './inspectionAnnotationGeometry';
-import { getMprCrosshairStyle } from './mprGeometry';
-import { getMprAxisImageDimensions } from './volumeDescriptors';
 import { getAnnotationListType } from './annotationListHelpers';
-import { segmentVisibleOnSlice } from './segmentationGeometry';
 import { isInspectionItemForImageEntry } from './partImageRefs';
 
 // Identity of the image shown fullscreen and where its annotations live.
@@ -10,22 +7,17 @@ function resolveFullscreenIdentity(ctx) {
   const {
     fullscreenImageModal,
     fullscreenBackingImageId,
-    fullscreenMprSliceKey,
     projectImageLookup,
     getAnnotationSourceImageIdForImage,
   } = ctx;
-    const isMprFullscreen = fullscreenImageModal?.sourceKind === 'mpr';
     const fullscreenImageId = fullscreenBackingImageId;
     const fullscreenAnnotationSourceImageId = getAnnotationSourceImageIdForImage(fullscreenImageId);
-    const fullscreenAnnotationLookupKey = isMprFullscreen
-      ? fullscreenMprSliceKey
-      : fullscreenAnnotationSourceImageId;
+    const fullscreenAnnotationLookupKey = fullscreenAnnotationSourceImageId;
     // The base image is only a visual backdrop for an overlay; annotations
     // stay keyed to the overlay's own image id.
     const fullscreenBaseImageId = String(fullscreenImageModal.baseImageId || '');
     const fullscreenImageRecord = projectImageLookup[fullscreenImageId] || {};
   return {
-    isMprFullscreen,
     fullscreenImageId,
     fullscreenAnnotationSourceImageId,
     fullscreenAnnotationLookupKey,
@@ -37,7 +29,6 @@ function resolveFullscreenIdentity(ctx) {
 // Saved, drag-previewed, and draft geometry drawn on the fullscreen image.
 function buildFullscreenGeometry(ctx) {
   const {
-    isMprFullscreen,
     fullscreenImageId,
     fullscreenAnnotationSourceImageId,
     fullscreenAnnotationLookupKey,
@@ -45,8 +36,6 @@ function buildFullscreenGeometry(ctx) {
     fullscreenGeometryDragPreview,
     fullscreenAnnotationPreview,
     annotationsVisible,
-    mprMeasurementLinesBySlice,
-    mprBoxAnnotationsBySlice,
     inspectionAnnotationItems,
     measurementLinesByImageId,
     boxAnnotationsByImageId,
@@ -64,14 +53,10 @@ function buildFullscreenGeometry(ctx) {
 	    const fullscreenExternalOverlayVisible = !fullscreenExternalOverlayItem
 	      || (annotationsVisible && fullscreenExternalOverlayItem.visible !== false);
 	    const fullscreenMeasurementLines = [
-	      ...(isMprFullscreen
-	        ? (mprMeasurementLinesBySlice[fullscreenAnnotationLookupKey] || [])
-	        : (measurementLinesByImageId[fullscreenAnnotationSourceImageId] || [])),
+	      ...(measurementLinesByImageId[fullscreenAnnotationSourceImageId] || []),
 	      ...fullscreenMeasurements.filter((line) => String(line.imageId || '') === String(fullscreenAnnotationLookupKey || '')),
 	    ].filter(isFiniteMeasurementLine);
-	    const fullscreenBoxAnnotations = (isMprFullscreen
-	      ? (mprBoxAnnotationsBySlice[fullscreenAnnotationLookupKey] || [])
-	      : (boxAnnotationsByImageId[fullscreenAnnotationSourceImageId] || []))
+	    const fullscreenBoxAnnotations = (boxAnnotationsByImageId[fullscreenAnnotationSourceImageId] || [])
 	      .filter(isFiniteAnnotationBox)
 	      .map((box) => getBoxWithDerivedDimensions(box, fullscreenAnnotationSourceImageId));
 	    const renderedFullscreenMeasurementLines = fullscreenMeasurementLines.map((line) => (
@@ -113,7 +98,6 @@ function buildFullscreenAnnotationItems(ctx) {
     fullscreenAnnotationSourceImageId,
     fullscreenImageId,
     fullscreenBaseImageId,
-    isMprFullscreen,
     projectImageLookup,
     getUnitForImage = () => 'mm',
   } = ctx;
@@ -144,24 +128,19 @@ function buildFullscreenAnnotationItems(ctx) {
 	      .map((imageId) => ({ imageId }));
 	    const fullscreenUnifiedItems = inspectionAnnotationItems
 	      .filter((item) => !fullscreenGeometryIds.has(String(item.id)))
-	      .filter((item) => isMprFullscreen || fullscreenImageEntries.some(
+	      .filter((item) => fullscreenImageEntries.some(
 	        (entry) => isInspectionItemForImageEntry(item, entry, projectImageLookup),
 	      ))
-	      .map((item) => {
-	        const segment = item.annotation?.geometry?.segment;
-	        return {
-	          id: item.id,
-	          annotationType: item.kind,
-	          title: item.kind === 'external_overlay' ? `External: ${item.label}` : item.label,
-	          summary: item.kind === 'vista_segment'
-	            ? `${segment?.axis || 'axial'} slices ${segment?.min_slice ?? 0}-${segment?.max_slice ?? 0}`
-	            : item.kind === 'external_overlay'
-	              ? 'Assigned external image or volume'
-	              : getAnnotationListType(item.annotation),
-	          color: item.color,
-	          inspectionItem: item,
-	        };
-	      });
+	      .map((item) => ({
+	        id: item.id,
+	        annotationType: item.kind,
+	        title: item.kind === 'external_overlay' ? `External: ${item.label}` : item.label,
+	        summary: item.kind === 'external_overlay'
+	          ? 'Assigned external image'
+	          : getAnnotationListType(item.annotation),
+	        color: item.color,
+	        inspectionItem: item,
+	      }));
 	    const fullscreenAnnotationItems = [...fullscreenGeometryItems, ...fullscreenUnifiedItems];
   return {
     fullscreenInspectionItemById,
@@ -173,73 +152,27 @@ function buildFullscreenAnnotationItems(ctx) {
   };
 }
 
-// Slice position, overlay sizing, and visible segments for MPR fullscreen.
-function buildFullscreenMprLayout(ctx) {
+// Overlay sizing for the fullscreen annotation layer.
+function buildFullscreenOverlayLayout(ctx) {
   const {
-    isMprFullscreen,
     renderedFullscreenMeasurementLines,
     renderedFullscreenBoxAnnotations,
     fullscreenPreviewLines,
     fullscreenPreviewBoxes,
-    fullscreenImageModal,
-    annotationLayerVisible,
-    vectorSegmentAnnotations,
-    slicePosition,
-    mprProjectionMirror,
-    mprDimensions,
-    volumeCacheState,
-    getSegmentationCanonicalSliceIndex,
   } = ctx;
-	    const fullscreenMprSlicePosition = isMprFullscreen
-	      ? { ...slicePosition, [fullscreenImageModal.axis]: fullscreenImageModal.sliceIndex }
-	      : null;
-	    const fullscreenMprProjectionStyle = isMprFullscreen
-	      ? getMprCrosshairStyle(
-	        fullscreenImageModal.axis,
-	        fullscreenMprSlicePosition,
-	        mprDimensions,
-	        mprProjectionMirror,
-	      )
-	      : undefined;
-	    const fullscreenMprImageDimensions = isMprFullscreen
-	      ? getMprAxisImageDimensions(fullscreenImageModal.axis, mprDimensions, volumeCacheState.cache)
-	      : null;
-	    const fullscreenOverlayGeometry = [
-	      ...renderedFullscreenMeasurementLines,
-	      ...renderedFullscreenBoxAnnotations,
-	      ...fullscreenPreviewLines,
-	      ...fullscreenPreviewBoxes,
-	    ][0];
-	    const fullscreenOverlayWidth = fullscreenMprImageDimensions?.width
-	      || Math.max(1, Number(fullscreenOverlayGeometry?.imageWidth) || 1000);
-	    const fullscreenOverlayHeight = fullscreenMprImageDimensions?.height
-	      || Math.max(1, Number(fullscreenOverlayGeometry?.imageHeight) || 1000);
-	    const fullscreenOverlayViewBox = `0 0 ${fullscreenOverlayWidth} ${fullscreenOverlayHeight}`;
-	    const fullscreenCanonicalSliceIndex = isMprFullscreen
-	      ? getSegmentationCanonicalSliceIndex(
-	        fullscreenImageModal.axis,
-	        Number(fullscreenImageModal.sliceIndex),
-	      )
-	      : 0;
-	    const fullscreenSegmentAnnotations = isMprFullscreen && annotationLayerVisible
-	      ? vectorSegmentAnnotations.filter((segment) => (
-	        segmentVisibleOnSlice(
-	          segment,
-	          fullscreenImageModal.axis,
-	          fullscreenCanonicalSliceIndex,
-	        )
-	      ))
-	      : [];
+  const fullscreenOverlayGeometry = [
+    ...renderedFullscreenMeasurementLines,
+    ...renderedFullscreenBoxAnnotations,
+    ...fullscreenPreviewLines,
+    ...fullscreenPreviewBoxes,
+  ][0];
+  const fullscreenOverlayWidth = Math.max(1, Number(fullscreenOverlayGeometry?.imageWidth) || 1000);
+  const fullscreenOverlayHeight = Math.max(1, Number(fullscreenOverlayGeometry?.imageHeight) || 1000);
   return {
-    fullscreenMprSlicePosition,
-    fullscreenMprProjectionStyle,
-    fullscreenMprImageDimensions,
     fullscreenOverlayGeometry,
     fullscreenOverlayWidth,
     fullscreenOverlayHeight,
-    fullscreenOverlayViewBox,
-    fullscreenCanonicalSliceIndex,
-    fullscreenSegmentAnnotations,
+    fullscreenOverlayViewBox: `0 0 ${fullscreenOverlayWidth} ${fullscreenOverlayHeight}`,
   };
 }
 
@@ -251,6 +184,6 @@ export function buildFullscreenModalModel(input) {
   Object.assign(ctx, buildFullscreenGeometry(ctx));
   Object.assign(ctx, buildFullscreenAnnotationItems(ctx));
   ctx.fullscreenShowsExternalOverlay = Boolean(ctx.fullscreenBaseImageId && ctx.fullscreenExternalOverlayVisible);
-  Object.assign(ctx, buildFullscreenMprLayout(ctx));
+  Object.assign(ctx, buildFullscreenOverlayLayout(ctx));
   return ctx;
 }

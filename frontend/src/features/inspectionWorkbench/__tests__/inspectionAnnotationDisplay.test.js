@@ -8,11 +8,6 @@ import {
   getBoxAnnotationsByImageId,
   getInspectionOverlayStyleDraft,
   getMeasurementLinesByImageId,
-  getMprBoxAnnotationsBySlice,
-  getMprCubeAnnotations,
-  getMprCubeBoxesForSlice,
-  getMprMeasurementLinesBySlice,
-  getMprSliceKey,
   normalizeAnnotationTransparencyPercent,
   parseHexRgb,
 } from '../inspectionAnnotationDisplay';
@@ -61,34 +56,6 @@ describe('inspection annotation display helpers', () => {
       name: 'Crack',
       width: 4,
       height: 5,
-    });
-  });
-
-  test('derives MPR annotation displays by slice and cube coverage', () => {
-    const annotations = [
-      {
-        id: 'mpr-line',
-        geometry: { axis: 'axial', line: { x1: 1, y1: 2, x2: 3, y2: 4, imageWidth: 10, imageHeight: 10, sliceIndex: 7 } },
-      },
-      {
-        id: 'mpr-box',
-        bbox: { x: 2, y: 3, width: 4, height: 5 },
-        geometry: { axis: 'coronal', box: { x: 2, y: 3, width: 4, height: 5, imageWidth: 20, imageHeight: 20, slice_index: 4 } },
-      },
-      {
-        id: 'cube-1',
-        geometry: { cube: { axis: 'sagittal', start_slice: 2, end_slice: 4, x: 1, y: 1, width: 3, height: 3, imageWidth: 10, imageHeight: 10 } },
-      },
-    ];
-
-    expect(getMprSliceKey('axial', 7)).toBe('axial:7');
-    expect(getMprMeasurementLinesBySlice(annotations)['axial:7']?.[0]).toMatchObject({ id: 'mpr-line', axis: 'axial' });
-    expect(getMprBoxAnnotationsBySlice(annotations)['coronal:4']?.[0]).toMatchObject({ id: 'mpr-box', axis: 'coronal' });
-    const cubes = getMprCubeAnnotations(annotations);
-    expect(cubes).toHaveLength(1);
-    expect(getMprCubeBoxesForSlice(cubes, 'sagittal', 3)[0]).toMatchObject({
-      id: 'cube-1-sagittal-3',
-      imageId: 'sagittal:3',
     });
   });
 

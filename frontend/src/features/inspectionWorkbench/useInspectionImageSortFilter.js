@@ -34,7 +34,6 @@ export default function useInspectionImageSortFilter({
   projectConfiguration,
   projectId,
   projectImageLookup,
-  projectType,
   readOnly,
   renderCategories,
   secondaryImageFilterKey,
@@ -248,7 +247,6 @@ export default function useInspectionImageSortFilter({
     hiddenSecondaryImageFilterValues,
     projectConfiguration,
     projectImageLookup,
-    projectType,
     renderCategories,
     selectedPartImageRefs,
   }), [
@@ -262,7 +260,6 @@ export default function useInspectionImageSortFilter({
     hiddenSecondaryImageFilterValues,
     projectConfiguration,
     projectImageLookup,
-    projectType,
     renderCategories,
     selectedPartImageRefs,
   ]);

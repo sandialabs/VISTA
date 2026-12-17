@@ -201,13 +201,13 @@ describe('OverlaysTab', () => {
         id: 'part-1',
         display_name: 'Part 1',
         metadata: { source_images: [
-          { filename: 'scan.npy', image_id: 'scan-base-id', overlay: false },
+          { filename: 'scan.png', image_id: 'scan-base-id', overlay: false },
           { filename: 'camera.png', image_id: 'camera-base-id', overlay: false },
         ] },
       }],
       images: [
-        { id: 'scan-base-id', filename: 'scan.npy' },
-        { id: 'scan-overlay-id', filename: 'scan.npy' },
+        { id: 'scan-base-id', filename: 'scan.png' },
+        { id: 'scan-overlay-id', filename: 'scan.png' },
         { id: 'camera-base-id', filename: 'camera.png' },
         { id: 'camera-overlay-id', filename: 'camera_overlay.png' },
         { id: 'loose-id', filename: 'loose_overlay.png' },
@@ -232,13 +232,13 @@ describe('OverlaysTab', () => {
           id: 'part-1',
           display_name: 'Autoassign Part',
           metadata: { source_images: [
-            { filename: 'scan.npy', image_id: 'scan-base-id', overlay: false },
+            { filename: 'scan.png', image_id: 'scan-base-id', overlay: false },
             { filename: 'camera.png', image_id: 'camera-base-id', overlay: false },
           ] },
         }]}
         images={[
-          { id: 'scan-base-id', filename: 'scan.npy' },
-          { id: 'scan-overlay-id', filename: 'scan.npy' },
+          { id: 'scan-base-id', filename: 'scan.png' },
+          { id: 'scan-overlay-id', filename: 'scan.png' },
           { id: 'camera-base-id', filename: 'camera.png' },
           { id: 'camera-overlay-id', filename: 'camera_overlay.png' },
         ]}
@@ -256,7 +256,7 @@ describe('OverlaysTab', () => {
     }));
     expect(fetchSpy).toHaveBeenNthCalledWith(2, '/api/projects/proj-auto/parts/overlay-assignments', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ overlay_filename: 'scan.npy', overlay_image_id: 'scan-overlay-id', base_filename: 'scan.npy', base_image_id: 'scan-base-id' }),
+      body: JSON.stringify({ overlay_filename: 'scan.png', overlay_image_id: 'scan-overlay-id', base_filename: 'scan.png', base_image_id: 'scan-base-id' }),
     }));
     await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('status')).toHaveTextContent('Autoassigned 2 overlays.');
@@ -270,20 +270,20 @@ describe('OverlaysTab', () => {
         projectId="proj-pt3"
         parts={[{
           id: 'part-1',
-          display_name: 'PT3 Part',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'stack-base-id', overlay: false }] },
+          display_name: 'Image Part',
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'stack-base-id', overlay: false }] },
         }]}
-        images={[{ id: 'stack-base-id', filename: 'scan.npy' }, { id: 'stack-overlay-id', filename: 'scan.npy' }]}
+        images={[{ id: 'stack-base-id', filename: 'scan.png' }, { id: 'stack-overlay-id', filename: 'scan.png' }]}
       />
     );
 
-    fireEvent.dragStart(screen.getByRole('button', { name: 'scan (1).npy' }), { dataTransfer: { setData: jest.fn() } });
+    fireEvent.dragStart(screen.getByRole('button', { name: 'scan (1).png' }), { dataTransfer: { setData: jest.fn() } });
     fireEvent.drop(screen.getByTestId('overlay-target-stack-base-id'));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-pt3/parts/overlay-assignments', expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ overlay_filename: 'scan.npy', overlay_image_id: 'stack-overlay-id', base_filename: 'scan.npy', base_image_id: 'stack-base-id' }),
+        body: JSON.stringify({ overlay_filename: 'scan.png', overlay_image_id: 'stack-overlay-id', base_filename: 'scan.png', base_image_id: 'stack-base-id' }),
       }));
     });
   });
@@ -386,17 +386,17 @@ describe('OverlaysTab', () => {
       parts: [
         {
           id: 'part-a',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'base-a', overlay: false }] },
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'base-a', overlay: false }] },
         },
         {
           id: 'part-b',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'base-b', overlay: false }] },
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'base-b', overlay: false }] },
         },
       ],
       images: [
-        { id: 'base-a', filename: 'scan.npy' },
-        { id: 'base-b', filename: 'scan.npy' },
-        { id: 'candidate', filename: 'scan.npy' },
+        { id: 'base-a', filename: 'scan.png' },
+        { id: 'base-b', filename: 'scan.png' },
+        { id: 'candidate', filename: 'scan.png' },
       ],
     });
     expect(findAutoassignments(exact)).toEqual([]);

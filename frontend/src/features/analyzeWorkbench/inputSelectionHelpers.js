@@ -1,7 +1,7 @@
 import { imageIdFor } from './workflowSerialization';
 
 export const SUPPORTED_ANALYZE_SOURCE_EXTENSIONS = new Set([
-  '.bmp', '.gif', '.inspiro', '.jpeg', '.jpg', '.npy', '.npz', '.png', '.tif', '.tiff', '.webp',
+  '.bmp', '.gif', '.jpeg', '.jpg', '.png', '.tif', '.tiff', '.webp',
 ]);
 
 export function analyzeSourceExtension(image) {

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from tests.legacy_volume_records import seed_legacy_volume_upload
 from utils import pt3_test_fixtures
 
 UPLOAD_TARGET = "services.inspection.test_fixture_images.upload_file_to_s3"
@@ -130,7 +131,8 @@ def test_nist_load_rejects_conflicting_existing_image(client):
     buffer = io.BytesIO()
     np.save(buffer, np.zeros((2, 2, 2), dtype=np.uint16), allow_pickle=False)
     buffer.seek(0)
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{project_id}/images",
         files={"file": (RAW_FILENAME, buffer, "application/octet-stream")},
         headers=headers,

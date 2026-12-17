@@ -57,10 +57,16 @@ describe('getVisibleInspectionImageRefs', () => {
     expect(ids(visible)).toEqual(['front-overlay', 'back-overlay']);
   });
 
-  test('keeps PT3 overlays regardless of render categories and hides them with annotations', () => {
-    const refs = [source('volume'), source('mask', { overlay: true, overlayBaseImageId: 'volume-image', modality: 'segmentation' })];
-    const options = { ...baseOptions, projectType: 'PT3', projectConfiguration: {}, enabledModalities: ['visual', 'segmentation'], selectedPartImageRefs: refs };
-    expect(ids(getVisibleInspectionImageRefs(options))).toEqual(['mask']);
-    expect(ids(getVisibleInspectionImageRefs({ ...options, annotationsVisible: false }))).toEqual(['volume']);
+  test('a legacy PT3 project type gets no special overlay handling', () => {
+    const refs = [source('base'), source('mask', { overlay: true, overlayBaseImageId: 'base-image', modality: 'segmentation' })];
+    const options = {
+      ...baseOptions,
+      projectType: 'PT3',
+      projectConfiguration: {},
+      enabledModalities: ['visual', 'segmentation'],
+      renderCategories: ['source'],
+      selectedPartImageRefs: refs,
+    };
+    expect(ids(getVisibleInspectionImageRefs(options))).toEqual(['base']);
   });
 });

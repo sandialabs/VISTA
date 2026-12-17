@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getMprSliceKey } from './inspectionAnnotationDisplay';
 
 const isSameId = (left, right) => String(left) === String(right);
 
@@ -82,7 +81,7 @@ function useFullscreenSessionLifecycle({
 }
 
 /**
- * Owns the fullscreen image session: the open image or MPR slice, the active
+ * Owns the fullscreen image session: the open image, the active
  * fullscreen tool, session measurements, endpoint and corner edits, the
  * and geometry drag preview. Clears the mutation-only
  * tool state when the workbench becomes read-only.
@@ -119,9 +118,6 @@ export default function useFullscreenSession({ readOnly }) {
   const fullscreenBackingImageId = String(
     fullscreenImageModal?.backingImageId || fullscreenImageModal?.imageId || '',
   );
-  const fullscreenMprSliceKey = fullscreenImageModal?.sourceKind === 'mpr'
-    ? String(fullscreenImageModal.sliceKey || getMprSliceKey(fullscreenImageModal.axis, fullscreenImageModal.sliceIndex))
-    : '';
   return {
     ...setters,
     ...toolTransitions,
@@ -130,6 +126,5 @@ export default function useFullscreenSession({ readOnly }) {
     fullscreenBoxActive, fullscreenCropActive, fullscreenEditingBoxCorner,
     fullscreenEditingEndpoint, fullscreenGeometryDragPreview, fullscreenGeometryDragPreviewRef,
     fullscreenImageModal, fullscreenImageRef, fullscreenMeasureActive, fullscreenMeasurements,
-    fullscreenMprSliceKey,
   };
 }

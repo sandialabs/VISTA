@@ -19,17 +19,15 @@ from core.config import settings
 from schemas import images as image_schemas
 from services.errors import PayloadTooLargeError, UpstreamError, ValidationFailedError
 from services.images import limits as image_limit_service
+from services.images import metadata as image_metadata_service
 from services.images import upload as image_upload_service
 from utils.boto3_client import list_s3_objects
 
 SUPPORTED_S3_IMPORT_EXTENSIONS = {
     ".bmp",
     ".gif",
-    ".inspiro",
     ".jpeg",
     ".jpg",
-    ".npy",
-    ".npz",
     ".png",
     ".tif",
     ".tiff",
@@ -85,7 +83,7 @@ def filename_from_s3_key(key: str) -> str:
 
 
 def is_supported_s3_file(key: str) -> bool:
-    """Return whether an S3 key has a supported image/volume extension."""
+    """Return whether an S3 key has a supported 2D image extension."""
     return PurePosixPath(key).suffix.lower() in SUPPORTED_S3_IMPORT_EXTENSIONS
 
 
@@ -208,6 +206,8 @@ def validate_import_items(
 def _validated_item(
     request: image_schemas.S3ImportRequest, position: int, key: str, bucket: str
 ) -> S3ImportItem:
+    if image_metadata_service.is_unsupported_volume_filename(key):
+        raise ValueError(image_metadata_service.UNSUPPORTED_VOLUME_DETAIL)
     if not is_supported_s3_file(key):
         raise ValueError("Unsupported file type")
     # Provenance is assigned last and cannot be overridden by shared or

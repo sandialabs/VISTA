@@ -12,33 +12,23 @@ import {
   saveProjectInterfaceLayoutDefault,
   saveProjectTypeInterfaceLayoutDefault,
 } from '../api/projects';
-import {
-  isPt1ProjectType,
-  normalizeConfigurationSection,
-  normalizeProjectConfiguration,
-} from '../features/projectConfiguration/configurationSchema';
+import { normalizeProjectConfiguration } from '../features/projectConfiguration/configurationSchema';
 import { getCloneConfigOrThrow } from '../features/projectConfiguration/cloneConfigValidation';
 import { useConfigEntryMutations } from '../features/projectConfiguration/useConfigEntryMutations';
 import { useProjectConfigurationEditor } from '../features/projectConfiguration/useProjectConfigurationEditor';
-import {
-  buildExpectedFilenameExample,
-  getFilenameConventionSegments,
-} from '../features/projectConfiguration/filenameConventionHelpers';
 import GeneralConfigurationPanel from './projectConfiguration/GeneralConfigurationPanel';
 import CalibrationConfigurationPanel from './projectConfiguration/CalibrationConfigurationPanel';
-import FilenameConventionPanel from './projectConfiguration/FilenameConventionPanel';
 import NcrConfigurationPanel from './projectConfiguration/NcrConfigurationPanel';
 import TransientStatusBanner from './TransientStatusBanner';
 import { isProjectReadOnly } from '../utils/projectLock';
 import { getProjectTypeLabel } from '../projectTypes';
 
-// Image (PT1) projects do not use a filename convention.
 const CONFIGURATION_SUBTABS = [
   { id: 'general', label: 'General', panelId: 'configuration-general-panel' },
   { id: 'calibration', label: 'Calibration', panelId: 'configuration-calibration-panel' },
-  { id: 'filenameConvention', label: 'Filename Convention', panelId: 'configuration-filename-convention-panel', hiddenForPt1: true },
   { id: 'ncrConfiguration', label: 'NCR Configuration', panelId: 'configuration-ncr-panel' },
 ];
+const CONFIGURATION_SUBTAB_IDS = new Set(CONFIGURATION_SUBTABS.map((subtab) => subtab.id));
 
 const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel({
   projectId,
@@ -102,15 +92,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     ? error.split('\n\n', 2)
     : ['', ''];
   const activeProjectType = projectType || currentProjectType;
-  const isPt1Project = isPt1ProjectType(activeProjectType);
-  const visibleConfigurationSubtabs = useMemo(
-    () => CONFIGURATION_SUBTABS.filter((subtab) => !(subtab.hiddenForPt1 && isPt1Project)),
-    [isPt1Project],
-  );
-  const visibleConfigurationSubtabIds = useMemo(
-    () => new Set(visibleConfigurationSubtabs.map((subtab) => subtab.id)),
-    [visibleConfigurationSubtabs],
-  );
   // The calibration scale input only exists on the Calibration subtab. An
   // unfinished scale there is never applied to the configuration, so it must
   // not keep blocking saves once that subtab is left.
@@ -122,24 +103,11 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   }, [calibrationInputMounted, updateCalibrationInputValidity]);
 
   useEffect(() => {
-    if (visibleConfigurationSubtabIds.has(activeConfigurationSubtab)) {
+    if (CONFIGURATION_SUBTAB_IDS.has(activeConfigurationSubtab)) {
       return;
     }
-    setActiveConfigurationSubtab(visibleConfigurationSubtabs[0].id);
-  }, [activeConfigurationSubtab, visibleConfigurationSubtabIds, visibleConfigurationSubtabs]);
-
-  const normalizedFileNamingScheme = useMemo(
-    () => (isPt1Project ? null : normalizeConfigurationSection('file_naming_scheme', config)),
-    [config, isPt1Project],
-  );
-  const filenameConvention = useMemo(
-    () => (normalizedFileNamingScheme ? getFilenameConventionSegments(normalizedFileNamingScheme) : { delimiter: '', segments: [] }),
-    [normalizedFileNamingScheme],
-  );
-  const expectedFilenameExample = useMemo(
-    () => (normalizedFileNamingScheme ? buildExpectedFilenameExample(normalizedFileNamingScheme) : ''),
-    [normalizedFileNamingScheme],
-  );
+    setActiveConfigurationSubtab(CONFIGURATION_SUBTABS[0].id);
+  }, [activeConfigurationSubtab]);
 
   useEffect(() => {
     if (!copySourceProjectId) {
@@ -214,16 +182,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     addDefectType,
     updateDefectType,
     removeDefectType,
-    addImageModality,
-    updateImageModality,
-    removeImageModality,
-    addPartView,
-    updatePartView,
-    removePartView,
-    updateFileNameEntry,
-    addFileNameEntry,
-    removeFileNameEntry,
-    updateOverlayIndicator,
   } = useConfigEntryMutations(setConfig);
 
   const copyConfiguration = async () => {
@@ -293,7 +251,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
       {!loading && !error && (
         <>
           <div className="configuration-subtabs project-tabs" role="tablist" aria-label="Configuration sections">
-            {visibleConfigurationSubtabs.map((subtab) => (
+            {CONFIGURATION_SUBTABS.map((subtab) => (
               <button
                 key={subtab.id}
                 type="button"
@@ -308,7 +266,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             ))}
           </div>
 
-          {visibleConfigurationSubtabIds.has('general') && activeConfigurationSubtab === 'general' && (
+          {activeConfigurationSubtab === 'general' && (
             <GeneralConfigurationPanel
               project={project}
               projectId={projectId}
@@ -333,7 +291,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
           )}
 
 
-          {visibleConfigurationSubtabIds.has('calibration') && activeConfigurationSubtab === 'calibration' && (
+          {activeConfigurationSubtab === 'calibration' && (
             <CalibrationConfigurationPanel
               config={config}
               setConfig={setConfig}
@@ -346,29 +304,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             />
           )}
 
-          {visibleConfigurationSubtabIds.has('filenameConvention') && activeConfigurationSubtab === 'filenameConvention' && (
-            <FilenameConventionPanel
-              expectedFilenameExample={expectedFilenameExample}
-              filenameConvention={filenameConvention}
-              normalizedFileNamingScheme={normalizedFileNamingScheme}
-              setConfig={setConfig}
-              updateFileNameEntry={updateFileNameEntry}
-              addFileNameEntry={addFileNameEntry}
-              removeFileNameEntry={removeFileNameEntry}
-              updateOverlayIndicator={updateOverlayIndicator}
-              config={config}
-              saving={saving}
-              addPartView={addPartView}
-              updatePartView={updatePartView}
-              removePartView={removePartView}
-              addImageModality={addImageModality}
-              updateImageModality={updateImageModality}
-              removeImageModality={removeImageModality}
-            />
-          )}
-
-
-          {visibleConfigurationSubtabIds.has('ncrConfiguration') && activeConfigurationSubtab === 'ncrConfiguration' && (
+          {activeConfigurationSubtab === 'ncrConfiguration' && (
             <NcrConfigurationPanel config={config} setConfig={setConfig} readOnly={readOnly} />
           )}
 

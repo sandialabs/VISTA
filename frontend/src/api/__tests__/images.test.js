@@ -8,11 +8,8 @@ import {
   fetchImage,
   fetchImageContentResponse,
   fetchImageDownloadResponse,
-  fetchImageVolumeMetadata,
-  fetchImageVolumeRenderSummary,
   fetchImageReviews,
   restoreProjectImage,
-  runImageVolumeConnectedSelection,
   uploadProjectImage,
   updateImageMetadata,
   updateImageMetadataResponse,
@@ -121,72 +118,6 @@ describe('image API helpers', () => {
     );
     expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('timeoutMs');
     expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
-  });
-
-  test('fetches image volume metadata with an encoded image id', async () => {
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => ({ width: 32, height: 16, image_count: 4 }),
-    }));
-
-    await expect(fetchImageVolumeMetadata('image/id')).resolves.toEqual({ width: 32, height: 16, image_count: 4 });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/images/image%2Fid/volume-metadata', {});
-  });
-
-  test('supports image volume metadata request timeouts', async () => {
-    jest.useFakeTimers();
-    const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
-    global.fetch = jest.fn(() => Promise.reject(new Error('network down')));
-
-    await expect(fetchImageVolumeMetadata('image/id', { timeoutMs: 1000 })).rejects.toThrow('network down');
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/images/image%2Fid/volume-metadata',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
-    expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('timeoutMs');
-    expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
-  });
-
-  test('returns a parsed image volume render summary', async () => {
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => ({ summary: 'v1', bins: [] }),
-    }));
-
-    await expect(fetchImageVolumeRenderSummary('image/id', 'v1')).resolves.toEqual({ summary: 'v1', bins: [] });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/images/image%2Fid/volume-render-summary?summary=v1', {});
-  });
-
-  test('returns a parsed image volume connected selection', async () => {
-    const payload = { seed: { x: 1, y: 2, z: 3 }, sensitivity: 4 };
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => ({ voxel_count: 12 }),
-    }));
-
-    await expect(runImageVolumeConnectedSelection('image/id', payload)).resolves.toEqual({ voxel_count: 12 });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/images/image%2Fid/volume-connected-selection', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  });
-
-  test('guards image volume connected selection when read-only', async () => {
-    global.fetch = jest.fn();
-
-    await expect(runImageVolumeConnectedSelection('image/id', {}, { readOnly: true })).rejects.toMatchObject({
-      name: 'ReadOnlyError',
-    });
-
-    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   test('restores project images', async () => {

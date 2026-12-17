@@ -8,7 +8,6 @@ function buildProps(readOnly = false) {
     resetAnnotationDrafts: jest.fn(),
     setAnnotationEditModalVisible: jest.fn(),
     setAnnotationToolMode: jest.fn(),
-    setMprGeometryDragPreview: jest.fn(),
     setOtherAnnotationModalVisible: jest.fn(),
     setTileGeometryDragPreview: jest.fn(),
   };
@@ -35,6 +34,5 @@ describe('useReadOnlyInspectionCleanup', () => {
     expect(props.setAnnotationEditModalVisible).toHaveBeenCalledWith(false);
     expect(props.resetAnnotationDrafts).toHaveBeenCalledTimes(1);
     expect(props.setTileGeometryDragPreview).toHaveBeenCalledWith(null);
-    expect(props.setMprGeometryDragPreview).toHaveBeenCalledWith(null);
   });
 });

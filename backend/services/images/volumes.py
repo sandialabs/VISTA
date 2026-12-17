@@ -10,26 +10,17 @@ import zipfile
 from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from core import models
-from repositories import inspection as inspection_repository
-from schemas import inspection_parts as inspection_part_schemas
-from schemas import users as user_schemas
 from services.errors import CapacityError
-from services.images import metadata as image_metadata_service
 from services.images.storage_limits import ProcessWideStorageLimiter
 from services.images.volume_rendering import (
     normalize_array_slice_to_png,
     summarize_rgba_volume_for_rendering,
 )
-from utils.metadata_values import parse_metadata_boolean
-from utils.part_image_maps import user_image_descriptor_fields
 from utils.volume_loader import (
     REFERENCE_VOLUME_READ_LIMITS,
     VolumeReadLimits,
@@ -584,133 +575,3 @@ def persisted_tiff_volume_meta(
         return None
     array_shape = spatial_shape + ((channel_count,) if channel_count != 1 else ())
     return volume_meta_from_shape(array_shape, dtype, source_kind="tiff")
-
-
-def part_name_for_volume_filename(filename: str) -> str:
-    """Return the default inspection-part name for a volume upload filename."""
-    trimmed_filename = filename.strip()
-    lower_filename = trimmed_filename.lower()
-    if lower_filename.endswith(".nii.gz"):
-        return trimmed_filename[: -len(".nii.gz")]
-    return Path(trimmed_filename).stem
-
-
-def source_image_entry_from_data_instance(
-    image: models.DataInstance,
-) -> dict[str, Any]:
-    """Build an inspection source-image metadata entry from an image row."""
-    image_metadata = (
-        image.metadata_json if isinstance(image.metadata_json, dict) else {}
-    )
-    entry: dict[str, Any] = {
-        "filename": image.filename,
-        "image_id": str(image.id),
-        **user_image_descriptor_fields(image_metadata),
-        "overlay": parse_metadata_boolean(image_metadata.get("overlay")),
-        "slice_axis": image_metadata.get("slice_axis"),
-        "slice_index": image_metadata.get("slice_index"),
-    }
-    volume_keys = (
-        "load_mode",
-        "tiff_dimensionality",
-        "frame_count",
-        "volume_shape",
-        "pixel_dtype",
-        "voxel_dtype",
-        "bit_depth",
-        "bits_per_sample",
-        "pixel_value_range",
-        "data_value_range",
-        "voxel_value_range",
-        "scalar_range",
-        "value_range",
-        "intensity_range",
-        "display_range",
-        "signed",
-        "channel_count",
-        "color_mode",
-    )
-    for key in volume_keys:
-        if key in image_metadata:
-            entry[key] = image_metadata[key]
-    entry["metadata"] = {
-        key: image_metadata[key] for key in volume_keys if key in image_metadata
-    }
-    return entry
-
-
-async def autoassign_pt3_volume_upload_to_part(
-    *,
-    db: AsyncSession,
-    project: models.Project,
-    image: models.DataInstance,
-    current_user: user_schemas.User,
-    commit: bool = True,
-) -> None:
-    """Attach a PT3 volume upload to a default inspection part."""
-    image_metadata = (
-        image.metadata_json if isinstance(image.metadata_json, dict) else {}
-    )
-    if (
-        project.project_type != "PT3"
-        or not image_metadata_service.is_volume_upload_metadata(image_metadata)
-    ):
-        return
-
-    filename = (image.filename or "").strip()
-    if not filename:
-        return
-
-    part_name = part_name_for_volume_filename(filename)
-    if not part_name:
-        return
-
-    existing_parts = await inspection_repository.list_inspection_parts(
-        db=db, project_id=project.id
-    )
-    existing_part = next(
-        (part for part in existing_parts if part.serial_number == part_name), None
-    )
-    source_entry = source_image_entry_from_data_instance(image)
-
-    if existing_part is None:
-        await inspection_repository.create_inspection_part(
-            db=db,
-            project_id=project.id,
-            part=inspection_part_schemas.InspectionPartCreate(
-                serial_number=part_name,
-                display_name=part_name,
-                metadata={"source_images": [source_entry]},
-            ),
-            created_by=current_user.email,
-            commit=commit,
-        )
-        return
-
-    metadata = (
-        existing_part.metadata_json
-        if isinstance(existing_part.metadata_json, dict)
-        else {}
-    )
-    source_images = (
-        metadata.get("source_images")
-        if isinstance(metadata.get("source_images"), list)
-        else []
-    )
-    source_images = [
-        record
-        for record in source_images
-        if not (
-            isinstance(record, dict)
-            and str(record.get("image_id") or "").strip() == str(image.id)
-        )
-    ]
-    source_images.append(source_entry)
-    await inspection_repository.update_inspection_part_metadata(
-        db=db,
-        project_id=project.id,
-        part_id=existing_part.id,
-        metadata_patch={**metadata, "source_images": source_images},
-        updated_by=current_user.email,
-        commit=commit,
-    )

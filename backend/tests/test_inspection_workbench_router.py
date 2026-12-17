@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 from sqlalchemy import text
 
 from tests.conftest import engine
+from tests.legacy_volume_records import seed_legacy_volume_upload
 from utils.dependencies import ARCHIVED_PROJECT_DETAIL
 
 
@@ -3905,7 +3906,8 @@ def _upload_part_test_volume(
     np.save(buffer, np.asarray(array), allow_pickle=False)
     buffer.seek(0)
     data = {"metadata": json.dumps(metadata)} if metadata is not None else None
-    response = client.post(
+    response = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{project_id}/images",
         files={"file": (filename, buffer, "application/octet-stream")},
         data=data,

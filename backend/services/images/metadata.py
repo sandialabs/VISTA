@@ -1,4 +1,4 @@
-"""Upload-time image/voxel metadata inspection and persistence helpers."""
+"""Upload-time image metadata inspection and persistence helpers."""
 
 from __future__ import annotations
 
@@ -7,35 +7,33 @@ import contextlib
 import io
 import logging
 import uuid
-import zipfile
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
-import numpy as np
 from PIL import Image, ImageSequence
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
 from schemas import images as image_schemas
-from services.errors import ServiceError, ValidationFailedError
+from services.errors import ValidationFailedError
 from services.images import file_kinds, header_metadata
 from services.images.header_metadata import dtype_from_pillow_mode
 from services.images.header_metadata import image_color_layout as _image_color_layout
 from utils import cache_manager
 from utils.serialization import to_data_instance_schema
 from utils.transactions import commit_database_transaction
-from utils.volume_loader import (
-    REFERENCE_VOLUME_READ_LIMITS,
-    VolumeReadLimits,
-    _inspect_npy_header,
-    _inspect_npz_archive,
-    preflight_zip_archive,
-)
 
-VOXEL_DATA_EXTENSIONS = {".npy", ".npz", ".inspiro"}
+# 3D volume formats VISTA no longer accepts; uploads are rejected outright.
+UNSUPPORTED_VOLUME_EXTENSIONS = frozenset({".npy", ".npz", ".inspiro"})
+UNSUPPORTED_VOLUME_DETAIL = (
+    "3D volume files (.npy, .npz, .inspiro) are not supported; upload 2D images instead"
+)
+MULTI_FRAME_TIFF_DETAIL = (
+    "Multi-frame TIFF stacks are not supported; upload single-frame images"
+)
+NUMPY_MAGIC = b"\x93NUMPY"
 TIFF_EXTENSIONS = {".tif", ".tiff"}
 PNG_EXTENSIONS = {".png"}
-SCALAR_INTENSITY_EXTENSIONS = TIFF_EXTENSIONS | PNG_EXTENSIONS
 ORDINARY_IMAGE_EXTENSIONS = (
     PNG_EXTENSIONS
     | TIFF_EXTENSIONS
@@ -61,21 +59,6 @@ class UploadedFile(Protocol):
     async def read(self, size: int = -1) -> bytes:
         """Read up to `size` bytes from the uploaded file."""
         ...
-
-
-def upload_file_size(file: UploadedFile) -> int:
-    """Return a seekable multipart file's exact size without retaining its bytes."""
-    try:
-        file.file.seek(0, io.SEEK_END)
-        file_size = int(file.file.tell())
-        if file_size < 0:
-            raise ValueError("negative file size")
-        return file_size
-    except Exception as exc:
-        raise ValueError("Unable to determine uploaded file size") from exc
-    finally:
-        with contextlib.suppress(Exception):
-            file.file.seek(0)
 
 
 def flatten_image_extrema(extrema: Any) -> list[tuple[float, float]]:
@@ -158,92 +141,6 @@ def prepare_thumbnail_image(image: Image.Image) -> tuple[Image.Image, str]:
     return image, "JPEG"
 
 
-def dtype_metadata_from_numpy_descr(dtype_descr: str) -> dict[str, Any]:
-    """Return dtype/bit-depth metadata parsed from a NumPy dtype descriptor."""
-    try:
-        dtype = np.dtype(dtype_descr)
-    except TypeError, ValueError:
-        return {}
-    metadata: dict[str, Any] = {
-        "pixel_dtype": dtype.name,
-        "voxel_dtype": dtype.name,
-        "bit_depth": int(dtype.itemsize * 8),
-        "bits_per_sample": int(dtype.itemsize * 8),
-    }
-    if np.issubdtype(dtype, np.signedinteger) or np.issubdtype(dtype, np.floating):
-        metadata["signed"] = True
-    return metadata
-
-
-def inspect_voxel_upload_metadata(
-    file: UploadedFile,
-    *,
-    file_size: int | None = None,
-    limits: VolumeReadLimits = REFERENCE_VOLUME_READ_LIMITS,
-) -> dict[str, Any]:
-    """Validate one voxel upload and return metadata from the same preflight."""
-    filename = (file.filename or "").lower()
-    if not any(filename.endswith(ext) for ext in VOXEL_DATA_EXTENSIONS):
-        return {}
-
-    try:
-        file.file.seek(0)
-        if file_size is not None and file_size > limits.max_source_bytes:
-            raise ValueError(
-                f"Volume source exceeds the {limits.max_source_bytes}-byte "
-                "materialized-file limit"
-            )
-        if filename.endswith(".npy"):
-            header = _inspect_npy_header(
-                file.file,
-                limits=limits,
-                available_bytes=file_size,
-            )
-        else:
-            preflight_zip_archive(
-                file.file,
-                limits=limits,
-                available_bytes=file_size,
-            )
-            with zipfile.ZipFile(file.file) as archive:
-                _selected, header = _inspect_npz_archive(
-                    archive,
-                    limits=limits,
-                )
-    except zipfile.BadZipFile as exc:
-        raise ValidationFailedError(
-            "Invalid 3D voxel data: invalid NumPy archive"
-        ) from exc
-    except ValueError as exc:
-        detail = str(exc)
-        if filename.endswith(".inspiro") and "does not contain a .npy array" in detail:
-            detail = ".inspiro archive must contain at least one .npy voxel array"
-        raise ValidationFailedError(f"Invalid 3D voxel data: {detail}") from exc
-    finally:
-        file.file.seek(0)
-
-    metadata = dtype_metadata_from_numpy_descr(header.dtype_text)
-    metadata["volume_shape"] = {
-        "axial": int(header.shape[0]),
-        "coronal": int(header.shape[1]),
-        "sagittal": int(header.shape[2]),
-    }
-    metadata["channel_count"] = header.channel_count
-    metadata["color_mode"] = header.color_mode
-    metadata["frame_count"] = int(header.shape[0])
-    metadata["load_mode"] = "volume"
-    return metadata
-
-
-def npy_voxel_metadata(file: UploadedFile) -> dict[str, Any]:
-    """Compatibility wrapper for callers that only request voxel metadata."""
-    try:
-        file_size = upload_file_size(file)
-        return inspect_voxel_upload_metadata(file, file_size=file_size)
-    except ServiceError:
-        return {}
-
-
 def image_intensity_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
     """Return pixel value range and dtype metadata for an already-open image."""
     frame_ranges: list[tuple[float, float]] = []
@@ -278,63 +175,14 @@ def image_intensity_metadata_from_open_image(image: Image.Image) -> dict[str, An
         "pixel_value_range": value_range,
         "value_range": value_range,
         "intensity_range": value_range,
-        "frame_count": frame_count,
     }
     if pixel_dtype:
         metadata["pixel_dtype"] = pixel_dtype
-        metadata["voxel_dtype"] = pixel_dtype
     if bit_depth:
         metadata["bit_depth"] = bit_depth
         metadata["bits_per_sample"] = bit_depth
     if signed:
         metadata["signed"] = True
-    return metadata
-
-
-def image_intensity_metadata(file: UploadedFile) -> dict[str, Any]:
-    """Open a scalar-intensity file and return its intensity metadata, if any."""
-    filename = (file.filename or "").lower()
-    if not any(filename.endswith(ext) for ext in SCALAR_INTENSITY_EXTENSIONS):
-        return {}
-
-    try:
-        file.file.seek(0)
-        with Image.open(file.file) as image:
-            return image_intensity_metadata_from_open_image(image)
-    except Exception:
-        return {}
-    finally:
-        file.file.seek(0)
-
-
-def tiff_dimensionality_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
-    """Validate consistent TIFF frames and return dimensionality metadata."""
-    frame_count = max(1, int(getattr(image, "n_frames", 1) or 1))
-    image.seek(0)
-    width, height = image.size
-    expected_mode = image.mode
-    expected_bands = image.getbands()
-    if frame_count > 1:
-        _image_color_layout(image)
-    for frame_index in range(1, frame_count):
-        image.seek(frame_index)
-        if image.size != (width, height):
-            raise ValueError("All TIFF frames must share the same dimensions")
-        if image.mode != expected_mode or image.getbands() != expected_bands:
-            raise ValueError("All TIFF frames must share the same pixel mode")
-        _image_color_layout(image)
-    image.seek(0)
-    metadata: dict[str, Any] = {
-        "tiff_dimensionality": "3d" if frame_count > 1 else "2d",
-        "load_mode": "volume" if frame_count > 1 else "single_image",
-        "frame_count": frame_count,
-    }
-    if frame_count > 1:
-        metadata["volume_shape"] = {
-            "axial": frame_count,
-            "coronal": int(height),
-            "sagittal": int(width),
-        }
     return metadata
 
 
@@ -348,35 +196,34 @@ def image_color_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
     return {"channel_count": channel_count, "color_mode": color_mode}
 
 
-def tiff_dimensionality_metadata(file: UploadedFile) -> dict[str, Any]:
-    """Open a TIFF file and return its dimensionality metadata, if any."""
-    filename = (file.filename or "").lower()
-    if not (filename.endswith(".tif") or filename.endswith(".tiff")):
-        return {}
+def is_unsupported_volume_filename(filename: str | None) -> bool:
+    """Return whether a filename has a retired 3D volume extension."""
+    return Path(str(filename or "")).suffix.lower() in UNSUPPORTED_VOLUME_EXTENSIONS
+
+
+def reject_unsupported_volume_upload(file: UploadedFile) -> None:
+    """Raise if an upload is a 3D volume by extension or by NumPy content.
+
+    Content sniffing catches a raw NumPy array uploaded under another name.
+    Archives are not opened here: an image-named ZIP simply fails image
+    decoding, and opening it would read an unbounded central directory.
+    """
+    if is_unsupported_volume_filename(file.filename):
+        raise ValidationFailedError(UNSUPPORTED_VOLUME_DETAIL)
     try:
         file.file.seek(0)
-        with Image.open(file.file) as image:
-            return tiff_dimensionality_metadata_from_open_image(image)
-    except Exception:
-        return {}
+        head = file.file.read(len(NUMPY_MAGIC))
+        if head.startswith(NUMPY_MAGIC):
+            raise ValidationFailedError(UNSUPPORTED_VOLUME_DETAIL)
     finally:
-        file.file.seek(0)
+        with contextlib.suppress(Exception):
+            file.file.seek(0)
 
 
-def inspect_tiff_dimensionality(file: UploadedFile) -> str | None:
-    """Return "2d" or "3d" for a TIFF file, or None if not a TIFF."""
-    filename = (file.filename or "").lower()
-    if not any(filename.endswith(ext) for ext in TIFF_EXTENSIONS):
-        return None
-
-    try:
-        with Image.open(file.file) as tiff:
-            frame_count = max(1, int(getattr(tiff, "n_frames", 1)))
-            return "3d" if frame_count > 1 else "2d"
-    except Exception as exc:
-        raise ValidationFailedError(f"Invalid TIFF image data: {exc}") from exc
-    finally:
-        file.file.seek(0)
+def _is_multi_frame_tiff(image: Image.Image, *, is_tiff_name: bool) -> bool:
+    if not (is_tiff_name or image.format == "TIFF"):
+        return False
+    return int(getattr(image, "n_frames", 1) or 1) > 1
 
 
 def inspect_upload_image_metadata(
@@ -386,13 +233,14 @@ def inspect_upload_image_metadata(
 ) -> dict[str, Any]:
     """Inspect an image with a single Pillow open per upload.
 
-    PNG and TIFF get color layout, dimensionality and value ranges; every
-    image also gets its pixel size, dtype and bit depth from the header.
+    PNG and TIFF get color layout and value ranges; every image also gets its
+    pixel size, dtype and bit depth from the header. Multi-frame TIFF stacks
+    are rejected: VISTA only stores single-frame 2D images.
     """
     filename = (file.filename or "").lower()
     suffix = Path(filename).suffix
-    is_tiff = any(filename.endswith(ext) for ext in TIFF_EXTENSIONS)
-    is_png = any(filename.endswith(ext) for ext in PNG_EXTENSIONS)
+    is_tiff = suffix in TIFF_EXTENSIONS
+    is_png = suffix in PNG_EXTENSIONS
     is_ordinary_image = suffix in ORDINARY_IMAGE_EXTENSIONS
     if not is_ordinary_image:
         return {}
@@ -400,16 +248,18 @@ def inspect_upload_image_metadata(
     try:
         file.file.seek(0)
         with Image.open(file.file) as image:
+            if _is_multi_frame_tiff(image, is_tiff_name=is_tiff):
+                raise ValidationFailedError(MULTI_FRAME_TIFF_DETAIL)
             metadata = image_color_metadata_from_open_image(image)
             metadata.update(header_metadata.image_size_metadata(image))
-            if is_tiff:
-                metadata.update(tiff_dimensionality_metadata_from_open_image(image))
             if is_tiff or is_png:
                 with contextlib.suppress(Exception):
                     metadata.update(image_intensity_metadata_from_open_image(image))
             for key, value in header_metadata.header_dtype_metadata(image).items():
                 metadata.setdefault(key, value)
             return metadata
+    except ValidationFailedError:
+        raise
     except Exception as exc:
         if is_tiff:
             raise ValidationFailedError(f"Invalid TIFF image data: {exc}") from exc
@@ -422,19 +272,13 @@ def inspect_upload_image_metadata(
         file.file.seek(0)
 
 
-def validate_voxel_data(file: UploadedFile) -> None:
-    """Raise if the uploaded voxel file fails metadata inspection."""
-    file_size = upload_file_size(file)
-    inspect_voxel_upload_metadata(file, file_size=file_size)
-
-
 def inspect_upload_file(
     file: UploadedFile,
     *,
     validate_ordinary_header: bool = False,
-    limits: VolumeReadLimits = REFERENCE_VOLUME_READ_LIMITS,
 ) -> tuple[dict[str, Any], int | None]:
     """Run blocking upload inspection before the object-storage stream starts."""
+    reject_unsupported_volume_upload(file)
     try:
         file.file.seek(0, io.SEEK_END)
         file_size = file.file.tell()
@@ -455,100 +299,8 @@ def inspect_upload_file(
         file,
         validate_ordinary_header=validate_ordinary_header,
     )
-    metadata.update(
-        inspect_voxel_upload_metadata(file, file_size=file_size, limits=limits)
-    )
     metadata.update(file_kinds.inspect_text_upload_metadata(file))
     return metadata, file_size
-
-
-def is_volume_upload_metadata(metadata: dict[str, Any]) -> bool:
-    """Return whether upload metadata describes a volume (not a single image)."""
-    return metadata.get("load_mode") == "volume"
-
-
-def repaired_single_frame_tiff_metadata(
-    metadata: dict[str, Any],
-) -> dict[str, Any] | None:
-    """Return metadata with stale volume labels cleared for a single-frame TIFF.
-
-    Returns None if the metadata does not need repair.
-    """
-    frame_count: int | None = None
-    try:
-        if metadata.get("frame_count") is not None:
-            frame_count = int(metadata.get("frame_count"))
-    except TypeError, ValueError, OverflowError:
-        frame_count = None
-
-    shape = (
-        metadata.get("volume_shape")
-        if isinstance(metadata.get("volume_shape"), dict)
-        else {}
-    )
-    try:
-        axial_count = (
-            int(shape.get("axial")) if shape.get("axial") is not None else None
-        )
-    except TypeError, ValueError, OverflowError:
-        axial_count = None
-
-    is_single_frame = (
-        metadata.get("tiff_dimensionality") == "2d"
-        or metadata.get("load_mode") == "single_image"
-        or frame_count == 1
-        or (frame_count is None and axial_count == 1)
-    )
-    has_stale_volume_label = (
-        metadata.get("tiff_dimensionality") == "3d"
-        or metadata.get("load_mode") == "volume"
-        or metadata.get("interpretation") == "stack_of_2d_images"
-        or "volume_shape" in metadata
-        or "dimensions" in metadata
-    )
-    if not (is_single_frame and has_stale_volume_label):
-        return None
-
-    repaired = dict(metadata)
-    repaired["tiff_dimensionality"] = "2d"
-    repaired["load_mode"] = "single_image"
-    repaired["frame_count"] = 1
-    for key in (
-        "volume_shape",
-        "dimensions",
-        "interpretation",
-        "image_count",
-        "source_kind",
-    ):
-        repaired.pop(key, None)
-    return repaired if repaired != metadata else None
-
-
-async def repair_stale_single_frame_tiff_records(
-    db: AsyncSession,
-    images: list[models.DataInstance],
-) -> bool:
-    """Repair stale volume metadata on single-frame TIFF records and commit."""
-    changed = False
-    for image in images:
-        filename = str(image.filename or "").lower()
-        if not filename.endswith((".tif", ".tiff")):
-            continue
-        metadata = image.metadata_json if isinstance(image.metadata_json, dict) else {}
-        repaired = repaired_single_frame_tiff_metadata(metadata)
-        if repaired is None:
-            continue
-        image.metadata_json = repaired
-        db.add(image)
-        changed = True
-    if not changed:
-        return False
-    try:
-        await commit_database_transaction(db)
-    except Exception:
-        await db.rollback()
-        raise
-    return True
 
 
 async def persist_image_metadata(

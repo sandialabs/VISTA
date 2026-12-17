@@ -1,5 +1,6 @@
-// End-user regression coverage for the UI cleanup: PT2 retired (types are
-// "Image" (PT1) and "CT" (PT3)), header share link and phase flow removed,
+// End-user regression coverage for the UI cleanup: PT2 and PT3 (CT) retired
+// (the only type is "Image" (PT1); legacy PT3 records render as Image
+// projects), header share link and phase flow removed,
 // Hotkeys / UI Configuration subtabs and several General sections removed,
 // inspection hotkeys removed, and ui_sections no longer hides main tabs.
 const fs = require('fs');
@@ -12,12 +13,12 @@ const artifactDir = path.resolve(__dirname, '../../artifacts/ui-cleanup');
 fs.mkdirSync(artifactDir, { recursive: true });
 const shot = (name) => path.join(artifactDir, name);
 
-const TYPE_LABELS = { PT1: 'Image', PT3: 'CT' };
+// A legacy PT3 (CT) project renders exactly like an Image project.
+const TYPE_LABELS = { PT1: 'Image', PT3: 'Image' };
+const TYPE_TITLES = { PT1: 'Image (PT1)', PT3: 'Legacy CT (PT3) as Image' };
 const MAIN_TABS = ['Project Configuration', 'Project Data', 'Analyze', 'Inspection', 'Report'];
-const EXPECTED_SUBTABS = {
-  PT1: ['General', 'Calibration', 'NCR Configuration'],
-  PT3: ['General', 'Calibration', 'Filename Convention', 'NCR Configuration'],
-};
+const IMAGE_SUBTABS = ['General', 'Calibration', 'NCR Configuration'];
+const EXPECTED_SUBTABS = { PT1: IMAGE_SUBTABS, PT3: IMAGE_SUBTABS };
 const REMOVED_GENERAL_TEXT = [
   'Project Owner',
   'Current User',
@@ -42,24 +43,25 @@ async function openConfiguration(page) {
 }
 
 test.describe('Dashboard project types', () => {
-  test('create-project modal and type filter offer only Image and CT', async ({ page }) => {
+  test('create-project modal and type filter offer only Image (no CT)', async ({ page }) => {
     await mockFullInspectionWorkflowRoutes(page);
     await page.goto('/', { waitUntil: 'networkidle' });
 
     const typeFilter = page.getByRole('combobox', { name: 'Filter by project type' });
     await expect(typeFilter).toBeVisible();
-    await expect(typeFilter.locator('option')).toHaveText(['All types', 'Image', 'CT']);
+    await expect(typeFilter.locator('option')).toHaveText(['All types', 'Image']);
     expect(await typeFilter.locator('option').evaluateAll((options) => options.map((o) => o.value)))
-      .toEqual(['', 'PT1', 'PT3']);
+      .toEqual(['', 'PT1']);
     await page.screenshot({ path: shot('dashboard.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Create Your First Project' }).click();
     const typeSelect = page.getByLabel('Project Type *');
     await expect(typeSelect).toBeVisible();
-    await expect(typeSelect.locator('option')).toHaveText(['Image', 'CT']);
+    await expect(typeSelect.locator('option')).toHaveText(['Image']);
     expect(await typeSelect.locator('option').evaluateAll((options) => options.map((o) => o.value)))
-      .toEqual(['PT1', 'PT3']);
-    await expect(typeSelect.locator('option', { hasText: /PT2/ })).toHaveCount(0);
+      .toEqual(['PT1']);
+    await expect(typeSelect).toHaveValue('PT1');
+    await expect(typeSelect.locator('option', { hasText: /PT2|PT3|CT/ })).toHaveCount(0);
     await page.screenshot({ path: shot('create-project-modal.png'), fullPage: true });
   });
 });
@@ -67,7 +69,7 @@ test.describe('Dashboard project types', () => {
 for (const type of ['PT1', 'PT3']) {
   const slug = type.toLowerCase();
 
-  test.describe(`${TYPE_LABELS[type]} (${type}) project UI cleanup`, () => {
+  test.describe(`${TYPE_TITLES[type]} project UI cleanup`, () => {
     test(`header shows the type label without share link or phase flow (${type})`, async ({ page }) => {
       const { projectId } = await mockInspectionWorkbenchRoutes(page, { type, scenario: 'basic' });
       await openProject(page, projectId);
@@ -75,6 +77,7 @@ for (const type of ['PT1', 'PT3']) {
       const header = page.locator('header.project-header');
       await expect(header).toContainText(`Type: ${TYPE_LABELS[type]}`);
       await expect(header).not.toContainText(/Type:\s*PT\d/);
+      await expect(header).not.toContainText('Type: CT');
       await expect(page.getByRole('button', { name: /Copy session link/i })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Copy link/i })).toHaveCount(0);
       await expect(page.getByLabel('Project phase flow')).toHaveCount(0);
@@ -106,14 +109,8 @@ for (const type of ['PT1', 'PT3']) {
       }
       await expect(general.getByLabel('Maximum inspection images per row')).toBeVisible();
       await expect(general.getByText('No General configuration sections are enabled')).toHaveCount(0);
+      await expect(subtabs.getByRole('tab', { name: 'Filename Convention' })).toHaveCount(0);
       await page.screenshot({ path: shot(`config-general-${slug}.png`), fullPage: true });
-
-      if (type === 'PT3') {
-        await subtabs.getByRole('tab', { name: 'Filename Convention' }).click();
-        await expect(page.getByRole('region', { name: 'Sides' })).toBeVisible();
-        await expect(page.getByRole('region', { name: 'Modalities' })).toBeVisible();
-        await page.screenshot({ path: shot('config-subtabs-pt3.png'), fullPage: true });
-      }
     });
 
     test(`inspection workbench has no hotkeys (${type})`, async ({ page }) => {
@@ -133,12 +130,11 @@ for (const type of ['PT1', 'PT3']) {
       await page.getByRole('tablist', { name: 'Project sections' }).getByRole('tab', { name: 'Inspection' }).click();
       const workbench = page.locator('section[aria-label="Inspection Workbench"]');
       await expect(workbench).toBeVisible();
-      if (type === 'PT3') {
-        await expect(page.getByTestId('mpr-panel')).toBeVisible();
-      } else {
-        await expect(page.getByRole('heading', { name: 'Housing Mid 1' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeVisible();
-      }
+      await expect(page.getByRole('heading', { name: 'Housing Mid 1' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeVisible();
+      await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
+      await expect(page.getByTestId('mpr-panel')).toHaveCount(0);
+      await expect(page.getByLabel('3D view')).toHaveCount(0);
       await page.waitForLoadState('networkidle');
 
       await expect(page.getByTestId('inspector-hotkey-hints')).toHaveCount(0);

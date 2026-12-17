@@ -275,20 +275,16 @@ describe('image upload batching', () => {
     expect(settled).toHaveLength(3);
   });
 
-  test('retries only a legacy_route_required PT3 item and sends oversized files directly', async () => {
+  test('sends oversized files directly and treats a retired legacy_route_required item as a definite failure', async () => {
     const ordinary = makeItem(0, 'slice.png');
-    const volume = makeItem(1, 'volume.npy');
-    const oversized = makeItem(2, 'large.npy');
+    const retired = makeItem(1, 'volume.npy');
+    const oversized = makeItem(2, 'large.png');
     Object.defineProperty(oversized.file, 'size', { value: BATCH_UPLOAD_MAX_BYTES + 1 });
     const fetchImpl = jest.fn(async (url, options) => {
       if (url.endsWith('/images/batch')) {
         return response({
           uploaded: [{ client_index: 0, image: { id: 'ordinary' } }],
-          failed: [{
-            client_index: 1,
-            code: 'legacy_route_required',
-            detail: 'PT3 volume needs atomic assignment',
-          }],
+          failed: [{ client_index: 1, code: 'legacy_route_required', detail: 'old server' }],
         });
       }
       const filename = options.body.get('file').name;
@@ -296,7 +292,7 @@ describe('image upload batching', () => {
     });
 
     const result = await runImageUploadPlan({
-      items: [ordinary, volume, oversized],
+      items: [ordinary, retired, oversized],
       projectId: 'project',
       fetchImpl,
     });
@@ -304,12 +300,12 @@ describe('image upload batching', () => {
     expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
       '/api/projects/project/images/batch',
       '/api/projects/project/images',
-      '/api/projects/project/images',
     ]);
-    expect(fetchImpl.mock.calls.slice(1).map(([, options]) => (
-      options.body.get('file').name
-    )).sort()).toEqual(['large.npy', 'volume.npy']);
-    expect(result.successes).toHaveLength(3);
+    expect(fetchImpl.mock.calls[1][1].body.get('file').name).toBe('large.png');
+    expect(result.successes).toHaveLength(2);
+    expect(result.failures).toEqual([
+      expect.objectContaining({ clientIndex: 1, code: 'legacy_route_required', detail: 'old server' }),
+    ]);
   });
 
   test.each([404, 405])('falls back safely for a definitive batch endpoint HTTP %s', async (status) => {
@@ -368,7 +364,7 @@ describe('image upload batching', () => {
     const fetchImpl = jest.fn(async () => response({ detail: 'gateway timeout' }, 504));
 
     const result = await runImageUploadPlan({
-      items: [makeItem(0, 'large.npy')],
+      items: [makeItem(0, 'large.png')],
       projectId: 'project',
       fetchImpl,
       maxBytes: 0,
@@ -391,7 +387,7 @@ describe('image upload batching', () => {
       fetchImpl: batchFetch,
     });
     const legacyResult = await runImageUploadPlan({
-      items: [makeItem(1, 'large.npy')],
+      items: [makeItem(1, 'large.png')],
       projectId: 'project',
       fetchImpl: legacyFetch,
       maxBytes: 0,
@@ -426,7 +422,7 @@ describe('image upload batching', () => {
   test('does not retry an ambiguous legacy network failure and marks completion unknown', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new TypeError('connection lost'));
     const result = await runImageUploadPlan({
-      items: [makeItem(0, 'large.npy')],
+      items: [makeItem(0, 'large.png')],
       projectId: 'project',
       fetchImpl,
       maxBytes: 0,

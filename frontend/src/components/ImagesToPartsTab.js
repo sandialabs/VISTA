@@ -1,18 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MPR_AXES, MPR_AXIS_CONFIG, MPR_SERVER_VOLUME_KIND } from '../features/inspectionWorkbench/mprConstants';
-import { getMprAxisImageDimensions, getServerVolumeSliceUrl } from '../features/inspectionWorkbench/volumeDescriptors';
-import { MprSliceCanvas } from '../features/inspectionWorkbench/MprSliceCanvas';
-import { useMprVolumeCache } from '../features/inspectionWorkbench/useMprVolumeCache';
+import React, { useMemo, useRef, useState } from 'react';
 import { buildConfiguredFilenameFields, isFilenameConventionEnabled } from './FilenameMetadataExtractor';
-import {
-  createPt3VolumeDescriptor,
-  getPt3AxisDimensions,
-  getPt3VolumeSliceUrl,
-} from './pt3VolumeDescriptor';
 import { buildActiveImageCatalog, resolveImageReference } from '../utils/imageIdentity';
 import { appendHttpCallToErrorMessage } from '../utils/httpErrorMessages';
-import { fetchImageVolumeMetadata } from '../api/images';
-import { readResponseBlobWithProgress } from '../api/progress';
 import {
   assignImageToPart,
   createProjectPart,
@@ -242,201 +231,12 @@ function buildBuckets({ parts, images }) {
 }
 
 
-function formatMegabytes(bytes) {
-  const value = Math.max(0, Number(bytes) || 0);
-  return Math.round(value / (1024 * 1024));
-}
-
-function getSliceCachingMessage(progress = {}) {
-  const loaded = formatMegabytes(progress.loadedBytes);
-  const totalBytes = Number(progress.totalBytes) || 0;
-  if (totalBytes > 0) return `Caching ${loaded}/${formatMegabytes(totalBytes)} MB`;
-  return `Caching ${loaded} MB`;
-}
-
-function readResponseBytesWithProgress(response, onProgress) {
-  // Translate cumulative progress into per-response deltas for the stack total.
-  let previous = { loaded: 0, total: 0 };
-  return readResponseBlobWithProgress(response, (progress) => {
-    onProgress?.({
-      loadedBytesDelta: progress.loaded - previous.loaded,
-      totalBytesDelta: progress.total - previous.total,
-    });
-    previous = progress;
-  }, { defaultType: 'image/png' });
-}
-
-function usePreviewSliceCache(imageStack) {
-  const [state, setState] = useState({ status: 'idle', imageStack, progress: { loadedBytes: 0, totalBytes: 0 }, error: '' });
-  const stackKey = useMemo(() => (Array.isArray(imageStack) ? imageStack.map((entry) => `${entry.id}:${entry.url}`).join('|') : ''), [imageStack]);
-
-  useEffect(() => {
-    const stack = Array.isArray(imageStack) ? imageStack : [];
-    if (stack.length === 0) {
-      setState({ status: 'idle', imageStack: [], progress: { loadedBytes: 0, totalBytes: 0 }, error: '' });
-      return undefined;
-    }
-    if (typeof window === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-      setState({ status: 'ready', imageStack: stack, progress: { loadedBytes: 0, totalBytes: 0 }, error: '' });
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    const objectUrls = [];
-    let loadedBytes = 0;
-    let totalBytes = 0;
-    let cancelled = false;
-
-    const updateProgress = ({ loadedBytesDelta = 0, totalBytesDelta = 0 } = {}) => {
-      loadedBytes += loadedBytesDelta;
-      totalBytes += totalBytesDelta;
-      if (!cancelled) setState((previous) => ({ ...previous, status: 'loading', progress: { loadedBytes, totalBytes } }));
-    };
-
-    setState({ status: 'loading', imageStack: stack, progress: { loadedBytes: 0, totalBytes: 0 }, error: '' });
-    Promise.all(stack.map(async (entry) => {
-      const response = await fetch(entry.url, { signal: controller.signal });
-      if (!response.ok) throw new Error(`Failed to cache preview slice (${response.status})`);
-      const blob = await readResponseBytesWithProgress(response, updateProgress);
-      const objectUrl = URL.createObjectURL(blob);
-      objectUrls.push(objectUrl);
-      return { ...entry, url: objectUrl };
-    })).then((cachedStack) => {
-      if (!cancelled) setState({ status: 'ready', imageStack: cachedStack, progress: { loadedBytes, totalBytes: totalBytes || loadedBytes }, error: '' });
-    }).catch((err) => {
-      if (err?.name === 'AbortError' || cancelled) return;
-      setState({ status: 'error', imageStack: stack, progress: { loadedBytes, totalBytes }, error: err.message || 'Failed to cache preview slices' });
-    });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [imageStack, stackKey]);
-
-  return state;
-}
-
-function VolumeSliceViewer({ viewer, onChange, onClose }) {
-  const { imageRef, axis, metadata, status, error } = viewer;
-  useEffect(() => {
-    let cancelled = false;
-    fetchImageVolumeMetadata(imageRef.id)
-      .then((data) => {
-        if (cancelled) return;
-        const hasDeclaredColorLayout = (
-          data?.channel_count !== undefined
-          || data?.channelCount !== undefined
-          || data?.color_mode !== undefined
-          || data?.colorMode !== undefined
-        );
-        const volumeDescriptor = createPt3VolumeDescriptor({
-          sourceKind: 'server-volume',
-          sourceEntry: {
-            image_id: imageRef.id,
-            filename: imageRef.filename,
-            ...(imageRef.metadata || {}),
-          },
-          // Older metadata endpoints predate explicit channel fields and only
-          // served scalar slices. Keep that compatibility at this boundary;
-          // any explicitly declared RGB/RGBA layout is still validated.
-          probeMetadata: hasDeclaredColorLayout
-            ? data
-            : { ...data, channel_count: 1, color_mode: 'scalar' },
-        });
-        if (!volumeDescriptor) throw new Error('Volume metadata response did not include valid dimensions and color layout');
-        const dims = getPt3AxisDimensions(volumeDescriptor);
-        onChange((previous) => ({
-          ...previous,
-          metadata: { ...data, dimensions: dims, volumeDescriptor },
-          status: 'ready',
-          slicePosition: {
-            axial: Math.floor((dims.axial - 1) / 2),
-            coronal: Math.floor((dims.coronal - 1) / 2),
-            sagittal: Math.floor((dims.sagittal - 1) / 2),
-          },
-        }));
-      })
-      .catch((err) => { if (!cancelled) onChange((previous) => ({ ...previous, status: 'error', error: err.message || 'Failed to load volume metadata' })); });
-    return () => { cancelled = true; };
-  }, [imageRef.filename, imageRef.id, imageRef.metadata, onChange]);
-
-  const volumeDescriptor = metadata?.volumeDescriptor || null;
-  const dimensions = useMemo(
-    () => getPt3AxisDimensions(volumeDescriptor) || { axial: 1, coronal: 1, sagittal: 1 },
-    [volumeDescriptor],
-  );
-  const metadataImageCount = metadata?.image_count ?? dimensions.axial;
-  const metadataHeight = metadata?.height ?? dimensions.coronal;
-  const metadataWidth = metadata?.width ?? dimensions.sagittal;
-  const metadataInterpretation = metadata?.interpretation
-    ?? volumeDescriptor?.source?.interpretation;
-  const metadataBitDepth = metadata?.bit_depth
-    ?? metadata?.metadata_bit_depth
-    ?? volumeDescriptor?.samples?.bitDepth;
-  const metadataDtype = metadata?.pixel_dtype
-    ?? metadata?.voxel_dtype
-    ?? volumeDescriptor?.samples?.dtype
-    ?? '';
-  const slicePosition = viewer.slicePosition || { axial: 0, coronal: 0, sagittal: 0 };
-  const axisMax = Math.max(0, Number(dimensions[axis] || 1) - 1);
-  const filename = String(imageRef.filename || '').toLowerCase();
-  const sourceKind = String(metadata?.source_kind || '').toLowerCase();
-  const isServerBackedVolume = /\.(npy|npz|inspiro)$/.test(filename)
-    || sourceKind === 'tiff';
-  const volumeColorLayout = useMemo(() => ({
-    channelCount: volumeDescriptor?.samples?.channelCount || 1,
-    colorMode: volumeDescriptor?.samples?.colorMode || 'scalar',
-  }), [volumeDescriptor]);
-  const serverVolumeSource = useMemo(() => {
-    if (!isServerBackedVolume) return null;
-    const descriptor = {
-      kind: MPR_SERVER_VOLUME_KIND,
-      id: String(imageRef.id),
-      imageId: String(imageRef.id),
-      filename: imageRef.filename,
-      dimensions,
-      volumeDescriptor,
-      ...volumeColorLayout,
-      sliceIndex: Math.floor((Math.max(1, Number(dimensions.axial) || 1) - 1) / 2),
-    };
-    return {
-      ...descriptor,
-      url: getPt3VolumeSliceUrl(volumeDescriptor, 'axial', descriptor.sliceIndex, {
-        rendererVersion: 'rgba-segments-v2',
-      }) || getServerVolumeSliceUrl(descriptor, 'axial', descriptor.sliceIndex),
-    };
-  }, [dimensions, imageRef.filename, imageRef.id, isServerBackedVolume, volumeColorLayout, volumeDescriptor]);
-  const axialStack = useMemo(() => (
-    isServerBackedVolume
-      ? []
-      : Array.from({ length: Math.max(1, Number(dimensions.axial) || 1) }, (_, index) => ({
-        id: `${imageRef.id}-${index}`,
-        sliceIndex: index,
-        url: getServerVolumeSliceUrl({ imageId: imageRef.id, dimensions }, 'axial', index),
-      }))
-  ), [dimensions, imageRef.id, isServerBackedVolume]);
-  const previewSliceCache = usePreviewSliceCache(axialStack);
-  const volumeCacheState = useMprVolumeCache(serverVolumeSource || previewSliceCache.imageStack, dimensions);
-  const previewIsLoading = previewSliceCache.status === 'loading' || volumeCacheState.status === 'loading';
-  const imageDimensions = getMprAxisImageDimensions(axis, dimensions, volumeCacheState.cache);
-  const setAxis = (nextAxis) => onChange((previous) => ({ ...previous, axis: nextAxis }));
-  const setSlice = (value) => {
-    const next = Math.max(0, Math.min(axisMax, Math.round(Number(value) || 0)));
-    onChange((previous) => ({ ...previous, slicePosition: { ...(previous.slicePosition || slicePosition), [axis]: next } }));
-  };
-  const handleWheel = (event) => { event.preventDefault(); setSlice((slicePosition[axis] || 0) + (event.deltaY > 0 ? 1 : -1)); };
-  return <div className="modal image-part-viewer-modal" role="dialog" aria-modal="true" aria-labelledby="volume-slice-viewer-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal-content image-part-viewer-content volume-slice-viewer"><div className="modal-header"><div><h3 id="volume-slice-viewer-title">{imageRef.displayName || imageRef.filename}</h3><p className="muted">Multi-image volume preview</p></div><button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close volume viewer">&times;</button></div><div className="modal-body">{status === 'error' ? <p className="error-message">{error}</p> : null}{metadata ? <><dl className="volume-slice-metadata"><div><dt>Total images</dt><dd>{metadataImageCount}</dd></div><div><dt>Height × Width</dt><dd>{metadataHeight} × {metadataWidth}</dd></div><div><dt>Type</dt><dd>{metadataInterpretation === 'voxel_array' ? 'Voxel array' : 'Stack of 2D images'}</dd></div><div><dt>Bit depth</dt><dd>{metadataBitDepth ?? 'Unknown'}-bit {metadataDtype}</dd></div></dl><div className="volume-slice-controls"><label>Slice axis<select value={axis} onChange={(event) => setAxis(event.target.value)}>{MPR_AXES.map((option) => <option key={option} value={option}>{MPR_AXIS_CONFIG[option].label} ({MPR_AXIS_CONFIG[option].sliceLabel} slices)</option>)}</select></label><label>Slice<input type="range" min="0" max={axisMax} value={slicePosition[axis] || 0} onChange={(event) => setSlice(event.target.value)} onWheel={handleWheel} /></label><label>Current slice<input type="number" min="0" max={axisMax} value={slicePosition[axis] || 0} onChange={(event) => setSlice(event.target.value)} /></label><span>{(slicePosition[axis] || 0) + 1} / {axisMax + 1}</span></div><div className="volume-slice-stage" data-testid="volume-slice-stage" onWheel={handleWheel}>{previewIsLoading ? <div className="volume-slice-loading" role="status" aria-live="polite">{getSliceCachingMessage(previewSliceCache.progress)}</div> : null}{previewSliceCache.status === 'error' ? <div className="volume-slice-loading error-message" role="alert">{previewSliceCache.error}</div> : null}<MprSliceCanvas axis={axis} volumeCache={volumeCacheState.cache} volumeCacheStatus={volumeCacheState.status} slicePosition={slicePosition} dimensions={dimensions} displayWindow={{ min: 0, max: 255 }} displayDomain={{ min: 0, max: 255, step: 1, label: '8-bit preview' }} aria-label={`${MPR_AXIS_CONFIG[axis].label} slice ${slicePosition[axis] || 0}`} style={{ aspectRatio: `${imageDimensions.width} / ${imageDimensions.height}` }} /></div></> : <p className="muted">Loading volume metadata…</p>}</div></div></div>;
-}
-
 function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfiguration = null, onAssignmentsChanged, setError }) {
   const initialBuckets = useMemo(() => buildBuckets({ parts, images }), [parts, images]);
   const [localBuckets, setLocalBuckets] = useState(initialBuckets);
   const [movingImages, setMovingImages] = useState([]);
   const [showThumbnails, setShowThumbnails] = useState(true);
   const [activeImageModal, setActiveImageModal] = useState(null);
-  const [volumeViewer, setVolumeViewer] = useState(null);
   const [selectedUnassigned, setSelectedUnassigned] = useState([]);
   const [selectionDrag, setSelectionDrag] = useState(null);
   const [showSomeModal, setShowSomeModal] = useState(false);
@@ -455,13 +255,13 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
   }, [initialBuckets]);
 
   React.useEffect(() => {
-    if (!activeImageModal && !volumeViewer) return undefined;
+    if (!activeImageModal) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') { setActiveImageModal(null); setVolumeViewer(null); }
+      if (event.key === 'Escape') setActiveImageModal(null);
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [activeImageModal, volumeViewer]);
+  }, [activeImageModal]);
 
   const findImageRef = (imageKeyOrFilename) => {
     const allImages = [
@@ -471,24 +271,7 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
     return allImages.find((image) => image.key === imageKeyOrFilename || image.id === imageKeyOrFilename) || null;
   };
 
-  const isMultiImageRef = (imageRef) => {
-    const filename = String(imageRef?.filename || '').toLowerCase();
-    const metadata = imageRef?.metadata || {};
-    if (!imageRef?.id) return false;
-    if (filename.endsWith('.npy') || filename.endsWith('.npz') || filename.endsWith('.inspiro')) return true;
-    const isTiff = filename.endsWith('.tif') || filename.endsWith('.tiff');
-    if (isTiff) {
-      if (metadata.tiff_dimensionality === '2d' || metadata.load_mode === 'single_image') return false;
-      return metadata.tiff_dimensionality === '3d' || Number(metadata.frame_count) > 1 || metadata.load_mode === 'volume';
-    }
-    return Number(metadata.frame_count) > 1 || metadata.load_mode === 'volume' || Boolean(metadata.volume_shape);
-  };
-
   const openImageModal = (imageRef) => {
-    if (isMultiImageRef(imageRef)) {
-      setVolumeViewer({ imageRef, axis: 'axial', slicePosition: { axial: 0, coronal: 0, sagittal: 0 }, metadata: null, status: 'loading', error: '' });
-      return;
-    }
     setActiveImageModal({ title: imageRef.displayName || imageRef.filename, images: [imageRef], mode: 'single' });
   };
 
@@ -917,7 +700,6 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
 
       {showSomeModal ? <div className="modal image-part-viewer-modal" role="dialog" aria-modal="true" aria-label="Some selection modal"><div className="modal-content image-part-viewer-content fullscreen-some-modal"><div className="modal-header"><h3>Select Some Images</h3><button type="button" className="modal-close-btn" onClick={() => setShowSomeModal(false)} aria-label="Close some selection">&times;</button></div><div className="modal-body"><label>Regex filter<input type="text" value={someFilter} onChange={(e) => setSomeFilter(e.target.value)} placeholder="e.g. ^cam1_.*\\.png$" /></label><div className="image-part-chip-list">{filteredUnassigned.map((img) => renderImageChip(img, true))}</div></div></div></div> : null}
 
-      {volumeViewer ? <VolumeSliceViewer viewer={volumeViewer} onChange={setVolumeViewer} onClose={() => setVolumeViewer(null)} /> : null}
 
       {activeImageModal && (
         <div className="modal image-part-viewer-modal" role="dialog" aria-modal="true" aria-labelledby="image-part-viewer-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveImageModal(null); }}>

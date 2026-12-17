@@ -3,26 +3,17 @@ import { buildFullscreenModalModel } from '../fullscreenModalModel';
 const baseInput = (overrides = {}) => ({
   fullscreenImageModal: { label: 'front view', baseImageId: '' },
   fullscreenBackingImageId: 'img-1',
-  fullscreenMprSliceKey: '',
   projectImageLookup: { 'img-1': { id: 'img-1' } },
   getAnnotationSourceImageIdForImage: (imageId) => imageId,
   inspectionAnnotationItems: [],
   annotationsVisible: true,
   annotationLayerVisible: true,
-  mprMeasurementLinesBySlice: {},
   measurementLinesByImageId: {},
-  mprBoxAnnotationsBySlice: {},
   boxAnnotationsByImageId: {},
   fullscreenMeasurements: [],
   fullscreenGeometryDragPreview: null,
   fullscreenAnnotationPreview: null,
   getBoxWithDerivedDimensions: (box) => box,
-  slicePosition: { axial: 0, coronal: 0, sagittal: 0 },
-  mprDimensions: { axial: 4, coronal: 4, sagittal: 4 },
-  mprProjectionMirror: {},
-  volumeCacheState: { cache: null },
-  vectorSegmentAnnotations: [],
-  getSegmentationCanonicalSliceIndex: (axis, index) => index,
   ...overrides,
 });
 
@@ -36,7 +27,7 @@ describe('buildFullscreenModalModel', () => {
       boxAnnotationsByImageId: { 'img-1': [box] },
     }));
 
-    expect(model.isMprFullscreen).toBe(false);
+    expect(model).not.toHaveProperty('isMprFullscreen');
     expect(model.fullscreenImageId).toBe('img-1');
     expect(model.fullscreenBaseImageId).toBe('');
     expect(model.fullscreenImageRecord).toEqual({ id: 'img-1' });
@@ -48,8 +39,7 @@ describe('buildFullscreenModalModel', () => {
       ['box', 'Box 1'],
     ]);
     expect(model.fullscreenOverlayViewBox).toBe('0 0 200 100');
-    expect(model.fullscreenMprSlicePosition).toBeNull();
-    expect(model.fullscreenSegmentAnnotations).toEqual([]);
+    expect(model).not.toHaveProperty('fullscreenSegmentAnnotations');
   });
 
   test('substitutes drag previews and appends draft previews', () => {
@@ -79,7 +69,7 @@ describe('buildFullscreenModalModel', () => {
     expect(model.fullscreenAnnotationItems).toEqual([expect.objectContaining({
       id: 'ov-1',
       title: 'External: Heat',
-      summary: 'Assigned external image or volume',
+      summary: 'Assigned external image',
       inspectionItem: overlayItem,
     })]);
   });
@@ -98,17 +88,13 @@ describe('buildFullscreenModalModel', () => {
     })))).toEqual(['own', 'base']);
   });
 
-  test('uses the MPR slice key and slice position for MPR fullscreen', () => {
+  test('treats a legacy MPR modal like a plain image keyed by its backing image', () => {
     const model = buildFullscreenModalModel(baseInput({
       fullscreenImageModal: { label: 'XY', sourceKind: 'mpr', axis: 'axial', sliceIndex: 2 },
-      fullscreenMprSliceKey: 'axial:2',
-      mprMeasurementLinesBySlice: { 'axial:2': [line] },
+      measurementLinesByImageId: { 'img-1': [line] },
     }));
 
-    expect(model.isMprFullscreen).toBe(true);
-    expect(model.fullscreenAnnotationLookupKey).toBe('axial:2');
+    expect(model.fullscreenAnnotationLookupKey).toBe('img-1');
     expect(model.renderedFullscreenMeasurementLines).toEqual([line]);
-    expect(model.fullscreenMprSlicePosition).toEqual({ axial: 2, coronal: 0, sagittal: 0 });
-    expect(model.fullscreenCanonicalSliceIndex).toBe(2);
   });
 });

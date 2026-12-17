@@ -58,6 +58,10 @@ export function normalizeInspectionRegion(regionKey, candidate = {}) {
   };
 }
 
+// Center tabs of retired features (the 3D MPR viewer). A custom
+// interface-hierarchy.toml may still list them; they are dropped.
+const RETIRED_CENTER_TABS = ['mpr'];
+
 export function normalizeInspectionHierarchy(hierarchy) {
   const safeHierarchy = hierarchy && typeof hierarchy === 'object' ? hierarchy : {};
   const defaultInspection = DEFAULT_INTERFACE_HIERARCHY.inspection;
@@ -69,8 +73,11 @@ export function normalizeInspectionHierarchy(hierarchy) {
     acc[regionKey] = normalizeInspectionRegion(regionKey, region);
     return acc;
   }, {});
-  const centerTabs = Array.isArray(safeHierarchy.centerTabs) && safeHierarchy.centerTabs.length > 0
-    ? safeHierarchy.centerTabs
+  const configuredCenterTabs = Array.isArray(safeHierarchy.centerTabs)
+    ? safeHierarchy.centerTabs.filter((tabKey) => !RETIRED_CENTER_TABS.includes(tabKey))
+    : [];
+  const centerTabs = configuredCenterTabs.length > 0
+    ? configuredCenterTabs
     : defaultInspection.centerTabs;
   const normalizedCenterTabs = centerTabs
     .map((tabKey) => (tabKey === 'inspector' ? INSPECTION_VIEW_PARTS_TAB : tabKey))

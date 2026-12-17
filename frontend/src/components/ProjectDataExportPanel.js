@@ -12,7 +12,7 @@ const EXPORT_OPTIONS = [
   {
     key: 'include_images',
     label: 'Loaded images',
-    detail: 'Original image and voxel artifacts',
+    detail: 'Original image artifacts',
   },
   {
     key: 'include_overlays',

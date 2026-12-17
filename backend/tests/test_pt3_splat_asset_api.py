@@ -30,6 +30,7 @@ from services.inspection import (
     pt3_splat_status,
     pt3_volume_stack,
 )
+from tests.legacy_volume_records import seed_legacy_volume_upload
 
 
 def test_pt3_cache_root_honors_configured_cache_dir(monkeypatch, tmp_path):
@@ -2018,7 +2019,8 @@ def test_real_3dgs_preserves_numpy_volume_format_and_prunes_recompute_jobs(
     buffer = io.BytesIO()
     np.save(buffer, volume)
     volume_bytes = buffer.getvalue()
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{project['id']}/images",
         headers=headers,
         files={
@@ -2274,7 +2276,8 @@ def test_real_3dgs_preserves_multipage_tiff_frames(client, monkeypatch, tmp_path
     buffer = io.BytesIO()
     frames[0].save(buffer, format="TIFF", save_all=True, append_images=frames[1:])
     tiff_bytes = buffer.getvalue()
-    upload = client.post(
+    upload = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{project['id']}/images",
         headers=headers,
         files={"file": ("volume.tiff", io.BytesIO(tiff_bytes), "image/tiff")},

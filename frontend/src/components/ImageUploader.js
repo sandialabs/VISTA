@@ -1,6 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, useReducer } from 'react';
-import FilenameMetadataExtractor, { isFilenameConventionEnabled } from './FilenameMetadataExtractor';
-import { normalizeProjectTypeValue } from '../projectTypes';
+import FilenameMetadataExtractor from './FilenameMetadataExtractor';
 import AssociatedMetadataPanel from './AssociatedMetadataPanel';
 import UploadActionsPanel from './UploadActionsPanel';
 import { getConfiguredNsiproParserId } from '../metadata/nsiproParsers';
@@ -31,23 +30,15 @@ import {
 
 
 const S3_PICKER_PAGE_SIZE = 100;
-
-function normalizeProjectType(value = 'PT1') {
-  return normalizeProjectTypeValue(value);
-}
-
-function isPt1ProjectType(value) {
-  return normalizeProjectType(value) === 'PT1';
-}
+const DEFAULT_EXTRACTOR_INITIAL_CONFIG = { mode: 'simple', pattern: '_', keys: [] };
 
 function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = null, onUploadComplete, onProjectMetadataLoaded, setError }) {
-  const normalizedProjectType = normalizeProjectType(projectType);
-  const isPt1Project = isPt1ProjectType(normalizedProjectType);
-  const activeFileNamingScheme = isPt1Project ? null : projectConfiguration?.file_naming_scheme;
   const [isDragOver, setIsDragOver] = useState(false);
+  // Image projects have no saved filename convention, so the decoder starts
+  // from the session defaults.
   const savedExtractorConfig = useMemo(
-    () => buildSavedFilenameExtractorConfig({ file_naming_scheme: activeFileNamingScheme }),
-    [activeFileNamingScheme],
+    () => buildSavedFilenameExtractorConfig({ file_naming_scheme: null }),
+    [],
   );
   const [legacyExtractorConfig, setLegacyExtractorConfig] = useState(null);
   const extractorConfig = legacyExtractorConfig || savedExtractorConfig;
@@ -55,7 +46,6 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
     () => getConfiguredNsiproParserId(projectConfiguration),
     [projectConfiguration],
   );
-  const [groupKey, setGroupKey] = useState('');
   const [uploadQueue, dispatchUploadQueue] = useReducer(uploadQueueReducer, initialUploadQueueState);
   const selectedFiles = uploadQueue.localFiles;
   const uploading = isQueueUploading(uploadQueue, UPLOAD_SOURCES.LOCAL);
@@ -89,12 +79,9 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
   } = useUploadProgress();
   const {
     loadingTestData,
-    loadingNistTestData,
     testDataResult,
-    nistTestDataResult,
     resetTestDataState,
     handleLoadTestData,
-    handleLoadNistTestData,
   } = useTestDataLoaders({
     projectId,
     projectType,
@@ -215,16 +202,7 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
 
   const handleExtractorChange = useCallback((config) => {
     setLegacyExtractorConfig(config);
-    if (groupKey && config.keys && !config.keys.includes(groupKey)) {
-      setGroupKey('');
-    }
-  }, [groupKey]);
-
-  useEffect(() => {
-    if (groupKey && !extractorConfig.keys.includes(groupKey)) {
-      setGroupKey('');
-    }
-  }, [extractorConfig.keys, groupKey]);
+  }, []);
 
   const applySelectedUploadFiles = useCallback(async (files) => {
     const fileList = Array.from(files || []);
@@ -265,8 +243,6 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
 
   const handleUpload = useLocalUploadHandler({
     projectId,
-    isPt1Project,
-    groupKey,
     extractorConfig,
     selectedFiles,
     uploadMetadata,
@@ -312,8 +288,6 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
 
   const { handleImportS3Files, handleRetryS3Reconciliation } = useS3ImportHandler({
     projectId,
-    isPt1Project,
-    groupKey,
     extractorConfig,
     parseManualMetadata,
     getMergedMetadataForName,
@@ -397,37 +371,11 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
             <FilenameMetadataExtractor
               files={extractorPreviewFiles}
               onConfigChange={handleExtractorChange}
-              fileNamingScheme={activeFileNamingScheme}
-              initialConfig={activeFileNamingScheme?.metadata_extractor || {
-                mode: 'simple',
-                pattern: isFilenameConventionEnabled(activeFileNamingScheme)
-                  ? (activeFileNamingScheme?.delimiter || (activeFileNamingScheme ? '' : '_'))
-                  : '',
-                keys: [],
-              }}
+              fileNamingScheme={null}
+              initialConfig={DEFAULT_EXTRACTOR_INITIAL_CONFIG}
               title="Filename Regex & Delimiter Decoder"
             />
           </div>
-
-          {!isPt1Project && extractorConfig.keys && extractorConfig.keys.length > 0 && (
-            <div className="form-group">
-              <label htmlFor="group-key-select">Use as Group Identifier (Optional)</label>
-              <select
-                id="group-key-select"
-                value={groupKey}
-                onChange={(e) => setGroupKey(e.target.value)}
-                className="form-control"
-              >
-                <option value="">-- None --</option>
-                {extractorConfig.keys.map((k) => (
-                  <option key={k} value={k}>{k}</option>
-                ))}
-              </select>
-              <small className="form-text">
-                Select which extracted key to use as the group identifier for each uploaded image.
-              </small>
-            </div>
-          )}
 
           <AssociatedMetadataPanel
             busy={dataOperationBusy}
@@ -460,16 +408,12 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
             uploading={uploading}
             loadingTestData={loadingTestData}
             onLoadTestData={handleLoadTestData}
-            showNistButton={normalizedProjectType === 'PT3'}
-            loadingNistTestData={loadingNistTestData}
-            onLoadNistTestData={handleLoadNistTestData}
             onCancel={() => {
               cancelledRef.current = true;
               uploadAbortControllerRef.current?.abort();
             }}
             uploadProgress={uploadProgress}
             testDataResult={testDataResult}
-            nistTestDataResult={nistTestDataResult}
             projectType={projectType}
           />
         </form>

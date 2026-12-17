@@ -32,9 +32,7 @@ export function useFullscreenAnnotationTools({
     fullscreenCropActive,
     fullscreenEditingBoxCorner,
     fullscreenEditingEndpoint,
-    fullscreenImageModal,
     fullscreenMeasureActive,
-    fullscreenMprSliceKey,
     setFullscreenBoundsEditAnnotationId,
     setFullscreenBoxActive,
     setFullscreenCropActive,
@@ -102,20 +100,11 @@ export function useFullscreenAnnotationTools({
   const commitFullscreenBox = async (box) => {
     if (readOnly) return null;
     if (isFiniteAnnotationBox(box)) {
-      const mprGeometryPatch = fullscreenMprSliceKey
-        ? {
-          axis: fullscreenImageModal.axis,
-          slice_index: fullscreenImageModal.sliceIndex,
-          box: { axis: fullscreenImageModal.axis, slice_index: fullscreenImageModal.sliceIndex },
-        }
-        : {};
       const created = await createBoxAnnotation({
         imageId: fullscreenBackingImageId,
         box,
         name: 'Drawn bounding box',
         color: NEW_ANNOTATION_COLOR,
-        modality: fullscreenMprSliceKey ? 'volume' : undefined,
-        geometryPatch: mprGeometryPatch,
       });
       if (created?.id) setFullscreenBoundsEditAnnotationId(created.id);
     }
@@ -127,26 +116,19 @@ export function useFullscreenAnnotationTools({
     const kind = classifyMeasurementLine(line);
     const name = nextMeasurementName(kind);
     const annotationSourceImageId = getAnnotationSourceImageIdForImage(fullscreenBackingImageId);
-    const annotationLookupKey = fullscreenMprSliceKey || String(annotationSourceImageId || '');
+    const annotationLookupKey = String(annotationSourceImageId || '');
     const color = NEW_ANNOTATION_COLOR;
     const distancePx = Math.hypot(line.x2 - line.x1, line.y2 - line.y1);
     const distanceMm = getLineDistanceMm(line, annotationSourceImageId);
-    const mprLine = fullscreenMprSliceKey
-      ? { ...line, axis: fullscreenImageModal.axis, slice_index: fullscreenImageModal.sliceIndex }
-      : line;
     const created = await createMeasurementAnnotation({
       imageId: fullscreenBackingImageId,
-      line: mprLine,
+      line,
       name,
       color,
       distanceMm,
-      modality: fullscreenMprSliceKey ? 'volume' : undefined,
-      geometryPatch: fullscreenMprSliceKey
-        ? { axis: fullscreenImageModal.axis, slice_index: fullscreenImageModal.sliceIndex }
-        : {},
     });
     if (created && (!created.image_id || !created.geometry?.line)) {
-      setFullscreenMeasurements((prev) => [...prev, { ...mprLine, id: created.id, imageId: annotationLookupKey, name, kind, color, distanceMm, distancePx }]);
+      setFullscreenMeasurements((prev) => [...prev, { ...line, id: created.id, imageId: annotationLookupKey, name, kind, color, distanceMm, distancePx }]);
     }
     if (created?.id) setFullscreenBoundsEditAnnotationId(created.id);
   };

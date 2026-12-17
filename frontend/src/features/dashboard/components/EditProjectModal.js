@@ -1,23 +1,26 @@
 import React, { memo, useEffect, useState } from 'react';
-import { DEFAULT_PROJECT_TYPE, PROJECT_TYPE_OPTIONS } from '../../../projectTypes';
+import { PROJECT_TYPE_OPTIONS, isSupportedProjectTypeValue, normalizeProjectTypeValue } from '../../../projectTypes';
 
 const EditProjectModal = memo(function EditProjectModal({ project, onClose, onSubmit }) {
   const [name, setName] = useState(project?.name || '');
   const [description, setDescription] = useState(project?.description || '');
-  const [projectType, setProjectType] = useState(project?.project_type || DEFAULT_PROJECT_TYPE);
+  const [projectType, setProjectType] = useState(normalizeProjectTypeValue(project?.project_type));
 
   useEffect(() => {
     setName(project?.name || '');
     setDescription(project?.description || '');
-    setProjectType(project?.project_type || DEFAULT_PROJECT_TYPE);
+    setProjectType(normalizeProjectTypeValue(project?.project_type));
   }, [project]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // A legacy record with a retired type (PT3) is shown as Image but its
+    // stored type is not rewritten by an unrelated name/description edit.
+    const storedTypeSupported = isSupportedProjectTypeValue(project?.project_type);
     onSubmit({
       name,
       description,
-      project_type: projectType,
+      ...(storedTypeSupported ? { project_type: projectType } : {}),
     });
   };
 

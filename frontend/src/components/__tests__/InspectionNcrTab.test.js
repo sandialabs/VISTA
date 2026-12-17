@@ -483,15 +483,13 @@ describe('Inspection NCR tab', () => {
     expect(within(detail).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
-  test('PT3 workbench offers an NCR side tab beside Annotations', async () => {
+  test('a legacy PT3 project renders the 2D workbench with the NCR tab beside Annotations', async () => {
     mockFetch();
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" readOnly={false} />);
-    const aside = await screen.findByRole('complementary', { name: 'CT annotations' });
-    const sideTabs = within(aside).getByRole('tablist', { name: 'Inspection side panel' });
-    expect(within(sideTabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR']);
-    expect(within(aside).queryByRole('region', { name: 'Nonconformance reports' })).not.toBeInTheDocument();
-    fireEvent.click(within(sideTabs).getByRole('tab', { name: 'NCR' }));
-    const pane = await within(aside).findByRole('region', { name: 'Nonconformance reports' });
+    const ncrTab = await renderWorkbench({ projectType: 'PT3' });
+    expect(screen.queryByRole('complementary', { name: 'CT annotations' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('inspection-layout-grid')).toBeInTheDocument();
+    fireEvent.click(ncrTab);
+    const pane = await screen.findByRole('region', { name: 'Nonconformance reports' });
     expect(within(pane).getByRole('button', { name: 'Add NCR' })).toBeInTheDocument();
   });
 

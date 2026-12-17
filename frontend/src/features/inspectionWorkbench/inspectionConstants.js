@@ -36,9 +36,8 @@ export const INSPECTION_FLEX_TABSET_IDS = {
 export const DEFAULT_PANEL_LAYOUT = {
   part_list: { is_open: true, width_px: 320, height_px: 420, orientation: 'vertical' },
   inspector: { is_open: true, width_px: 360, height_px: 420, orientation: 'vertical' },
-  mpr_controls: { is_open: true, width_px: 360, height_px: 360, orientation: 'vertical' },
 };
-export const PANEL_LAYOUT_KEYS = ['part_list', 'inspector', 'mpr_controls'];
+export const PANEL_LAYOUT_KEYS = ['part_list', 'inspector'];
 export const REVIEW_LABELS = {
   unreviewed: 'Unreviewed',
   pass: 'Pass',

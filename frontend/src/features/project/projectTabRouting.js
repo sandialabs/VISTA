@@ -10,11 +10,16 @@ const INSPECTION_FILTER_PARAMS = Object.freeze({
   part: 'selected_part_id',
   review: 'review_filter',
   image: 'selected_image_ref',
-  metadataTab: 'active_metadata_tab',
-  mprPane: 'active_mpr_pane',
 });
 
-const INSPECTION_SHARE_PARAM_KEYS = ['batch', 'part', 'image', 'review', 'metadataTab', 'mprPane', 'overlays'];
+// Share parameters of the retired 3D (CT) workbench: its MPR pane, volume
+// overlays, and part metadata dialog tab. Old links may still carry them; they
+// are ignored when parsed and dropped when the share state is rewritten.
+const RETIRED_INSPECTION_SHARE_PARAM_KEYS = ['mprPane', 'overlays', 'metadataTab'];
+
+const INSPECTION_SHARE_PARAM_KEYS = [
+  'batch', 'part', 'image', 'review', ...RETIRED_INSPECTION_SHARE_PARAM_KEYS,
+];
 
 function parseInspectionLaunchFilters(params) {
   const filters = Object.entries(INSPECTION_FILTER_PARAMS).reduce((acc, [queryKey, filterKey]) => {
@@ -22,10 +27,6 @@ function parseInspectionLaunchFilters(params) {
     if (value) acc[filterKey] = value;
     return acc;
   }, {});
-  const overlayParam = params.get('overlays');
-  if (overlayParam) {
-    filters.active_overlay_ids = overlayParam.split(',').map((entry) => entry.trim()).filter(Boolean);
-  }
   return Object.keys(filters).length > 0 ? filters : null;
 }
 

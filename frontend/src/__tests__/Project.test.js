@@ -102,30 +102,18 @@ jest.mock('../components/ImageUploader', () => function MockImageUploader({ onUp
 });
 jest.mock('../components/InspectionWorkbenchPanel', () => {
   const React = require('react');
-  const MockInspectionWorkbenchPanel = ({
-    launchFilters,
-    mprSession,
-    readOnly,
-    onMprSessionChange,
-    onInspectionShareStateChange,
-  }) => (
+  const MockInspectionWorkbenchPanel = (props) => {
+    const {
+      launchFilters,
+      readOnly,
+      onInspectionShareStateChange,
+    } = props;
+    return (
     <div>
       <div>Inspection workbench</div>
       <output data-testid="inspection-launch-filters">{JSON.stringify(launchFilters || null)}</output>
-      <output data-testid="inspection-mpr-session">{JSON.stringify(mprSession || null)}</output>
+      <output data-testid="inspection-prop-names">{Object.keys(props).sort().join(',')}</output>
       <output data-testid="inspection-read-only">{String(readOnly)}</output>
-      <button
-        type="button"
-        onClick={() => onMprSessionChange?.({
-          slicePosition: { axial: 17, coronal: 23, sagittal: 31 },
-          activePane: 'coronal',
-          lastActiveAxis: 'coronal',
-          viewportTransform: { zoom: 1.5, panX: 12, panY: -8 },
-          rotation: { x: -12, y: 42 },
-        })}
-      >
-        Update MPR session
-      </button>
       <button
         type="button"
         onClick={() => onInspectionShareStateChange?.({
@@ -141,21 +129,13 @@ jest.mock('../components/InspectionWorkbenchPanel', () => {
         Share inspection state
       </button>
     </div>
-  );
+    );
+  };
   return {
     __esModule: true,
     default: MockInspectionWorkbenchPanel,
-    buildInspectionShareParams: (state = {}) => {
-      const params = new URLSearchParams();
-      if (state.selectedBatchId) params.set('batch', state.selectedBatchId);
-      if (state.selectedPartId) params.set('part', state.selectedPartId);
-      if (state.selectedImageRef) params.set('image', state.selectedImageRef);
-      if (state.reviewFilter && state.reviewFilter !== 'all') params.set('review', state.reviewFilter);
-      if (state.activeMetadataTab && state.activeMetadataTab !== 'nsipro') params.set('metadataTab', state.activeMetadataTab);
-      if (state.activeMprPane && state.activeMprPane !== 'axial') params.set('mprPane', state.activeMprPane);
-      if (Array.isArray(state.activeOverlayIds) && state.activeOverlayIds.length > 0) params.set('overlays', state.activeOverlayIds.join(','));
-      return params;
-    },
+    buildInspectionShareParams: jest.requireActual('../features/inspectionWorkbench/inspectionShareParams')
+      .buildInspectionShareParams,
   };
 });
 jest.mock('../components/AnalyzeWorkbenchTab', () => ({ setError }) => (
@@ -797,7 +777,7 @@ describe('Project route transition quarantine', () => {
     expect(projectASignal.aborted).toBe(true);
 
     await act(async () => {
-      projectAResponse.resolve(jsonResponse({ id: 'project-a', name: 'Late Project A', project_type: 'PT3' }));
+      projectAResponse.resolve(jsonResponse({ id: 'project-a', name: 'Late Project A', project_type: 'PT1' }));
       await Promise.resolve();
     });
 
@@ -1318,7 +1298,7 @@ describe('Project title bar type label', () => {
 
   test.each([
     ['PT1', 'Type: Image'],
-    ['PT3', 'Type: CT'],
+    ['PT3', 'Type: Image'],
     ['PT2', 'Type: Image'],
   ])('renders the user-facing label for %s', async (projectType, expectedText) => {
     mockProjectFetch({ name: 'Configurable Type Project', projectType });
@@ -1418,7 +1398,7 @@ describe('Project tab autosave coordination', () => {
 describe('Project query parameter tab selection', () => {
   beforeEach(() => {
     mockPendingAutosave = false;
-    mockSearch = '?tab=inspection&part=part-42&batch=batch-9&review=manual&image=image-7&metadataTab=details';
+    mockSearch = '?tab=inspection&part=part-42&batch=batch-9&review=manual&image=image-7&metadataTab=details&mprPane=coronal&overlays=overlay-a';
     mockNavigate.mockClear();
     mockNavigate.mockImplementation(mockNavigateToLocation);
     window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
@@ -1517,37 +1497,22 @@ describe('Project query parameter tab selection', () => {
       selected_part_id: 'part-42',
       review_filter: 'manual',
       selected_image_ref: 'image-7',
-      active_metadata_tab: 'details',
     }));
     expect(screen.getByTestId('inspection-read-only')).toHaveTextContent('true');
   });
 
-  test('retains the full MPR session when Inspection unmounts during tab navigation', async () => {
+  test('passes no MPR session to the Inspection workbench and keeps it across tab navigation', async () => {
     render(<Project />);
 
     await waitFor(() => expect(screen.getByText('Inspection workbench')).toBeInTheDocument());
-    expect(screen.getByTestId('inspection-mpr-session')).toHaveTextContent('null');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Update MPR session' }));
-    const expectedSession = {
-      slicePosition: { axial: 17, coronal: 23, sagittal: 31 },
-      activePane: 'coronal',
-      lastActiveAxis: 'coronal',
-      viewportTransform: { zoom: 1.5, panX: 12, panY: -8 },
-      rotation: { x: -12, y: 42 },
-    };
-    expect(screen.getByTestId('inspection-mpr-session')).toHaveTextContent(
-      JSON.stringify(expectedSession),
-    );
+    const propNames = screen.getByTestId('inspection-prop-names').textContent.split(',');
+    expect(propNames).not.toContain('mprSession');
+    expect(propNames).not.toContain('onMprSessionChange');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Analyze' }));
     await waitFor(() => expect(screen.getByText('Analyze workbench')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('tab', { name: 'Inspection' }));
-
     await waitFor(() => expect(screen.getByText('Inspection workbench')).toBeInTheDocument());
-    expect(screen.getByTestId('inspection-mpr-session')).toHaveTextContent(
-      JSON.stringify(expectedSession),
-    );
   });
 
   test('does not show project classes or metadata management on the configuration tab', async () => {
@@ -1567,7 +1532,7 @@ describe('Project query parameter tab selection', () => {
     expect(screen.queryByText('Metadata manager')).not.toBeInTheDocument();
   });
 
-  test('replaces the parent route query with allowlisted inspection share state', async () => {
+  test('replaces the parent route query with allowlisted inspection share state and drops retired 3D params', async () => {
     render(<Project />);
 
     await waitFor(() => expect(screen.getByText('Inspection workbench')).toBeInTheDocument());
@@ -1577,7 +1542,7 @@ describe('Project query parameter tab selection', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith(
       {
         pathname: '/project/proj-1',
-        search: 'tab=inspection&batch=batch-10&part=part-43&image=image-8&review=pass&metadataTab=other&mprPane=coronal&overlays=overlay-a',
+        search: 'tab=inspection&batch=batch-10&part=part-43&image=image-8&review=pass',
       },
       { replace: true },
     );

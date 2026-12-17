@@ -132,7 +132,6 @@ jobs:
         npm run test:e2e --
         e2e/specs/full-inspection-workflow.spec.js
         e2e/specs/inspection-workbench.spec.js
-        e2e/specs/pt3-fullscreen-annotation-parity.spec.js
         --project=chromium-local
         --workers=1
         --retries=0

@@ -1,15 +1,10 @@
 import {
   assignImageToPart,
-  createPartRealGaussianSplatAsset,
-  createPartVolumeSplatAsset,
   createProjectPart,
   deletePartAnnotation,
   deleteProjectPart,
   fetchPartAnnotations,
-  fetchPartRealGaussianSplatAssetStatus,
-  fetchPartVolumeSplatAssetStatus,
   fetchProjectParts,
-  runPartSliceSegmentation,
   savePartAnnotation,
   unloadProjectParts,
   updatePartImageDisplayOrder,
@@ -97,29 +92,6 @@ describe('part API helpers', () => {
       name: 'ReadOnlyError',
     });
     await expect(deletePartAnnotation('project/id', 'part/id', 'annotation/id', { readOnly: true })).rejects.toMatchObject({
-      name: 'ReadOnlyError',
-    });
-
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  test('returns a parsed part slice segmentation response', async () => {
-    const response = { ok: true, status: 200, json: async () => ({ id: 'result-1' }) };
-    const payload = { axis: 'axial', slice_index: 2, click_x: 10, click_y: 12 };
-    global.fetch = jest.fn(() => Promise.resolve(response));
-
-    await expect(runPartSliceSegmentation('project/id', 'part/id', payload)).resolves.toEqual({ id: 'result-1' });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%2Fid/parts/part%2Fid/slice-segmentation', expect.objectContaining({
-      method: 'POST',
-    }));
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(payload);
-  });
-
-  test('guards part slice segmentation when read-only', async () => {
-    global.fetch = jest.fn();
-
-    await expect(runPartSliceSegmentation('project/id', 'part/id', {}, { readOnly: true })).rejects.toMatchObject({
       name: 'ReadOnlyError',
     });
 
@@ -243,48 +215,6 @@ describe('part API helpers', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%2Fid/parts/part%2Fid', expect.objectContaining({
       method: 'DELETE',
     }));
-  });
-
-  test('returns parsed part splat asset status responses', async () => {
-    const response = { ok: true, status: 200, json: async () => ({ id: 'result-1' }) };
-    global.fetch = jest.fn(() => Promise.resolve(response));
-
-    await expect(fetchPartVolumeSplatAssetStatus('project/id', 'part/id')).resolves.toEqual({ id: 'result-1' });
-    await expect(fetchPartRealGaussianSplatAssetStatus('project/id', 'part/id')).resolves.toEqual({ id: 'result-1' });
-
-    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
-      '/api/projects/project%2Fid/parts/part%2Fid/volume-splat-assets/status',
-      '/api/projects/project%2Fid/parts/part%2Fid/real-gaussian-splat-assets/status',
-    ]);
-  });
-
-  test('supports part splat status request timeouts', async () => {
-    jest.useFakeTimers();
-    const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
-    global.fetch = jest.fn(() => Promise.reject(new Error('network down')));
-
-    await expect(fetchPartVolumeSplatAssetStatus('project/id', 'part/id', { timeoutMs: 1000 })).rejects.toThrow('network down');
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/projects/project%2Fid/parts/part%2Fid/volume-splat-assets/status',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
-    expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('timeoutMs');
-    expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
-  });
-
-  test('returns parsed part splat asset creation responses', async () => {
-    const response = { ok: true, status: 202, json: async () => ({ id: 'result-1' }) };
-    const payload = { source_image_ids: [], max_splats: 1000 };
-    global.fetch = jest.fn(() => Promise.resolve(response));
-
-    await expect(createPartVolumeSplatAsset('project/id', 'part/id', payload)).resolves.toEqual({ id: 'result-1' });
-    await expect(createPartRealGaussianSplatAsset('project/id', 'part/id', payload)).resolves.toEqual({ id: 'result-1' });
-
-    expect(global.fetch.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
-      ['/api/projects/project%2Fid/parts/part%2Fid/volume-splat-assets', 'POST', JSON.stringify(payload)],
-      ['/api/projects/project%2Fid/parts/part%2Fid/real-gaussian-splat-assets', 'POST', JSON.stringify(payload)],
-    ]);
   });
 
   test('throws a detailed error when deleting one project part fails', async () => {

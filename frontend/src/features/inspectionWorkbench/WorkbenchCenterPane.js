@@ -1,8 +1,7 @@
-import { MprViewport } from './MprViewport';
 import { InspectionViewBoard } from './InspectionViewBoard';
 import { InspectionViewBoardControls } from './InspectionViewBoardControls';
 
-export function WorkbenchCenterPane({ tabKey, readOnly, mprViewportProps, selection, tileColumns, imageSort, tileView, handlers }) {
+export function WorkbenchCenterPane({ tabKey, readOnly, selection, tileColumns, imageSort, tileView, handlers }) {
   const {
     isAllImagesSelection,
     selectedPart,
@@ -13,18 +12,15 @@ export function WorkbenchCenterPane({ tabKey, readOnly, mprViewportProps, select
       className="workbench-tabbed-panel"
       data-layout-region="center"
     >
-      <div className="workspace-panel-layout" data-testid={tabKey === 'mpr' ? 'mpr-center-panel' : 'selected-image-panel'}>
-        {tabKey === 'mpr' ? (
-          <MprViewport {...mprViewportProps} />
+      <div className="workspace-panel-layout" data-testid="selected-image-panel">
+        {!isAllImagesSelection && !selectedPart ? (
+          <p className="muted">No part selected. Select a part to inspect mapped images.</p>
+        ) : selectedPartImageRefs.length === 0 ? (
+          <p className="muted">
+            {isAllImagesSelection ? 'No mapped images for this selection.' : 'No mapped images for this part.'}
+          </p>
         ) : (
-          !isAllImagesSelection && !selectedPart ? (
-            <p className="muted">No part selected. Select a part to inspect mapped images.</p>
-          ) : selectedPartImageRefs.length === 0 ? (
-            <p className="muted">
-              {isAllImagesSelection ? 'No mapped images for this selection.' : 'No mapped images for this part.'}
-            </p>
-          ) : (
-            <>
+          <>
             <InspectionViewBoardControls readOnly={readOnly} tileColumns={tileColumns} imageSort={imageSort} />
             <InspectionViewBoard
               tabKey={tabKey}
@@ -34,8 +30,7 @@ export function WorkbenchCenterPane({ tabKey, readOnly, mprViewportProps, select
               tileView={tileView}
               handlers={handlers}
             />
-            </>
-          )
+          </>
         )}
       </div>
     </section>

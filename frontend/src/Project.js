@@ -6,7 +6,6 @@ import InspectionWorkbenchPanel from './components/InspectionWorkbenchPanel';
 import AnalyzeWorkbenchTab from './components/AnalyzeWorkbenchTab';
 import ProjectConfigurationPanel from './components/ProjectConfigurationPanel';
 import ProjectReportTab from './components/ProjectReportTab';
-import { useInspectionWorkbenchSessionController } from './components/inspectionWorkbenchSession';
 import { getProjectTypeLabel } from './projectTypes';
 import { MAIN_TAB_DEFINITIONS } from './features/project/projectTabs';
 import ProjectDataPanel from './features/project/ProjectDataPanel';
@@ -64,10 +63,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
     projectConfigurationPanelRef,
     visibleMainTabs,
   } = tabs;
-  const {
-    session: inspectionMprSession,
-    updateSession: handleInspectionMprSessionChange,
-  } = useInspectionWorkbenchSessionController(id);
   const counts = useProjectDataCounts({
     isActiveProject: routeOwnership.isActiveProject,
     projectId: id,
@@ -143,8 +138,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           readOnly={project?.is_archived !== false || isProjectReadOnly(project) || !can(CAP.INSPECTION_WORK)}
           hierarchy={interfaceHierarchy.inspection}
           launchFilters={inspectionLaunchFilters}
-          mprSession={inspectionMprSession}
-          onMprSessionChange={handleInspectionMprSessionChange}
           onInspectionShareStateChange={handleInspectionShareStateChange}
         />
       );

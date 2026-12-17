@@ -1,7 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ImagesToPartsTab, { buildBuckets } from '../ImagesToPartsTab';
-import { shouldApplyDisplayWindowToVolumeCache } from '../InspectionWorkbenchPanel';
 
 describe('ImagesToPartsTab', () => {
   beforeEach(() => {
@@ -412,36 +411,36 @@ describe('ImagesToPartsTab', () => {
     expect(container.querySelectorAll('.image-part-chip-thumbnail')).toHaveLength(0);
   });
 
-  test('keeps same-name numpy stacks distinct and moves only the dragged duplicate to a part', async () => {
+  test('keeps same-name images distinct and moves only the dragged duplicate to a part', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
 
     render(
       <ImagesToPartsTab
-        projectId="proj-pt3"
-        parts={[{ id: 'part-1', serial_number: 'PT3-001', display_name: 'PT3 Part', metadata: { source_images: [] } }]}
+        projectId="proj-img"
+        parts={[{ id: 'part-1', serial_number: 'IMG-001', display_name: 'Image Part', metadata: { source_images: [] } }]}
         images={[
-          { id: 'stack-base-id', filename: 'scan.npy' },
-          { id: 'stack-overlay-id', filename: 'scan.npy' },
+          { id: 'scan-a-id', filename: 'scan.png' },
+          { id: 'scan-b-id', filename: 'scan.png' },
         ]}
       />
     );
 
-    expect(screen.getByRole('button', { name: 'scan.npy' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'scan (1).npy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'scan.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'scan (1).png' })).toBeInTheDocument();
 
-    fireEvent.dragStart(screen.getByRole('button', { name: 'scan.npy' }));
+    fireEvent.dragStart(screen.getByRole('button', { name: 'scan.png' }));
     fireEvent.drop(screen.getByTestId('images-to-parts-target-part-1'));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-pt3/parts/image-assignments', {
+      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-img/parts/image-assignments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: 'scan.npy', image_id: 'stack-base-id', to_part_id: 'part-1' }),
+        body: JSON.stringify({ filename: 'scan.png', image_id: 'scan-a-id', to_part_id: 'part-1' }),
       });
     });
 
-    await waitFor(() => expect(screen.getByTestId('images-to-parts-unassigned-target')).toHaveTextContent('scan (1).npy'));
-    await waitFor(() => expect(screen.getByTestId('images-to-parts-unassigned-target')).not.toHaveTextContent('scan.npy'));
+    await waitFor(() => expect(screen.getByTestId('images-to-parts-unassigned-target')).toHaveTextContent('scan (1).png'));
+    await waitFor(() => expect(screen.getByTestId('images-to-parts-unassigned-target')).not.toHaveTextContent('scan.png'));
   });
 
   test('claims exact-name files only by UUID and leaves same-name twins unassigned', () => {
@@ -754,42 +753,6 @@ describe('ImagesToPartsTab', () => {
 
 });
 
-test('opens a multi-image volume viewer with metadata, editable slice, and axis control', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      image_count: 5,
-      height: 12,
-      width: 10,
-      interpretation: 'voxel_array',
-      bit_depth: 16,
-      pixel_dtype: 'uint16',
-      dimensions: { axial: 5, coronal: 12, sagittal: 10 },
-    }),
-  });
-
-  render(
-    <ImagesToPartsTab
-      projectId="proj-1"
-      parts={[{ id: 'part-1', serial_number: 'SN-001', display_name: 'Part 1', metadata: { source_images: [{ filename: 'volume.npy', image_id: 'img-volume' }] } }]}
-      images={[{ id: 'img-volume', filename: 'volume.npy', metadata: { load_mode: 'volume', frame_count: 5 } }]}
-    />
-  );
-
-  fireEvent.click(screen.getByRole('button', { name: 'volume.npy' }));
-
-  expect(await screen.findByRole('dialog', { name: 'volume.npy' })).toBeInTheDocument();
-  expect(await screen.findByText('Total images')).toBeInTheDocument();
-  expect(screen.getByText('5')).toBeInTheDocument();
-  expect(screen.getByText('12 × 10')).toBeInTheDocument();
-  expect(screen.getByText('Voxel array')).toBeInTheDocument();
-  expect(screen.getByText(/16-bit uint16/)).toBeInTheDocument();
-
-  fireEvent.change(screen.getByLabelText('Slice axis'), { target: { value: 'sagittal' } });
-  fireEvent.change(screen.getByLabelText('Current slice'), { target: { value: '3' } });
-  expect(screen.getByLabelText('Current slice')).toHaveValue(3);
-});
-
 test('opens a single-image viewer for a one-frame TIFF instead of a stack preview', async () => {
   const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
     ok: true,
@@ -812,201 +775,32 @@ test('opens a single-image viewer for a one-frame TIFF instead of a stack previe
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
-test('uses canonical descriptor fields when volume metadata omits legacy display fields', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      dimensions: { axial: 749, coronal: 1010, sagittal: 984 },
-      source_kind: 'npy',
-      channel_count: 4,
-      color_mode: 'rgba',
-    }),
-  });
-
-  render(
-    <ImagesToPartsTab
-      projectId="proj-1"
-      parts={[{ id: 'part-1', serial_number: 'SN-001', display_name: 'Part 1', metadata: { source_images: [{ filename: 'segments.npy', image_id: 'img-volume' }] } }]}
-      images={[{ id: 'img-volume', filename: 'segments.npy', metadata: { load_mode: 'volume' } }]}
-    />
-  );
-
-  fireEvent.click(screen.getByRole('button', { name: 'segments.npy' }));
-
-  const dialog = await screen.findByRole('dialog', { name: 'segments.npy' });
-  expect(await within(dialog).findByText('749')).toBeInTheDocument();
-  expect(within(dialog).getByText('1010 × 984')).toBeInTheDocument();
-  expect(within(dialog).getByText('Voxel array')).toBeInTheDocument();
-  expect(within(dialog).getByText('8-bit uint8')).toBeInTheDocument();
-});
-
+// Red team: legacy volume records (and multi-frame TIFFs from before volume
+// uploads were rejected) must open the plain single-image viewer. No volume
+// metadata or slice requests are made and no slice controls are shown.
 test.each([
-  ['npy', 'segments.npy', 'voxel_array'],
-  ['npz', 'segments.npz', 'voxel_array'],
-  ['inspiro', 'segments.inspiro', 'voxel_array'],
-  ['tiff', 'segments.tif', 'stack_of_2d_images'],
-])('preserves RGBA layout metadata in the lazy %s volume preview', async (
-  sourceKind,
-  filename,
-  interpretation,
-) => {
-  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      image_count: 5,
-      height: 12,
-      width: 10,
-      interpretation,
-      source_kind: sourceKind,
-      bit_depth: 8,
-      pixel_dtype: 'uint8',
-      channel_count: 4,
-      color_mode: 'rgba',
-      dimensions: { axial: 5, coronal: 12, sagittal: 10 },
-    }),
-  });
+  ['legacy.npy', { load_mode: 'volume', volume_shape: [4, 8, 8] }],
+  ['legacy.npz', {}],
+  ['legacy.inspiro', {}],
+  ['stack.tif', { tiff_dimensionality: '3d', load_mode: 'volume', frame_count: 12 }],
+])('opens the single-image viewer for legacy volume image %s', async (filename, metadata) => {
+  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
 
   render(
     <ImagesToPartsTab
       projectId="proj-1"
-      parts={[{
-        id: 'part-rgba',
-        serial_number: 'RGBA-001',
-        display_name: 'RGBA segments',
-        metadata: { source_images: [{ filename, image_id: 'img-rgba-volume' }] },
-      }]}
-      images={[{
-        id: 'img-rgba-volume',
-        filename,
-        metadata: { load_mode: 'volume', frame_count: 5 },
-      }]}
-    />,
+      parts={[{ id: 'part-1', serial_number: 'SN-001', display_name: 'Part 1', metadata: { source_images: [{ filename, image_id: 'img-legacy' }] } }]}
+      images={[{ id: 'img-legacy', filename, metadata }]}
+    />
   );
 
   fireEvent.click(screen.getByRole('button', { name: filename }));
 
   const dialog = await screen.findByRole('dialog', { name: filename });
-  const sliceCanvas = await within(dialog).findByRole('img', { name: 'XY slice 2' });
-  expect(sliceCanvas).toHaveAttribute('data-volume-color-mode', 'rgba');
-  expect(shouldApplyDisplayWindowToVolumeCache({ colorMode: sliceCanvas.dataset.volumeColorMode })).toBe(false);
-  expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/volume-slice'))).toHaveLength(0);
+  expect(within(dialog).getByRole('img', { name: filename })).toHaveAttribute('src', '/api/images/img-legacy/content');
+  expect(within(dialog).queryByText('Multi-image volume preview')).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText('Slice axis')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('volume-slice-stage')).not.toBeInTheDocument();
+  expect(fetchSpy).not.toHaveBeenCalled();
 });
-
-describe('ImagesToPartsTab volume preview progress', () => {
-  const originalCreateObjectUrl = URL.createObjectURL;
-  const originalRevokeObjectUrl = URL.revokeObjectURL;
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-    URL.createObjectURL = originalCreateObjectUrl;
-    URL.revokeObjectURL = originalRevokeObjectUrl;
-  });
-
-  test('shows legacy stack caching progress inside the modal view section', async () => {
-    URL.createObjectURL = jest.fn(() => 'blob:preview-slice');
-    URL.revokeObjectURL = jest.fn();
-
-    const oneMb = new Uint8Array(1024 * 1024);
-    const sliceStream = {
-      getReader: () => {
-        let delivered = false;
-        return {
-          read: () => {
-            if (!delivered) {
-              delivered = true;
-              return Promise.resolve({ done: false, value: oneMb });
-            }
-            return new Promise(() => {});
-          },
-        };
-      },
-    };
-
-    global.fetch = jest.fn((url) => {
-      if (url.includes('/volume-metadata')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            image_count: 1,
-            height: 8,
-            width: 8,
-            dimensions: { axial: 1, coronal: 8, sagittal: 8 },
-            interpretation: 'voxel_array',
-            bit_depth: 8,
-            pixel_dtype: 'uint8',
-          }),
-        });
-      }
-      if (url.includes('/volume-slice')) {
-        return Promise.resolve({
-          ok: true,
-          headers: { get: (name) => (name.toLowerCase() === 'content-length' ? String(2 * 1024 * 1024) : 'image/png') },
-          body: sliceStream,
-        });
-      }
-      return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
-    });
-
-    render(
-      <ImagesToPartsTab
-        projectId="proj-1"
-        parts={[{
-          id: 'part-1',
-          serial_number: 'P1',
-          display_name: 'Part 1',
-          metadata: { source_images: [{ filename: 'scan.tif', image_id: 'img-volume-1' }] },
-        }]}
-        images={[{ id: 'img-volume-1', filename: 'scan.tif', metadata: { load_mode: 'volume' } }]}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'scan.tif' }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'scan.tif' });
-    await waitFor(() => expect(within(dialog).getByText('Caching 1/2 MB')).toBeInTheDocument());
-    expect(within(dialog).getByTestId('volume-slice-stage')).toContainElement(within(dialog).getByRole('status'));
-  });
-
-  test('does not eagerly fetch every axial slice for a large npy preview', async () => {
-    const dimensions = { axial: 749, coronal: 1010, sagittal: 984 };
-    global.fetch = jest.fn((url) => {
-      if (url.includes('/volume-metadata')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            image_count: dimensions.axial,
-            height: dimensions.coronal,
-            width: dimensions.sagittal,
-            dimensions,
-            interpretation: 'voxel_array',
-            bit_depth: 16,
-            pixel_dtype: 'uint16',
-          }),
-        });
-      }
-      return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
-    });
-
-    render(
-      <ImagesToPartsTab
-        projectId="proj-1"
-        parts={[{
-          id: 'part-large',
-          serial_number: 'P-LARGE',
-          display_name: 'Large part',
-          metadata: { source_images: [{ filename: 'large-part.npy', image_id: 'large-volume-id' }] },
-        }]}
-        images={[{ id: 'large-volume-id', filename: 'large-part.npy', metadata: { load_mode: 'volume' } }]}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'large-part.npy' }));
-    const dialog = await screen.findByRole('dialog', { name: 'large-part.npy' });
-    await waitFor(() => expect(within(dialog).getByText('749')).toBeInTheDocument());
-
-    expect(global.fetch.mock.calls.filter(([url]) => url.includes('/volume-slice'))).toHaveLength(0);
-    expect(within(dialog).queryByText(/Caching \d+\//)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('img', { name: 'XY slice 374' })).toHaveAttribute('width', '984');
-    expect(within(dialog).getByRole('img', { name: 'XY slice 374' })).toHaveAttribute('height', '1010');
-  });
-});
+

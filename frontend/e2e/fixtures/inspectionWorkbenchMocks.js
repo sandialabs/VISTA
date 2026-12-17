@@ -214,15 +214,10 @@ const scenarioByUser = {
   },
 };
 
-function createMockData(scenario = 'advanced', type = 'PT1') {
-  const data = scenarioByUser[scenario] || scenarioByUser.advanced;
-  if (type !== 'PT3') return data;
-  // A PT3 part is a volume: explicit 2D source images would be read as its image stack
-  // instead of its volume_shape, so PT3 parts keep none.
-  return {
-    ...data,
-    parts: data.parts.map(({ metadata: { source_images: _sourceImages, ...metadata }, ...part }) => ({ ...part, metadata })),
-  };
+// The scenario workspace states still carry the retired `mpr` section and the
+// parts still carry `volume_shape`: the 2D workbench must ignore both.
+function createMockData(scenario = 'advanced') {
+  return scenarioByUser[scenario] || scenarioByUser.advanced;
 }
 
 function collectMockImageRecords(parts = []) {
@@ -265,10 +260,9 @@ async function mockInspectionWorkbenchRoutes(page, {
   mockBatches = null,
   mockConfiguration = null,
   mockWorkspaceState = null,
-  realSplatSegmentIds = null,
   seededAnnotations = null,
 } = {}) {
-  const { batches, parts, workspaceState } = createMockData(scenario, type);
+  const { batches, parts, workspaceState } = createMockData(scenario);
   const responseWorkspaceState = mockWorkspaceState && typeof mockWorkspaceState === 'object'
     ? mockWorkspaceState
     : workspaceState;
@@ -323,25 +317,6 @@ async function mockInspectionWorkbenchRoutes(page, {
   const overlayAssignmentRequests = [];
   const projectUpdateRequests = [];
   const savedConfigurations = [];
-  const realSplatRequests = [];
-  let realSplatJob = { status: 'missing', polls: 0 };
-  const canonicalRealSplatAsset = {
-    contract_version: 'pt3_real_3dgs/v1',
-    representation: 'real_3dgs',
-    optimization_method: 'voxel_direct_moment_fit',
-    optimization_domain: 'voxel_field',
-    camera_model: 'none',
-    coordinate_space: 'physical',
-    sh_degree: 0,
-    means: [[1.7, 2.8, 4], [3.4, 3.8, 7], [4.9, 4.6, 10], [3, 5.5, 12]],
-    scales: [[0.8, 0.3, 0.5], [0.7, 0.5, 0.4], [0.6, 0.3, 0.8], [0.5, 0.7, 0.4]],
-    rotations: [[1, 0, 0, 0], [0.966, 0, 0, 0.259], [0.924, 0, 0.383, 0], [0.985, 0.174, 0, 0]],
-    opacities: [0.82, 0.76, 0.88, 0.7],
-    sh_coefficients: [[1.25, 0.35, 1.5], [0.45, 1.2, 1.55], [1.45, 0.7, 0.28], [0.25, 1.4, 0.8]],
-    scalar_values: [192, 168, 224, 148],
-    segment_ids: Array.isArray(realSplatSegmentIds) ? realSplatSegmentIds : [null, null, null, null],
-  };
-
   await page.route(API_REQUEST, async (route) => {
     const url = route.request().url();
     const method = route.request().method();
@@ -870,103 +845,6 @@ async function mockInspectionWorkbenchRoutes(page, {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(updated) });
       return;
     }
-    if (url.includes('/segmentation-runs') && method === 'POST') {
-      const payload = route.request().postDataJSON() || {};
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          run_id: 'seg-run-1',
-          part_id: mutableParts[0].id,
-          axis: payload.axis || 'axial',
-          slice_index: payload.slice_index || 0,
-          status: 'completed',
-          overlay_id: `segmentation-${payload.axis || 'axial'}-${payload.slice_index || 0}`,
-        }),
-      });
-      return;
-    }
-    if (url.includes('/measurement-runs') && method === 'POST') {
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          run_id: 'measurement-run-1',
-          part_id: mutableParts[0].id,
-          status: 'completed',
-          measurement_profile: 'workbench-default',
-          units: 'mm',
-          values: {
-            crack_length_mm: 14.1,
-            pore_area_mm2: 2.8,
-            edge_offset_mm: 0.46,
-          },
-        }),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets/status') && method === 'GET') {
-      if (realSplatJob.status === 'pending') {
-        realSplatJob.polls += 1;
-        if (realSplatJob.polls === 1) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              status: 'pending',
-              stage: 'Fitting contiguous voxel groups',
-              progress_percent: 37,
-              metadata: { fit_mode: 'voxel_direct', voxel_direct_available: true },
-            }),
-          });
-          return;
-        }
-        realSplatJob = { status: 'ready', polls: realSplatJob.polls };
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(realSplatJob.status === 'ready'
-          ? {
-            status: 'ready',
-            stage: 'Ready',
-            progress_percent: 100,
-            asset_url: `/api/projects/${projectId}/parts/part-adv-001/real-gaussian-splat-assets/mock-voxel-direct.json`,
-            splat_count: canonicalRealSplatAsset.means.length,
-            metadata: { fit_mode: 'voxel_direct', optimization_domain: 'voxel_field' },
-          }
-          : {
-            status: 'missing',
-            progress_percent: 0,
-            metadata: { voxel_direct_available: true, provider_configured: false },
-          }),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets/mock-voxel-direct.json') && method === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(canonicalRealSplatAsset),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets') && method === 'POST') {
-      const payload = route.request().postDataJSON() || {};
-      realSplatRequests.push(payload);
-      realSplatJob = { status: 'pending', polls: 0 };
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'pending',
-          stage: 'Queued voxel-native fit',
-          progress_percent: 0,
-          metadata: { fit_mode: payload.fit_mode || 'voxel_direct' },
-        }),
-      });
-      return;
-    }
     if (url.includes(`/api/projects/${projectId}/parts`)) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mutableParts) });
       return;
@@ -989,7 +867,6 @@ async function mockInspectionWorkbenchRoutes(page, {
     getProjectUpdateRequests: () => projectUpdateRequests,
     getSavedConfigurations: () => savedConfigurations,
     getAnnotations: () => mutableAnnotations,
-    getRealSplatRequests: () => realSplatRequests,
   };
 }
 

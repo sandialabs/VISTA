@@ -13,7 +13,6 @@ import {
   getPartImageRefs,
   getPartSummaryModalities,
 } from '../partImageRefs';
-import { getShellImageLayers, getVolumeOverlayStacks } from '../volumeDescriptors';
 import { buildPartSummaryChipModel } from '../partSummaryChipModel';
 
 const refsFor = (sourceImages, extraMetadata = {}) => getPartImageRefs({
@@ -136,56 +135,22 @@ describe('generalized grouping defaults', () => {
 });
 
 describe('explicit-only overlay pairing', () => {
-  const lookup = {
-    base: { id: 'base', filename: 'base.png' },
-    ov: { id: 'ov', filename: 'ov.png' },
-  };
-
-  test('an overlay with no explicit base reference is not attached to a lone base image', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'base.png', image_id: 'base', side: 'front', modality: 'ct' },
-          { filename: 'ov.png', image_id: 'ov', overlay: true, side: 'front', modality: 'ct' },
-        ],
-      },
-    };
-    expect(getVolumeOverlayStacks(part, lookup)).toEqual([]);
+  test('an overlay with no explicit base reference keeps an empty base reference', () => {
+    const [, overlay] = refsFor([
+      { filename: 'base.png', image_id: 'base', side: 'front', modality: 'ct' },
+      { filename: 'ov.png', image_id: 'ov', overlay: true, side: 'front', modality: 'ct' },
+    ]);
+    expect(overlay.overlay).toBe(true);
+    expect(overlay.overlayBaseImageId).toBe('');
+    expect(overlay.overlayBaseFilename).toBe('');
   });
 
-  test('an overlay with an explicit base reference is attached', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'base.png', image_id: 'base' },
-          { filename: 'ov.png', image_id: 'ov', overlay: true, overlay_base_image_id: 'base' },
-        ],
-      },
-    };
-    expect(getVolumeOverlayStacks(part, lookup).map((stack) => stack.id)).toEqual(['ov']);
-  });
-});
-
-describe('MPR fallback projection is not chosen by assumed view names', () => {
-  test('shell layers follow the part image order, excluding overlays and crops', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'z.png', image_id: 'z', side: 'Underside' },
-          { filename: 'top.png', image_id: 't', side: 'top' },
-          { filename: 'mask.png', image_id: 'm', overlay: true, overlay_base_image_id: 'z' },
-        ],
-      },
-    };
-    const lookup = {
-      z: { id: 'z', filename: 'z.png' },
-      t: { id: 't', filename: 'top.png' },
-      m: { id: 'm', filename: 'mask.png' },
-    };
-    expect(getShellImageLayers(part, lookup).map((layer) => layer.id)).toEqual(['z', 't']);
+  test('an overlay with an explicit base reference keeps it verbatim', () => {
+    const [, overlay] = refsFor([
+      { filename: 'base.png', image_id: 'base' },
+      { filename: 'ov.png', image_id: 'ov', overlay: true, overlay_base_image_id: 'base' },
+    ]);
+    expect(overlay.overlayBaseImageId).toBe('base');
   });
 });
 

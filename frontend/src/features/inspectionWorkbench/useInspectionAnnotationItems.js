@@ -41,9 +41,6 @@ export function useSelectedInspectionItem({
     [inspectionAnnotationItems, selectedAnnotationId, selectedInspectionItemKey],
   );
   return {
-    selectedExternalOverlayResourceId: selectedInspectionItem?.kind === 'external_overlay'
-      ? String(selectedInspectionItem.source?.resourceId || '')
-      : '',
     selectedInspectionItem,
     selectedInspectionOverlayStyleTarget: getInspectionOverlayStyleTarget(selectedInspectionItem),
   };

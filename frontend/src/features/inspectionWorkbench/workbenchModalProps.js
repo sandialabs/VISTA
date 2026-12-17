@@ -1,5 +1,4 @@
-// Pure builders for the annotations pane, annotation edit modal, and the
-// workbench utility modal (parts, metadata, annotations) props.
+// Pure builders for the annotations pane and annotation edit modal props.
 
 export const buildAnnotationsPaneProps = (input) => ({
   inspectionHierarchy: input.inspectionHierarchy,
@@ -9,7 +8,6 @@ export const buildAnnotationsPaneProps = (input) => ({
   readOnly: input.readOnly,
   annotationToolMode: input.annotationToolMode,
   setTileAnnotationMode: input.setTileAnnotationMode,
-  projectType: input.projectType,
   openOtherAnnotationModal: input.openOtherAnnotationModal,
   projectId: input.projectId,
   projectImageLookup: input.projectImageLookup,
@@ -37,16 +35,4 @@ export const buildAnnotationEditModalProps = (input) => ({
   readOnly: input.readOnly,
   setAnnotationEditDraft: input.setAnnotationEditDraft,
   updateAnnotationFromModal: input.updateAnnotationFromModal,
-});
-
-export const buildWorkbenchUtilityModalProps = (input) => ({
-  activeWorkbenchModal: input.activeWorkbenchModal,
-  setActiveWorkbenchModal: input.setActiveWorkbenchModal,
-  partPaneProps: input.partPaneProps,
-  metadataModalBodyProps: {
-    selectedPart: input.selectedPart,
-    activeMetadataTab: input.activeMetadataTab,
-    setActiveMetadataTab: input.setActiveMetadataTab,
-  },
-  annotationsPaneProps: input.annotationsPaneProps,
 });

@@ -73,43 +73,42 @@ describe('normalizeProjectConfiguration characterization', () => {
   });
 
   it.each([
-    ['PT1'], ['PT3'], [''], [null], [undefined], [' pt1 '], ['pt3'],
+    ['PT1'], [''], [null], [undefined], [' pt1 '],
   ])('normalizes a missing configuration for project type %p', (projectType) => {
     expect(serialize(normalizeProjectConfiguration(undefined, projectType))).toMatchSnapshot();
   });
 
-  it('normalizes the legacy PT2 project type exactly like PT1', () => {
-    expect(normalizeProjectConfiguration(undefined, 'PT2')).toEqual(normalizeProjectConfiguration(undefined, 'PT1'));
-    expect(normalizeProjectConfiguration(validConfig(), 'PT2')).toEqual(normalizeProjectConfiguration(validConfig(), 'PT1'));
-    expect('file_naming_scheme' in normalizeProjectConfiguration(invalidValuesConfig(), 'PT2')).toBe(false);
+  it.each([['PT2'], ['PT3'], ['pt3'], ['UNKNOWN']])('normalizes the retired or unknown project type %p exactly like PT1', (projectType) => {
+    expect(normalizeProjectConfiguration(undefined, projectType)).toEqual(normalizeProjectConfiguration(undefined, 'PT1'));
+    expect(normalizeProjectConfiguration(validConfig(), projectType)).toEqual(normalizeProjectConfiguration(validConfig(), 'PT1'));
+    expect(normalizeProjectConfiguration(invalidValuesConfig(), projectType))
+      .toEqual(normalizeProjectConfiguration(invalidValuesConfig(), 'PT1'));
+    expect('file_naming_scheme' in normalizeProjectConfiguration(invalidValuesConfig(), projectType)).toBe(false);
   });
 
-  it.each([['PT1'], ['PT3']])('normalizes a valid configuration for %s', (projectType) => {
+  it.each([['PT1']])('normalizes a valid configuration for %s', (projectType) => {
     const config = validConfig();
     const before = serialize(config);
     expect(serialize(normalizeProjectConfiguration(config, projectType))).toMatchSnapshot();
     expect(serialize(config)).toBe(before);
   });
 
-  it.each([['PT1'], ['PT3']])('normalizes invalid values for %s', (projectType) => {
+  it.each([['PT1']])('normalizes invalid values for %s', (projectType) => {
     expect(serialize(normalizeProjectConfiguration(invalidValuesConfig(), projectType))).toMatchSnapshot();
   });
 
   it.each([['string'], [null], [42], [[1, 2]]])('normalizes non-object input %p', (input) => {
-    expect(serialize(normalizeProjectConfiguration(input, 'PT3'))).toMatchSnapshot();
+    expect(serialize(normalizeProjectConfiguration(input, 'PT1'))).toMatchSnapshot();
   });
 
-  it('drops file naming for PT1 and keeps it for PT3', () => {
-    const pt1 = normalizeProjectConfiguration(invalidValuesConfig(), 'PT1');
-    expect('file_naming_scheme' in pt1).toBe(false);
-    expect(pt1.defect_types.map((entry) => entry.name)).toEqual([
-      'DefectType1_PT1', 'DefectType2_PT1', 'DefectType3_PT1',
-    ]);
-    const pt3 = normalizeProjectConfiguration(invalidValuesConfig(), 'PT3');
-    expect(pt3.file_naming_scheme.delimiter).toBe('-');
-    expect(pt3.defect_types.map((entry) => entry.name)).toEqual([
-      'DefectType1_PT3', 'DefectType2_PT3', 'DefectType3_PT3',
-    ]);
+  it('drops file naming and uses PT1 default defect names, including for a legacy PT3 project', () => {
+    ['PT1', 'PT3'].forEach((projectType) => {
+      const normalized = normalizeProjectConfiguration(invalidValuesConfig(), projectType);
+      expect('file_naming_scheme' in normalized).toBe(false);
+      expect(normalized.defect_types.map((entry) => entry.name)).toEqual([
+        'DefectType1_PT1', 'DefectType2_PT1', 'DefectType3_PT1',
+      ]);
+    });
   });
 
   it('does not include retired sections or display settings in EMPTY_CONFIG or the schema', () => {
@@ -120,7 +119,7 @@ describe('normalizeProjectConfiguration characterization', () => {
     expect(EMPTY_CONFIG.display_settings).toEqual({ inspection_tile_max_columns: 8 });
   });
 
-  it.each([['PT1'], ['PT3']])('strips retired sections and display settings from legacy %s configurations', (projectType) => {
+  it.each([['PT1']])('strips retired sections and display settings from legacy %s configurations', (projectType) => {
     const legacy = {
       ...validConfig(),
       ...legacyRetiredSections(),
@@ -177,7 +176,6 @@ describe('validateConfiguration characterization', () => {
   it('accepts default and valid configurations', () => {
     expect(validateConfiguration(EMPTY_CONFIG)).toEqual([]);
     expect(validateConfiguration(normalizeProjectConfiguration(undefined, 'PT1'))).toEqual([]);
-    expect(validateConfiguration(normalizeProjectConfiguration(undefined, 'PT3'))).toEqual([]);
     expect(validateConfiguration(validConfig())).toEqual([]);
     expect(validateConfiguration({ ...validConfig(), calibration: null })).toEqual([]);
   });

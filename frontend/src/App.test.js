@@ -226,14 +226,13 @@ test('dashboard debug mode surfaces detailed persistent project load errors', as
 });
 
 describe('project type UI exposure', () => {
-  const projectTypes = ['PT1', 'PT3'];
-  const EXPECTED_TYPE_LABELS = { PT1: 'Image', PT3: 'CT' };
+  const projectTypes = ['PT1'];
+  const EXPECTED_TYPE_LABELS = { PT1: 'Image' };
 
   function expectProjectTypeOptions() {
     const options = within(screen.getByLabelText('Project Type *')).getAllByRole('option');
     expect(options.map((option) => [option.value, option.textContent])).toEqual([
       ['PT1', 'Image'],
-      ['PT3', 'CT'],
     ]);
   }
 
@@ -818,14 +817,14 @@ describe('project type UI exposure', () => {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => ({ email: 'pt3-user@example.com' }),
+          json: async () => ({ email: 'image-user@example.com' }),
         });
       }
       if (url.endsWith('/api/users/me/groups')) {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => ['pt3-group'],
+          json: async () => ['image-group'],
         });
       }
 
@@ -841,12 +840,12 @@ describe('project type UI exposure', () => {
         const payload = JSON.parse(init.body || '{}');
         // The stored project keeps the requested type even though this
         // create response omits it.
-        created.push({ id: 'created-pt3', ...payload });
+        created.push({ id: 'created-image', ...payload });
         return Promise.resolve({
           ok: true,
           status: 201,
           json: async () => ({
-            id: 'created-pt3',
+            id: 'created-image',
             name: payload.name,
             description: payload.description,
             meta_group_id: payload.meta_group_id,
@@ -865,23 +864,30 @@ describe('project type UI exposure', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Create Your First Project' }));
-    await user.type(screen.getByLabelText('Project Name *'), 'Test CT');
-    expect(screen.getByLabelText('Access Group *')).toHaveValue('pt3-group');
+    await user.type(screen.getByLabelText('Project Name *'), 'Test Image');
+    expect(screen.getByLabelText('Access Group *')).toHaveValue('image-group');
     expectProjectTypeOptions();
-    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT3');
+    expect(screen.getByLabelText('Project Type *')).toHaveValue('PT1');
     await user.click(screen.getByRole('button', { name: 'Create Project' }));
 
-    expect(await screen.findByText(projectTypeCardMatcher('PT3'))).toBeInTheDocument();
-    expect(dashboardTypeCells()).toEqual(['CT']);
+    expect(await screen.findByText(projectTypeCardMatcher('PT1'))).toBeInTheDocument();
+    expect(dashboardTypeCells()).toEqual(['Image']);
+    const post = global.fetch.mock.calls.find(([url, init]) => url === '/api/projects/' && init?.method === 'POST');
+    expect(JSON.parse(post[1].body).project_type).toBe('PT1');
   });
 
-  test('shows the project row menu and allows editing name and type', async () => {
+  test.each([
+    ['PT1'],
+    // Red team: a legacy project still stored as PT3 (the removed CT type)
+    // lists and edits as an Image project instead of crashing.
+    ['PT3'],
+  ])('shows the project row menu and allows editing a %s project as an Image project', async (storedProjectType) => {
     let stored = {
       id: 'project-1',
       name: 'Project Original',
       description: 'Original description',
       meta_group_id: 'g1',
-      project_type: 'PT1',
+      project_type: storedProjectType,
     };
     installFetch(jest.fn((input, init = {}) => {
       const url = typeof input === 'string' ? input : input.url;
@@ -944,21 +950,27 @@ describe('project type UI exposure', () => {
     expectProjectTypeOptions();
     expect(screen.getByLabelText('Project Type *')).toHaveValue('PT1');
     expect(dashboardTypeCells()).toEqual(['Image']);
-    await user.selectOptions(screen.getByLabelText('Project Type *'), 'PT3');
+    expect(screen.queryByText('CT')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Project Edited')).toBeInTheDocument();
-    expect(screen.getByText(projectTypeCardMatcher('PT3'))).toBeInTheDocument();
-    expect(dashboardTypeCells()).toEqual(['CT']);
+    expect(screen.getByText(projectTypeCardMatcher('PT1'))).toBeInTheDocument();
+    expect(dashboardTypeCells()).toEqual(['Image']);
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         '/api/projects/project-1',
-        expect.objectContaining({
-          method: 'PUT',
-          body: expect.stringContaining('"project_type":"PT3"'),
-        })
+        expect.objectContaining({ method: 'PUT' }),
       );
     });
+    const put = global.fetch.mock.calls.find(([url, init]) => url === '/api/projects/project-1' && init?.method === 'PUT');
+    const body = JSON.parse(put[1].body);
+    expect(body.name).toBe('Project Edited');
+    if (storedProjectType === 'PT1') {
+      expect(body.project_type).toBe('PT1');
+    } else {
+      // The legacy type is not silently rewritten by a name edit.
+      expect(body).not.toHaveProperty('project_type');
+    }
   });
 
 

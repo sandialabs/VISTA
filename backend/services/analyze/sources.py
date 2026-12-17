@@ -10,7 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analyze_toolbox import WorkflowGraph, WorkflowInputSource
-from analyze_toolbox.image_decode import is_supported_analyze_source_filename
+from analyze_toolbox.image_decode import (
+    is_retired_volume_source,
+    is_supported_analyze_source_filename,
+)
 from core import models
 from repositories import inspection as inspection_repository
 from schemas.analyze import (
@@ -128,10 +131,12 @@ async def load_default_part_images(
                 continue
             if not is_supported_analyze_source_filename(image.filename):
                 continue
-            image_count += 1
             image_metadata = (
                 image.metadata_json if isinstance(image.metadata_json, dict) else {}
             )
+            if is_retired_volume_source(image.filename, image_metadata):
+                continue
+            image_count += 1
             source_key = str(image.id)
             deduped_images[source_key] = AnalyzeImageSourceRecord(
                 image_id=image.id,

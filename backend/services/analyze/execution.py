@@ -12,6 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analyze_toolbox import ToolboxExecutionResult, WorkflowGraph, WorkflowImageInput
+from analyze_toolbox.image_decode import (
+    is_retired_volume_source,
+    retired_volume_source_detail,
+)
 from core import models
 from services.analyze import sources as analyze_source_service
 
@@ -68,6 +72,27 @@ def model_service_image_payload(image: WorkflowImageInput) -> dict[str, Any]:
     }
 
 
+async def _reject_selected_retired_volume_sources(
+    db: AsyncSession,
+    *,
+    project_id: uuid.UUID,
+    selected_image_ids: set[uuid.UUID],
+) -> None:
+    """Fail clearly when a user explicitly selects a legacy 3D volume record."""
+    if not selected_image_ids:
+        return
+    result = await db.execute(
+        select(models.DataInstance)
+        .where(models.DataInstance.project_id == project_id)
+        .where(models.DataInstance.deleted_at.is_(None))
+        .where(models.DataInstance.id.in_(selected_image_ids))
+    )
+    for image in result.scalars().all():
+        metadata = image.metadata_json if isinstance(image.metadata_json, dict) else {}
+        if is_retired_volume_source(image.filename, metadata):
+            raise ValueError(retired_volume_source_detail(image.filename))
+
+
 async def load_execution_images(
     *,
     db: AsyncSession,
@@ -99,6 +124,11 @@ async def load_execution_images(
                 or image.part_id in selected_part_ids
             )
         ]
+        await _reject_selected_retired_volume_sources(
+            db,
+            project_id=project_id,
+            selected_image_ids=selected_image_ids - set(image_ids),
+        )
     else:
         image_ids = [image.image_id for image in input_source.images if image.image_id]
 
@@ -121,6 +151,8 @@ async def load_execution_images(
                 f"Selected image '{image_id}' is not available for Analyze execution."
             )
         metadata = image.metadata_json if isinstance(image.metadata_json, dict) else {}
+        if is_retired_volume_source(image.filename, metadata):
+            raise ValueError(retired_volume_source_detail(image.filename))
         image_bytes = inline_image_bytes_from_metadata(metadata, image.filename)
         if image_bytes is None:
             image_bytes = await to_thread(

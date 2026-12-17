@@ -2,7 +2,6 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import ImageUploader from '../ImageUploader';
 import { buildDuplicateFilenameMap, tagDuplicateFilename } from '../../features/imageUpload/filenameAliasing';
-import { buildInspectionPartIngestPayload } from '../../features/imageUpload/inspectionPartIngest';
 import { formatUploadSize } from '../../features/imageUpload/uploadFormatting';
 import { parseAssociatedMetadataText } from '../../utils/associatedMetadataFile';
 import { BATCH_UPLOAD_MAX_BYTES } from '../imageUploadBatches';
@@ -558,7 +557,7 @@ describe('ImageUploader', () => {
         reconciliationAttempts += 1;
         return { reconciled: reconciliationAttempts > 1 };
       });
-      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
+      const { props } = renderUploader({ onUploadComplete });
 
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/incoming' },
@@ -1049,216 +1048,6 @@ describe('ImageUploader', () => {
       );
     });
 
-    test('loads S3 hierarchy filenames with extracted metadata and ingest payload', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            objects: [
-              {
-                key: 'incoming/D1001_LOT01_SET01_SN0001_front_visual_false.jpg',
-                filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg',
-                size: 12,
-              },
-            ],
-          }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            imported: [{ id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' }],
-            failed: [],
-          }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }),
-        });
-
-      renderUploader({ projectType: 'PT3' });
-      fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
-        target: { value: 's3://source-bucket/incoming' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /load files from s3/i }));
-
-      await screen.findByTestId('s3-file-picker');
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
-      fireEvent.click(screen.getByRole('button', { name: /load selected s3 files/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
-      expect(JSON.parse(fetchSpy.mock.calls[1][1].body).per_file_metadata).toEqual({
-        'incoming/D1001_LOT01_SET01_SN0001_front_visual_false.jpg': {
-          design_number: 'D1001',
-          lot_number: 'LOT01',
-          set_number: 'SET01',
-          serial_number: 'SN0001',
-          side: 'front',
-          modality: 'visual',
-          overlay: false,
-        },
-      });
-      expect(fetchSpy.mock.calls[2][0]).toBe('/api/projects/proj-1/ingest');
-      expect(JSON.parse(fetchSpy.mock.calls[2][1].body).unassigned_parts[0]).toEqual(expect.objectContaining({
-        serial_number: 'SN0001',
-        display_name: 'D1001 LOT01 SET01 SN0001',
-      }));
-    });
-
-    test('surfaces a 422 ingest detail after confirming that S3 images are committed', async () => {
-      const ingestJson = jest.fn().mockResolvedValue({
-        detail: 'Inspection hierarchy payload is invalid',
-      });
-      const fetchSpy = mockSingleS3HierarchyImport({
-        ok: false,
-        status: 422,
-        statusText: 'Unprocessable Entity',
-        json: ingestJson,
-      });
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT3' });
-
-      await loadSingleS3HierarchyFile();
-
-      await waitFor(() => expect(props.setError).toHaveBeenLastCalledWith(
-        'S3 image import complete: 1 loaded and committed, 0 failed out of 1. Part creation failed: Inspection hierarchy payload is invalid.',
-      ));
-      expect(ingestJson).toHaveBeenCalledTimes(1);
-      expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/s3/import'))).toHaveLength(1);
-      expect(props.onUploadComplete).toHaveBeenCalledWith(
-        [{ id: 'img-front', filename: singleS3HierarchyFilename }],
-        expect.objectContaining({
-          ingestFailed: true,
-          ingestCompletionUnknown: false,
-          requiresAuthoritativeReconciliation: false,
-        }),
-      );
-    });
-
-    test('surfaces a 500 ingest detail and reconciles once without retrying image import', async () => {
-      const ingestJson = jest.fn().mockResolvedValue({
-        detail: 'Inspection database unavailable',
-      });
-      const fetchSpy = mockSingleS3HierarchyImport({
-        ok: false,
-        status: 500,
-        statusText: 'Internal Server Error',
-        json: ingestJson,
-      });
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const onUploadComplete = jest.fn().mockResolvedValue({ reconciled: true });
-      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
-
-      await loadSingleS3HierarchyFile();
-
-      await waitFor(() => expect(props.setError).toHaveBeenLastCalledWith(
-        'S3 image import complete: 1 loaded and committed, 0 failed out of 1. Part creation completion is uncertain: Inspection database unavailable. Project data was authoritatively reconciled.',
-      ));
-      expect(ingestJson).toHaveBeenCalledTimes(1);
-      expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/s3/import'))).toHaveLength(1);
-      expect(onUploadComplete).toHaveBeenCalledTimes(1);
-      expect(onUploadComplete).toHaveBeenCalledWith(
-        [{ id: 'img-front', filename: singleS3HierarchyFilename }],
-        expect.objectContaining({
-          ingestFailed: true,
-          ingestCompletionUnknown: true,
-          requiresAuthoritativeReconciliation: true,
-        }),
-      );
-    });
-
-    test('falls back to ingest status text when the error response is malformed JSON', async () => {
-      const ingestJson = jest.fn().mockRejectedValue(new SyntaxError('Unexpected token'));
-      mockSingleS3HierarchyImport({
-        ok: false,
-        status: 422,
-        statusText: 'Unprocessable Entity',
-        json: ingestJson,
-      });
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT3' });
-
-      await loadSingleS3HierarchyFile();
-
-      await waitFor(() => expect(props.setError).toHaveBeenLastCalledWith(
-        'S3 image import complete: 1 loaded and committed, 0 failed out of 1. Part creation failed: Unprocessable Entity.',
-      ));
-      expect(ingestJson).toHaveBeenCalledTimes(1);
-      expect(props.onUploadComplete).toHaveBeenCalledWith(
-        expect.any(Array),
-        expect.objectContaining({ ingestCompletionUnknown: false }),
-      );
-    });
-
-    test('renders structured FastAPI ingest detail without object coercion noise', async () => {
-      const ingestJson = jest.fn().mockResolvedValue({
-        detail: [{
-          type: 'value_error',
-          loc: ['body', 'batches', 0, 'parts'],
-          msg: 'At least one part is required',
-        }],
-      });
-      mockSingleS3HierarchyImport({
-        ok: false,
-        status: 422,
-        statusText: 'Unprocessable Entity',
-        json: ingestJson,
-      });
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT3' });
-
-      await loadSingleS3HierarchyFile();
-
-      await waitFor(() => expect(props.setError).toHaveBeenLastCalledWith(
-        'S3 image import complete: 1 loaded and committed, 0 failed out of 1. Part creation failed: body.batches.0.parts: At least one part is required.',
-      ));
-      expect(ingestJson).toHaveBeenCalledTimes(1);
-      expect(props.setError.mock.calls.at(-1)[0]).not.toContain('[object Object]');
-    });
-
-    test('authoritatively reconciles parts when S3 ingest transport completion is unknown', async () => {
-      const filename = 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg';
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            objects: [{ key: `incoming/${filename}`, filename, size: 12 }],
-          }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({ imported: [{ id: 'img-front', filename }], failed: [] }),
-        })
-        .mockRejectedValueOnce(new TypeError('connection lost after ingest dispatch'));
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const onUploadComplete = jest.fn().mockResolvedValue({ reconciled: true });
-      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
-
-      fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
-        target: { value: 's3://source-bucket/incoming' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /load files from s3/i }));
-      await screen.findByTestId('s3-file-picker');
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
-      fireEvent.click(screen.getByRole('button', { name: /load selected s3 files/i }));
-
-      await waitFor(() => expect(onUploadComplete).toHaveBeenCalledWith(
-        [{ id: 'img-front', filename }],
-        expect.objectContaining({
-          source: 's3_import',
-          confirmedSucceeded: 1,
-          completionUnknown: 0,
-          ingestCompletionUnknown: true,
-          partsMayHaveChanged: true,
-          requiresAuthoritativeReconciliation: true,
-        }),
-      ));
-      expect(fetchSpy).toHaveBeenCalledTimes(3);
-      expect(props.setError).toHaveBeenLastCalledWith(
-        'S3 image import complete: 1 loaded and committed, 0 failed out of 1. Part creation completion is uncertain: connection lost after ingest dispatch. Project data was authoritatively reconciled.',
-      );
-      expect(screen.queryByTestId('s3-file-picker')).not.toBeInTheDocument();
-    });
-
     test('imports 2,000 returned S3 objects in bounded chunks with stable partial results', async () => {
       const objects = Array.from({ length: 2000 }, (_, index) => ({
         key: `incoming/D1001_LOT01_SET01_SN${String(index).padStart(4, '0')}_front_visual_false.jpg`,
@@ -1310,16 +1099,7 @@ describe('ImageUploader', () => {
         }
         throw new Error(`Unexpected request: ${url}`);
       });
-      const hierarchyKeys = ['design_number', 'lot_number', 'set_number', 'serial_number', 'side', 'modality', 'overlay'];
-      const { props } = renderUploader({
-        projectType: 'PT3',
-        projectConfiguration: {
-          file_naming_scheme: {
-            delimiter: '_',
-            metadata_extractor: { mode: 'simple', pattern: '_', keys: hierarchyKeys },
-          },
-        },
-      });
+      const { props } = renderUploader();
 
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/incoming' },
@@ -1354,8 +1134,8 @@ describe('ImageUploader', () => {
       expect(props.onUploadComplete.mock.calls[0][0]).toHaveLength(1999);
       expect(props.onUploadComplete.mock.calls[0][0][0].metadata.source_s3_key).toBe(objects[0].key);
       expect(props.onUploadComplete.mock.calls[0][0].at(-1).metadata.source_s3_key).toBe(objects[1999].key);
-      expect(ingestBodies).toHaveLength(1);
-      expect(ingestBodies[0].unassigned_parts).toHaveLength(1999);
+      // Image projects never create parts on import.
+      expect(ingestBodies).toHaveLength(0);
       expect(props.setError).toHaveBeenLastCalledWith(
         'S3 load complete: 1999 succeeded, 1 failed out of 2000. First confirmed failure: unreadable object.',
       );
@@ -1381,7 +1161,7 @@ describe('ImageUploader', () => {
       expect(screen.getByText(/1 \/ 2000 selected/)).toBeInTheDocument();
       expect(failureCheckbox).toBeChecked();
       expect(confirmedCheckbox).not.toBeChecked();
-      expect(fetchSpy).toHaveBeenCalledTimes(22);
+      expect(fetchSpy).toHaveBeenCalledTimes(21);
     });
 
     test('globally selects a partial final S3 page, sends a final one-key chunk, and resets on reload', async () => {
@@ -1468,23 +1248,9 @@ describe('ImageUploader', () => {
 
   describe('Load Test Data', () => {
     test.each([
-      ['PT1', false],
-      ['PT3', true],
-    ])('shows the NIST CoCr loader only for %s projects', (projectType, expectsNistLoader) => {
-      renderUploader({ projectType });
-
-      expect(screen.getByRole('button', { name: 'Load Test Data' })).toBeInTheDocument();
-      const nistButton = screen.queryByRole('button', { name: 'Load NIST CoCr Volume' });
-      if (expectsNistLoader) {
-        expect(nistButton).toBeInTheDocument();
-      } else {
-        expect(nistButton).not.toBeInTheDocument();
-      }
-    });
-
-    test.each([
       ['PT1', 'Image', 16, 0],
-      ['PT3', 'CT', 64, 1],
+      // A legacy PT3 project loads the Image test data label.
+      ['PT3', 'Image', 16, 0],
     ])('loads %s project test data and reports ingest counters', async (projectType, typeLabel, imagesCreated, partsCreated) => {
       const payload = {
         project_type: projectType,
@@ -1512,44 +1278,6 @@ describe('ImageUploader', () => {
       expect(props.onUploadComplete).toHaveBeenCalledWith(
         payload,
         expect.objectContaining({ source: 'test_data', confirmedSucceeded: imagesCreated, payload }),
-      );
-      expect(props.setError).toHaveBeenCalledWith(null);
-    });
-
-    test('loads project-type test data through the backend endpoint', async () => {
-      const payload = {
-        project_type: 'PT3',
-        images_created: 64,
-        ingest: {
-          counters: { parts_created: 1 },
-          parts: [
-            {
-              metadata: {
-                volume_shape: { axial: 64, coronal: 96, sagittal: 128 },
-                mpr: { axis_labels: ['XY', 'XZ', 'YZ'] },
-              },
-            },
-          ],
-        },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => payload,
-      });
-
-      const { props } = renderUploader({ projectType: 'PT3' });
-      fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
-
-      await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledWith(
-          '/api/projects/proj-1/load-test-data',
-          expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
-        );
-      });
-      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent('Loaded 64 new CT test images');
-      expect(props.onUploadComplete).toHaveBeenCalledWith(
-        payload,
-        expect.objectContaining({ source: 'test_data', confirmedSucceeded: 64, payload }),
       );
       expect(props.setError).toHaveBeenCalledWith(null);
     });
@@ -1587,10 +1315,10 @@ describe('ImageUploader', () => {
       const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: false,
         status: 404,
-        json: async () => ({ detail: 'CT test stack not found' }),
+        json: async () => ({ detail: 'Image test data not found' }),
       });
 
-      const { props } = renderUploader({ projectType: 'PT3' });
+      const { props } = renderUploader();
       fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
 
       await waitFor(() => {
@@ -1599,124 +1327,9 @@ describe('ImageUploader', () => {
           expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
         );
       });
-      expect(props.setError).toHaveBeenCalledWith('Failed to load CT test data. CT test stack not found');
+      expect(props.setError).toHaveBeenCalledWith('Failed to load Image test data. Image test data not found');
     });
 
-    test('loads the NIST CoCr pair from the exact fixture URL and refreshes project data', async () => {
-      const payload = {
-        project_type: 'PT3',
-        images_created: 2,
-        ingest: { counters: { parts_created: 1 } },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => payload,
-      });
-      const { props } = renderUploader({ projectType: 'PT3' });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Load NIST CoCr Volume' }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/projects/proj-1/load-test-data?fixture=nist-cocr',
-        expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
-      ));
-      expect(await screen.findByTestId('load-nist-cocr-result')).toHaveTextContent(
-        'Loaded 2 new NIST CoCr test images; created 1 part.'
-      );
-      expect(props.onUploadComplete).toHaveBeenCalledWith(
-        payload,
-        expect.objectContaining({
-          source: 'test_data',
-          fixture: 'nist-cocr',
-          confirmedSucceeded: 2,
-          partsMayHaveChanged: true,
-          requiresAuthoritativeReconciliation: true,
-          payload,
-        }),
-      );
-      expect(props.setError).toHaveBeenCalledWith(null);
-    });
-
-    test('keeps both fixture controls disabled with a NIST-specific label until refresh completes', async () => {
-      const payload = {
-        project_type: 'PT3',
-        images_created: 2,
-        ingest: { counters: { parts_created: 1 } },
-      };
-      jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => payload,
-      });
-      let resolveRefresh;
-      const onUploadComplete = jest.fn(() => new Promise((resolve) => {
-        resolveRefresh = resolve;
-      }));
-      renderUploader({ projectType: 'PT3', onUploadComplete });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Load NIST CoCr Volume' }));
-
-      expect(await screen.findByRole('button', { name: 'Loading NIST CoCr Volume...' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Load Test Data' })).toBeDisabled();
-      await waitFor(() => expect(onUploadComplete).toHaveBeenCalledTimes(1));
-      expect(screen.getByRole('button', { name: 'Loading NIST CoCr Volume...' })).toBeDisabled();
-
-      resolveRefresh();
-
-      await waitFor(() => expect(
-        screen.getByRole('button', { name: 'Load NIST CoCr Volume' })
-      ).not.toBeDisabled());
-    });
-
-    test('surfaces backend detail when NIST CoCr loading fails', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: false,
-        status: 404,
-        json: async () => ({ detail: 'NIST CoCr test volumes not found' }),
-      });
-      const { props } = renderUploader({ projectType: 'PT3' });
-
-      fireEvent.click(screen.getByRole('button', { name: 'Load NIST CoCr Volume' }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/projects/proj-1/load-test-data?fixture=nist-cocr',
-        expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
-      ));
-      expect(props.setError).toHaveBeenCalledWith(
-        'Failed to load NIST CoCr volume. NIST CoCr test volumes not found'
-      );
-      expect(screen.queryByTestId('load-nist-cocr-result')).not.toBeInTheDocument();
-    });
-
-    test('guards NIST double-clicks and cross-loader concurrency with one operation token', async () => {
-      let resolveFetch;
-      const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise((resolve) => {
-        resolveFetch = resolve;
-      }));
-      renderUploader({ projectType: 'PT3' });
-      const nistButton = screen.getByRole('button', { name: 'Load NIST CoCr Volume' });
-
-      fireEvent.click(nistButton);
-      fireEvent.click(nistButton);
-      fireEvent.click(screen.getByRole('button', { name: 'Load Test Data' }));
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/projects/proj-1/load-test-data?fixture=nist-cocr',
-        expect.objectContaining({ method: 'POST' }),
-      );
-
-      await act(async () => {
-        resolveFetch({
-          ok: true,
-          json: async () => ({
-            project_type: 'PT3',
-            images_created: 2,
-            ingest: { counters: { parts_created: 1 } },
-          }),
-        });
-      });
-      await waitFor(() => expect(screen.getByTestId('load-nist-cocr-result')).toBeInTheDocument());
-    });
   });
 
   describe('Project-level metadata loading', () => {
@@ -1784,7 +1397,7 @@ describe('ImageUploader', () => {
         json: async () => batchPayload([{ id: 'img-1' }]),
       });
 
-      const { props } = renderUploader({ projectType: 'PT3' });
+      const { props } = renderUploader();
       const files = [makeFile('lot1_SN001.png')];
       selectFiles(files);
 
@@ -1794,9 +1407,7 @@ describe('ImageUploader', () => {
       fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
         target: { value: 'lot, serial' },
       });
-      fireEvent.change(screen.getByLabelText('Use as Group Identifier (Optional)'), {
-        target: { value: 'serial' },
-      });
+      expect(screen.queryByLabelText('Use as Group Identifier (Optional)')).not.toBeInTheDocument();
 
       // Wait for the config to settle (isValid=true, preview matches).
       await waitFor(() => {
@@ -1808,13 +1419,14 @@ describe('ImageUploader', () => {
       await waitForSuccessfulUpload(props);
 
       const body = fetchSpy.mock.calls[0][1].body;
-      expect((await batchManifest(body))[0]).toEqual(expect.objectContaining({
-        group_identifier: 'SN001',
+      const [entry] = await batchManifest(body);
+      expect(entry).toEqual(expect.objectContaining({
         metadata: {
-        lot: 'lot1',
-        serial: 'SN001',
+          lot: 'lot1',
+          serial: 'SN001',
         },
       }));
+      expect(entry).not.toHaveProperty('group_identifier');
     });
 
     test('keeps PT1 hierarchy uploads unassigned until Images to Parts assignment', async () => {
@@ -1856,481 +1468,6 @@ describe('ImageUploader', () => {
       }));
     });
 
-    test('auto-creates inspection parts from VISTA hierarchy filenames after upload', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([
-            {
-              id: 'img-front',
-              filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg',
-            },
-            {
-              id: 'img-back',
-              filename: 'D1001_LOT01_SET01_SN0001_back_visual_false.jpg',
-            },
-          ]),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            project_id: 'proj-1',
-            counters: { parts_created: 1 },
-            discrepancies: [],
-          }),
-        });
-
-      const { props } = renderUploader({ projectType: 'PT3' });
-      selectFiles([
-        makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg'),
-        makeFile('D1001_LOT01_SET01_SN0001_back_visual_false.jpg'),
-      ]);
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('Delimiter')).toHaveValue('_');
-        expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
-      });
-
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledTimes(2);
-      });
-
-      const firstUploadMetadata = (await batchManifest(fetchSpy.mock.calls[0][1].body))[0].metadata;
-      expect(firstUploadMetadata).toEqual({
-        design_number: 'D1001',
-        lot_number: 'LOT01',
-        set_number: 'SET01',
-        serial_number: 'SN0001',
-        side: 'front',
-        modality: 'visual',
-        overlay: false,
-      });
-
-      const ingestCall = fetchSpy.mock.calls[1];
-      expect(ingestCall[0]).toBe('/api/projects/proj-1/ingest');
-      expect(ingestCall[1].method).toBe('POST');
-      expect(JSON.parse(ingestCall[1].body)).toEqual({
-        batches: [],
-        unassigned_parts: [
-          expect.objectContaining({
-            serial_number: 'SN0001',
-            display_name: 'D1001 LOT01 SET01 SN0001',
-            metadata: expect.objectContaining({
-              design_number: 'D1001',
-              lot_number: 'LOT01',
-              set_number: 'SET01',
-              serial_number: 'SN0001',
-              source_images: [
-                expect.objectContaining({ filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg', side: 'front', modality: 'visual' }),
-                expect.objectContaining({ filename: 'D1001_LOT01_SET01_SN0001_back_visual_false.jpg', side: 'back', modality: 'visual' }),
-              ],
-            }),
-          }),
-        ],
-      });
-      const ingestedMetadata = JSON.parse(ingestCall[1].body).unassigned_parts[0].metadata;
-      for (const derivedKey of ['configured_views', 'modalities', 'view_images', 'overlay_images']) {
-        expect(ingestedMetadata).not.toHaveProperty(derivedKey);
-      }
-      expect(props.onUploadComplete).toHaveBeenCalledWith([
-        { id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' },
-        { id: 'img-back', filename: 'D1001_LOT01_SET01_SN0001_back_visual_false.jpg' },
-      ], expect.objectContaining({
-        source: 'local_upload',
-        confirmedSucceeded: 2,
-        partsMayHaveChanged: true,
-      }));
-    });
-
-    test('uses saved filename hierarchy abbreviations to decode uploaded filenames into inspection parts', async () => {
-      const projectConfiguration = {
-        file_naming_scheme: {
-          hierarchy_levels: [
-            { id: 'drawing_number', label: 'Drawing', abbreviation: 'DWG' },
-            { id: 'lot_number', label: 'Lot', abbreviation: 'LT' },
-            { id: 'part_number', label: 'Part', abbreviation: 'PN' },
-            { id: 'serial_number', label: 'Serial', abbreviation: 'SN' },
-          ],
-          image_descriptors: [
-            { id: 'view', label: 'View', abbreviation: 'VW' },
-            { id: 'modality', label: 'Modality', abbreviation: 'MD' },
-          ],
-        },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([
-            { id: 'img-left', filename: 'DWG100_LT22_PN7_SN9_VWleft_MDvisual_false.png' },
-            { id: 'img-right', filename: 'DWG100_LT22_PN7_SN9_VWright_MDthermal_false.png' },
-          ]),
-        })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 }, discrepancies: [] }) });
-
-      renderUploader({ projectType: 'PT3', projectConfiguration });
-      selectFiles([
-        makeFile('DWG100_LT22_PN7_SN9_VWleft_MDvisual_false.png'),
-        makeFile('DWG100_LT22_PN7_SN9_VWright_MDthermal_false.png'),
-      ]);
-
-      await waitFor(() => {
-        expect(screen.getByLabelText('Delimiter')).toHaveValue('_');
-        expect(screen.getByLabelText('Keys (comma-separated)')).toHaveValue('design_number, lot_number, set_number, serial_number, view, modality, overlay');
-      });
-
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      expect((await batchManifest(fetchSpy.mock.calls[0][1].body))[0].metadata).toEqual(expect.objectContaining({
-        design_number: '100',
-        lot_number: '22',
-        set_number: '7',
-        serial_number: '9',
-        // The project's "View" descriptor keeps its own key.
-        view: 'left',
-        modality: 'visual',
-        overlay: false,
-      }));
-      expect((await batchManifest(fetchSpy.mock.calls[0][1].body))[0].metadata).not.toHaveProperty('side');
-      const ingestBody = JSON.parse(fetchSpy.mock.calls[1][1].body);
-      expect(ingestBody).toEqual({
-        batches: [],
-        unassigned_parts: [
-          expect.objectContaining({
-            serial_number: '9',
-            display_name: '100 22 7 9',
-            metadata: expect.objectContaining({
-              design_number: '100',
-              lot_number: '22',
-              set_number: '7',
-              serial_number: '9',
-              source_images: expect.arrayContaining([
-                expect.objectContaining({ filename: 'DWG100_LT22_PN7_SN9_VWleft_MDvisual_false.png', image_id: 'img-left', view: 'left', modality: 'visual' }),
-                expect.objectContaining({ filename: 'DWG100_LT22_PN7_SN9_VWright_MDthermal_false.png', image_id: 'img-right', view: 'right', modality: 'thermal' }),
-              ]),
-            }),
-          }),
-        ],
-      });
-      expect(ingestBody.unassigned_parts[0].metadata).not.toHaveProperty('view_images');
-    });
-
-    test('does not infer upload metadata from filename when filename convention is disabled', async () => {
-      const projectConfiguration = {
-        file_naming_scheme: {
-          use_filename_convention: false,
-          hierarchy_levels: [
-            { id: 'drawing_number', label: 'Drawing', abbreviation: 'D' },
-            { id: 'lot_number', label: 'Lot', abbreviation: 'L' },
-            { id: 'part_number', label: 'Part', abbreviation: 'P' },
-            { id: 'serial_number', label: 'Serial', abbreviation: 'S' },
-          ],
-          image_descriptors: [
-            { id: 'view', label: 'View', abbreviation: 'V' },
-            { id: 'modality', label: 'Modality', abbreviation: 'M' },
-          ],
-        },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-ignored', filename: 'D200_L03_P55_S888_Vfront_Mvisual_false.jpg' }]),
-        });
-
-      renderUploader({ projectType: 'PT3', projectConfiguration });
-      selectFiles([makeFile('D200_L03_P55_S888_Vfront_Mvisual_false.jpg')]);
-
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue(''));
-      expect(screen.queryByLabelText('Keys (comma-separated)')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
-      expect((await batchManifest(fetchSpy.mock.calls[0][1].body))[0].metadata).toEqual({});
-    });
-
-    test('supports hyphen-delimited batch naming convention from saved filename hierarchy', async () => {
-      const projectConfiguration = {
-        file_naming_scheme: {
-          hierarchy_levels: [
-            { id: 'drawing_number', label: 'Drawing', abbreviation: 'D' },
-            { id: 'lot_number', label: 'Lot', abbreviation: 'L' },
-            { id: 'batch', label: 'Batch', abbreviation: 'B' },
-            { id: 'serial_number', label: 'Serial', abbreviation: 'S' },
-          ],
-          image_descriptors: [
-            { id: 'view', label: 'View', abbreviation: 'V' },
-            { id: 'modality', label: 'Modality', abbreviation: 'M' },
-          ],
-        },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-front', filename: 'D200-L03-B55-S888-Vfront-Mvisual-false.jpg' }]),
-        })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 }, discrepancies: [] }) });
-
-      renderUploader({ projectType: 'PT3', projectConfiguration });
-      selectFiles([makeFile('D200-L03-B55-S888-Vfront-Mvisual-false.jpg')]);
-
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('-'));
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toEqual({
-        batches: [
-          expect.objectContaining({
-            name: '200_03_55',
-            parts: [
-              expect.objectContaining({
-                serial_number: '888',
-                metadata: expect.objectContaining({
-                  batch_number: '55',
-                  // The configured "View" descriptor is stored under its own
-                  // key; it is not renamed to "side" or grouped into maps.
-                  source_images: [
-                    expect.objectContaining({
-                      filename: 'D200-L03-B55-S888-Vfront-Mvisual-false.jpg',
-                      view: 'front',
-                      modality: 'visual',
-                    }),
-                  ],
-                }),
-              }),
-            ],
-          }),
-        ],
-        unassigned_parts: [],
-      });
-    });
-
-  });
-
-  describe('buildInspectionPartIngestPayload', () => {
-    test('keeps PT1 SET hierarchy metadata unassigned to inspection batches', () => {
-      const payload = buildInspectionPartIngestPayload([
-        {
-          image: { id: 'img-1', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' },
-          metadata: {
-            design_number: 'D1001',
-            lot_number: 'LOT01',
-            set_number: 'SET01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'visual',
-            overlay: 'false',
-          },
-        },
-        {
-          image: { id: 'img-2', filename: 'D1001_LOT01_SET01_SN0001_front_heatmap_true.jpg' },
-          metadata: {
-            design_number: 'D1001',
-            lot_number: 'LOT01',
-            set_number: 'SET01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'heatmap',
-            overlay: 'true',
-          },
-        },
-      ]);
-
-      expect(payload.batches).toHaveLength(0);
-      expect(payload.unassigned_parts).toHaveLength(1);
-      const { metadata } = payload.unassigned_parts[0];
-      expect(metadata.set_number).toBe('SET01');
-      for (const derivedKey of ['configured_views', 'modalities', 'view_images', 'overlay_images']) {
-        expect(metadata).not.toHaveProperty(derivedKey);
-      }
-      expect(metadata.source_images).toEqual([
-        expect.objectContaining({ filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg', side: 'front', modality: 'visual', overlay: false }),
-        expect.objectContaining({ filename: 'D1001_LOT01_SET01_SN0001_front_heatmap_true.jpg', side: 'front', modality: 'heatmap', overlay: true }),
-      ]);
-    });
-
-    test('groups legacy PT1 batch metadata into inspection batches and parts', () => {
-      const payload = buildInspectionPartIngestPayload([
-        {
-          image: { id: 'img-1', filename: 'D1001_LOT01_BATCH01_SN0001_front_visual_false.jpg' },
-          metadata: {
-            design_number: 'D1001',
-            lot_number: 'LOT01',
-            batch_number: 'BATCH01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'visual',
-            overlay: 'false',
-          },
-        },
-        {
-          image: { id: 'img-2', filename: 'D1001_LOT01_BATCH01_SN0001_front_heatmap_true.jpg' },
-          metadata: {
-            design_number: 'D1001',
-            lot_number: 'LOT01',
-            batch_number: 'BATCH01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'heatmap',
-            overlay: 'true',
-          },
-        },
-      ]);
-
-      expect(payload.batches).toHaveLength(1);
-      expect(payload.batches[0].parts).toHaveLength(1);
-      expect(payload.unassigned_parts).toHaveLength(0);
-      const { metadata } = payload.batches[0].parts[0];
-      expect(metadata.batch_number).toBe('BATCH01');
-      for (const derivedKey of ['configured_views', 'modalities', 'view_images', 'overlay_images']) {
-        expect(metadata).not.toHaveProperty(derivedKey);
-      }
-      expect(metadata.source_images.map((record) => [record.side, record.modality, record.overlay])).toEqual([
-        ['front', 'visual', false],
-        ['front', 'heatmap', true],
-      ]);
-    });
-
-
-
-    test('preserves arbitrary image version fields and links configured overlay images to base filenames', () => {
-      const payload = buildInspectionPartIngestPayload([
-        {
-          image: { id: 'img-base', filename: 'D100_LOT01_SET01_SN0001_front_visual_v1.png' },
-          metadata: {
-            design_number: 'D100',
-            lot_number: 'LOT01',
-            set_number: 'SET01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'visual',
-            version: 'v1',
-            overlay: false,
-          },
-        },
-        {
-          image: { id: 'img-overlay', filename: 'D100_LOT01_SET01_SN0001_front_visual_v1_overlay.png' },
-          metadata: {
-            design_number: 'D100',
-            lot_number: 'LOT01',
-            set_number: 'SET01',
-            serial_number: 'SN0001',
-            side: 'front',
-            modality: 'visual',
-            version: 'v1',
-            overlay: true,
-            overlay_base_filename: 'D100_LOT01_SET01_SN0001_front_visual_v1.png',
-          },
-        },
-      ]);
-
-      expect(payload.unassigned_parts[0].metadata.source_images).toEqual(expect.arrayContaining([
-        expect.objectContaining({ filename: 'D100_LOT01_SET01_SN0001_front_visual_v1.png', image_id: 'img-base', version: 'v1' }),
-        expect.objectContaining({
-          filename: 'D100_LOT01_SET01_SN0001_front_visual_v1_overlay.png',
-          image_id: 'img-overlay',
-          overlay: true,
-          overlay_base_filename: 'D100_LOT01_SET01_SN0001_front_visual_v1.png',
-          version: 'v1',
-        }),
-      ]));
-      expect(payload.unassigned_parts[0].metadata).not.toHaveProperty('overlay_images');
-    });
-
-    test('stores user metadata verbatim with no implicit mapping (issue examples)', () => {
-      const identity = {
-        design_number: 'D9',
-        lot_number: 'L9',
-        set_number: 'S9',
-        serial_number: 'SN9',
-      };
-      const payload = buildInspectionPartIngestPayload([
-        { image: { id: 'img-a', filename: 'a.png' }, metadata: { ...identity, modality: 'optical' } },
-        { image: { id: 'img-b', filename: 'b.png' }, metadata: { ...identity, side: 'B' } },
-        { image: { id: 'img-c', filename: 'c.png' }, metadata: { ...identity, view: 18 } },
-        { image: { id: 'img-d', filename: 'd.png' }, metadata: { ...identity, view_name: 'Top', image_modality: 'CT', station: 0 } },
-        // No per-image descriptors at all: still a normal part image.
-        { image: { id: 'img-e', filename: 'e.png' }, metadata: { ...identity } },
-      ]);
-
-      expect(payload.unassigned_parts).toHaveLength(1);
-      const { metadata } = payload.unassigned_parts[0];
-      for (const derivedKey of ['configured_views', 'modalities', 'view_images', 'overlay_images']) {
-        expect(metadata).not.toHaveProperty(derivedKey);
-      }
-      const byId = Object.fromEntries(metadata.source_images.map((record) => [record.image_id, record]));
-      // {"modality": "optical"} is not binned into a "modalities" group.
-      expect(byId['img-a'].modality).toBe('optical');
-      // {"side": "B"} is not mapped to {"view": "b"}.
-      expect(byId['img-b'].side).toBe('B');
-      expect(byId['img-b']).not.toHaveProperty('view');
-      // {"view": 18} is kept as 18, not mapped to "image" or renamed to side.
-      expect(byId['img-c'].view).toBe(18);
-      expect(byId['img-c']).not.toHaveProperty('side');
-      // Alternate spellings are distinct keys, not synonyms.
-      expect(byId['img-d']).toEqual(expect.objectContaining({ view_name: 'Top', image_modality: 'CT', station: 0 }));
-      expect(byId['img-d']).not.toHaveProperty('side');
-      expect(byId['img-d']).not.toHaveProperty('modality');
-      // Missing descriptors are left missing, not defaulted.
-      expect(byId['img-e']).not.toHaveProperty('side');
-      expect(byId['img-e']).not.toHaveProperty('modality');
-    });
-
-    test('user metadata cannot overwrite VISTA structural source-record fields', () => {
-      const payload = buildInspectionPartIngestPayload([
-        {
-          image: { id: 'real-id', filename: 'real.png' },
-          metadata: {
-            design_number: 'D1', lot_number: 'L1', set_number: 'S1', serial_number: 'SN1',
-            filename: 'spoofed.png', image_id: 'spoofed-id',
-          },
-        },
-      ]);
-      const [record] = payload.unassigned_parts[0].metadata.source_images;
-      expect(record.filename).toBe('real.png');
-      expect(record.image_id).toBe('real-id');
-    });
-
-    test('groups PT3 Build-It stack metadata and maps all images to the part', () => {
-      const payload = buildInspectionPartIngestPayload([
-        {
-          image: { id: 'img-z0', filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z000.png' },
-          metadata: {
-            project_type: 'PT3',
-            volume_stack_id: 'PT3_SYNTH_MPR_001',
-            slice_axis: 'Z',
-            slice_index: 0,
-          },
-        },
-        {
-          image: { id: 'img-z1', filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z001.png' },
-          metadata: {
-            project_type: 'PT3',
-            volume_stack_id: 'PT3_SYNTH_MPR_001',
-            slice_axis: 'Z',
-            slice_index: 1,
-          },
-        },
-      ]);
-
-      expect(payload.batches).toHaveLength(1);
-      expect(payload.batches[0].name).toBe('PT3_PT3_SYNTH_MPR_001');
-      expect(payload.batches[0].parts).toHaveLength(1);
-      expect(payload.batches[0].parts[0].serial_number).toBe('PT3_SYNTH_MPR_001');
-      expect(payload.batches[0].parts[0].metadata).toEqual(expect.objectContaining({
-        project_type: 'PT3',
-        volume_stack_id: 'PT3_SYNTH_MPR_001',
-      }));
-      expect(payload.batches[0].parts[0].metadata.source_images).toEqual([
-        expect.objectContaining({ filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z000.png', image_id: 'img-z0', slice_index: 0 }),
-        expect.objectContaining({ filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z001.png', image_id: 'img-z1', slice_index: 1 }),
-      ]);
-    });
   });
 
   describe('Metadata merge precedence', () => {
@@ -2554,7 +1691,7 @@ describe('ImageUploader', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    test('ingests and reports only successful images from a partial batch', async () => {
+    test('reports only successful images from a partial batch without creating parts', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch')
         .mockResolvedValueOnce({
           ok: true,
@@ -2575,8 +1712,7 @@ describe('ImageUploader', () => {
             }],
           }),
         })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ counters: { parts_created: 1 } }) });
-      const { props } = renderUploader({ projectType: 'PT3' });
+      const { props } = renderUploader();
       selectFiles([
         makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg'),
         makeFile('D1001_LOT01_SET01_SN0001_back_visual_false.jpg'),
@@ -2585,13 +1721,9 @@ describe('ImageUploader', () => {
       await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      expect(fetchSpy.mock.calls[1][0]).toBe('/api/projects/proj-1/ingest');
-      const ingestPayload = JSON.parse(fetchSpy.mock.calls[1][1].body);
-      expect(ingestPayload.unassigned_parts[0].metadata.source_images).toEqual([
-        expect.objectContaining({ image_id: 'img-front' }),
-      ]);
-      expect(props.onUploadComplete).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(props.onUploadComplete).toHaveBeenCalledTimes(1));
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
       expect(props.onUploadComplete).toHaveBeenCalledWith([
         expect.objectContaining({ id: 'img-front' }),
       ], expect.objectContaining({
@@ -2634,51 +1766,6 @@ describe('ImageUploader', () => {
       expect(screen.getByText('No files selected')).toBeInTheDocument();
     });
 
-    test('recomputes cancellation during part ingest and authoritatively reconciles ambiguous ingest completion', async () => {
-      const filename = 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg';
-      let ingestSignal;
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-front', filename }]),
-        })
-        .mockImplementationOnce((_url, options) => {
-          ingestSignal = options.signal;
-          return new Promise((_resolve, reject) => {
-            options.signal.addEventListener('abort', () => {
-              const error = new Error('aborted');
-              error.name = 'AbortError';
-              reject(error);
-            });
-          });
-        });
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT3' });
-      selectFiles([makeFile(filename)]);
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-      await waitFor(() => expect(props.onUploadComplete).toHaveBeenCalledWith(
-        [{ id: 'img-front', filename }],
-        expect.objectContaining({
-          source: 'local_upload',
-          cancelled: true,
-          completionUnknown: 0,
-          ingestCompletionUnknown: true,
-          partsMayHaveChanged: true,
-          requiresAuthoritativeReconciliation: true,
-        }),
-      ));
-      expect(ingestSignal.aborted).toBe(true);
-      expect(props.setError).toHaveBeenLastCalledWith(
-        'Upload cancelled: 1 confirmed succeeded, 0 completion unknown, 0 not started out of 1. Project data was refreshed.',
-      );
-      expect(screen.getByText('No files selected')).toBeInTheDocument();
-    });
   });
   describe('Associated metadata file upload', () => {
     test('keeps the newest metadata selection when an older file read finishes last', async () => {
@@ -2803,7 +1890,7 @@ describe('ImageUploader', () => {
     });
 
 
-    test('stores a deployment-specific .nsipro once and uses lightweight references for ingest', async () => {
+    test('stores a deployment-specific .nsipro once and uses lightweight references on uploaded images', async () => {
       const deploymentNsiproFixture = [
         '[Deployment]',
         'Deployment ID = DEP-42',
@@ -2841,11 +1928,9 @@ describe('ImageUploader', () => {
           ok: true,
           status: 201,
           json: async () => batchPayload([{ id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' }]),
-        })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }) });
+        });
 
       renderUploader({
-        projectType: 'PT3',
         projectConfiguration: { metadata_parsers: { nsipro: { parser_id: 'deployment_a' } } },
       });
       selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
@@ -2861,7 +1946,7 @@ describe('ImageUploader', () => {
       expect(await screen.findByText(/Parsed deployment-a\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
       const storedMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
       expect(storedMetadataPayload.value).toEqual(expect.objectContaining({
         filename: 'deployment-a.nsipro',
@@ -2879,24 +1964,20 @@ describe('ImageUploader', () => {
         parser_hash: storedMetadataPayload.value.parser_hash,
       }));
 
-      const ingestPayload = JSON.parse(fetchSpy.mock.calls[2][1].body);
-      const sourceImage = ingestPayload.unassigned_parts[0].metadata.source_images[0];
-      expect(ingestPayload.unassigned_parts[0].metadata.nsipro_metadata).toBeUndefined();
-      expect(sourceImage.nsipro_metadata).toBeUndefined();
-      expect(sourceImage.associated_metadata_ref).toBe(storedMetadataPayload.key);
+      expect(imageMetadata.associated_metadata_ref).toBe(storedMetadataPayload.key);
+      expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
     });
 
-    test('keeps decoded .nsipro fields only in project metadata and references them from hierarchy ingest', async () => {
+    test('keeps decoded .nsipro fields only in project metadata and references them from uploaded images', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch')
         .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-metadata' }) })
         .mockResolvedValueOnce({
           ok: true,
           status: 201,
           json: async () => batchPayload([{ id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' }]),
-        })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }) });
+        });
 
-      renderUploader({ projectType: 'PT3' });
+      renderUploader();
       selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
       fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: '_' } });
       fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
@@ -2913,7 +1994,7 @@ describe('ImageUploader', () => {
       expect(await screen.findByText(/Parsed deployment\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
       const projectMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
       expect(projectMetadataPayload.value.metadata.deployment).toEqual(expect.objectContaining({
         deployment_id: 'DEP-42',
@@ -2932,61 +2013,11 @@ describe('ImageUploader', () => {
       expect(imageMetadata.associated_metadata.metadata).toBeUndefined();
       expect(imageMetadata.nsipro_metadata).toBeUndefined();
 
-      expect(fetchSpy.mock.calls[2][0]).toBe('/api/projects/proj-1/ingest');
-      const ingestPart = JSON.parse(fetchSpy.mock.calls[2][1].body).unassigned_parts[0];
-      expect(ingestPart.metadata.associated_metadata_ref).toBe(projectMetadataPayload.key);
-      expect(ingestPart.metadata.associated_metadata.metadata).toBeUndefined();
-      expect(ingestPart.metadata.nsipro_metadata).toBeUndefined();
-      expect(ingestPart.metadata.source_images[0]).toEqual(expect.objectContaining({
-        associated_metadata_ref: projectMetadataPayload.key,
-        associated_metadata: expect.objectContaining({
-          parser: 'nsipro-key-value',
-          content_hash: projectMetadataPayload.value.content_hash,
-        }),
+      expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
+        parser: 'nsipro-key-value',
+        content_hash: projectMetadataPayload.value.content_hash,
       }));
-      expect(ingestPart.metadata.source_images[0].nsipro_metadata).toBeUndefined();
-    });
-
-    test('uses lightweight .nsipro references in PT3 volume-stack ingest records', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-metadata' }) })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'slice-1', filename: 'slice-001.png' }]),
-        })
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }) });
-
-      renderUploader({ projectType: 'PT3' });
-      selectFiles([makeFile('slice-001.png')]);
-      fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), {
-        target: { value: JSON.stringify({ volume_stack_id: 'stack-7', serial_number: 'VOL-7', slice_axis: 'z', slice_index: 1, modality: 'ct' }) },
-      });
-      const metadataFile = new File(['[deployment]\ndeployment_id=DEP-PT3\nscanner=CT-9'], 'stack.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
-
-      expect(await screen.findByText(/Parsed stack\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
-      expect(fetchSpy.mock.calls[2][0]).toBe('/api/projects/proj-1/ingest');
-      const ingestPayload = JSON.parse(fetchSpy.mock.calls[2][1].body);
-      const pt3Part = ingestPayload.batches[0].parts[0];
-      const projectMetadataKey = JSON.parse(fetchSpy.mock.calls[0][1].body).key;
-      expect(pt3Part.metadata).toEqual(expect.objectContaining({
-        project_type: 'PT3',
-        volume_stack_id: 'stack-7',
-        associated_metadata_ref: projectMetadataKey,
-      }));
-      expect(pt3Part.metadata.source_images[0]).toEqual(expect.objectContaining({
-        filename: 'slice-001.png',
-        image_id: 'slice-1',
-        associated_metadata_ref: projectMetadataKey,
-      }));
-      expect(pt3Part.metadata.nsipro_metadata).toBeUndefined();
-      expect(pt3Part.metadata.source_images[0].nsipro_metadata).toBeUndefined();
+      expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
     });
 
     test('parses .nsipro key-value metadata files', async () => {
@@ -3092,7 +2123,7 @@ describe('ImageUploader', () => {
           failed: [{ client_index: 1, filename: 'bad.png', code: 'validation_failed', detail: 'bad image' }],
         }),
       });
-      const { props } = renderUploader({ projectType: 'PT3' });
+      const { props } = renderUploader();
       fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), { target: { value: '{"lot":"L1"}' } });
       selectFiles([makeFile('ok.png'), makeFile('bad.png'), makeFile('omitted.png')]);
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));

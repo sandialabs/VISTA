@@ -69,8 +69,8 @@ def image_size_metadata(image: Image.Image) -> dict[str, Any]:
 def header_dtype_metadata(image: Image.Image) -> dict[str, Any]:
     """Return dtype and bit depth read from the image mode.
 
-    ``frame_count`` is left out on purpose: callers treat ``frame_count > 1``
-    as a volume, which an animated GIF or WebP is not.
+    Frame counts are not recorded: VISTA stores single 2D images, and an
+    animated GIF or WebP is still shown as one image.
     """
     pixel_dtype, bit_depth, signed = dtype_from_pillow_mode(image)
     if pixel_dtype is None and str(image.mode or "") in EIGHT_BIT_MODES:

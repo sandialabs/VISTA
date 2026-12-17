@@ -5,13 +5,11 @@ import { FullscreenAnnotationList } from './FullscreenAnnotationList';
 import { CalibrationNoticeBanner } from './CalibrationNoticeBanner';
 import { ImageClassLabels } from './ImageClassLabels';
 
-export function FullscreenImageModal({ readOnly, projectType, modal, tools, display, annotations, navigation, volume, tileView, selection, fullscreenHandlers, handlers }) {
+export function FullscreenImageModal({ readOnly, modal, tools, display, annotations, tileView, selection, fullscreenHandlers, handlers }) {
   if (!modal.fullscreenBackingImageId) return null;
   const model = buildFullscreenModalModel({
     ...selection,
     ...tileView,
-    ...navigation,
-    ...volume,
     ...display,
     ...annotations,
     ...modal,
@@ -23,13 +21,9 @@ export function FullscreenImageModal({ readOnly, projectType, modal, tools, disp
     closeFullscreenImageModal,
     getCalibrationNoticeForImage = () => null,
   } = fullscreenHandlers;
-  // 3D (MPR) slices are measured against volume geometry, not project calibration.
-  const calibrationNotice = model.isMprFullscreen
-    ? null
-    : getCalibrationNoticeForImage(model.fullscreenAnnotationSourceImageId);
-  // Whole-image labels apply to real images, not MPR slices.
+  const calibrationNotice = getCalibrationNoticeForImage(model.fullscreenAnnotationSourceImageId);
   const imageClasses = tileView?.imageClasses;
-  const showImageClasses = Boolean(imageClasses?.enabled) && modal.fullscreenImageModal?.sourceKind !== 'mpr';
+  const showImageClasses = Boolean(imageClasses?.enabled);
   return (
       <div className="modal inspection-fullscreen-modal" style={{ display: 'flex' }} onClick={closeFullscreenImageModal}>
         <div className="modal-content inspection-fullscreen-modal-content" onClick={(event) => event.stopPropagation()}>
@@ -56,8 +50,6 @@ export function FullscreenImageModal({ readOnly, projectType, modal, tools, disp
                 tools={tools}
                 display={display}
                 annotations={annotations}
-                navigation={navigation}
-                volume={volume}
                 fullscreenHandlers={fullscreenHandlers}
               />
               <div className="inspection-fullscreen-sidebar">
@@ -70,7 +62,6 @@ export function FullscreenImageModal({ readOnly, projectType, modal, tools, disp
                 )}
                 <FullscreenAnnotationList
                   readOnly={readOnly}
-                  projectType={projectType}
                   model={model}
                   tools={tools}
                   annotations={annotations}

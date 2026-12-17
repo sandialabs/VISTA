@@ -5,7 +5,6 @@ export default function useReadOnlyInspectionCleanup({
   resetAnnotationDrafts,
   setAnnotationEditModalVisible,
   setAnnotationToolMode,
-  setMprGeometryDragPreview,
   setOtherAnnotationModalVisible,
   setTileGeometryDragPreview,
 }) {
@@ -16,13 +15,11 @@ export default function useReadOnlyInspectionCleanup({
     setAnnotationEditModalVisible(false);
     resetAnnotationDrafts();
     setTileGeometryDragPreview(null);
-    setMprGeometryDragPreview(null);
   }, [
     readOnly,
     resetAnnotationDrafts,
     setAnnotationEditModalVisible,
     setAnnotationToolMode,
-    setMprGeometryDragPreview,
     setOtherAnnotationModalVisible,
     setTileGeometryDragPreview,
   ]);

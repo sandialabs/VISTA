@@ -5,13 +5,11 @@ import { getProjectTypeLabel } from '../../projectTypes';
 
 jest.setTimeout(10000);
 
-const projectTypes = ['PT1', 'PT3'];
+const projectTypes = ['PT1'];
 const syntheticUsers = ['basic', 'intermediate', 'advanced'];
-// These scenarios edit sides and modalities on the Filename Convention
-// subtab, which is only available for non-PT1 (CT) projects.
 const configurationScenarioMatrix = [
-  ['PT3', 'intermediate'],
-  ['PT3', 'advanced'],
+  ['PT1', 'intermediate'],
+  ['PT1', 'advanced'],
 ];
 const cloneWorkflowScenarioMatrix = [['PT1', 'basic']];
 
@@ -766,80 +764,10 @@ describe('ProjectConfigurationPanel', () => {
       .toHaveClass('configuration-action-bar--calibration-safe');
   });
 
-  test('shows expected filename preview as the primary file naming guide', async () => {
-    const config = {
-      ...makeConfig('PT3', 'basic'),
-      file_naming_scheme: {
-        hierarchy_levels: [
-          { id: 'drawing_number', label: 'Drawing Number', abbreviation: 'D' },
-          { id: 'lot_number', label: 'Lot Number', abbreviation: 'L' },
-          { id: 'part_number', label: 'Part Number', abbreviation: 'PN' },
-        ],
-        image_descriptors: [
-          { id: 'side', label: 'Side', abbreviation: 'S' },
-          { id: 'modality', label: 'Modality', abbreviation: 'M' },
-        ],
-      },
-    };
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    const preview = await screen.findByTestId('expected-filename-preview');
-    expect(preview).toHaveTextContent('D001_L001_PN001_side_modality.type');
-    expect(screen.getByLabelText('Expected filename preview')).toHaveTextContent('ID value: 001');
-
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-  });
-
-  test('saves disabled filename convention switch', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(await screen.findByLabelText('Use filename convention'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/proj-1/configuration',
-        expect.objectContaining({ method: 'PUT' }),
-      );
-    });
-    const putCall = global.fetch.mock.calls.find(
-      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
-    );
-    const savedConfig = JSON.parse(putCall[1].body).config;
-    expect(savedConfig.file_naming_scheme.use_filename_convention).toBe(false);
-    expect(screen.getByText(/Filename convention assumptions are disabled/)).toBeInTheDocument();
-  });
-
-  test('shows the configured "view" descriptor under its own name, not as side', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(await screen.findByTestId('expected-filename-preview')).toHaveTextContent(
-      'D001_P001_L001_S001_R001_view_modality.type',
-    );
-  });
-
   afterEach(() => {
     jest.clearAllMocks();
     jest.useRealTimers();
   });
-
-  async function openFilenameConventionSubtab() {
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Filename Convention' })).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: 'Filename Convention' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Filename Convention' })).toBeInTheDocument());
-  }
 
   test('loads copy source projects from the canonical trailing-slash endpoint', async () => {
     const config = makeConfig('PT1', 'basic');
@@ -852,67 +780,6 @@ describe('ProjectConfigurationPanel', () => {
     expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain('/api/projects');
   });
 
-  test('hides filename convention controls until users open the filename convention subtab', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true'));
-    expect(screen.queryByRole('heading', { name: 'Filename Convention' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Filename Convention' })).toBeInTheDocument();
-  });
-
-  test('filename convention directs hierarchy assignment to Images to Parts', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-    expect(screen.getByText('Part hierarchy assignment is configured in Project Data → Images to Parts → Automatically Assign Images to Parts.')).toBeInTheDocument();
-  });
-
-
-  test('filename configuration exposes arbitrary image identifiers, versions, and overlay matching controls', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    fireEvent.change(screen.getByLabelText('Descriptor 3'), { target: { value: 'version' } });
-    expect(screen.getByDisplayValue('v')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    fireEvent.change(screen.getByLabelText('Descriptor 4'), { target: { value: 'other' } });
-    fireEvent.change(screen.getAllByLabelText('Custom Label').pop(), { target: { value: 'Camera Pose' } });
-    expect(screen.getByText('Metadata key: camera_pose')).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Enable overlay filename matching')).toBeChecked();
-    expect(screen.getByLabelText('Overlay values')).toHaveValue('true, overlay, ov, mask, heatmap');
-    expect(screen.getByLabelText('Remove overlay specifier when matching base image')).toBeChecked();
-  });
-
-  test('adds and removes image descriptor rows', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    expect(screen.getByLabelText('Descriptor 3')).toBeInTheDocument();
-
-    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-    fireEvent.click(removeButtons[removeButtons.length - 1]);
-    expect(screen.queryByLabelText('Descriptor 3')).not.toBeInTheDocument();
-  });
 
 
   test('hides Filename Convention configuration for PT1 projects', async () => {
@@ -927,32 +794,31 @@ describe('ProjectConfigurationPanel', () => {
     expect(screen.queryByText(/filename hierarchy/i)).not.toBeInTheDocument();
   });
 
-  test('ignores a legacy ui_sections toggle that tried to hide Filename Convention and its Sides section', async () => {
+  test('ignores a legacy ui_sections toggle for the removed Filename Convention subtab', async () => {
     const config = {
-      ...makeConfig('PT3', 'basic'),
+      ...makeConfig('PT1', 'basic'),
       ui_sections: {
-        'project_configuration.filename_convention': false,
-        'project_configuration.view_options': false,
+        'project_configuration.filename_convention': true,
+        'project_configuration.view_options': true,
       },
     };
-    mockFetch(config, 'PT3');
+    mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    await openFilenameConventionSubtab();
-    expect(screen.getByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Side' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Side label 1')).toBeInTheDocument();
+    const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
+    expect(within(tablist).queryByRole('tab', { name: 'Filename Convention' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Side' })).not.toBeInTheDocument();
   });
 
   test('autosaves configuration changes after users edit fields', async () => {
     jest.useFakeTimers();
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
+    const config = makeConfig('PT1', 'basic');
+    mockFetch(config, 'PT1');
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    await openFilenameConventionSubtab();
+    await waitFor(() => expect(screen.getByLabelText('Defect type definition 1')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Modality label 1'), { target: { value: 'Autosaved thermal' } });
+    fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Autosaved thermal' } });
     expect(screen.getByText('Unsaved changes will autosave shortly.')).toBeInTheDocument();
 
     act(() => {
@@ -969,53 +835,6 @@ describe('ProjectConfigurationPanel', () => {
       );
     });
     expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
-  });
-
-  test('keeps filename label lists focused and rejects blank or partial additions', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-
-    expect(screen.queryByLabelText('Part view required modalities 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Part view source 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Image modality calibration required 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Image modality example uploaded 1')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add Side' }));
-    fireEvent.change(screen.getByLabelText(`Side label ${config.part_views.length + 1}`), {
-      target: { value: 'Rear side' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Modality' }));
-    fireEvent.change(screen.getByLabelText(`Modality filename value ${config.image_modalities.length + 1}`), {
-      target: { value: 'uv' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    expect(await screen.findByText(/Each side requires both a filename value and label/)).toBeInTheDocument();
-    expect(screen.getByText(/Each modality requires both a filename value and label/)).toBeInTheDocument();
-  });
-
-  test('removing a modality clears hidden side requirements before saving', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(screen.getByLabelText('Remove image modality 1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    await waitFor(() => {
-      const putCalls = global.fetch.mock.calls.filter(
-        ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
-      );
-      expect(putCalls.length).toBeGreaterThan(0);
-      const savedConfig = JSON.parse(putCalls.at(-1)[1].body).config;
-      expect(savedConfig.image_modalities).toEqual([]);
-      expect(savedConfig.part_views[0].required_modalities).toEqual([]);
-    });
   });
 
   test('flushes pending autosave immediately for callers that must wait before leaving the tab', async () => {
@@ -1049,30 +868,17 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('persists edits for every configuration field exposed by the configuration tab', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    const { container } = render(<ProjectConfigurationPanel projectId="proj-1" />);
+    const config = makeConfig('PT1', 'basic');
+    mockFetch(config, 'PT1');
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByTestId('configuration-sections-grid')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByLabelText('Descriptor 1')).toBeInTheDocument());
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Descriptor 1'), { target: { value: 'operator' } });
-    fireEvent.change(container.querySelector('#image-descriptor-abbreviation-0'), { target: { value: 'OP' } });
-    fireEvent.change(screen.getByLabelText('Modality label 1'), { target: { value: 'Thermal image' } });
-    fireEvent.change(screen.getByLabelText('Modality filename value 1'), { target: { value: 'thermal' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText('Defect type name 1'), { target: { value: 'Crack' } });
     fireEvent.change(screen.getByLabelText('Defect type color 1'), { target: { value: '#123abc' } });
     fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Linear fracture' } });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    fireEvent.change(screen.getByLabelText('Side label 1'), { target: { value: 'Top view' } });
-    fireEvent.change(screen.getByLabelText('Side filename value 1'), { target: { value: 'top' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     fireEvent.change(screen.getByLabelText('Maximum inspection images per row'), { target: { value: '12' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
@@ -1091,23 +897,14 @@ describe('ProjectConfigurationPanel', () => {
 
     expect(savedConfig.display_settings).toEqual({ inspection_tile_max_columns: 12 });
     expectNoRetiredKeys(savedConfig);
-    expect(savedConfig.file_naming_scheme.image_descriptors[0]).toEqual({ id: 'operator', label: 'Operator', abbreviation: 'OP' });
-    expect(savedConfig.image_modalities[0]).toEqual({
-      id: 'thermal',
-      label: 'Thermal image',
-      calibration_required: false,
-      example_image_uploaded: true,
-    });
+    expect(savedConfig).not.toHaveProperty('file_naming_scheme');
+    // Modalities and sides have no editor for Image projects; they are saved unchanged.
+    expect(savedConfig.image_modalities).toEqual(config.image_modalities);
+    expect(savedConfig.part_views).toEqual(config.part_views);
     expect(savedConfig.defect_types[0]).toEqual({
       name: 'Crack',
       color: '#123abc',
       definition: 'Linear fracture',
-    });
-    expect(savedConfig.part_views[0]).toEqual({
-      id: 'top',
-      label: 'Top view',
-      required_modalities: ['thermal'],
-      source: 'manual',
     });
   });
 
@@ -1243,34 +1040,6 @@ describe('ProjectConfigurationPanel', () => {
         });
       });
 
-      test(`supports image modality add/edit/remove for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
-
-        render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-        await openFilenameConventionSubtab();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Add Modality' }));
-        fireEvent.change(screen.getByLabelText(`Modality label ${config.image_modalities.length + 1}`), {
-          target: { value: `Synthetic ${projectType} ${syntheticUser}` },
-        });
-        fireEvent.change(screen.getByLabelText(`Modality filename value ${config.image_modalities.length + 1}`), {
-          target: { value: `${projectType.toLowerCase()}-${syntheticUser}-custom` },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-        await waitFor(() => {
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`Synthetic ${projectType} ${syntheticUser}`),
-            }),
-          );
-        });
-      });
-
       
       test(`blocks save and shows validation errors for ${projectType} ${syntheticUser} synthetic user`, async () => {
         const config = makeConfig(projectType, syntheticUser);
@@ -1332,42 +1101,6 @@ describe('ProjectConfigurationPanel', () => {
         expect(putCallsAfter).toBe(putCallsBefore);
       });
 
-      test(`supports part view add/edit/remove for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
-
-        render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-        await openFilenameConventionSubtab();
-        await waitFor(() => expect(screen.getByLabelText('Side label 1')).toBeInTheDocument());
-
-        fireEvent.click(screen.getByRole('button', { name: 'Add Side' }));
-        fireEvent.change(screen.getByLabelText(`Side label ${config.part_views.length + 1}`), {
-          target: { value: `Expanded ${projectType} ${syntheticUser}` },
-        });
-        fireEvent.change(screen.getByLabelText(`Side filename value ${config.part_views.length + 1}`), {
-          target: { value: `${projectType.toLowerCase()}-${syntheticUser}-expanded-view` },
-        });
-        fireEvent.click(screen.getByLabelText('Remove side 1'));
-        fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-        await waitFor(() => {
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`Expanded ${projectType} ${syntheticUser}`),
-            }),
-          );
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`"required_modalities":["${projectType.toLowerCase()}-${syntheticUser}-modality-1"]`),
-            }),
-          );
-        });
-      });
   });
 
   cloneWorkflowScenarioMatrix.forEach(([projectType, syntheticUser]) => {
@@ -1690,7 +1423,8 @@ describe('ProjectConfigurationPanel', () => {
         const config = makeConfig(projectType, syntheticUser);
         mockFetch(config, projectType);
         const originalFetch = global.fetch;
-        const incompatibleType = projectType === 'PT1' ? 'PT3' : 'PT1';
+        // A legacy CT project is not a compatible copy source.
+        const incompatibleType = 'PT3';
         global.fetch = jest.fn((url, requestOptions = {}) => {
           if (url === '/api/projects/') {
             return Promise.resolve({
@@ -1773,7 +1507,7 @@ describe('ProjectConfigurationPanel', () => {
     expect(await screen.findByText('Current interface saved as the default for Image projects.')).toBeInTheDocument();
   });
 
-  test('labels the admin project-type default button with the CT label for PT3 projects', async () => {
+  test('labels the admin project-type default button with the Image label for a legacy PT3 project', async () => {
     mockFetch(makeConfig('PT3', 'advanced'), 'PT3');
     render(
       <ProjectConfigurationPanel
@@ -1784,10 +1518,11 @@ describe('ProjectConfigurationPanel', () => {
       />,
     );
 
-    const button = await screen.findByRole('button', { name: 'Save Current Interface as CT Default' });
+    const button = await screen.findByRole('button', { name: 'Save Current Interface as Image Default' });
     expect(screen.queryByRole('button', { name: 'Save Current Interface as PT3 Default' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save Current Interface as CT Default' })).not.toBeInTheDocument();
     fireEvent.click(button);
-    expect(await screen.findByText('Current interface saved as the default for CT projects.')).toBeInTheDocument();
+    expect(await screen.findByText('Current interface saved as the default for Image projects.')).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/projects/proj-1/configuration/interface-layout/project-type-default',
       expect.objectContaining({ method: 'POST' }),
@@ -1795,11 +1530,11 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('hides the project-type default button for non-admin users', async () => {
-    mockFetch(makeConfig('PT3', 'advanced'), 'PT3');
+    mockFetch(makeConfig('PT1', 'advanced'), 'PT1');
     render(
       <ProjectConfigurationPanel
         projectId="proj-1"
-        projectType="PT3"
+        projectType="PT1"
         currentInterfaceLayout={{ layout: { type: 'row', children: [] } }}
       />,
     );
@@ -1810,8 +1545,9 @@ describe('ProjectConfigurationPanel', () => {
 
   describe('retired configuration sections', () => {
     test.each([
-      ['PT3', ['General', 'Calibration', 'Filename Convention', 'NCR Configuration']],
       ['PT1', ['General', 'Calibration', 'NCR Configuration']],
+      // A legacy CT project gets the Image project subtabs.
+      ['PT3', ['General', 'Calibration', 'NCR Configuration']],
     ])('lists exactly the supported subtabs for %s projects', async (projectType, expectedTabs) => {
       mockFetch(makeConfig(projectType, 'basic'), projectType);
       render(<ProjectConfigurationPanel projectId="proj-1" projectType={projectType} />);
@@ -1870,8 +1606,8 @@ describe('ProjectConfigurationPanel', () => {
     });
 
     test.each([
-      ['PT3', ['General', 'Calibration', 'Filename Convention', 'NCR Configuration']],
       ['PT1', ['General', 'Calibration', 'NCR Configuration']],
+      ['PT3', ['General', 'Calibration', 'NCR Configuration']],
     ])('loads a legacy %s config with retired sections, shows every subtab, and never saves retired keys', async (projectType, expectedTabs) => {
       mockFetch(makeLegacyConfig(projectType), projectType);
       render(<ProjectConfigurationPanel projectId="proj-1" projectType={projectType} />);
@@ -1893,10 +1629,6 @@ describe('ProjectConfigurationPanel', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'Calibration' }));
       expect(await screen.findByRole('tabpanel', { name: 'Calibration configuration' })).toBeInTheDocument();
-      if (projectType === 'PT3') {
-        fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-        expect(await screen.findByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument();
-      }
       fireEvent.click(screen.getByRole('tab', { name: 'NCR Configuration' }));
       expect(await screen.findByRole('tabpanel', { name: 'NCR configuration' })).toBeInTheDocument();
 
@@ -1911,7 +1643,8 @@ describe('ProjectConfigurationPanel', () => {
       const savedConfig = JSON.parse(configurationPutCalls().at(-1)[1].body).config;
       expect(savedConfig.display_settings).toEqual({ inspection_tile_max_columns: 6 });
       expect(savedConfig.defect_types).toEqual(makeConfig(projectType, 'basic').defect_types);
-      expect('file_naming_scheme' in savedConfig).toBe(projectType !== 'PT1');
+      // A legacy CT config's file naming scheme is dropped, never saved back.
+      expect('file_naming_scheme' in savedConfig).toBe(false);
     });
   });
 

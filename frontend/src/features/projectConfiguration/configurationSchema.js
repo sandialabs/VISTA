@@ -54,10 +54,6 @@ export function normalizeProjectTypeSuffix(projectType) {
   return normalizeProjectTypeValue(projectType);
 }
 
-export function isPt1ProjectType(projectType) {
-  return normalizeProjectTypeSuffix(projectType) === 'PT1';
-}
-
 export function normalizeInspectionTileMaxColumns(value) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_INSPECTION_TILE_MAX_COLUMNS;
@@ -341,10 +337,13 @@ export const CONFIGURATION_SECTIONS = Object.freeze({
   },
   display_settings: { default: DEFAULT_DISPLAY_SETTINGS, normalize: normalizeDisplaySettings },
   metadata_parsers: { default: normalizeMetadataParsers(), normalize: normalizeMetadataParsers },
+  // Image projects do not store a filename convention, so the section is
+  // dropped from normalized output. normalize() still yields the default scheme
+  // for readers of an absent section (normalizeConfigurationSection).
   file_naming_scheme: {
     default: DEFAULT_FILE_NAMING_SCHEME,
     normalize: normalizeFileNamingScheme,
-    includeFor: (projectType) => !isPt1ProjectType(projectType),
+    includeFor: () => false,
   },
   calibration: { validate: validateCalibration },
   calibration_settings: {

@@ -580,12 +580,8 @@ describe('expanding folders in place', () => {
     expect(collapseBtn('Line 1')).toBeInTheDocument();
   });
 
-  test('type filter keeps folders and filters the projects inside them', async () => {
+  test('type filter offers only the Image type and keeps folders', async () => {
     const backend = seed();
-    backend.state.projects.push({
-      id: 'p-pt3', meta_group_id: 'group-a', name: 'CT inside', folder_id: 'f-week', project_type: 'PT3',
-      description: '', is_archived: false, created_at: '2026-01-01T00:00:00Z', last_activity_at: '2026-01-01T00:00:00Z',
-    });
     const user = userEvent.setup();
     renderDashboard(backend);
     await screen.findByText('Root Project');
@@ -593,13 +589,12 @@ describe('expanding folders in place', () => {
     const typeOptions = within(typeFilter).getAllByRole('option')
       .filter((option) => option.value)
       .map((option) => [option.value, option.textContent]);
-    expect(typeOptions).toEqual([['PT1', 'Image'], ['PT3', 'CT']]);
-    await user.selectOptions(typeFilter, 'PT3');
-    await waitFor(() => expect(screen.queryByText('Root Project')).not.toBeInTheDocument());
+    expect(typeOptions).toEqual([['PT1', 'Image']]);
+    await user.selectOptions(typeFilter, 'PT1');
+    expect(await screen.findByText('Root Project')).toBeInTheDocument();
     await user.click(expandBtn('Line 1'));
     await user.click(await screen.findByRole('button', { name: 'Expand Week 3' }));
-    expect(await screen.findByText('CT inside')).toBeInTheDocument();
-    expect(screen.queryByText('Blade Scan')).not.toBeInTheDocument();
+    expect(await screen.findByText('Blade Scan')).toBeInTheDocument();
   });
 
   test('a failed folder load shows Retry', async () => {

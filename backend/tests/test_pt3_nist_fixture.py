@@ -14,6 +14,7 @@ from PIL import Image
 from routers import images as images_router
 from services.images import volume_sources as image_volume_source_service
 from services.inspection import test_fixture_images, test_fixtures
+from tests.legacy_volume_records import seed_legacy_volume_upload
 from utils import pt3_test_fixtures
 
 RAW_FILENAME = "set1sample5raw_center_cylinder_uint16.npy"
@@ -260,7 +261,8 @@ def test_nist_load_rejects_same_filename_non_fixture_image_collision(client):
     payload = io.BytesIO()
     np.save(payload, np.zeros((2, 3, 4), dtype=np.uint16))
     payload.seek(0)
-    uploaded = client.post(
+    uploaded = seed_legacy_volume_upload(
+        client,
         f"/api/projects/{project['id']}/images",
         headers=headers,
         files={"file": (RAW_FILENAME, payload, "application/octet-stream")},

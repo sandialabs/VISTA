@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { fetchPartAnnotations } from '../../api/parts';
+import { filterSupportedInspectionAnnotations } from '../../components/inspectionAnnotationAdapter';
 
 /**
  * Loads the selected part annotations and keeps the selected annotation and inspection item valid.
@@ -27,15 +28,14 @@ export default function useInspectionAnnotationSync({
         setAnnotationsState([]);
         return;
       }
-      const embeddedFallback = Array.isArray(selectedPart.metadata?.annotations)
-        ? selectedPart.metadata.annotations
-        : [];
+      // Retired annotation kinds (3D segments) in stored data are ignored.
+      const embeddedFallback = filterSupportedInspectionAnnotations(selectedPart.metadata?.annotations);
       setAnnotationsState(embeddedFallback);
       const requestMutationRevision = annotationsMutationRevisionRef.current;
       setAnnotationsLoading(true);
       try {
         const payload = await fetchPartAnnotations(projectId, selectedPart.id, { errorLabel: 'Failed to load annotations' });
-        const annotationItems = Array.isArray(payload?.annotations) ? payload.annotations : [];
+        const annotationItems = filterSupportedInspectionAnnotations(payload?.annotations);
         if (isCurrent && annotationsMutationRevisionRef.current === requestMutationRevision) {
           setAnnotationsState((previous) => (
             JSON.stringify(previous) === JSON.stringify(annotationItems) ? previous : annotationItems
