@@ -113,7 +113,7 @@ def project(client):
         json={
             "name": "MM staging",
             "meta_group_id": "admin-group",
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
     )
     assert response.status_code == 201

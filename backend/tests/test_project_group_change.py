@@ -29,7 +29,7 @@ def _assign(client, group, email, role):
 def _project(client, name="Move me", group=SOURCE):
     response = client.post(
         "/api/projects/",
-        json={"name": name, "meta_group_id": group, "project_type": "PT2"},
+        json={"name": name, "meta_group_id": group, "project_type": "PT1"},
     )
     assert response.status_code == 201, response.text
     return response.json()

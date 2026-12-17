@@ -6,7 +6,6 @@ const isSameId = (left, right) => String(left) === String(right);
 function useFullscreenToolTransitions({
   setFullscreenBoundsEditAnnotationId,
   setFullscreenBoxActive,
-  setFullscreenCalibrationPromptVisible,
   setFullscreenCropActive,
   setFullscreenEditingBoxCorner,
   setFullscreenEditingEndpoint,
@@ -18,12 +17,11 @@ function useFullscreenToolTransitions({
     setFullscreenMeasureActive(false);
     setFullscreenBoxActive(false);
     setFullscreenCropActive(false);
-    setFullscreenCalibrationPromptVisible(false);
     setFullscreenEditingEndpoint(null);
     setFullscreenEditingBoxCorner(null);
     setFullscreenGeometryDragPreview(null);
   }, [
-    setFullscreenBoxActive, setFullscreenCalibrationPromptVisible, setFullscreenCropActive,
+    setFullscreenBoxActive, setFullscreenCropActive,
     setFullscreenEditingBoxCorner, setFullscreenEditingEndpoint, setFullscreenGeometryDragPreview,
     setFullscreenMeasureActive,
   ]);
@@ -31,17 +29,7 @@ function useFullscreenToolTransitions({
     setFullscreenImageModal(modal);
     setFullscreenMeasureActive(mode === 'measure');
     setFullscreenBoxActive(mode === 'box');
-    setFullscreenCalibrationPromptVisible(false);
-  }, [setFullscreenBoxActive, setFullscreenCalibrationPromptVisible, setFullscreenImageModal, setFullscreenMeasureActive]);
-  const promptFullscreenCalibration = useCallback(() => {
-    setFullscreenCalibrationPromptVisible(true);
-    setFullscreenMeasureActive(false);
-    setFullscreenBoxActive(false);
-  }, [setFullscreenBoxActive, setFullscreenCalibrationPromptVisible, setFullscreenMeasureActive]);
-  const resumeFullscreenMeasure = useCallback(() => {
-    setFullscreenCalibrationPromptVisible(false);
-    setFullscreenMeasureActive(true);
-  }, [setFullscreenCalibrationPromptVisible, setFullscreenMeasureActive]);
+  }, [setFullscreenBoxActive, setFullscreenImageModal, setFullscreenMeasureActive]);
   const deactivateFullscreenBoxTools = useCallback(() => {
     setFullscreenBoxActive(false);
     setFullscreenCropActive(false);
@@ -53,7 +41,6 @@ function useFullscreenToolTransitions({
   }, [deactivateFullscreenBoxTools, setFullscreenBoundsEditAnnotationId, setFullscreenMeasureActive]);
   return {
     beginFullscreenGeometryEdit, clearFullscreenTools, deactivateFullscreenBoxTools, openFullscreenTool,
-    promptFullscreenCalibration, resumeFullscreenMeasure,
   };
 }
 
@@ -97,7 +84,7 @@ function useFullscreenSessionLifecycle({
 /**
  * Owns the fullscreen image session: the open image or MPR slice, the active
  * fullscreen tool, session measurements, endpoint and corner edits, the
- * geometry drag preview, and the calibration prompt. Clears the mutation-only
+ * and geometry drag preview. Clears the mutation-only
  * tool state when the workbench becomes read-only.
  */
 export default function useFullscreenSession({ readOnly }) {
@@ -106,7 +93,6 @@ export default function useFullscreenSession({ readOnly }) {
   const [fullscreenBoxActive, setFullscreenBoxActive] = useState(false);
   const [fullscreenCropActive, setFullscreenCropActive] = useState(false);
   const [fullscreenMeasurements, setFullscreenMeasurements] = useState([]);
-  const [fullscreenCalibrationPromptVisible, setFullscreenCalibrationPromptVisible] = useState(false);
   const [fullscreenEditingEndpoint, setFullscreenEditingEndpoint] = useState(null);
   const [fullscreenEditingBoxCorner, setFullscreenEditingBoxCorner] = useState(null);
   const [fullscreenGeometryDragPreview, setFullscreenGeometryDragPreview] = useState(null);
@@ -115,7 +101,7 @@ export default function useFullscreenSession({ readOnly }) {
   const fullscreenAnnotationDragRef = useRef(null);
   const fullscreenGeometryDragPreviewRef = useRef(null);
   const setters = {
-    setFullscreenBoundsEditAnnotationId, setFullscreenBoxActive, setFullscreenCalibrationPromptVisible,
+    setFullscreenBoundsEditAnnotationId, setFullscreenBoxActive,
     setFullscreenCropActive, setFullscreenEditingBoxCorner, setFullscreenEditingEndpoint,
     setFullscreenGeometryDragPreview, setFullscreenImageModal, setFullscreenMeasureActive,
     setFullscreenMeasurements,
@@ -141,7 +127,7 @@ export default function useFullscreenSession({ readOnly }) {
     ...toolTransitions,
     ...lifecycle,
     fullscreenAnnotationDragRef, fullscreenBackingImageId, fullscreenBoundsEditAnnotationId,
-    fullscreenBoxActive, fullscreenCalibrationPromptVisible, fullscreenCropActive, fullscreenEditingBoxCorner,
+    fullscreenBoxActive, fullscreenCropActive, fullscreenEditingBoxCorner,
     fullscreenEditingEndpoint, fullscreenGeometryDragPreview, fullscreenGeometryDragPreviewRef,
     fullscreenImageModal, fullscreenImageRef, fullscreenMeasureActive, fullscreenMeasurements,
     fullscreenMprSliceKey,

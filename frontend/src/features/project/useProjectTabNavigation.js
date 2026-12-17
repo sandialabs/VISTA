@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { buildInspectionShareParams } from '../../components/InspectionWorkbenchPanel';
 import { DEFAULT_INTERFACE_HIERARCHY } from '../../utils/interfaceHierarchy';
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { canSeeMainTab, canSeeProjectDataTab } from '../roles/capabilities';
 import { PROJECT_DATA_TABS } from './projectTabs';
 import {
@@ -12,17 +11,15 @@ import {
 } from './projectTabRouting';
 import useInterfaceHierarchy from './useInterfaceHierarchy';
 
-// A tab is visible when the project's UI sections enable it and the user's
-// role in the project's group allows it (`capabilities`; null allows all).
-function useVisibleTabs(interfaceHierarchy, projectConfiguration, capabilities) {
+// A tab is visible when the user's role in the project's group allows it
+// (`capabilities`; null allows all).
+function useVisibleTabs(interfaceHierarchy, capabilities) {
   const visibleMainTabs = useMemo(() => (interfaceHierarchy.mainTabs || []).filter((tabKey) => (
-    isUiSectionEnabled(projectConfiguration, `main.${tabKey}`)
-    && (!capabilities || canSeeMainTab(capabilities, tabKey))
-  )), [capabilities, interfaceHierarchy.mainTabs, projectConfiguration]);
+    !capabilities || canSeeMainTab(capabilities, tabKey)
+  )), [capabilities, interfaceHierarchy.mainTabs]);
   const visibleProjectDataTabs = useMemo(() => Object.entries(PROJECT_DATA_TABS).filter(([tabKey]) => (
-    isUiSectionEnabled(projectConfiguration, `project_data.${tabKey}`)
-    && (!capabilities || canSeeProjectDataTab(capabilities, tabKey))
-  )), [capabilities, projectConfiguration]);
+    !capabilities || canSeeProjectDataTab(capabilities, tabKey)
+  )), [capabilities]);
   const visibleProjectDataTabKeys = useMemo(
     () => visibleProjectDataTabs.map(([tabKey]) => tabKey),
     [visibleProjectDataTabs],
@@ -31,8 +28,7 @@ function useVisibleTabs(interfaceHierarchy, projectConfiguration, capabilities) 
 }
 
 // Keeps the active main tab, Project Data subtab, and Inspection launch
-// filters in sync with the URL query, the interface hierarchy, and the
-// configured UI sections.
+// filters in sync with the URL query and the interface hierarchy.
 function useQueryTabSync({
   activeMainTab,
   activeProjectDataTab,
@@ -134,7 +130,7 @@ export default function useProjectTabNavigation({
     setActiveMainTab,
     validQueryMainTab: query.validQueryMainTab,
   });
-  const visibleTabs = useVisibleTabs(interfaceHierarchy, projectConfiguration, capabilities);
+  const visibleTabs = useVisibleTabs(interfaceHierarchy, capabilities);
   useQueryTabSync({
     activeMainTab,
     activeProjectDataTab,

@@ -6,7 +6,8 @@ const screenshotPath = path.resolve(__dirname, '../../artifacts/project-configur
 
 test('configures filename side and modality labels together', async ({ page }) => {
   const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
+    // Filename Convention is hidden for Image (PT1) projects; CT (PT3) keeps it.
+    type: 'PT3',
     scenario: 'basic',
   });
 

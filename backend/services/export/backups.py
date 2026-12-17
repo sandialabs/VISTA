@@ -7,6 +7,7 @@ import zipfile
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
+from core.project_types import project_type_for_read
 from services.errors import ValidationFailedError
 from services.export import bundles as export_bundle_service
 from services.export import project_backups as export_project_backup_service
@@ -94,7 +95,7 @@ def preview_project_backup_import_payload(archive: zipfile.ZipFile) -> dict:
             {
                 "source_project_id": project.get("id"),
                 "name": project.get("name"),
-                "project_type": project.get("project_type"),
+                "project_type": project_type_for_read(project.get("project_type")),
                 "meta_group_id": project.get("meta_group_id"),
                 "images": len(images),
                 "parts": len(payload.get("parts", [])),

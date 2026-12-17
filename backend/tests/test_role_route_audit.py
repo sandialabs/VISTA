@@ -20,6 +20,7 @@ EXEMPT = {
     ("POST", "/api/dashboard/settings/database-url/accept"): "Administrator check",
     ("POST", "/api/projects/import/preview"): "reads the uploaded file only",
     ("POST", "/api/dashboard/import/preview"): "reads the uploaded file only",
+    ("POST", "/api/projects/{project_id}/classifications:query"): "read-only lookup of image classifications",
     ("POST", "/api/dashboard/export"): "read-only export of accessible projects",
     ("POST", "/api/dashboard/export/s3"): "read-only export of accessible projects",
 }

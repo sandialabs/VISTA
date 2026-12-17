@@ -5,6 +5,7 @@ import {
   INSPECTION_VIEW_PARTS_TAB,
   INSPECTION_FILTER_IMAGES_COLUMN,
   INSPECTION_NCR_TAB,
+  INSPECTION_IMAGE_CLASSES_TAB,
   RESIZABLE_COLUMN_MIN_PX,
   RESIZE_HANDLE_WIDTH_PX,
   FLEX_LAYOUT_CENTER_WEIGHT_PX,
@@ -151,11 +152,20 @@ export function createInspectionFlexLayoutModel({
   inspectionLayoutCollapsed,
   centerSelectedIndex = 0,
   showNcrTab = false,
+  showImageClassesTab = false,
   rightSelectedTab = null,
 }) {
   const leftWeight = getInspectionPaneWeight(leftRegion, 320);
   const centerWeight = getInspectionPaneWeight(inspectorRegion, FLEX_LAYOUT_CENTER_WEIGHT_PX);
   const rightWeight = getInspectionPaneWeight(rightRegion, 360);
+  // Right column: Annotations, then the optional NCR and image Classes tabs.
+  const rightTabs = [
+    createInspectionTab(inspectionHierarchy.rightColumn, rightRegion, 'Annotations'),
+    ...(showNcrTab ? [createInspectionTab(INSPECTION_NCR_TAB, { label: 'NCR' }, 'NCR')] : []),
+    ...(showImageClassesTab
+      ? [createInspectionTab(INSPECTION_IMAGE_CLASSES_TAB, { label: 'Classes' }, 'Classes')]
+      : []),
+  ];
 
   return Model.fromJson({
     global: {
@@ -208,11 +218,8 @@ export function createInspectionFlexLayoutModel({
           minWidth: normalizeLayoutNumber(rightRegion?.minWidthPx, RESIZABLE_COLUMN_MIN_PX),
           maxWidth: normalizeLayoutNumber(rightRegion?.maxWidthPx, 1200),
           minHeight: normalizeLayoutNumber(rightRegion?.minHeightPx, 220),
-          selected: showNcrTab && rightSelectedTab === INSPECTION_NCR_TAB ? 1 : 0,
-          children: [
-            createInspectionTab(inspectionHierarchy.rightColumn, rightRegion, 'Annotations'),
-            ...(showNcrTab ? [createInspectionTab(INSPECTION_NCR_TAB, { label: 'NCR' }, 'NCR')] : []),
-          ],
+          selected: Math.max(0, rightTabs.findIndex((tab) => tab.component === rightSelectedTab)),
+          children: rightTabs,
         },
       ],
     },

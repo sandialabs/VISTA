@@ -10,7 +10,7 @@ def _deep_metadata(depth: int) -> dict:
     return node
 
 
-def _create_project(client, name, project_type="PT2"):
+def _create_project(client, name, project_type="PT1"):
     headers = {
         "X-User-Id": "part-ingest@example.com",
         "X-User-Groups": '["part-ingest"]',

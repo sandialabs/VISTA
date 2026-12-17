@@ -1,4 +1,4 @@
-import { makeDefaultNodes } from '../workflowGraph';
+import { makeDefaultNodes, SOURCE_METHOD_ID } from '../workflowGraph';
 import {
   buildOutputConfig,
   buildWorkflow,
@@ -101,12 +101,64 @@ describe('workflow persistence', () => {
       nodes: fallback,
       processImageIds: ['img-1', 'img-2', 'img-3'],
       exampleImageId: 'img-1',
+      selectionQuery: '',
     });
     const sourceless = restoreSavedWorkflow({
       nodes: [{ id: 'p', method_id: PREPROCESS.id }, { id: 'u', method_id: 'unknown' }],
       process_image_ids: ['gone'],
       example_image_id: 'img-2',
     }, METHODS, fallback, INPUT_SOURCE);
-    expect(sourceless).toEqual({ nodes: fallback, processImageIds: ['img-1', 'img-2', 'img-3'], exampleImageId: 'img-2' });
+    expect(sourceless).toEqual({
+      nodes: fallback, processImageIds: ['img-1', 'img-2', 'img-3'], exampleImageId: 'img-2', selectionQuery: '',
+    });
+  });
+
+  it('saves and restores the Input Images selection query', () => {
+    const saved = workflowMetadataValue({
+      nodes: sampleNodes(), processImageIds: ['img-2'], exampleImageId: 'img-2', selectionQuery: 'side:B',
+    });
+    expect(saved.selection_query).toBe('side:B');
+    const restored = restoreSavedWorkflow(JSON.parse(JSON.stringify(saved)), METHODS, [], INPUT_SOURCE);
+    expect(restored.selectionQuery).toBe('side:B');
+    expect(restored.processImageIds).toEqual(['img-2']);
+  });
+
+  it('keeps an empty process set when a query matched nothing, but defaults to all images without a query', () => {
+    const nodes = sampleNodes();
+    const withQuery = restoreSavedWorkflow(
+      { ...workflowMetadataValue({ nodes, processImageIds: [], exampleImageId: '', selectionQuery: 'side:Z' }) },
+      METHODS, [], INPUT_SOURCE,
+    );
+    expect(withQuery.processImageIds).toEqual([]);
+    expect(withQuery.exampleImageId).toBe('');
+    const withoutQuery = restoreSavedWorkflow(
+      { ...workflowMetadataValue({ nodes, processImageIds: [], exampleImageId: '' }) },
+      METHODS, [], INPUT_SOURCE,
+    );
+    expect(withoutQuery.processImageIds).toEqual(['img-1', 'img-2', 'img-3']);
+    expect(withoutQuery.selectionQuery).toBe('');
+  });
+
+  it('trims a saved query and ignores non-string values', () => {
+    const nodes = workflowMetadataValue({ nodes: sampleNodes(), processImageIds: ['img-1'], exampleImageId: 'img-1' }).nodes;
+    expect(restoreSavedWorkflow({ nodes, selection_query: '  side:A  ' }, METHODS, [], INPUT_SOURCE).selectionQuery).toBe('side:A');
+    expect(restoreSavedWorkflow({ nodes, selection_query: { evil: true } }, METHODS, [], INPUT_SOURCE).selectionQuery).toBe('');
+  });
+
+  it('renames legacy "Loaded Part Images" source labels and leaves custom labels alone', () => {
+    const nodes = workflowMetadataValue({ nodes: sampleNodes(), processImageIds: [], exampleImageId: '' }).nodes;
+    const legacy = [
+      { ...nodes[0], label: 'Loaded Part Images' },
+      { ...nodes[0], id: 'src-2', chain_id: 'chain-2', label: 'Loaded Part Images 2' },
+      { ...nodes[0], id: 'src-3', chain_id: 'chain-3', label: 'Loaded Part Images of line A' },
+      { ...nodes[1], label: 'Loaded Part Images' },
+    ];
+    const restored = restoreSavedWorkflow({ nodes: legacy }, METHODS, [], INPUT_SOURCE);
+    expect(restored.nodes.map((node) => [node.method_id === SOURCE_METHOD_ID, node.label])).toEqual([
+      [true, 'Input Images'],
+      [true, 'Input Images 2'],
+      [true, 'Loaded Part Images of line A'],
+      [false, 'Loaded Part Images'],
+    ]);
   });
 });

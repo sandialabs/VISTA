@@ -1,155 +1,365 @@
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import AdvancedCalibrationControl from '../AdvancedCalibrationControl';
+import React, { useState } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import ProjectCalibrationControl from '../ProjectCalibrationControl';
 
-describe('AdvancedCalibrationControl', () => {
-  const modalityOptions = [
-    { id: 'optical', label: 'Optical' },
-    { id: 'acoustic', label: 'Acoustic' },
-  ];
+const rule = (id, key, value, pixelsPerMm, unit = 'mm') => ({
+  id,
+  metadata_key: key,
+  metadata_value: value,
+  pixels_per_mm: pixelsPerMm,
+  pixels_per_inch: pixelsPerMm * 25.4,
+  unit,
+});
 
-  const defaultProps = {
-    projectId: 'project-123',
-    disabled: false,
-    modalityOptions,
-  };
+function Harness({ initialCalibration = null, initialSettings, images = [], conflicts = [], onChangeSpy, disabled = false }) {
+  const [calibration, setCalibration] = useState(initialCalibration);
+  const [settings, setSettings] = useState(initialSettings || { suppress_missing_calibration_warning: false });
+  return (
+    <ProjectCalibrationControl
+      calibration={calibration}
+      calibrationSettings={settings}
+      disabled={disabled}
+      onChange={(next) => {
+        onChangeSpy?.(next);
+        setCalibration(next);
+      }}
+      onSettingsChange={setSettings}
+      onValidityChange={() => {}}
+      conflicts={conflicts}
+      images={images}
+    />
+  );
+}
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    global.fetch = jest.fn();
+describe('Advanced Calibration inside Project Calibration', () => {
+  test('shows the advanced calibration section open, with a summary of the setup', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+        images={[{ id: 1, metadata: { modality: 'optical' } }, { id: 2, metadata: { modality: 'thermal' } }]}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: /Advanced Calibration/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Advanced calibration' })).toBeInTheDocument();
+    expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
+    const summary = screen.getByLabelText('Calibration summary');
+    expect(summary).toHaveTextContent('Global calibration settingNot set');
+    expect(summary).toHaveTextContent('Advanced calibrations1');
+    expect(summary).toHaveTextContent('Images with an advanced calibration1 of 2');
+    expect(summary).toHaveTextContent('Images using the global calibration setting1 (in px)');
+    expect(summary).toHaveTextContent('Conflicts0');
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
+  test('names the global section and orders the guide pixels, global, then advanced', () => {
+    render(<Harness />);
+    expect(screen.getByRole('heading', { name: 'Global Project Calibration' })).toBeInTheDocument();
+    const guide = screen.getByRole('heading', { name: 'How calibration works' }).closest('aside');
+    const steps = [...guide.querySelectorAll('ol > li > strong')].map((node) => node.textContent);
+    expect(steps).toEqual(['No Calibration: Pixels', 'Global Project Calibration', 'Advanced calibration']);
+    expect(document.body).not.toHaveTextContent(/project scale/i);
   });
 
-  it('shows a message when no modalities are configured', async () => {
-    global.fetch.mockResolvedValue({ ok: true, json: async () => ({}) });
-
-    render(<AdvancedCalibrationControl {...defaultProps} modalityOptions={[]} />);
-
-    await waitFor(() => {
-      expect(screen.getByText(/Configure image modalities under Filename Convention/)).toBeInTheDocument();
-    });
+  test('shows an empty advanced calibration list with an Add button', () => {
+    render(<Harness />);
+    expect(screen.getByText('No advanced calibrations configured.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Calibration' })).toBeInTheDocument();
   });
 
-  it('shows no rules configured when calibration_rules is empty', async () => {
-    global.fetch.mockResolvedValue({ ok: true, json: async () => ({}) });
-
-    render(<AdvancedCalibrationControl {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('No per-modality calibration configured yet.')).toBeInTheDocument();
-    });
-    expect(screen.getByLabelText('Modality')).toBeInTheDocument();
-  });
-
-  it('lists only modality calibration rules, ignoring other metadata-keyed rules', async () => {
-    global.fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        calibration_rules: [
-          { metadata_key: 'camera', metadata_value: 'a47', calibration: { pixels_per_mm: 1, pixels_per_inch: 25.4, unit: 'mm' } },
-          { metadata_key: 'modality', metadata_value: 'acoustic', calibration: { pixels_per_mm: 15, pixels_per_inch: 381, unit: 'mm' } },
-        ],
-      }),
-    });
-
-    render(<AdvancedCalibrationControl {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Acoustic')).toBeInTheDocument();
-    });
-    expect(screen.queryByText('a47')).not.toBeInTheDocument();
-    expect(screen.getByText('15 px/mm')).toBeInTheDocument();
-    // Only the still-uncalibrated modality is offered in the add form.
-    expect(screen.getByRole('option', { name: 'Optical' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Acoustic' })).not.toBeInTheDocument();
-  });
-
-  it('adds a calibration rule for a selected modality', async () => {
-    global.fetch
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) }) // initial load
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) }); // save
-
-    render(<AdvancedCalibrationControl {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Modality')).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText('Modality'), { target: { value: 'acoustic' } });
-    fireEvent.change(screen.getByLabelText('Advanced calibration pixels per millimeter'), { target: { value: '15' } });
+  test('adds a calibration with all four fields and removes it', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} images={[{ id: 1, metadata: { modality: 'optical' } }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add Calibration' }));
+    const row = screen.getByTestId('advanced-calibration-rule-1');
+    // No key is preselected; the value list waits for a key.
+    expect(within(row).getByLabelText('Calibration 1 metadata key')).toHaveValue('');
+    expect(within(row).getByLabelText('Calibration 1 metadata value')).toBeDisabled();
 
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/project-123/metadata',
-        expect.objectContaining({
-          method: 'POST',
-          body: expect.stringContaining('"metadata_value":"acoustic"'),
-        }),
-      );
-    });
+    fireEvent.change(within(row).getByLabelText('Calibration 1 unit'), { target: { value: 'inches' } });
+    fireEvent.change(within(row).getByLabelText('Calibration 1 pixels per inch'), { target: { value: '127' } });
+    fireEvent.change(within(row).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
+    fireEvent.change(within(row).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
 
-    await waitFor(() => {
-      expect(screen.getByText('Calibration saved for Acoustic.')).toBeInTheDocument();
+    const saved = onChangeSpy.mock.calls.at(-1)[0];
+    expect(saved.rules).toHaveLength(1);
+    expect(saved.rules[0]).toEqual(expect.objectContaining({
+      metadata_key: 'modality',
+      metadata_value: 'optical',
+      unit: 'inches',
+      pixels_per_inch: 127,
+      pixels_per_mm: 5,
+    }));
+    expect(saved.pixels_per_mm).toBeUndefined();
+    expect(within(row).getByText('1 image matched')).toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove Calibration 1' }));
+    expect(onChangeSpy.mock.calls.at(-1)[0]).toBeNull();
+    expect(screen.getByText('No advanced calibrations configured.')).toBeInTheDocument();
+  });
+
+  test('changing the key clears the value chosen for the previous key', () => {
+    const onChangeSpy = jest.fn();
+    render(
+      <Harness
+        onChangeSpy={onChangeSpy}
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+        images={[{ id: 1, metadata: { modality: 'optical', sensor: 'cam-1' } }]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Calibration 1 metadata key'), { target: { value: 'sensor' } });
+    expect(onChangeSpy.mock.calls.at(-1)[0].rules[0]).toEqual(expect.objectContaining({
+      metadata_key: 'sensor',
+      metadata_value: '',
+    }));
+  });
+
+  test('removing the last rule keeps the simple calibration', () => {
+    const onChangeSpy = jest.fn();
+    render(
+      <Harness
+        onChangeSpy={onChangeSpy}
+        initialCalibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm', rules: [rule('a', 'modality', 'optical', 5)] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Calibration 1' }));
+    expect(onChangeSpy.mock.calls.at(-1)[0]).toEqual({ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm' });
+  });
+
+  test('clearing the simple calibration keeps advanced rules', () => {
+    const onChangeSpy = jest.fn();
+    render(
+      <Harness
+        onChangeSpy={onChangeSpy}
+        initialCalibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm', rules: [rule('a', 'modality', 'optical', 5)] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Calibration' }));
+    expect(onChangeSpy.mock.calls.at(-1)[0]).toEqual({ rules: [rule('a', 'modality', 'optical', 5)] });
+    expect(screen.getByText('ADVANCED ONLY')).toBeInTheDocument();
+  });
+
+  test('blanking the simple scale removes it and keeps advanced calibrations', () => {
+    const onChangeSpy = jest.fn();
+    const onValidityChange = jest.fn();
+    render(
+      <ProjectCalibrationControl
+        calibration={{
+          pixels_per_mm: 10,
+          pixels_per_inch: 254,
+          unit: 'inches',
+          rules: [rule('a', 'modality', 'acoustic', 500)],
+        }}
+        calibrationSettings={{ suppress_missing_calibration_warning: false }}
+        onChange={onChangeSpy}
+        onSettingsChange={() => {}}
+        onValidityChange={onValidityChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Pixels per inch'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per inch'));
+    expect(onChangeSpy).toHaveBeenLastCalledWith({ rules: [rule('a', 'modality', 'acoustic', 500)] });
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText('Calibration must be a positive finite number.')).not.toBeInTheDocument();
+  });
+
+  test('blanking the simple scale with no advanced calibrations clears calibration', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'inches' }} />);
+    fireEvent.change(screen.getByLabelText('Pixels per inch'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per inch'));
+    expect(onChangeSpy).toHaveBeenLastCalledWith(null);
+    expect(screen.getByText('NOT SET')).toBeInTheDocument();
+    // The chosen unit is kept for the next scale typed in.
+    expect(screen.getByLabelText('Project calibration unit')).toHaveValue('inches');
+    expect(screen.getByLabelText('Pixels per inch')).toHaveValue(null);
+  });
+
+  test('editing the simple scale preserves rules', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
+    fireEvent.change(screen.getByLabelText('Pixels per millimeter'), { target: { value: '10' } });
+    fireEvent.blur(screen.getByLabelText('Pixels per millimeter'));
+    expect(onChangeSpy.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({
+      pixels_per_mm: 10,
+      rules: [rule('a', 'modality', 'optical', 5)],
+    }));
+  });
+
+  test('typing in the simple scale does not apply it until the field is left', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    const input = screen.getByLabelText('Pixels per millimeter');
+    input.focus();
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.change(input, { target: { value: '12.5' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue(12.5);
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 12.5, unit: 'mm' }));
+  });
+
+  test('pressing Enter applies the simple scale', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} />);
+    const input = screen.getByLabelText('Pixels per millimeter');
+    fireEvent.change(input, { target: { value: '8' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 8 }));
+    // Leaving afterwards without further edits does not apply it again.
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaving the simple scale unchanged or invalid does not apply it', () => {
+    const onChangeSpy = jest.fn();
+    const onValidityChange = jest.fn();
+    render(
+      <ProjectCalibrationControl
+        calibration={{ pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm' }}
+        calibrationSettings={{}}
+        onChange={onChangeSpy}
+        onSettingsChange={() => {}}
+        onValidityChange={onValidityChange}
+      />,
+    );
+    const input = screen.getByLabelText('Pixels per millimeter');
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.change(input, { target: { value: '10' } });
+    fireEvent.blur(input);
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '-3' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.blur(input);
+    expect(onChangeSpy).not.toHaveBeenCalled();
+  });
+
+  test('an unfinished simple scale is applied when the control unmounts', () => {
+    const onChangeSpy = jest.fn();
+    const { unmount } = render(<Harness onChangeSpy={onChangeSpy} />);
+    fireEvent.change(screen.getByLabelText('Pixels per millimeter'), { target: { value: '4' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    unmount();
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 4 }));
+  });
+
+  test('the simple scale stays editable while other controls are disabled for a save', () => {
+    render(
+      <ProjectCalibrationControl
+        calibration={null}
+        calibrationSettings={{}}
+        disabled
+        scaleInputDisabled={false}
+        onChange={() => {}}
+        onSettingsChange={() => {}}
+        onValidityChange={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText('Pixels per millimeter')).toBeEnabled();
+    expect(screen.getByLabelText('Project calibration unit')).toBeDisabled();
+  });
+
+  test('flags duplicate key/value pairs case-insensitively', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5), rule('b', 'Modality', ' OPTICAL', 6)] }}
+      />,
+    );
+    expect(screen.getAllByText('This metadata key and value is already used by another calibration.')).toHaveLength(2);
+  });
+
+  test('shows conflicting images and highlights the conflicting rules', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5), rule('b', 'sensor', 'cam-1', 6)] }}
+        conflicts={[{ imageId: '1', filename: 'part_optical_cam-1.png', ruleIds: ['a', 'b'] }]}
+      />,
+    );
+    expect(screen.getByText('CONFLICT', { exact: true })).toBeInTheDocument();
+    const alert = screen.getByText(/1 image matches/).closest('[role="alert"]');
+    expect(within(alert).getByText('part_optical_cam-1.png')).toBeInTheDocument();
+    expect(screen.getByTestId('advanced-calibration-rule-1')).toHaveClass('has-error');
+    expect(screen.getByTestId('advanced-calibration-rule-2')).toHaveClass('has-error');
+  });
+
+  test('lists every image metadata key and its values as dropdown options', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+        images={[
+          { id: 1, metadata: { modality: 'Thermal', sensor: 'cam-1', measurements: [1], nested: { a: 1 } } },
+          { id: 2, metadata: { modality: 'optical', exposure_ms: 12, operator: 'jdoe' } },
+          { id: 3, deleted_at: '2026-01-01', metadata: { deleted_only: 'x' } },
+        ]}
+      />,
+    );
+    const keySelect = screen.getByLabelText('Calibration 1 metadata key');
+    expect(keySelect.tagName).toBe('SELECT');
+    const keyOptions = [...keySelect.querySelectorAll('option')].map((o) => o.value).filter(Boolean);
+    // Only keys that exist on images; nothing implied by configuration.
+    expect(keyOptions).toEqual(['exposure_ms', 'modality', 'operator', 'sensor']);
+    expect(keySelect).toHaveValue('modality');
+    const valueSelect = screen.getByLabelText('Calibration 1 metadata value');
+    expect(valueSelect.tagName).toBe('SELECT');
+    expect([...valueSelect.querySelectorAll('option')].map((o) => o.value).filter(Boolean))
+      .toEqual(['optical', 'Thermal']);
+    expect(valueSelect).toHaveValue('optical');
+  });
+
+  test('keeps a saved key/value selectable when no image has it any more', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'lens', 'wide', 5)] }}
+        images={[{ id: 1, metadata: { modality: 'optical' } }]}
+      />,
+    );
+    expect(screen.getByLabelText('Calibration 1 metadata key')).toHaveValue('lens');
+    expect(screen.getByLabelText('Calibration 1 metadata value')).toHaveValue('wide');
+  });
+
+  test('uses the same dropdown control for unit, key, and value', () => {
+    render(
+      <Harness
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+        images={[{ id: 1, metadata: { modality: 'optical' } }]}
+      />,
+    );
+    const row = screen.getByTestId('advanced-calibration-rule-1');
+    const controls = ['unit', 'metadata key', 'metadata value']
+      .map((name) => within(row).getByLabelText(`Calibration 1 ${name}`));
+    controls.forEach((control) => {
+      expect(control.tagName).toBe('SELECT');
+      expect(control.parentElement).toHaveClass('project-calibration-controls');
     });
   });
 
-  it('replaces an existing rule for the same modality rather than duplicating it', async () => {
-    global.fetch
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          calibration_rules: [
-            { metadata_key: 'modality', metadata_value: 'acoustic', calibration: { pixels_per_mm: 15, pixels_per_inch: 381, unit: 'mm' } },
-          ],
-        }),
-      })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) });
-
-    render(<AdvancedCalibrationControl {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Acoustic')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove calibration for Acoustic' }));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/project-123/metadata',
-        expect.objectContaining({
-          method: 'POST',
-          body: '{"key":"calibration_rules","value":[]}',
-        }),
-      );
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText('Calibration removed for Acoustic.')).toBeInTheDocument();
-    });
-    expect(screen.getByText('No per-modality calibration configured yet.')).toBeInTheDocument();
+  test('keeps an invalid scale draft visible and clears the stored scale', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
+    const input = screen.getByLabelText('Calibration 1 pixels per millimeter');
+    fireEvent.change(input, { target: { value: '-3' } });
+    expect(input).toHaveValue(-3);
+    expect(screen.getByText('Pixels per unit must be a positive number (at most 1,000,000 px/mm).')).toBeInTheDocument();
+    expect(onChangeSpy.mock.calls.at(-1)[0].rules[0].pixels_per_mm).toBeNull();
   });
 
-  it('shows an error when saving fails', async () => {
-    global.fetch
-      .mockResolvedValueOnce({ ok: true, json: async () => ({}) })
-      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ detail: 'Server error' }) });
+  test('toggles the missing-calibration warning setting', () => {
+    render(<Harness />);
+    const checkbox = screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ });
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+  });
 
-    render(<AdvancedCalibrationControl {...defaultProps} />);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Modality')).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByLabelText('Modality'), { target: { value: 'optical' } });
-    fireEvent.change(screen.getByLabelText('Advanced calibration pixels per millimeter'), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Calibration' }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Server error')).toBeInTheDocument();
-    });
+  test('disables every control when read-only', () => {
+    render(<Harness disabled initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
+    expect(screen.getByRole('button', { name: 'Add Calibration' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove Calibration 1' })).toBeDisabled();
+    expect(screen.getByLabelText('Calibration 1 metadata key')).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Disable the missing-calibration warning/ })).toBeDisabled();
   });
 });

@@ -19,6 +19,7 @@ export default function useInspectionLayoutModel({
   viewportWidth,
   workbenchWidth,
   showNcrTab = false,
+  showImageClassesTab = false,
   activeRightTab = null,
 }) {
   const isViewAllImagesTabActive = isAllImagesSelection;
@@ -85,6 +86,7 @@ export default function useInspectionLayoutModel({
     inspectionLayoutCollapsed,
     centerSelectedIndex: Math.max(0, inspectionHierarchy.centerTabs.indexOf(activeInspectionViewTab)),
     showNcrTab,
+    showImageClassesTab,
     rightSelectedTab: activeRightTabRef.current,
   }), [
     activeInspectionViewTab,
@@ -100,6 +102,7 @@ export default function useInspectionLayoutModel({
     leftRegion,
     minSideColumnWidthPx,
     rightRegion,
+    showImageClassesTab,
     showNcrTab,
   ]);
   const workbenchFlexLayoutStyle = {

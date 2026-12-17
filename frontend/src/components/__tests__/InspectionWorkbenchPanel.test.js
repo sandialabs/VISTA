@@ -21,12 +21,11 @@ import * as pt3VectorAnnotations from '../pt3VectorAnnotations';
 
 jest.setTimeout(90000);
 
-const projectTypes = ['PT1', 'PT2', 'PT3'];
+const projectTypes = ['PT1', 'PT3'];
 
 const scenarioByUser = [
   {
     user: 'basic',
-    hotkeys: { accept_classification: 'q', reject_classification: 'w', toggle_shortcut_help: 'e' },
     workspaceState: {
       selected_batch_id: 'batch-basic',
       defect_filter: 'all',
@@ -37,7 +36,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: false, width_px: 330, height_px: 350, orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: false,
         normalization_triage_field: '',
         image_enabled: true,
         modalities: ['visual'],
@@ -77,7 +75,6 @@ const scenarioByUser = [
   },
   {
     user: 'intermediate',
-    hotkeys: { accept_classification: 's', reject_classification: 'd', toggle_shortcut_help: 'f' },
     workspaceState: {
       selected_batch_id: 'batch-mid-a',
       defect_filter: 'critical_only',
@@ -96,7 +93,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: true, width_px: 390, height_px: 380, orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: true,
         normalization_triage_field: 'segmentation_runs',
         image_enabled: false,
         modalities: ['infrared'],
@@ -175,7 +171,6 @@ const scenarioByUser = [
   },
   {
     user: 'advanced',
-    hotkeys: { accept_classification: 'z', reject_classification: 'x', toggle_shortcut_help: 'c' },
     workspaceState: {
       selected_batch_id: 'batch-adv-a',
       defect_filter: 'has_defects',
@@ -194,7 +189,6 @@ const scenarioByUser = [
         mpr_controls: { is_open: true, width_px: '400', height_px: '420', orientation: 'horizontal' },
       },
       inspector: {
-        shortcut_help_visible: 'yes',
         normalization_triage_field: 73,
         image_enabled: 'no',
         modalities: 'not-a-list',
@@ -277,11 +271,6 @@ const scenarioByUser = [
 function makeImageOrderScenario() {
   return {
     user: 'image-order',
-    hotkeys: {
-      accept_classification: 'a',
-      reject_classification: 'r',
-      toggle_shortcut_help: 'h',
-    },
     workspaceState: {
       selected_batch_id: 'batch-image-order',
       selected_part_id: 'part-image-order',
@@ -486,8 +475,8 @@ function mockWorkbenchFetch({
   batches,
   parts,
   workspaceState = {},
-  hotkeys,
-  metadataDict = { calibration_default: defaultCalibration },
+  // Project calibration (config.calibration); null leaves images uncalibrated.
+  calibration = defaultCalibration,
   projectImages = null,
   projectConfiguration = {},
   volumeMetadataById = {},
@@ -529,49 +518,11 @@ function mockWorkbenchFetch({
         }),
       });
     }
-    if (url.includes('/report-json')) {
-      const reportParts = mutableParts.map((part) => {
-        const inspectionResult = part.review_state === 'pass'
-          ? 'pass'
-          : ['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)
-            ? 'reject'
-            : 'unreviewed';
-        return {
-          part_id: part.id,
-          part_identifier: part.serial_number,
-          inspection_result: inspectionResult,
-        };
-      });
-      const partStatusCounts = {
-        pass: reportParts.filter((part) => part.inspection_result === 'pass').length,
-        reject: reportParts.filter((part) => part.inspection_result === 'reject').length,
-        unreviewed: reportParts.filter((part) => part.inspection_result === 'unreviewed').length,
-      };
+    if (url.includes('/production-report')) {
       return Promise.resolve({
         ok: true,
-        json: async () => ({
-          schema_version: 3,
-          project: {
-            id: 'proj-1',
-            name: 'Inspection workbench project',
-            project_type: 'PT1',
-            meta_group_id: 'inspection-test-group',
-          },
-          summary: {
-            total_parts: reportParts.length,
-            reviewed_parts: partStatusCounts.pass + partStatusCounts.reject,
-            unreviewed_parts: partStatusCounts.unreviewed,
-            part_status_counts: partStatusCounts,
-          },
-          parts: reportParts,
-        }),
-      });
-    }
-    if (url.includes('/report-pdf')) {
-      return Promise.resolve({
-        ok: true,
-        headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'application/pdf' : null) },
-        blob: async () => new Blob(['%PDF-1.4 synthetic']),
+        headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'text/csv; charset=utf-8' : null) },
+        blob: async () => new Blob(['Part Identifier\r\n']),
       });
     }
     if (url.includes('/ingest') && options.method === 'POST') {
@@ -607,9 +558,6 @@ function mockWorkbenchFetch({
     if (url.includes('/workspace-state') && (!options.method || options.method === 'GET')) {
       return Promise.resolve({ ok: true, json: async () => ({ state: workspaceState }) });
     }
-    if (url.includes('/metadata-dict') && (!options.method || options.method === 'GET')) {
-      return Promise.resolve({ ok: true, json: async () => metadataDict });
-    }
     if (url.includes('/volume-metadata') && (!options.method || options.method === 'GET')) {
       const imageId = decodeURIComponent(url.split('/images/')[1].split('/')[0]);
       const configured = volumeMetadataById[imageId];
@@ -637,34 +585,13 @@ function mockWorkbenchFetch({
         }),
       });
     }
-    if (url.includes('/metadata') && options.method === 'POST') {
-      const payload = JSON.parse(options.body || '{}');
-      metadataDict[payload.key] = payload.value;
-      return Promise.resolve({ ok: true, json: async () => metadataDict });
-    }
-    if (url.includes('/images/') && url.includes('/metadata') && options.method === 'PUT') {
-      return Promise.resolve({ ok: true, json: async () => ({ metadata: { calibration_override: JSON.parse(options.body || '{}').value } }) });
-    }
     if (url.includes('/configuration') && (!options.method || options.method === 'GET')) {
       return Promise.resolve({
         ok: true,
         json: async () => ({
           config: {
+            ...(calibration ? { calibration } : {}),
             ...projectConfiguration,
-            ui_sections: {
-              'inspection.part_summary.views_row': true,
-              ...(projectConfiguration.ui_sections || {}),
-            },
-            process_settings: {
-              ...(projectConfiguration.process_settings || {}),
-              configurable_hotkeys: hotkeys
-                || projectConfiguration.process_settings?.configurable_hotkeys
-                || {
-                accept_classification: 'a',
-                reject_classification: 'r',
-                toggle_shortcut_help: 'h',
-                },
-            },
           },
         }),
       });
@@ -994,6 +921,13 @@ function mockWorkbenchFetch({
         }),
       });
     }
+    // Whole-image class labels: no classes defined by default.
+    if (/\/api\/projects\/[^/]+\/classes$/.test(url)) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
+    if (url.includes('/classifications:query')) {
+      return Promise.resolve({ ok: true, json: async () => [] });
+    }
     if (url.includes('/parts')) {
       return Promise.resolve({ ok: true, json: async () => mutableParts });
     }
@@ -1135,7 +1069,6 @@ describe('InspectionWorkbenchPanel', () => {
       user: 'all-images-sort',
       batches: [{ id: 'batch-a', name: 'Batch A' }],
       workspaceState: { selected_part_id: 'part-sort-a' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       parts: ['a', 'b'].map((suffix) => ({
         id: `part-sort-${suffix}`,
         batch_id: 'batch-a',
@@ -1951,7 +1884,7 @@ describe('InspectionWorkbenchPanel', () => {
       <InspectionWorkbenchPanel projectId="project-a" projectType="PT1" />,
     );
     await waitFor(() => {
-      expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/project-a/'))).toHaveLength(6);
+      expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/project-a/'))).toHaveLength(5);
     });
     const projectASignals = new Set(
       global.fetch.mock.calls
@@ -2247,7 +2180,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_batch_id: 'batch-1',
         selected_part_id: 'part-new-project',
         inspector: {
-          shortcut_help_visible: false,
           normalization_triage_field: '',
           image_enabled: true,
           modalities: [],
@@ -2377,7 +2309,6 @@ describe('InspectionWorkbenchPanel', () => {
       if (url.includes('/parts')) return Promise.resolve({ ok: true, json: async () => parts });
       if (url.includes('/workspace-state')) return Promise.resolve({ ok: true, json: async () => ({ state: { selected_batch_id: 'batch-1', selected_part_id: 'part-1' } }) });
       if (url.includes('/configuration')) return Promise.resolve({ ok: true, json: async () => ({ config: {} }) });
-      if (url.includes('/metadata-dict')) return Promise.resolve({ ok: true, json: async () => ({ calibration_default: defaultCalibration }) });
       if (url.includes('/images-page?')) return Promise.resolve({
         ok: true,
         json: async () => ({ items: images, total: images.length, next_cursor: null, has_more: false }),
@@ -2643,7 +2574,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('clears stale batch filter so unbatched selected part images stay visible', async () => {
     mockWorkbenchFetch({
       user: 'unbatched-selection',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: {
         selected_batch_id: 'batch-1',
         selected_part_id: 'part-unbatched',
@@ -2680,7 +2610,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('shows filename-decoded image to part mappings in inspection workbench', async () => {
     const decodedScenario = {
       user: 'filename-decoding',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: { selected_part_id: 'part-decoded-1' },
       batches: [],
       parts: [
@@ -2722,61 +2651,40 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByTestId('selected-image-panel')).toBeInTheDocument();
   });
 
-  test.each(projectTypes)('applies configurable inspector hotkeys for %s', async (projectType) => {
-    for (const scenario of scenarioByUser) {
-      const workspaceTracker = mockWorkbenchFetch(scenario);
-      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
+  test.each(projectTypes)('does not apply inspector hotkeys for %s', async (projectType) => {
+    const scenario = scenarioByUser[1];
+    const workspaceTracker = mockWorkbenchFetch(scenario);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
 
-      await waitFor(() => {
-        expect(screen.getByTestId('inspector-hotkey-hints')).toHaveTextContent(
-          new RegExp(`pass \\(${scenario.hotkeys.accept_classification.toUpperCase()}\\)`),
-        );
-      });
+    await waitFor(() => {
+      expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /^pass$/i })).toBeEnabled();
+    // Let any initial workspace/config persistence settle before sampling.
+    await act(async () => {});
+    const partUpdateCalls = () => global.fetch.mock.calls.filter(([url, options = {}]) => (
+      String(url).includes('/parts/') && String(options.method || 'GET').toUpperCase() === 'PATCH'
+    ));
+    const before = partUpdateCalls().length;
+    const reviewSummary = () => [
+      screen.queryByText(/Passed: \d+/)?.textContent,
+      screen.queryByText(/Rejected: \d+/)?.textContent,
+    ];
+    const summaryBefore = reviewSummary();
 
-      if (scenario.workspaceState?.inspector?.shortcut_help_visible === true) {
-        await waitFor(() => {
-          expect(screen.queryByTestId('shortcut-help-panel')).toBeInTheDocument();
-        });
-      }
+    await act(async () => {
+      ['a', 'r', 'h', 'A', 'R', 'H'].forEach((key) => fireEvent.keyDown(document, { key }));
+    });
 
-      fireEvent.keyDown(document, { key: scenario.hotkeys.toggle_shortcut_help });
-      if (scenario.workspaceState?.inspector?.shortcut_help_visible === true) {
-        expect(screen.queryByTestId('shortcut-help-panel')).not.toBeInTheDocument();
-      } else {
-        expect(screen.getByTestId('shortcut-help-panel')).toHaveTextContent('Shortcut help');
-      }
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.accept_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Passed: \d+/)).toBeInTheDocument();
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.reject_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Rejected: \d+/)).toBeInTheDocument();
-      });
-
-      await waitFor(() => {
-        expect(workspaceTracker.getWorkspaceSaves().length).toBeGreaterThan(0);
-      });
-      const savedVisibilityStates = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.shortcut_help_visible);
-      expect(savedVisibilityStates.every((value) => typeof value === 'boolean')).toBe(true);
-      const savedTriageFields = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.normalization_triage_field);
-      expect(savedTriageFields.every((value) => typeof value === 'string')).toBe(true);
-      const savedImageEnabledStates = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.image_enabled);
-      expect(savedImageEnabledStates.every((value) => typeof value === 'boolean')).toBe(true);
-      const savedModalities = workspaceTracker
-        .getWorkspaceSaves()
-        .map((entry) => entry?.state?.inspector?.modalities);
-      expect(savedModalities.every((value) => Array.isArray(value))).toBe(true);
-      unmount();
-    }
+    expect(partUpdateCalls()).toHaveLength(before);
+    expect(reviewSummary()).toEqual(summaryBefore);
+    expect(screen.queryByTestId('shortcut-help-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('inspector-hotkey-hints')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Shortcut help/i)).not.toBeInTheDocument();
+    expect(workspaceTracker.getConfigurationSaves().length).toBe(0);
+    workspaceTracker.getWorkspaceSaves().forEach((entry) => {
+      expect(entry?.state?.inspector || {}).not.toHaveProperty('shortcut_help_visible');
+    });
   });
 
   test('does not activate PT3 internal overlay layers when selecting a part', async () => {
@@ -3278,12 +3186,18 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
-  test('applies configured 3D guide appearance to legacy, renderer, and helper views', async () => {
-    const guideSettings = {
+  test('applies the fixed default 3D guide appearance to legacy, renderer, and helper views, ignoring legacy pt3_3d_guides config', async () => {
+    const legacyGuideSettings = {
       crosshair_transparency_percent: 75,
       crosshair_line_width_px: 4,
       plane_outline_transparency_percent: 40,
       plane_outline_line_width_px: 3,
+    };
+    const guideSettings = {
+      crosshair_transparency_percent: 50,
+      crosshair_line_width_px: 1.25,
+      plane_outline_transparency_percent: 0,
+      plane_outline_line_width_px: 1.25,
     };
     const locatorSpy = jest.spyOn(pt3SliceLocator, 'drawPt3SliceLocator')
       .mockReturnValue(null);
@@ -3298,7 +3212,7 @@ describe('InspectionWorkbenchPanel', () => {
       mockWorkbenchFetch({
         ...scenarioByUser[2],
         projectConfiguration: {
-          display_settings: { pt3_3d_guides: guideSettings },
+          display_settings: { pt3_3d_guides: legacyGuideSettings },
         },
       });
       render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -3307,12 +3221,12 @@ describe('InspectionWorkbenchPanel', () => {
       await waitFor(() => {
         const model = document.querySelector('.mpr-volume-model');
         expect(model).toBeInTheDocument();
-        expect(model.style.getPropertyValue('--pt3-crosshair-opacity')).toBe('0.25');
-        expect(model.style.getPropertyValue('--pt3-crosshair-line-width')).toBe('4px');
-        expect(model.style.getPropertyValue('--pt3-crosshair-half-line-width')).toBe('2px');
-        expect(model.style.getPropertyValue('--pt3-plane-outline-opacity')).toBe('0.6');
-        expect(model.style.getPropertyValue('--pt3-plane-outline-line-width')).toBe('3px');
-        expect(model.style.getPropertyValue('--pt3-inactive-plane-outline-line-width')).toBe('1.5px');
+        expect(model.style.getPropertyValue('--pt3-crosshair-opacity')).toBe('0.5');
+        expect(model.style.getPropertyValue('--pt3-crosshair-line-width')).toBe('1.25px');
+        expect(model.style.getPropertyValue('--pt3-crosshair-half-line-width')).toBe('0.625px');
+        expect(model.style.getPropertyValue('--pt3-plane-outline-opacity')).toBe('1');
+        expect(model.style.getPropertyValue('--pt3-plane-outline-line-width')).toBe('1.25px');
+        expect(model.style.getPropertyValue('--pt3-inactive-plane-outline-line-width')).toBe('0.625px');
       });
 
       fireEvent.click(screen.getByTestId('mpr-pane-sagittal'));
@@ -3939,31 +3853,6 @@ describe('InspectionWorkbenchPanel', () => {
     expect(shadedRect.getAttribute('fill-opacity') || shadedRect.getAttribute('fillOpacity')).toBe('0.5');
   });
 
-  test.each(projectTypes)('saves configurable hotkeys for progressive %s workflows', async (projectType) => {
-    for (const scenario of scenarioByUser) {
-      const workspaceTracker = mockWorkbenchFetch(scenario);
-      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('inspector-hotkey-hints')).toHaveTextContent(
-          new RegExp(`pass \\(${scenario.hotkeys.accept_classification.toUpperCase()}\\)`),
-        );
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.accept_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Passed: \d+/)).toBeInTheDocument();
-      });
-
-      fireEvent.keyDown(document, { key: scenario.hotkeys.reject_classification });
-      await waitFor(() => {
-        expect(screen.getByText(/Rejected: \d+/)).toBeInTheDocument();
-      });
-      expect(workspaceTracker.getConfigurationSaves().length).toBe(0);
-      unmount();
-    }
-  });
-
   test('applies configured inspection layout labels, placement, and dimensions', async () => {
     const scenario = scenarioByUser[0];
     mockWorkbenchFetch(scenario);
@@ -4047,7 +3936,7 @@ describe('InspectionWorkbenchPanel', () => {
     window.innerWidth = 1800;
     window.dispatchEvent(new Event('resize'));
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => {
       expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
@@ -4074,7 +3963,6 @@ describe('InspectionWorkbenchPanel', () => {
       batches: [],
       parts: [],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-empty" projectType="PT1" />);
@@ -4106,7 +3994,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('switches center pane between inspector images and selected image metadata', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => {
       expect(screen.getAllByText('Basic Part').length).toBeGreaterThan(0);
@@ -4133,7 +4021,6 @@ describe('InspectionWorkbenchPanel', () => {
       user: 'view-all-images',
       batches: [{ id: 'batch-a', name: 'Batch A' }, { id: 'batch-b', name: 'Batch B' }],
       workspaceState: { selected_part_id: 'part-all-a' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       parts: [
         {
           id: 'part-all-a',
@@ -4179,7 +4066,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('deletes annotations from the main annotations list', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('seed-basic'));
     fireEvent.click(screen.getByRole('button', { name: 'Delete annotation seed-basic' }));
@@ -4236,7 +4123,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4305,7 +4191,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' } },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4345,6 +4230,9 @@ describe('InspectionWorkbenchPanel', () => {
     fireEvent.change(screen.getByLabelText('Inspection tile columns value'), { target: { value: '10' } });
     expect(screen.getByLabelText('Inspection tile columns')).toHaveValue('4');
     expect(viewBoard.style.getPropertyValue('--inspection-tile-columns')).toBe('4');
+    // Let the image class list (loaded once tiles exist) settle inside act.
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => /\/projects\/proj-1\/classes$/.test(String(url)))).toBe(true));
+    await act(async () => {});
   });
 
 
@@ -4398,7 +4286,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_batch_id: 'batch-blackhat', selected_part_id: 'part-blackhat-1' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4616,6 +4503,139 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
+  test('assigns whole-image classes per image from the right-column Classes tab and the single image view', async () => {
+    mockWorkbenchFetch(makeImageOrderScenario());
+    const baseFetch = global.fetch;
+    const classes = [
+      { id: 'cls-por', name: 'Porosity', description: 'Gas pockets' },
+      { id: 'cls-crk', name: 'Crack', description: null },
+    ];
+    const classifications = [
+      { id: 'r-1', image_id: 'order-back-id', class_id: 'cls-crk', created_by_id: 'u1' },
+    ];
+    let seq = 0;
+    const json = (payload, status = 200) => Promise.resolve({
+      ok: status < 400, status, json: async () => payload, clone() { return this; },
+    });
+    global.fetch = jest.fn((url, options = {}) => {
+      const method = options.method || 'GET';
+      if (/\/api\/projects\/proj-1\/classes$/.test(url) && method === 'GET') return json(classes);
+      if (url.endsWith('/api/projects/proj-1/classifications:query')) {
+        const ids = JSON.parse(options.body).image_ids;
+        return json(classifications.filter((entry) => ids.includes(entry.image_id)));
+      }
+      const create = url.match(/\/api\/images\/([^/]+)\/classifications$/);
+      if (create && method === 'POST') {
+        const body = JSON.parse(options.body);
+        seq += 1;
+        const created = { id: `new-${seq}`, image_id: body.image_id, class_id: body.class_id, created_by_id: 'u1' };
+        classifications.push(created);
+        return json(created, 201);
+      }
+      const remove = url.match(/\/api\/classifications\/([^/]+)$/);
+      if (remove && method === 'DELETE') {
+        const index = classifications.findIndex((entry) => entry.id === remove[1]);
+        if (index >= 0) classifications.splice(index, 1);
+        return Promise.resolve({ ok: true, status: 204, json: async () => null, clone() { return this; } });
+      }
+      return baseFetch(url, options);
+    });
+
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
+    const rightTabset = screen.getByTestId('inspection-right-tabset');
+    const rightTabBar = within(rightTabset).getAllByRole('tablist')[0];
+    expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
+
+    // Tiles show no class indicators; classes live in the Classes tab.
+    expect(screen.queryByRole('list', { name: /Image classes applied to/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit image classes/ })).not.toBeInTheDocument();
+    // One batched query covers every image in view.
+    await waitFor(() => expect(global.fetch.mock.calls.some(([url]) => String(url).includes('classifications:query'))).toBe(true));
+    const queryCalls = global.fetch.mock.calls.filter(([url]) => String(url).includes('classifications:query'));
+    expect(queryCalls).toHaveLength(1);
+    expect(JSON.parse(queryCalls[0][1].body).image_ids).toEqual(expect.arrayContaining(['order-front-id', 'order-back-id']));
+
+    fireEvent.click(within(rightTabBar).getByRole('tab', { name: 'Classes' }));
+    const pane = await within(rightTabset).findByRole('region', { name: 'Image classes' });
+    // Every image in view is listed once with its classes.
+    const list = within(pane).getByTestId('image-classes-image-list');
+    await waitFor(() => expect(within(list).getByRole('button', { name: /order-back.*classes: Crack/ })).toBeInTheDocument());
+    expect(within(list).getByRole('button', { name: /order-front.*no classes/ })).toBeInTheDocument();
+    expect(within(pane).getByText('1 of 3 labelled')).toBeInTheDocument();
+    // No per-class count bubbles in the Images section.
+    expect(within(pane).queryByRole('list', { name: 'Images per class' })).not.toBeInTheDocument();
+
+    // The selected tile's image is edited in the top card; pick the front image.
+    fireEvent.click(within(list).getByRole('button', { name: /Select order-front/ }));
+    let card = within(pane).getByTestId('image-classes-selected');
+    expect(card).toHaveAccessibleName(/order-front\.png/);
+    expect(within(card).getByText('Gas pockets')).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('checkbox', { name: /^Porosity image class for order-front/ }));
+    await waitFor(() => expect(within(card).getByRole('checkbox', { name: /^Porosity/ })).toBeChecked());
+    fireEvent.click(within(card).getByRole('checkbox', { name: /^Crack image class for order-front/ }));
+    await waitFor(() => expect(within(card).getByText('2 of 2 classes applied')).toBeInTheDocument());
+    const createCall = global.fetch.mock.calls.find(([url, o = {}]) => String(url).endsWith('/api/images/order-front-id/classifications') && o.method === 'POST');
+    expect(JSON.parse(createCall[1].body)).toEqual({ image_id: 'order-front-id', class_id: 'cls-por' });
+    // The list follows and the selected tile is highlighted.
+    expect(within(list).getByRole('button', { name: /order-front.*classes: Porosity, Crack/ })).toBeInTheDocument();
+    expect(within(pane).getByText('2 of 3 labelled')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: /Image classes applied to/ })).not.toBeInTheDocument();
+    expect(document.querySelector('.view-cell.selected')).toHaveTextContent('order-front.png');
+
+    // Classes are per image: stepping to the next image shows its own state.
+    fireEvent.click(within(card).getByRole('button', { name: 'Next image' }));
+    card = within(pane).getByTestId('image-classes-selected');
+    expect(card).not.toHaveAccessibleName(/order-front/);
+    expect(within(card).getByText(/of 2 classes applied/)).toBeInTheDocument();
+
+    // Filter the list to unlabelled images.
+    fireEvent.click(within(pane).getByRole('tab', { name: 'Unlabelled' }));
+    expect(within(list).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/order-overlay.*no classes/),
+    ]);
+
+    // Single image view shares the same state and can remove a class.
+    fireEvent.click(screen.getByAltText('order-front.png view'));
+    const panel = await screen.findByTestId('fullscreen-image-classes');
+    expect(within(panel).getByLabelText('2 applied')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('checkbox', { name: /^Porosity/ }));
+    await waitFor(() => expect(within(panel).getByRole('checkbox', { name: /^Porosity/ })).not.toBeChecked());
+    expect(screen.getByLabelText('Close fullscreen image')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.some(([url, o = {}]) => String(url).endsWith('/api/classifications/new-1') && o.method === 'DELETE')).toBe(true);
+    fireEvent.click(screen.getByLabelText('Close fullscreen image'));
+    // The Classes tab reflects the removal made in the single image view.
+    fireEvent.click(within(pane).getByRole('tab', { name: 'All' }));
+    await waitFor(() => expect(within(list).getByRole('button', { name: /order-front.*classes: Crack$/ })).toBeInTheDocument());
+  });
+
+  test('ignores legacy ui_sections that tried to hide NCRs, image classes, and part summary rows', async () => {
+    mockWorkbenchFetch({
+      ...makeImageOrderScenario(),
+      projectConfiguration: {
+        ui_sections: {
+          'inspection.ncrs': false,
+          'inspection.image_classes': false,
+          'inspection.part_summary.views_row': false,
+          'inspection.part_summary.modalities_row': false,
+          'inspection.part_summary.layers_row': false,
+        },
+      },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
+    const rightTabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
+    await waitFor(() => {
+      expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
+    });
+    expect(screen.getByLabelText('Image Order Part view toggles')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image Order Part modality toggles')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image Order Part layer toggles')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(global.fetch.mock.calls.some(([url]) => /\/classes$/.test(String(url)))).toBe(true);
+    });
+  });
+
   test('resets fullscreen zoom and closes the fullscreen image from the backdrop only', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -4639,47 +4659,41 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByLabelText('Close fullscreen image')).not.toBeInTheDocument();
   });
 
-  test('asks for calibration before allowing fullscreen measurement when calibration is missing', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('measures in pixels in fullscreen without calibration and shows the banner', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.getByRole('status', { name: 'No calibration for front-basic.png' }))
+      .toHaveTextContent('No calibration — measurements shown in px');
     fireEvent.click(screen.getByAltText('front-basic.png view'));
     fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
 
-    expect(screen.getByRole('dialog', { name: 'Measurement calibration required' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set Calibration' })).toBeInTheDocument();
-    expect(screen.queryByText(/Click to set first point/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set Calibration' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done Measuring' })).toHaveClass('active');
+    expect(document.querySelector('.inspection-calibration-banner--fullscreen'))
+      .toHaveTextContent('No calibration — measurements shown in px');
 
     const fullscreenImage = screen.getByAltText(/fullscreen$/i);
+    Object.defineProperty(fullscreenImage, 'width', { configurable: true, value: 1000 });
+    Object.defineProperty(fullscreenImage, 'height', { configurable: true, value: 500 });
     Object.defineProperty(fullscreenImage, 'naturalWidth', { configurable: true, value: 1000 });
     Object.defineProperty(fullscreenImage, 'naturalHeight', { configurable: true, value: 500 });
     fullscreenImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 });
-    fireEvent.click(fullscreenImage, { clientX: 100, clientY: 100 });
-    expect(global.fetch.mock.calls.some((call) => call[0].includes('/annotations') && call[1]?.method === 'POST')).toBe(false);
-  });
-
-  test('applies a calibration set from the fullscreen prompt and resumes measurement', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
-    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
-    fireEvent.click(screen.getByAltText('front-basic.png view'));
-    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
-    const prompt = screen.getByRole('dialog', { name: 'Measurement calibration required' });
-
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Set Calibration' }));
-    fireEvent.change(within(prompt).getByPlaceholderText('Enter pixels per mm'), { target: { value: '12' } });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Save as Project Default' }));
+    dragFullscreenMouse(fullscreenImage, { clientX: 100, clientY: 100 }, { clientX: 400, clientY: 500 });
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+      const postCall = global.fetch.mock.calls.find((call) => call[0].includes('/annotations') && call[1]?.method === 'POST');
+      expect(postCall).toBeDefined();
+      const body = JSON.parse(postCall[1].body);
+      expect(body.measurements).toEqual({ length_px: 500 });
     });
+    await waitFor(() => expect(screen.getByLabelText('fullscreen measurement overlay')).toHaveTextContent('500.0 px'));
     expect(screen.getByRole('button', { name: 'Done Measuring' })).toHaveClass('active');
-    const metadataPost = global.fetch.mock.calls.find(([url, options = {}]) => url.includes('/metadata') && options.method === 'POST');
-    expect(JSON.parse(metadataPost[1].body)).toEqual(expect.objectContaining({ key: 'calibration_default' }));
   });
 
-  test('asks for calibration before allowing tile measurement boxes when calibration is missing', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('draws tile boxes in pixels without calibration', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
@@ -4693,15 +4707,122 @@ describe('InspectionWorkbenchPanel', () => {
     fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 3 });
     fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 3 });
 
-    expect(await screen.findByRole('dialog', { name: 'Measurement calibration required' })).toBeInTheDocument();
-    expect(screen.getByText('No Calibration Set')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set Calibration' })).toBeInTheDocument();
-    expect(screen.getByLabelText('tile measurement overlay')).not.toHaveTextContent('0.00 mm');
-    expect(global.fetch.mock.calls.some((call) => call[0].includes('/annotations') && call[1]?.method === 'POST')).toBe(false);
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({ width_px: 160, height_px: 100 });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('tile measurement overlay')).toHaveTextContent('Width 160.0 px'));
   });
 
-  test('removes calibration and annotation mutation tools for archived projects', async () => {
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+  test('hides the missing-calibration banner when the project disables it', async () => {
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      calibration: null,
+      projectConfiguration: { calibration_settings: { suppress_missing_calibration_warning: true } },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByAltText('front-basic.png view'));
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+  });
+
+  test('uses the advanced calibration matching image metadata', async () => {
+    const rule = (id, value, pixelsPerMm) => ({
+      id, metadata_key: 'View_Name', metadata_value: value, pixels_per_mm: pixelsPerMm, pixels_per_inch: pixelsPerMm * 25.4, unit: 'mm',
+    });
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      calibration: { rules: [rule('front-rule', ' FRONT ', 40), rule('back-rule', 'back', 4)] },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+
+    const tileImage = screen.getByAltText('front-basic.png view');
+    Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
+    Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
+    tileImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box on tiles' }));
+    fireCoordinatePointerEvent(tileImage, 'pointerdown', { clientX: 50, clientY: 30, button: 0, pointerId: 4 });
+    fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 4 });
+    fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 4 });
+
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({
+        width_px: 160, height_px: 100, width_mm: 4, height_mm: 2.5,
+      });
+    });
+  });
+
+  test('shows a conflict banner and measures in pixels when an image matches two calibrations', async () => {
+    const rule = (id, key, value) => ({
+      id, metadata_key: key, metadata_value: value, pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm',
+    });
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      projectConfiguration: {
+        calibration: {
+          ...defaultCalibration,
+          rules: [rule('a', 'view_name', 'front'), rule('b', 'serial_number', 'SN-BASIC-0001')],
+        },
+      },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.getByRole('status', { name: 'Calibration conflict for front-basic.png' }))
+      .toHaveTextContent('Calibration conflict — measurements shown in px');
+
+    const tileImage = screen.getByAltText('front-basic.png view');
+    Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
+    Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
+    tileImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box on tiles' }));
+    fireCoordinatePointerEvent(tileImage, 'pointerdown', { clientX: 50, clientY: 30, button: 0, pointerId: 5 });
+    fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 170, clientY: 90, pointerId: 5 });
+    fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 210, clientY: 130, button: 0, pointerId: 5 });
+    await waitFor(() => {
+      const postCall = global.fetch.mock.calls.find((call) => {
+        if (!call[0].includes('/annotations') || call[1]?.method !== 'POST') return false;
+        return Boolean(JSON.parse(call[1].body).geometry?.box);
+      });
+      expect(postCall).toBeDefined();
+      expect(JSON.parse(postCall[1].body).measurements).toEqual({ width_px: 160, height_px: 100 });
+    });
+  });
+
+  test('the disabled-warning setting hides conflict and missing-calibration banners in tiles and fullscreen', async () => {
+    const rule = (id, key, value) => ({
+      id, metadata_key: key, metadata_value: value, pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm',
+    });
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      calibration: null,
+      projectConfiguration: {
+        calibration_settings: { suppress_missing_calibration_warning: true },
+        calibration: { rules: [rule('a', 'view_name', 'front'), rule('b', 'serial_number', 'SN-BASIC-0001')] },
+      },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByAltText('front-basic.png view'));
+    expect(screen.getByLabelText('Close fullscreen image')).toBeInTheDocument();
+    expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
+  });
+
+  test('removes annotation mutation tools for archived projects', async () => {
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     const tileView = render(
       <InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />,
     );
@@ -4713,7 +4834,7 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByRole('dialog', { name: 'Measurement calibration required' })).not.toBeInTheDocument();
 
     tileView.unmount();
-    mockWorkbenchFetch({ ...scenarioByUser[0], metadataDict: {} });
+    mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
     const fullscreenTileImage = await screen.findByAltText('front-basic.png view');
     fireEvent.click(fullscreenTileImage);
@@ -5832,7 +5953,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getAllByText('5.00 mm').length).toBeGreaterThan(0));
@@ -5962,7 +6082,7 @@ describe('InspectionWorkbenchPanel', () => {
     });
   });
 
-  test('highlights, repositions, and deletes fullscreen measurement endpoints (PT2 lens)', async () => {
+  test('highlights, repositions, and deletes fullscreen measurement endpoints (Image lens)', async () => {
     mockWorkbenchFetch({
       ...scenarioByUser[0],
       parts: [{
@@ -6165,7 +6285,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: 'part-overlay-1',
         inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6222,7 +6341,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6304,7 +6422,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6428,7 +6545,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: '__all_parts__',
         inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6494,7 +6610,6 @@ describe('InspectionWorkbenchPanel', () => {
           { id: 'thermal', label: 'Thermal' },
         ],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6553,7 +6668,6 @@ describe('InspectionWorkbenchPanel', () => {
       projectConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual' }],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6606,7 +6720,6 @@ describe('InspectionWorkbenchPanel', () => {
       projectConfiguration: {
         image_modalities: [{ id: 'visual', label: 'Visual' }],
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6656,7 +6769,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual', 'thermal'], view_name: 'front' } },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6697,7 +6809,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6735,7 +6846,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6768,7 +6878,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6830,7 +6939,6 @@ describe('InspectionWorkbenchPanel', () => {
         { id: 'capture-overlay', filename: 'capture-mask.png', created_at: '2026-01-03T00:00:00Z', metadata: { analysis_output: true } },
       ],
       workspaceState: {},
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
@@ -6933,7 +7041,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_part_id: `part-${extension}-${bitDepth}-1` },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -6984,7 +7091,6 @@ describe('InspectionWorkbenchPanel', () => {
         selected_part_id: 'part-uint8',
         mpr: { display_window: { min: 64, max: 192 } },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -7029,7 +7135,6 @@ describe('InspectionWorkbenchPanel', () => {
           display_window: { min: 0, max: 255 },
         },
       },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     const { container } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -7414,7 +7519,6 @@ describe('InspectionWorkbenchPanel', () => {
         },
       ],
       workspaceState: { selected_part_id: 'part-splat-config-1' },
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
     });
 
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
@@ -9039,7 +9143,6 @@ describe('InspectionWorkbenchPanel', () => {
   test('renders center pane tile fallbacks, and crop subtitles', async () => {
     const tileScenario = {
       user: 'tile-fallbacks',
-      hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
       workspaceState: { selected_part_id: 'part-tiles-1' },
       batches: [],
       parts: [{
@@ -9086,7 +9189,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('shows hidden image placeholders when the saved inspector disables images', async () => {
     mockWorkbenchFetch(scenarioByUser[1]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT2" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
     await waitFor(() => expect(screen.getAllByText('Image hidden').length).toBeGreaterThan(0));
     expect(document.querySelector('.view-board img.inspection-view-image')).toBeNull();
   });

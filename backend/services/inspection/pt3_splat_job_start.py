@@ -218,7 +218,7 @@ def _check_simplified_admission(
 ) -> None:
     if project_type != "PT3":
         raise ValidationFailedError(
-            "Volume splat assets are only supported for PT3 projects"
+            "Volume splat assets are only supported for CT projects"
         )
     if payload.source_path is not None:
         raise UnprocessableError(
@@ -312,7 +312,7 @@ def _check_real_admission(
 ) -> None:
     if project_type != "PT3":
         raise ValidationFailedError(
-            "Real Gaussian splat assets are only supported for PT3 projects"
+            "Real Gaussian splat assets are only supported for CT projects"
         )
     if (
         payload.fit_mode != "voxel_direct"

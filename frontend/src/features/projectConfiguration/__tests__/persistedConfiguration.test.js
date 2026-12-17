@@ -1,30 +1,56 @@
+import { RETIRED_CONFIGURATION_KEYS } from '../configurationSchema';
 import { toPersistedConfiguration } from '../persistedConfiguration';
 
 describe('toPersistedConfiguration', () => {
-  test('drops PT1-forced hidden sections only for PT1 projects', () => {
+  test('strips every retired configuration key without mutating the input', () => {
     const config = {
       defect_types: [],
-      ui_sections: {
-        'project_configuration.filename_convention': false,
-        'project_configuration.view_options': false,
-        'project_configuration.hotkeys': false,
-        'main.inspection': true,
-      },
+      display_settings: { inspection_tile_max_columns: 6 },
+      file_naming_scheme: { use_filename_convention: true },
+      process_settings: { configurable_hotkeys: { accept_classification: 'a' } },
+      phase_settings: { manual_phase_selection_enabled: true, manual_phase: 'reporting' },
+      project_owner: 'owner',
+      current_user: 'user',
+      ui_sections: { 'project_configuration.general': false },
+      serial_number_scheme: { batch_sn_enabled: true },
     };
-    expect(toPersistedConfiguration(config, 'PT2')).toBe(config);
-    expect(toPersistedConfiguration(config, 'PT1')).toEqual({
+    const before = JSON.parse(JSON.stringify(config));
+
+    const persisted = toPersistedConfiguration(config);
+
+    expect(persisted).toEqual({
       defect_types: [],
-      ui_sections: {
-        'project_configuration.hotkeys': false,
-        'main.inspection': true,
-      },
+      display_settings: { inspection_tile_max_columns: 6 },
+      file_naming_scheme: { use_filename_convention: true },
     });
-    expect(config.ui_sections['project_configuration.view_options']).toBe(false);
+    RETIRED_CONFIGURATION_KEYS.forEach((key) => {
+      expect(persisted).not.toHaveProperty(key);
+    });
+    expect(config).toEqual(before);
   });
 
-  test('passes through configs without ui_sections', () => {
-    const config = { defect_types: [] };
-    expect(toPersistedConfiguration(config, 'PT1')).toBe(config);
-    expect(toPersistedConfiguration(null, 'PT1')).toBeNull();
+  test('covers exactly the retired top-level sections', () => {
+    expect([...RETIRED_CONFIGURATION_KEYS].sort()).toEqual([
+      'current_user',
+      'phase_settings',
+      'process_settings',
+      'project_owner',
+      'serial_number_scheme',
+      'ui_sections',
+    ]);
+  });
+
+  test('returns an equivalent copy for configs without retired keys', () => {
+    const config = { defect_types: [], file_naming_scheme: { delimiter: '_' } };
+    const persisted = toPersistedConfiguration(config);
+    expect(persisted).toEqual(config);
+    expect(persisted).not.toBe(config);
+  });
+
+  test('passes through non-object values unchanged', () => {
+    expect(toPersistedConfiguration(null)).toBeNull();
+    expect(toPersistedConfiguration(undefined)).toBeUndefined();
+    const list = [1, 2];
+    expect(toPersistedConfiguration(list)).toBe(list);
   });
 });
