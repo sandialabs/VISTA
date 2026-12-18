@@ -64,7 +64,7 @@ async def export_project_production_report(
     )
     logger.info(
         "Production report generated",
-        extra={"row_count": report.row_count, "format": format},
+        extra={"row_count": report.row_count, "format": report.format},
     )
     return Response(
         content=report.content,

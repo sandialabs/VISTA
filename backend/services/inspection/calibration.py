@@ -26,10 +26,12 @@ from core import models
 from repositories import audit as audit_repository
 from repositories import inspection as inspection_repository
 from services.errors import UnprocessableError
+from services.inspection import calibration_storage
 from services.inspection.annotations import (
     ANNOTATIONS_METADATA_KEY,
     annotations_reject_part,
 )
+from services.inspection.configuration_keys import PROJECT_CONFIGURATION_KEY
 
 RECALIBRATION_ACTOR = "system:recalibration"
 MAX_REPORTED_CONFLICTS = 50
@@ -309,9 +311,6 @@ async def load_project_calibration(*, db, project_id, for_update: bool = False) 
     ``for_update`` row-locks the configuration so a concurrent calibration
     save cannot interleave with a recompute based on the value read here.
     """
-    # Imported lazily: workspace imports this module.
-    from services.inspection.workspace import PROJECT_CONFIGURATION_KEY
-
     query = select(models.ProjectMetadata.value).where(
         models.ProjectMetadata.project_id == project_id,
         models.ProjectMetadata.key == PROJECT_CONFIGURATION_KEY,
@@ -320,10 +319,6 @@ async def load_project_calibration(*, db, project_id, for_update: bool = False) 
         query = query.with_for_update()
     result = await db.execute(query)
     config = result.scalar_one_or_none()
-    # Imported lazily: calibration_storage depends on repositories only, but
-    # keep the import local to mirror the workspace import above.
-    from services.inspection import calibration_storage
-
     calibration, _settings = await calibration_storage.load_stored_calibration(
         db=db, project_id=project_id, stored_config=config, for_update=for_update
     )

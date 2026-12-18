@@ -19,8 +19,8 @@ from schemas import project_metadata as project_metadata_schemas
 from schemas.data_sensitivity import default_data_sensitivity
 from services.inspection import calibration as calibration_service
 from services.inspection import calibration_storage
+from services.inspection.configuration_keys import PROJECT_CONFIGURATION_KEY
 
-PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
 CALIBRATION_CONFIGURATION_KEYS = ("calibration", "calibration_settings")
 WORKSPACE_STATE_KEY_PREFIX = "inspection_workbench.workspace_state"
 PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX = (

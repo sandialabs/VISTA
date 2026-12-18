@@ -623,8 +623,10 @@ def _assemble_pdf(page_lines: list[list[str]]) -> bytes:
         (
             f"2 0 obj << /Type /Pages /Kids [{kids}] /Count {len(streams)} >> endobj\n"
         ).encode("ascii"),
-        b"3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier "
-        b"/Encoding /WinAnsiEncoding >> endobj\n",
+        (
+            b"3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier "
+            b"/Encoding /WinAnsiEncoding >> endobj\n"
+        ),
     ]
     for page_id, stream in zip(page_ids, streams, strict=True):
         objects.append(
@@ -669,6 +671,7 @@ class ProductionReport:
     media_type: str
     content_disposition: str
     row_count: int
+    format: str
 
 
 def content_disposition(project_name: Any, extension: str) -> str:
@@ -730,4 +733,5 @@ async def build_production_report(
         media_type=media_type,
         content_disposition=content_disposition(project_name, extension),
         row_count=len(rows),
+        format=fmt,
     )
