@@ -8,7 +8,7 @@ import BatchesTab from '../../components/BatchesTab';
 import RemoveImagesTab from '../../components/RemoveImagesTab';
 import UnloadPartsTab from '../../components/UnloadPartsTab';
 import OverlaysTab from '../../components/OverlaysTab';
-import ProjectDataMetadataTab from '../../components/ProjectDataMetadataTab';
+import MetadataManagerTab from '../metadataManager/MetadataManagerTab';
 import { isUiSectionEnabled } from '../../utils/uiSections';
 import { IngestValidationPanel, RecentlyDeletedOverlaysPanel } from './ProjectDataActionPanels';
 import { resolveProjectCollectionReadiness } from './projectDataUtils';
@@ -172,17 +172,18 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'metadata' && !projectPartsReady && (
+      {activeProjectDataTab === 'metadata' && !projectPartsAvailable && (
         <LazyProjectDataState
-          label="Metadata"
+          label="Metadata Manager"
           error={projectPartsState.error}
           onRetry={loadProjectParts}
         />
       )}
 
-      {activeProjectDataTab === 'metadata' && projectPartsReady && (
-        <ProjectDataMetadataTab
+      {activeProjectDataTab === 'metadata' && projectPartsAvailable && (
+        <MetadataManagerTab
           projectId={projectId}
+          projectConfiguration={projectConfiguration}
           metadata={metadata}
           parts={projectParts}
           onAssociationsChanged={handleMetadataAssociationsChanged}

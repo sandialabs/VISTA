@@ -1,0 +1,298 @@
+/* Project Data > Metadata Manager. */
+
+.mm-panel {
+  color: var(--gray-800, #1f2937);
+}
+
+.mm-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mm-segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.mm-segmented button {
+  border: 0;
+  background: var(--bg-primary);
+  color: var(--secondary-hover);
+  padding: 6px 14px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.mm-segmented button + button {
+  border-left: 1px solid var(--border-medium);
+}
+
+.mm-segmented button[aria-pressed='true'] {
+  background: var(--primary-light);
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+
+.mm-segmented button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mm-scope-body {
+  margin-top: 16px;
+}
+
+.mm-step {
+  border-top: 1px solid var(--border-light);
+  padding-top: 12px;
+  margin-bottom: 16px;
+}
+
+.mm-step h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.mm-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mm-simple,
+.mm-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.mm-term,
+.mm-term-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-term .form-control {
+  width: auto;
+  min-width: 8rem;
+}
+
+.mm-term-value,
+.mm-term-key {
+  flex: 1 1 10rem;
+}
+
+.mm-group {
+  border: 1px solid var(--border-light);
+  border-left: 3px solid var(--primary-color);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mm-group-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.mm-group-op {
+  width: auto;
+}
+
+.mm-group-add,
+.mm-node-controls {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.mm-not {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mm-not-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mm-not > .mm-node-controls {
+  margin-top: 2px;
+}
+
+.mm-panel .form-control {
+  padding: 4px 8px;
+  font-size: 0.875rem;
+  height: auto;
+}
+
+.mm-not-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--error-color);
+  border: 1px solid var(--error-color);
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  margin-top: 6px;
+}
+
+.mm-text {
+  font-family: var(--font-family-mono);
+  font-size: 0.85rem;
+}
+
+.mm-text-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.mm-help {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.mm-summary {
+  font-size: 0.875rem;
+}
+
+.mm-summary p {
+  margin: 4px 0;
+}
+
+.mm-sample li {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 1px 0;
+  margin: 0;
+}
+
+.mm-sample ul {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding-left: 1.25rem;
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .mm-term .form-control {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+}
+
+.mm-operations {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-op-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-op {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  box-shadow: none;
+}
+
+.mm-op-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.mm-op-fields,
+.mm-op-add,
+.mm-actions,
+.mm-preview-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-op-fields .form-control,
+.mm-op-add .form-control {
+  width: auto;
+  min-width: 8rem;
+}
+
+.mm-op-key {
+  flex: 0 1 12rem;
+}
+
+.mm-extract-slots {
+  margin: 6px 0;
+  padding-left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mm-extract-slots li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.mm-extract-slots .form-control {
+  flex: 0 1 16rem;
+  width: auto;
+}
+
+.mm-extract-value {
+  min-width: 8rem;
+  font-size: 0.8rem;
+}
+
+.mm-note {
+  border-left: 3px solid var(--warning-color);
+  background: #fffbeb;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  margin: 8px 0 0;
+}
+
+.mm-readonly {
+  border-left: 3px solid var(--secondary-color);
+  padding: 6px 10px;
+}

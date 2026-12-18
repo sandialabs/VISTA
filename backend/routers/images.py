@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import models
 from core.config import settings
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import images as image_repository
 from schemas import image_deletion as image_deletion_schemas
 from schemas import images as image_schemas
@@ -41,6 +42,7 @@ from utils.boto3_client import (
     delete_file_from_s3,
     get_presigned_download_url,
 )
+from utils.capabilities import require_capability
 from utils.dependencies import (
     AccessibleImage,
     WritableProject,
@@ -53,6 +55,7 @@ from utils.file_security import get_content_disposition_header
 router = APIRouter(
     tags=["Images"],
 )
+
 
 def _inline_image_bytes(db_image: models.DataInstance) -> bytes | None:
     metadata = (
@@ -71,7 +74,9 @@ def _inline_image_bytes(db_image: models.DataInstance) -> bytes | None:
 
 
 @router.post(
-    "/projects/{project_id}/s3/list", response_model=image_schemas.S3ListResponse
+    "/projects/{project_id}/s3/list",
+    response_model=image_schemas.S3ListResponse,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def list_project_s3_files(
     project_id: uuid.UUID,
@@ -88,6 +93,7 @@ async def list_project_s3_files(
     "/projects/{project_id}/s3/import",
     response_model=image_schemas.S3ImportResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def import_project_s3_files(
     project_id: uuid.UUID,
@@ -109,6 +115,7 @@ async def import_project_s3_files(
     "/projects/{project_id}/images/batch",
     response_model=image_schemas.BatchImageUploadResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def upload_images_to_project_batch(
     project_id: uuid.UUID,
@@ -131,6 +138,7 @@ async def upload_images_to_project_batch(
     "/projects/{project_id}/images",
     response_model=image_schemas.DataInstance,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def upload_image_to_project(
     project_id: uuid.UUID,
@@ -377,6 +385,7 @@ async def get_image_volume_slice(
 @router.post(
     "/images/{image_id}/volume-connected-selection",
     response_model=inspection_volume_schemas.VolumeConnectedSelectionResponse,
+    dependencies=[require_capability(C.INSPECTION_VIEW)],
 )
 async def select_connected_image_volume(
     image_id: uuid.UUID,
@@ -469,6 +478,7 @@ async def _delete_image_storage_object(
 @router.delete(
     "/projects/{project_id}/images/{image_id}",
     response_model=image_schemas.DataInstance,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def delete_image(
     project_id: uuid.UUID,
@@ -508,6 +518,7 @@ async def delete_image(
 @router.post(
     "/projects/{project_id}/images/{image_id}/restore",
     response_model=image_schemas.DataInstance,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def restore_deleted_image(
     project_id: uuid.UUID,
@@ -557,6 +568,7 @@ async def list_image_deletion_events(
     "/images/{image_id}/metadata",
     response_model=image_schemas.DataInstance,
     status_code=status.HTTP_200_OK,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
 )
 async def update_image_metadata(
     image_id: uuid.UUID,
@@ -586,6 +598,7 @@ async def update_image_metadata(
     "/images/{image_id}/metadata/{key}",
     response_model=image_schemas.DataInstance,
     status_code=status.HTTP_200_OK,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
 )
 async def delete_image_metadata(
     image_id: uuid.UUID,

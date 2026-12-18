@@ -2,8 +2,11 @@ import { useState } from 'react';
 import CalibrationManager from '../../components/CalibrationManager';
 import { getAnnotationCreator, formatAnnotationTimestamp, getAnnotationCreatedAt, getAnnotationListType, getAnnotationListValue, getAnnotationTooltip } from './annotationListHelpers';
 import { isBoundingBoxAnnotation } from './inspectionAnnotationGeometry';
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
 
 export function AnnotationsPane(props) {
+  const can = useProjectCan();
   const {
     inspectionHierarchy,
     annotationsVisible,
@@ -113,6 +116,11 @@ export function AnnotationsPane(props) {
         {annotationToolMode === 'crop' && (
           <p className="muted annotation-tool-hint">
             Drag around part of a parent image to create a child crop tile.
+          </p>
+        )}
+        {['measure', 'box', 'crop'].includes(annotationToolMode) && projectType !== 'PT3' && (
+          <p className="muted annotation-tool-hint">
+            The tool stays on for the next drawing. Press Esc or click the button again to stop.
           </p>
         )}
 	        {annotationToolMode === 'cube' && (
@@ -268,7 +276,7 @@ export function AnnotationsPane(props) {
                         Edit
                       </button>
                     )}
-                    {!readOnly && isAnnotation && (
+                    {!readOnly && isAnnotation && can(CAP.ANNOTATIONS_DELETE) && (
                       <button
                         type="button"
                         className="annotation-entry-delete"

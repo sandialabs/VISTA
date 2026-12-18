@@ -1,0 +1,94 @@
+/* Metadata Manager history, revert dialog and image timeline. */
+.mm-success {
+  border-left: 3px solid var(--accent-color);
+  padding: 6px 10px;
+  background: #ecfdf5;
+  font-size: 0.875rem;
+}
+
+.mm-confirm {
+  margin-top: 10px;
+}
+
+.mm-history {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-history-entry,
+.mm-timeline > li {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  background: var(--bg-primary);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mm-history-head,
+.mm-timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 0.875rem;
+}
+
+.mm-badge {
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  background: var(--bg-tertiary);
+  color: var(--secondary-hover);
+  white-space: nowrap;
+}
+
+.mm-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.mm-timeline ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+}
+
+.mm-timeline ul li {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.mm-modal {
+  color: var(--gray-800);
+  max-width: 40rem;
+  width: 100%;
+}
+
+.mm-modal-wide {
+  max-width: 60rem;
+}
+
+.mm-policy {
+  border: 1px solid var(--warning-color);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

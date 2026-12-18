@@ -1,6 +1,9 @@
 import asyncio
+import atexit
 import importlib
 import os
+import shutil
+import tempfile
 import uuid
 from contextlib import contextmanager
 from unittest.mock import Mock, patch
@@ -31,6 +34,14 @@ os.environ["MOCK_USER_EMAIL"] = "test@example.com"
 os.environ["DEBUG"] = "true"
 os.environ.setdefault("VISTA_AUTH_BACKEND", "demo")
 os.environ.setdefault("ENV", "development")
+# Without this, volume reads cache under backend/_cache/volume-files (mode
+# 0700). That directory is inside the dev container's source mount, where the
+# container user cannot read it, and uvicorn's --reload watcher (polling on
+# WSL) crashes on it and stops reloading.
+if not os.environ.get("VOLUME_CACHE_DIR"):
+    _TEST_VOLUME_CACHE = tempfile.mkdtemp(prefix="vista-test-volumes-")
+    os.environ["VOLUME_CACHE_DIR"] = _TEST_VOLUME_CACHE
+    atexit.register(shutil.rmtree, _TEST_VOLUME_CACHE, ignore_errors=True)
 
 from backend.tests.analyze_segmentation_fakes import (
     FakeOpenCVSegmentation,

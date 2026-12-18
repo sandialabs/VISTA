@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { deleteAnalysisOverlay } from '../../api/analyses';
 import { deletePartAnnotation, updatePartSourceImage } from '../../api/parts';
 import { isVistaSegmentAnnotation } from '../../components/inspectionAnnotationAdapter';
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
 import {
   getMeasurementLineWithDerivedLength,
   isFiniteAnnotationBox,
@@ -61,6 +63,7 @@ export function useInspectionAnnotationActions({
   selectedAnnotationId,
   closeAnnotationEditModal,
 }) {
+  const can = useProjectCan();
   const {
     forgetFullscreenAnnotation, fullscreenBackingImageId, fullscreenMeasurements, setFullscreenMeasurements,
   } = fullscreenSession;
@@ -83,6 +86,14 @@ export function useInspectionAnnotationActions({
   const setTileAnnotationMode = (mode) => {
     if (readOnly) return;
     setAnnotationToolMode((prev) => (prev === mode ? '' : mode));
+    cancelAnnotationDraft('tile');
+    setTileCalibrationPromptImageId(null);
+    cancelAnnotationDraft('mpr');
+  };
+
+  // Turns the active tile tool off with the same cleanup as clicking its button again.
+  const turnOffTileAnnotationTool = () => {
+    setAnnotationToolMode('');
     cancelAnnotationDraft('tile');
     setTileCalibrationPromptImageId(null);
     cancelAnnotationDraft('mpr');
@@ -213,6 +224,10 @@ export function useInspectionAnnotationActions({
   };
 
   const deleteMeasurementAnnotation = async (lineId) => {
+    if (!can(CAP.ANNOTATIONS_DELETE)) {
+      setError('Your role in this group cannot delete annotations.');
+      return;
+    }
     if (readOnly) return;
     if (!selectedPart?.id || !lineId) return;
     const mutationPartId = String(selectedPart.id);
@@ -296,6 +311,7 @@ export function useInspectionAnnotationActions({
   return {
     deleteAnalyzeOverlay,
     setTileAnnotationMode,
+    turnOffTileAnnotationTool,
     createAnnotation,
     createMeasurementAnnotation,
     createBoxAnnotation,

@@ -1,0 +1,57 @@
+/* Metadata Manager: project metadata scope. */
+
+.mm-project-links-current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 10px;
+}
+
+.mm-project-links-current dt {
+  font-size: 0.75rem;
+  color: var(--secondary-color);
+}
+
+.mm-project-links-current dd {
+  margin: 0;
+}
+
+.mm-project-value {
+  max-width: 40rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85rem;
+}
+
+.mm-project-changes,
+.mm-project-links {
+  margin: 6px 0 10px;
+  padding-left: 1.25rem;
+}
+
+.mm-project-changes li,
+.mm-project-links li {
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+.mm-link-error {
+  color: var(--danger-color, #b91c1c);
+}
+
+.mm-json {
+  min-width: 18rem;
+  font-family: var(--font-mono, monospace);
+}
+
+.mm-preview h4 {
+  margin: 10px 0 4px;
+  font-size: 0.9rem;
+}

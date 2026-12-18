@@ -25,6 +25,8 @@ import useProjectUploadHandlers from './features/project/useProjectUploadHandler
 import useRecentlyDeletedOverlays from './features/project/useRecentlyDeletedOverlays';
 import { isProjectReadOnly, projectLockMessage } from './utils/projectLock';
 import { recordRecentProject } from './features/dashboard/dashboardPrefs';
+import { CAP } from './features/roles/capabilities';
+import { ProjectRoleProvider, useRoles } from './features/roles/RoleContext';
 
 function Project({ currentUserGroups = [], currentUser = null }) {
   const { id } = useParams();
@@ -41,7 +43,14 @@ function Project({ currentUserGroups = [], currentUser = null }) {
     setActiveProjectError,
     setActiveProjectValue,
   } = record;
+  const roles = useRoles();
+  const capabilities = roles ? roles.capabilitiesFor(project?.meta_group_id) : null;
+  const can = (capability) => !capabilities || capabilities.has(capability);
+  // Hold the tabs until the role is known, so a restricted role never sees
+  // a tab it cannot use (an Operator lands straight on Inspection).
+  const pageLoading = loading || Boolean(roles && !roles.loaded);
   const tabs = useProjectTabNavigation({
+    capabilities,
     location,
     navigate,
     projectConfiguration,
@@ -141,7 +150,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
         <InspectionWorkbenchPanel
           projectId={id}
           projectType={project?.project_type}
-          readOnly={project?.is_archived !== false || isProjectReadOnly(project)}
+          readOnly={project?.is_archived !== false || isProjectReadOnly(project) || !can(CAP.INSPECTION_WORK)}
           hierarchy={interfaceHierarchy.inspection}
           launchFilters={inspectionLaunchFilters}
           mprSession={inspectionMprSession}
@@ -203,6 +212,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
             projectType={project?.project_type}
             currentInterfaceLayout={interfaceHierarchy}
             isAdminUser={currentUserGroups.includes('admin') || currentUserGroups.includes('admins')}
+            roleReadOnly={!can(CAP.CONFIG_EDIT)}
             ref={projectConfigurationPanelRef}
             onConfigurationSaved={setActiveProjectConfigurationValue}
             onProjectUpdated={setActiveProjectValue}
@@ -234,6 +244,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
   );
 
   return (
+    <ProjectRoleProvider groupId={project?.meta_group_id}>
     <div className="App">
       <header className="project-header">
         <div className="project-header-content">
@@ -273,7 +284,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
             </div>
           </div>
           <div className="project-header-bottom">
-            {!loading && renderMainTabs('project-header-tabs')}
+            {!pageLoading && renderMainTabs('project-header-tabs')}
             <ProjectPhaseFlow currentPhase={currentPhase} />
           </div>
         </div>
@@ -312,14 +323,14 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           </div>
         )}
 
-        {loading && (
+        {pageLoading && (
           <div className="loading-container">
             <div className="spinner"></div>
             <div className="loading-text">Loading project data...</div>
           </div>
         )}
 
-        {!loading && (
+        {!pageLoading && (
           <div className="project-content project-main-tab-shell" data-active-main-tab={activeMainTab}>
             <section className="project-main-panel" data-active-main-tab={activeMainTab} aria-label="Selected project section">
               {renderMainPanel()}
@@ -328,6 +339,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
         )}
       </div>
     </div>
+    </ProjectRoleProvider>
   );
 }
 

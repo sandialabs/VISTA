@@ -238,7 +238,10 @@ async def _project_lock_detail(
         return "The project is archived."
     state = await locks.project_lock_state(job_db, project)
     if state.locked_by_folder_id is not None:
-        return f"The project is inside the archived folder '{state.locked_by_folder_name}'."
+        return (
+            "The project is inside the archived folder "
+            f"'{state.locked_by_folder_name}'."
+        )
     return None
 
 

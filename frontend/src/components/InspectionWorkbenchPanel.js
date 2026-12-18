@@ -84,6 +84,7 @@ import { useFullscreenAnnotationPointer } from '../features/inspectionWorkbench/
 import { useFullscreenAnnotationTools } from '../features/inspectionWorkbench/useFullscreenAnnotationTools';
 import { useMprAnnotationPointer } from '../features/inspectionWorkbench/useMprAnnotationPointer';
 import { useTileAnnotationPointer } from '../features/inspectionWorkbench/useTileAnnotationPointer';
+import useAnnotationToolEscape from '../features/inspectionWorkbench/useAnnotationToolEscape';
 import { useInspectionViewportZoom } from '../features/inspectionWorkbench/useInspectionViewportZoom';
 import { useInspectionAnnotationActions } from '../features/inspectionWorkbench/useInspectionAnnotationActions';
 import { useInspectionCropActions } from '../features/inspectionWorkbench/useInspectionCropActions';
@@ -124,6 +125,8 @@ import { buildAnnotationEditModalProps, buildAnnotationsPaneProps, buildWorkbenc
 import { buildMprViewportProps, buildSegmentationHelperSliceImage } from '../features/inspectionWorkbench/mprViewportProps';
 import { buildCenterPaneProps } from '../features/inspectionWorkbench/centerPaneProps';
 import { buildFullscreenModalProps } from '../features/inspectionWorkbench/fullscreenModalProps';
+import { canChangeReviewState } from '../features/roles/capabilities';
+import { useProjectCapabilities } from '../features/roles/RoleContext';
 
 function InspectionWorkbenchPanel({
   projectId,
@@ -135,6 +138,7 @@ function InspectionWorkbenchPanel({
   onMprSessionChange,
   onInspectionShareStateChange,
 }) {
+  const roleCapabilities = useProjectCapabilities();
   const collapsedPartRows = useCollapsedPartRows();
   const [savingPartId, setSavingPartId] = useState(null);
   const {
@@ -229,7 +233,7 @@ function InspectionWorkbenchPanel({
   const [sessionCalibrationByImageId, setSessionCalibrationByImageId] = useState({});
   const annotationLayers = useInspectionAnnotationLayers({ annotationLayerVisible, annotations });
   const {
-    pt3RenderableAnnotations, storedBoxAnnotationsByImageId, storedMeasurementLinesByImageId,
+    pt3RenderableAnnotations,
     storedMprBoxAnnotationsBySlice, storedMprMeasurementLinesBySlice,
   } = annotationLayers;
   const [mprGeometryDragPreview, setMprGeometryDragPreview] = useState(null);
@@ -647,7 +651,7 @@ function InspectionWorkbenchPanel({
   const {
     classifyMeasurementLine, createAnnotation, createBoxAnnotation, createCubeAnnotation,
     createMeasurementAnnotation, deleteAnalyzeOverlay, deleteMeasurementAnnotation, nextMeasurementName,
-    setTileAnnotationMode, updateAnnotationFromModal, updateBoxAnnotationGeometry,
+    setTileAnnotationMode, turnOffTileAnnotationTool, updateAnnotationFromModal, updateBoxAnnotationGeometry,
     updateMeasurementAnnotationLine,
   } = useInspectionAnnotationActions({
     readOnly,
@@ -773,16 +777,21 @@ function InspectionWorkbenchPanel({
     requireCalibrationForAnnotation,
     annotationDraftsRef,
     startAnnotationDraft,
-    storedMeasurementLinesByImageId,
     createMeasurementAnnotation,
     nextMeasurementName,
     classifyMeasurementLine,
     finishAnnotationDraft,
     createCropChildImage,
-    storedBoxAnnotationsByImageId,
     createBoxAnnotation,
-    deactivateFullscreenBoxTools: fullscreenSession.deactivateFullscreenBoxTools,
     moveAnnotationDraft,
+  });
+
+  useAnnotationToolEscape({
+    annotationToolMode,
+    turnOffTileTool: turnOffTileAnnotationTool,
+    annotationDraftsRef,
+    cancelAnnotationDraft,
+    fullscreenSession,
   });
 
   const mprPointer = useMprAnnotationPointer({
@@ -837,13 +846,9 @@ function InspectionWorkbenchPanel({
     getCalibrationForImage,
     getAnnotationSourceImageIdForImage,
     requireCalibrationForAnnotation,
-    storedMprBoxAnnotationsBySlice,
-    storedBoxAnnotationsByImageId,
     createBoxAnnotation,
     classifyMeasurementLine,
     nextMeasurementName,
-    storedMprMeasurementLinesBySlice,
-    storedMeasurementLinesByImageId,
     getLineDistanceMm,
     createMeasurementAnnotation,
     getFullscreenImagePointerPosition: fullscreenPointer.getFullscreenImagePointerPosition,
@@ -974,7 +979,11 @@ function InspectionWorkbenchPanel({
                       </button>
                       <button
                         className="btn btn-secondary"
-                        disabled={readOnly || savingPartId === selectedPart.id}
+                        disabled={
+                          readOnly
+                          || savingPartId === selectedPart.id
+                          || !canChangeReviewState(roleCapabilities, selectedPart.review_state, 'unreviewed')
+                        }
                         onClick={() => updatePartReviewState(selectedPart, 'unreviewed')}
                       >
                         Reset

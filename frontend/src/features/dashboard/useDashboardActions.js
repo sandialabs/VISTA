@@ -3,6 +3,7 @@ import {
   archiveFolder,
   bulkArchive,
   bulkMove,
+  changeProjectGroup,
   createFolder,
   deleteFolder,
   moveFolder,
@@ -148,6 +149,12 @@ export default function useDashboardActions({ accessGroup, currentFolder, refres
     return result;
   }, [run]);
 
+  const openChangeGroup = useCallback((project) => setDialog({ kind: 'change-group', project }), []);
+  const submitChangeGroup = useCallback((project, group) => run(
+    () => changeProjectGroup(project.id, group),
+    { success: `Moved "${project.name}" to access group ${group}.` },
+  ), [run]);
+
   const undoMove = useCallback(async () => {
     const pending = undo;
     setUndo(null);
@@ -227,6 +234,8 @@ export default function useDashboardActions({ accessGroup, currentFolder, refres
     submitDeleteProject,
     openMove,
     submitMove,
+    openChangeGroup,
+    submitChangeGroup,
     bulkSetArchived,
     canArchiveProject,
   };

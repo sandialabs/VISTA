@@ -9,10 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import models
 from core.config import settings
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import image_groups as image_group_repository
 from schemas import image_groups as image_group_schemas
 from schemas import users as user_schemas
 from utils import cache_manager
+from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
     get_project_or_403,
@@ -124,6 +126,7 @@ async def list_groups(
     "/projects/{project_id}/groups",
     response_model=image_group_schemas.ImageGroup,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def create_group(
     project_id: uuid.UUID,
@@ -181,6 +184,7 @@ async def get_group(
 @router.patch(
     "/groups/{group_id}",
     response_model=image_group_schemas.ImageGroup,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def update_group(
     group_id: uuid.UUID,
@@ -209,6 +213,7 @@ async def update_group(
 @router.delete(
     "/groups/{group_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.DATA_UNLOAD)],
 )
 async def delete_group(
     group_id: uuid.UUID,
@@ -233,6 +238,7 @@ async def delete_group(
 @router.post(
     "/groups/{group_id}/images",
     status_code=status.HTTP_200_OK,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def assign_images_to_group(
     group_id: uuid.UUID,
@@ -256,6 +262,7 @@ async def assign_images_to_group(
 @router.delete(
     "/groups/{group_id}/images",
     status_code=status.HTTP_200_OK,
+    dependencies=[require_capability(C.DATA_UPLOAD)],
 )
 async def remove_images_from_group(
     group_id: uuid.UUID,

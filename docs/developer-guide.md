@@ -275,6 +275,18 @@ User Request → Frontend (React)
 - Group-based access control for projects
 - Human-only endpoints use `require_authenticated_user`, which rejects `Authorization: Bearer` API keys; this covers API-key and user administration, destructive project operations, database settings, and `POST /api/projects/{project_id}/load-test-data` (fixture seeding)
 
+**User Roles:**
+- Each access group member has one role in that group: Administrator, Engineer (the default when no role is assigned), Technologist, Operator or Viewer. Roles map to capabilities in `backend/core/roles.py`; code checks capabilities, never role names.
+- Declare the capability on every new mutating route with `dependencies=[require_capability(Capability.X)]` (`backend/utils/capabilities.py`). The project and image access helpers (`get_project_or_403`, `get_image_or_403` and the writable variants) enforce it against the target group. `backend/tests/test_role_route_audit.py` fails for undeclared mutating routes.
+- In the UI, gate controls with `useProjectCan(CAP.X)` inside a project, or `useRoles().can(group, CAP.X)` elsewhere (`frontend/src/features/roles/`). Hide what a role cannot use rather than showing an error after the click; the backend still enforces every rule.
+- Initial Administrators come from `ROLE_BOOTSTRAP_ADMINS` (environment only, never committed). In debug mode the mock user is an Administrator in every group; use the account menu's "View as role" (header `X-Simulate-Role`) to check other roles locally.
+
+**Metadata Manager:**
+- Bulk metadata changes go through preview then apply: the client sends the preview token back, and the server re-plans and returns 409 if the data changed. Do not add a direct write path that skips the batch and item history (`services/metadata_manager/apply.py`, `project_apply.py`).
+- The image scope is one column: selection, Current metadata (edited in place, `edit/CurrentMetadataEditor.js`), Preview. Each double-click edit stages one operation with an optional `only` selection (`edit/stagedChanges.js`: `{type: 'images', ids}` for one image, or a metadata equals term for "images with value A"); `only` is evaluated against the metadata left by earlier operations. The preview runs automatically 400 ms after the staged list changes, and `PreviewResult.after_keys` (key summaries after the changes, for one image when `view_image_id` is sent) drives the Preview table. Confirm sends the same request without `view_image_id`. `extract_after_key` sets a key from the text after its name in the filename (`operations.value_after_key`, mirrored by `edit/filenameValue.js`; both are tested against `edit/__fixtures__/filenameValueCases.json`, so change them together).
+- The Current metadata pane groups keys as user supplied, derived or internal using `services/metadata_manager/categories.py`. A key not listed there is shown as user supplied, so when new code writes a key into image metadata from file inspection or for bookkeeping, add it to `DERIVED_KEYS` or `INTERNAL_KEYS` (or an internal prefix).
+- Project genealogy lives in the reserved project keys `parent_projects` and `child_projects`. Always change them with `link` / `unlink` operations so both projects stay reciprocal; set, rename and remove reject those keys.
+
 ### Caching Strategy
 
 One diskcache store (`utils.cache_manager.get_cache()`) holds three per-user
@@ -283,6 +295,8 @@ response caches:
 1. **Project image lists:** `GET /api/projects/{id}/images`, 30 minutes.
 2. **Image metadata:** `GET /api/images/{id}`, 1 hour.
 3. **Thumbnails:** `GET /api/images/{id}/thumbnail`, 24 hours.
+
+Text files stored as images (segmentation `.txt`, CSV, JSON; see `services/images/file_kinds.py`) are never opened with Pillow: the thumbnail is a rendered preview of the first lines, `/content` is served as `text/plain; charset=utf-8`, and `GET /api/images/{id}/text` returns the decoded text (capped at 256 KB, with `truncated`, `line_count` and `encoding`). The UI checks `utils/fileKinds.js` and renders `components/TextFileView.js` instead of an `<img>`.
 
 Every mutation that changes cached image data invalidates through
 `cache_manager` after it commits (see [Caching](#caching)).

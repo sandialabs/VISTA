@@ -1,4 +1,5 @@
 import os
+import re
 
 from pydantic import ConfigDict, field_validator
 from pydantic_settings import BaseSettings
@@ -43,6 +44,11 @@ class Settings(BaseSettings):
     GROUPS_SNAPSHOT_TTL_SECONDS: int = 604800
     # How often each process reloads the snapshot table, to see other replicas.
     GROUPS_SNAPSHOT_REFRESH_SECONDS: int = 60
+    # Comma-separated emails that are Administrators in every metagroup they
+    # belong to (case-insensitive). The only way to create the first
+    # Administrator. Resolved per request, never written to user_roles, so
+    # removing an address revokes it on the next restart. Empty means none.
+    ROLE_BOOTSTRAP_ADMINS: str = ""
 
     POSTGRES_USER: str = "postgres"
     POSTGRES_PASSWORD: str = "postgres"
@@ -183,6 +189,11 @@ class Settings(BaseSettings):
         return json.loads(self.MOCK_USER_GROUPS_JSON)
 
     @property
+    def ROLE_BOOTSTRAP_ADMIN_EMAILS(self) -> frozenset[str]:
+        """The valid, lower-cased emails in ROLE_BOOTSTRAP_ADMINS."""
+        return parse_bootstrap_admins(self.ROLE_BOOTSTRAP_ADMINS)[0]
+
+    @property
     def is_production(self) -> bool:
         return (self.ENV or "").strip().lower() == "production"
 
@@ -237,6 +248,29 @@ class Settings(BaseSettings):
             or self.PYTEST_CURRENT_TEST
             or self.PYTEST_XDIST_WORKER
         )
+
+
+_BOOTSTRAP_EMAIL_PATTERN = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
+
+
+def parse_bootstrap_admins(raw: str | None) -> tuple[frozenset[str], int]:
+    """Parse ROLE_BOOTSTRAP_ADMINS into ``(emails, malformed_count)``.
+
+    Entries are comma separated; whitespace is trimmed, case is folded and
+    empty entries are ignored. Entries that do not look like an email are
+    dropped and counted.
+    """
+    emails: set[str] = set()
+    malformed = 0
+    for entry in (raw or "").split(","):
+        email = entry.strip().lower()
+        if not email:
+            continue
+        if _BOOTSTRAP_EMAIL_PATTERN.match(email):
+            emails.add(email)
+        else:
+            malformed += 1
+    return frozenset(emails), malformed
 
 
 def _running_in_podman(active_settings: Settings) -> bool:

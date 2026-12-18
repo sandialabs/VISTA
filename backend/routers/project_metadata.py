@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.roles import Capability as C
 from repositories import project_metadata as metadata_repository
 from schemas import project_metadata as project_metadata_schemas
 from schemas import users as user_schemas
+from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
     get_project_or_403,
@@ -23,6 +25,7 @@ router = APIRouter(
     "/projects/{project_id}/metadata",
     response_model=project_metadata_schemas.ProjectMetadata,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
 )
 async def create_project_metadata(
     project_id: uuid.UUID,
@@ -93,6 +96,7 @@ async def get_project_metadata(
 @router.put(
     "/projects/{project_id}/metadata/{key}",
     response_model=project_metadata_schemas.ProjectMetadata,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
 )
 async def update_project_metadata(
     project_id: uuid.UUID,
@@ -125,7 +129,9 @@ async def update_project_metadata(
 
 
 @router.delete(
-    "/projects/{project_id}/metadata/{key}", status_code=status.HTTP_204_NO_CONTENT
+    "/projects/{project_id}/metadata/{key}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[require_capability(C.METADATA_MANAGER)],
 )
 async def delete_project_metadata(
     project_id: uuid.UUID,
@@ -173,7 +179,11 @@ async def get_project_metadata_as_dict(
     return metadata_dict
 
 
-@router.put("/projects/{project_id}/metadata-dict", response_model=dict[str, Any])
+@router.put(
+    "/projects/{project_id}/metadata-dict",
+    response_model=dict[str, Any],
+    dependencies=[require_capability(C.METADATA_MANAGER)],
+)
 async def update_project_metadata_dict(
     project_id: uuid.UUID,
     metadata_dict: dict[str, Any],

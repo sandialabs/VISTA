@@ -1,4 +1,8 @@
+import { CAP } from '../roles/capabilities';
+import { useProjectCan } from '../roles/RoleContext';
+
 export function FullscreenAnnotationList({ readOnly, projectType, model, tools, annotations, fullscreenHandlers, handlers }) {
+  const can = useProjectCan();
   const {
     isMprFullscreen,
     fullscreenAnnotationItems,
@@ -28,11 +32,15 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
 	                    {fullscreenAnnotationItems.map((annotation, index) => {
 	                      const inspectionItem = annotation.inspectionItem;
 	                      const itemVisible = inspectionItem?.visible !== false;
+	                      // Ids can arrive as numbers or strings, so compare them as strings.
+	                      const itemSelected = selectedAnnotationId != null && selectedAnnotationId !== ''
+	                        && String(selectedAnnotationId) === String(annotation.id);
 	                      return (
 	                        <li
 	                          key={`${annotation.annotationType}-${annotation.id}`}
-	                          className={`inspection-fullscreen-annotation ${selectedAnnotationId === annotation.id ? 'selected' : ''} ${itemVisible ? '' : 'annotation-entry-hidden'}`}
-	                          style={{ borderColor: annotation.color }}
+	                          className={`inspection-fullscreen-annotation ${itemSelected ? 'selected' : ''} ${itemVisible ? '' : 'annotation-entry-hidden'}`}
+	                          style={{ borderColor: annotation.color, '--annotation-entry-color': annotation.color }}
+	                          aria-current={itemSelected ? 'true' : undefined}
 	                        >
 	                        <button
 	                          type="button"
@@ -77,7 +85,7 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
 	                            {croppingAnnotationId === annotation.id ? '…' : 'Crop'}
 	                          </button>
 	                        )}
-	                        {!readOnly && inspectionItem?.source.resource !== 'source_image' && (
+	                        {!readOnly && can(CAP.ANNOTATIONS_DELETE) && inspectionItem?.source.resource !== 'source_image' && (
 	                          <button
 	                            type="button"
 	                            className="inspection-fullscreen-annotation-delete"

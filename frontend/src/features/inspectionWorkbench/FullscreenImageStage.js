@@ -1,6 +1,7 @@
 import { stopMiddleMouseDefault } from './inspectionUtils';
 import { MprSliceCanvas } from './MprSliceCanvas';
 import { FullscreenAnnotationOverlay } from './FullscreenAnnotationOverlay';
+import TextFileView from '../../components/TextFileView';
 
 // Class name and pointer handlers shared by the fullscreen image and MPR slice canvas.
 function buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers }) {
@@ -126,7 +127,9 @@ export function FullscreenImageStage({ readOnly, model, modal, tools, display, a
                       className="inspection-fullscreen-image"
                     />
                   )}
-                  {isMprFullscreen ? (
+                  {!isMprFullscreen && fullscreenImageModal.isText ? (
+                    <TextFileView imageId={fullscreenImageId} className="inspection-fullscreen-text" />
+                  ) : isMprFullscreen ? (
                     <MprSliceCanvas
                       {...fullscreenSurfaceProps}
                       className={`${fullscreenSurfaceClassName} inspection-fullscreen-mpr-slice`}

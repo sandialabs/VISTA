@@ -8,14 +8,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core import locks
 from core.database import get_db
 from core.group_auth_helper import is_user_in_group
+from core.roles import Capability as C
 from repositories import images as image_repository
 from repositories import projects as project_repository
 from schemas import projects as project_schemas
 from schemas import users as user_schemas
 from services import dashboard as dashboard_service
+from services import project_group_change
+from services import roles as role_service
 from utils import cache_manager
+from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
+    get_accessible_group_ids,
     get_accessible_projects_page,
     get_current_user,
     get_project_or_403,
@@ -30,13 +35,16 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 CROSS_GROUP_MOVE_DETAIL = (
-    "Projects cannot be moved between access groups. The access group is fixed "
-    "when the project is created."
+    "The access group cannot be changed here. An Administrator can change it "
+    "with POST /api/projects/{project_id}/change-group."
 )
 
 
 @router.post(
-    "/", response_model=project_schemas.Project, status_code=status.HTTP_201_CREATED
+    "/",
+    response_model=project_schemas.Project,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[require_capability(C.PROJECT_CREATE)],
 )
 async def create_new_project(
     project: project_schemas.ProjectCreate,
@@ -58,6 +66,9 @@ async def create_new_project(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"User '{current_user.email}' cannot create projects in group '{project.meta_group_id}'. Please contact an administrator for access.",
         )
+    await role_service.enforce_declared(
+        db, current_user, project.meta_group_id, write=True
+    )
     db_project = await dashboard_service.create_project(
         db, project, created_by=current_user.email
     )
@@ -92,9 +103,7 @@ async def read_projects(
 
 
 @router.get("/{project_id}", response_model=project_schemas.Project)
-async def read_project(
-    db_project: ReadableProject, db: AsyncSession = Depends(get_db)
-):
+async def read_project(db_project: ReadableProject, db: AsyncSession = Depends(get_db)):
     """Get a specific project by ID, if the user has access to it."""
     return (await dashboard_service.decorate_projects(db, [db_project]))[0]
 
@@ -128,7 +137,11 @@ async def read_project_data_summary(
     return project_schemas.ProjectDataSummary(project_id=project_id, **summary)
 
 
-@router.put("/{project_id}", response_model=project_schemas.Project)
+@router.put(
+    "/{project_id}",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def update_existing_project(
     project_id: uuid.UUID,
     project_update: project_schemas.ProjectUpdate,
@@ -137,7 +150,7 @@ async def update_existing_project(
 ):
     """Update project details (name, description, project_type).
 
-    The access group cannot change: projects never move between access groups.
+    The access group is changed only through ``/change-group`` (Administrators).
     Sending the current ``meta_group_id`` is accepted as a no-op.
     """
     db_project = await get_project_or_403_writable(project_id, db, current_user)
@@ -163,7 +176,39 @@ async def update_existing_project(
     return (await dashboard_service.decorate_projects(db, [updated]))[0]
 
 
-@router.delete("/{project_id}", response_model=project_schemas.ProjectDeleteResponse)
+@router.post(
+    "/{project_id}/change-group",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_CHANGE_GROUP)],
+)
+async def change_project_group(
+    project_id: uuid.UUID,
+    payload: project_schemas.ProjectGroupChangeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: user_schemas.User = Depends(require_authenticated_user),
+):
+    """Move a project to another access group, at that group's dashboard root.
+
+    Needs ``project.change_group`` in the current group and ``project.create``
+    in the target group, plus membership of both.
+    """
+    db_project = await get_project_or_403(project_id, db, current_user)
+    groups = await get_accessible_group_ids(db, current_user)
+    await project_group_change.change_project_group(
+        db,
+        db_project,
+        payload.meta_group_id,
+        user=current_user,
+        accessible_groups=groups,
+    )
+    return (await dashboard_service.decorate_projects(db, [db_project]))[0]
+
+
+@router.delete(
+    "/{project_id}",
+    response_model=project_schemas.ProjectDeleteResponse,
+    dependencies=[require_capability(C.PROJECT_DELETE)],
+)
 async def delete_existing_project(
     project_id: uuid.UUID,
     payload: project_schemas.ProjectDeleteRequest,
@@ -205,7 +250,11 @@ async def delete_existing_project(
     )
 
 
-@router.patch("/{project_id}/archive", response_model=project_schemas.Project)
+@router.patch(
+    "/{project_id}/archive",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def archive_project(
     project_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
@@ -219,7 +268,11 @@ async def archive_project(
     return (await dashboard_service.decorate_projects(db, [db_project]))[0]
 
 
-@router.patch("/{project_id}/unarchive", response_model=project_schemas.Project)
+@router.patch(
+    "/{project_id}/unarchive",
+    response_model=project_schemas.Project,
+    dependencies=[require_capability(C.PROJECT_EDIT)],
+)
 async def unarchive_project(
     project_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
