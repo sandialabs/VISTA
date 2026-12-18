@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { canChangeReviewState } from '../roles/capabilities';
 import { useProjectCapabilities } from '../roles/RoleContext';
 
-function Pt3FocusedContext({ selectedPart, summary, inspectorHotkeys }) {
+function Pt3FocusedContext({ selectedPart, summary }) {
   const { batchCount, partCount, reviewSummary } = summary;
   return (
     <div className="pt3-mpr-context">
@@ -11,11 +11,6 @@ function Pt3FocusedContext({ selectedPart, summary, inspectorHotkeys }) {
       <span>Parts: {partCount}</span>
       <span>Passed: {reviewSummary.pass}</span>
       <span>Rejected: {reviewSummary.reject_confirmed + reviewSummary.reject_pending}</span>
-      <span className="pt3-hotkey-hints" data-testid="inspector-hotkey-hints">
-        Hotkeys: pass ({inspectorHotkeys.accept_classification.toUpperCase()}), reject (
-        {inspectorHotkeys.reject_classification.toUpperCase()}), shortcuts help (
-        {inspectorHotkeys.toggle_shortcut_help.toUpperCase()}).
-      </span>
     </div>
   );
 }
@@ -45,26 +40,11 @@ function Pt3ReviewButtons({ selectedPart, review }) {
   ));
 }
 
-function Pt3ShortcutHelp({ inspectorHotkeys }) {
-  return (
-    <div className="workbench-notice" data-testid="shortcut-help-panel">
-      <strong>Shortcut help</strong>
-      <ul>
-        <li>Mark Pass: {inspectorHotkeys.accept_classification.toUpperCase()}</li>
-        <li>Reject: {inspectorHotkeys.reject_classification.toUpperCase()}</li>
-        <li>Toggle this help: {inspectorHotkeys.toggle_shortcut_help.toUpperCase()}</li>
-      </ul>
-    </div>
-  );
-}
-
 export function Pt3FocusedWorkbench({
   detailsRef,
   selectedPart,
   summary,
-  inspectorHotkeys,
   review,
-  shortcutHelpVisible,
   onOpenPartSelection,
   onOpenMetadata,
   mprViewport,
@@ -77,7 +57,7 @@ export function Pt3FocusedWorkbench({
   return (
     <div className="workbench-details workbench-details-pt3" ref={detailsRef}>
       <div className="pt3-mpr-topbar">
-        <Pt3FocusedContext selectedPart={selectedPart} summary={summary} inspectorHotkeys={inspectorHotkeys} />
+        <Pt3FocusedContext selectedPart={selectedPart} summary={summary} />
         <div className="workbench-detail-actions">
           <button type="button" className="btn btn-secondary" onClick={onOpenPartSelection}>
             Part Selection
@@ -88,12 +68,11 @@ export function Pt3FocusedWorkbench({
           {selectedPart && <Pt3ReviewButtons selectedPart={selectedPart} review={review} />}
         </div>
       </div>
-      {shortcutHelpVisible && <Pt3ShortcutHelp inspectorHotkeys={inspectorHotkeys} />}
       <div className="pt3-inspection-layout" data-testid="pt3-inspection-layout">
         <div className="pt3-mpr-center">
           {mprViewport}
         </div>
-        <aside className="pt3-annotations-column" aria-label="PT3 annotations">
+        <aside className="pt3-annotations-column" aria-label="CT annotations">
           {ncrPane && (
             <div className="project-tabs pt3-side-tabs" role="tablist" aria-label="Inspection side panel">
               {[['annotations', 'Annotations'], ['ncrs', 'NCR']].map(([tabKey, label]) => (

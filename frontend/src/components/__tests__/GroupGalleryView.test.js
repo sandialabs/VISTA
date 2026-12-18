@@ -49,8 +49,11 @@ function createDeferred() {
   return { promise, reject, resolve };
 }
 
-function setupFetch({ images = mockImages, project = mockProject } = {}) {
+function setupFetch({ images = mockImages, project = mockProject, config = {} } = {}) {
   global.fetch = jest.fn((url) => {
+    if (url === '/api/projects/proj-1/configuration') {
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
+    }
     if (url.startsWith('/api/projects/proj-1/images')) {
       return Promise.resolve({ ok: true, json: async () => images });
     }
@@ -82,6 +85,21 @@ describe('GroupGalleryView', () => {
       expect(screen.getByTestId('image-gallery')).toBeInTheDocument();
       expect(screen.getByText('Test Project')).toBeInTheDocument();
     });
+  });
+
+  test('shows the project data sensitivity marking at the top and bottom', async () => {
+    setupFetch({ config: { data_sensitivity: { enabled: true, text: 'CUI // SENSITIVE', color: '#502B85' } } });
+    render(<BrowserRouter><GroupGalleryView /></BrowserRouter>);
+
+    expect(await screen.findByRole('note', { name: 'Data sensitivity marking (top)' })).toHaveTextContent('CUI // SENSITIVE');
+    expect(screen.getByRole('note', { name: 'Data sensitivity marking (bottom)' })).toHaveTextContent('CUI // SENSITIVE');
+  });
+
+  test('shows no marking when the project has none', async () => {
+    setupFetch();
+    render(<BrowserRouter><GroupGalleryView /></BrowserRouter>);
+    await waitFor(() => expect(screen.getByTestId('image-gallery')).toBeInTheDocument());
+    expect(screen.queryByRole('note', { name: /Data sensitivity marking/ })).not.toBeInTheDocument();
   });
 
   test('fetches and renders images for the group', async () => {

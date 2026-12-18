@@ -929,7 +929,7 @@ export default function Pt3GaussianSplatViewer({
       setSplats(null);
       if (!projectId || !part?.id) {
         setStatus('unavailable');
-        setStatusDetail({ note: 'Real 3DGS unavailable. A saved PT3 part is required before fitting or training can run.' });
+        setStatusDetail({ note: 'Real 3DGS unavailable. A saved CT part is required before fitting or training can run.' });
         return () => { cancelled = true; };
       }
       const pollRealStatus = () => fetchPartRealGaussianSplatAssetStatus(projectId, part.id)
@@ -984,7 +984,7 @@ export default function Pt3GaussianSplatViewer({
         pollStatus();
         return () => { cancelled = true; if (pollTimer) window.clearTimeout(pollTimer); workerRef.current?.terminate(); };
       }
-      setSplats(makeMechanicalFallbackSplats(metadata)); setStatus('ready'); setStatusDetail({ note: 'Using deterministic mechanical part fallback splats until a PT3 asset is generated.' }); return undefined;
+      setSplats(makeMechanicalFallbackSplats(metadata)); setStatus('ready'); setStatusDetail({ note: 'Using deterministic mechanical part fallback splats until a CT asset is generated.' }); return undefined;
     }
     loadSplatAsset(asset.url, asset);
     return () => { cancelled = true; workerRef.current?.terminate(); };

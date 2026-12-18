@@ -18,7 +18,7 @@ describe('ncrConfiguration helpers', () => {
   });
 
   test('normalizeProjectConfiguration adds the section with defaults', () => {
-    expect(normalizeProjectConfiguration({}, 'PT2').ncr_configuration).toEqual({
+    expect(normalizeProjectConfiguration({}, 'PT3').ncr_configuration).toEqual({
       failure_codes: [],
       disposition_codes: [],
     });
@@ -41,7 +41,7 @@ describe('ncrConfiguration helpers', () => {
   });
 
   test('validateConfiguration includes NCR errors', () => {
-    const config = normalizeProjectConfiguration({ ncr_configuration: { failure_codes: [{ code: '' }] } }, 'PT2');
+    const config = normalizeProjectConfiguration({ ncr_configuration: { failure_codes: [{ code: '' }] } }, 'PT3');
     expect(validateConfiguration(config)).toContain('Each entry in Failure Codes requires a code.');
   });
 

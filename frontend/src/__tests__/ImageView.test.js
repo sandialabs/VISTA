@@ -73,12 +73,6 @@ jest.mock('../components/ImageGroupPanel', () => {
   };
 });
 
-jest.mock('../components/CalibrationManager', () => {
-  return function MockCalibrationManager() {
-    return <div data-testid="calibration-manager">CalibrationManager</div>;
-  };
-});
-
 jest.mock('../components/MLAnalysisPanel', () => {
   return function MockMLAnalysisPanel() {
     return <div data-testid="ml-analysis-panel">MLAnalysisPanel</div>;
@@ -193,6 +187,25 @@ describe('ImageView', () => {
         expect.objectContaining({ signal: expect.anything() }),
       );
       expect(screen.getByTestId('image-display')).toHaveTextContent('test-image.jpg');
+    });
+
+    test('shows the project data sensitivity marking at the top and bottom', async () => {
+      fetch.mockImplementation((url) => {
+        if (url === '/api/users/me') return Promise.resolve({ ok: false, status: 401 });
+        if (url === `/api/images/${mockParams.imageId}`) return Promise.resolve({ ok: true, json: async () => mockRegularImage });
+        if (url === '/api/projects/test-project-id/configuration') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ config: { data_sensitivity: { enabled: true, text: 'CUI // SENSITIVE', color: '#502B85' } } }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: async () => [] });
+      });
+
+      renderImageView();
+
+      expect(await screen.findByRole('note', { name: 'Data sensitivity marking (top)' })).toHaveTextContent('CUI // SENSITIVE');
+      expect(screen.getByRole('note', { name: 'Data sensitivity marking (bottom)' })).toHaveTextContent('CUI // SENSITIVE');
     });
 
     test('sets document title correctly for regular images', async () => {
@@ -883,13 +896,11 @@ describe('ImageView', () => {
   });
 });
 
-describe('ImageView link sharing', () => {
-  test('copies the exact current browser URL from the compact image header', async () => {
+describe('ImageView header removed features', () => {
+  test('does not render a Copy link button in the compact image header', async () => {
     mockParams = { imageId: 'test-image-id' };
     mockSearchParams = new URLSearchParams('project=test-project-id');
     window.history.pushState({}, '', '/images/test-image-id?project=test-project-id&galleryKey=recent');
-    const writeText = jest.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     fetch.mockImplementation((url) => {
       if (url === '/api/users/me') return Promise.resolve({ ok: false, status: 401 });
       if (url === `/api/images/${mockParams.imageId}`) return Promise.resolve({ ok: true, json: async () => mockRegularImage });
@@ -901,9 +912,7 @@ describe('ImageView link sharing', () => {
     renderImageView();
     await waitFor(() => expect(screen.getByText('test-image.jpg')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
-    expect(screen.getByRole('status')).toHaveTextContent('Link copied to clipboard.');
+    expect(screen.queryByRole('button', { name: /copy link/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Link copied to clipboard.')).not.toBeInTheDocument();
   });
 });

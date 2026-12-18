@@ -583,17 +583,22 @@ describe('expanding folders in place', () => {
   test('type filter keeps folders and filters the projects inside them', async () => {
     const backend = seed();
     backend.state.projects.push({
-      id: 'p-pt2', meta_group_id: 'group-a', name: 'PT2 inside', folder_id: 'f-week', project_type: 'PT2',
+      id: 'p-pt3', meta_group_id: 'group-a', name: 'CT inside', folder_id: 'f-week', project_type: 'PT3',
       description: '', is_archived: false, created_at: '2026-01-01T00:00:00Z', last_activity_at: '2026-01-01T00:00:00Z',
     });
     const user = userEvent.setup();
     renderDashboard(backend);
     await screen.findByText('Root Project');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Filter by project type' }), 'PT2');
+    const typeFilter = screen.getByRole('combobox', { name: 'Filter by project type' });
+    const typeOptions = within(typeFilter).getAllByRole('option')
+      .filter((option) => option.value)
+      .map((option) => [option.value, option.textContent]);
+    expect(typeOptions).toEqual([['PT1', 'Image'], ['PT3', 'CT']]);
+    await user.selectOptions(typeFilter, 'PT3');
     await waitFor(() => expect(screen.queryByText('Root Project')).not.toBeInTheDocument());
     await user.click(expandBtn('Line 1'));
     await user.click(await screen.findByRole('button', { name: 'Expand Week 3' }));
-    expect(await screen.findByText('PT2 inside')).toBeInTheDocument();
+    expect(await screen.findByText('CT inside')).toBeInTheDocument();
     expect(screen.queryByText('Blade Scan')).not.toBeInTheDocument();
   });
 

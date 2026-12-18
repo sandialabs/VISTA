@@ -10,62 +10,6 @@ export default function DisplaySettingsSection({ config, setConfig }) {
   return (
     <section className="part-detail-panel" aria-label="Display settings">
       <h3>Display Settings</h3>
-      <label htmlFor="default-colormap">Default colormap</label>
-      <select
-        id="default-colormap"
-        value={config.display_settings?.default_colormap || 'grayscale'}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          setConfig((previous) => ({
-            ...previous,
-            display_settings: {
-              ...previous.display_settings,
-              default_colormap: nextValue,
-            },
-          }));
-        }}
-      >
-        <option value="grayscale">grayscale</option>
-        <option value="magma">magma</option>
-        <option value="viridis">viridis</option>
-      </select>
-      <label htmlFor="anomaly-colormap">Anomaly colormap</label>
-      <select
-        id="anomaly-colormap"
-        aria-label="Anomaly colormap"
-        value={config.display_settings?.anomaly_colormap || 'viridis'}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          setConfig((previous) => ({
-            ...previous,
-            display_settings: {
-              ...previous.display_settings,
-              anomaly_colormap: nextValue,
-            },
-          }));
-        }}
-      >
-        <option value="grayscale">grayscale</option>
-        <option value="magma">magma</option>
-        <option value="viridis">viridis</option>
-      </select>
-      <label>
-        <input
-          type="checkbox"
-          aria-label="Use grayscale base image"
-          checked={Boolean(config.display_settings?.grayscale_base_image)}
-          onChange={(event) => {
-            setConfig((previous) => ({
-              ...previous,
-              display_settings: {
-                ...previous.display_settings,
-                grayscale_base_image: event.target.checked,
-              },
-            }));
-          }}
-        />
-        Use grayscale base image
-      </label>
       <div className="workbench-controls-row">
         <label htmlFor="inspection-tile-max-columns">Maximum inspection images per row</label>
         <input

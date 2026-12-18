@@ -20,10 +20,10 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
     client,
 ):
     """
-    Simulate three progressively complex PT2 workflows, while type-specific tests
-    cover PT1/PT2/PT3 branching elsewhere in this module.
+    Simulate three progressively complex PT1 workflows, while type-specific tests
+    cover PT1/PT3 branching elsewhere in this module.
     """
-    project_type = "PT2"
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"basic-{project_type.lower()}@example.com",
@@ -290,7 +290,7 @@ def test_batches_support_owner_status_and_part_manual_assignment(client):
 def test_part_review_workflow_supports_three_simulated_users_with_progressive_data(
     client,
 ):
-    project_type = "PT2"
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"review-basic-{project_type.lower()}@example.com",
@@ -377,7 +377,7 @@ def test_part_review_workflow_supports_three_simulated_users_with_progressive_da
 
 
 def test_segmentation_and_measurement_invocation_supports_progressive_users(client):
-    project_type = "PT2"
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"ml-basic-{project_type.lower()}@example.com",
@@ -765,7 +765,7 @@ def test_slice_segmentation_endpoint_sends_sample_image_to_toolkit_analysis(
 
 
 def test_workspace_state_persistence_supports_progressive_users(client):
-    project_type = "PT2"
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"workspace-basic-{project_type.lower()}@example.com",
@@ -922,7 +922,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                     "orientation": "horizontal",
                 },
             },
-            "expected_shortcut_help_visible": False,
             "expected_normalization_triage_field": "",
             "expected_image_enabled": True,
             "expected_modalities": [],
@@ -985,10 +984,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
             "expected_panel_layout", scenario["state"]["panel_layout"]
         )
         assert save_resp.json()["state"]["panel_layout"] == expected_panel_layout
-        expected_shortcut_help_visible = scenario.get(
-            "expected_shortcut_help_visible",
-            scenario["state"].get("inspector", {}).get("shortcut_help_visible"),
-        )
         expected_normalization_triage_field = scenario.get(
             "expected_normalization_triage_field",
             scenario["state"]
@@ -999,10 +994,8 @@ def test_workspace_state_persistence_supports_progressive_users(client):
             "expected_image_enabled",
             scenario["state"].get("inspector", {}).get("image_enabled", True),
         )
-        assert (
-            save_resp.json()["state"]["inspector"]["shortcut_help_visible"]
-            == expected_shortcut_help_visible
-        )
+        # Retired: legacy clients may still send it, but it is never persisted.
+        assert "shortcut_help_visible" not in save_resp.json()["state"]["inspector"]
         assert (
             save_resp.json()["state"]["inspector"]["normalization_triage_field"]
             == expected_normalization_triage_field
@@ -1047,10 +1040,8 @@ def test_workspace_state_persistence_supports_progressive_users(client):
         )
         assert reload_resp.status_code == 200, reload_resp.text
         assert reload_resp.json()["state"]["panel_layout"] == expected_panel_layout
-        assert (
-            reload_resp.json()["state"]["inspector"]["shortcut_help_visible"]
-            == expected_shortcut_help_visible
-        )
+        # Retired: legacy clients may still send it, but it is never persisted.
+        assert "shortcut_help_visible" not in reload_resp.json()["state"]["inspector"]
         assert (
             reload_resp.json()["state"]["inspector"]["normalization_triage_field"]
             == expected_normalization_triage_field
@@ -1087,7 +1078,7 @@ def test_workspace_state_persistence_supports_progressive_users(client):
 
 
 def test_part_annotations_support_progressive_users_with_audit_trail(client):
-    project_type = "PT2"
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"annot-basic-{project_type.lower()}@example.com",
@@ -1723,25 +1714,26 @@ def _create_pt3_guide_configuration_project(client, suffix, headers=None):
     return response.json()["id"], resolved_headers
 
 
-def test_project_configuration_defaults_pt3_3d_guides(client):
+LEGACY_PT3_3D_GUIDES = {
+    "crosshair_transparency_percent": 25,
+    "crosshair_line_width_px": 2,
+    "plane_outline_transparency_percent": 80,
+    "plane_outline_line_width_px": 4.75,
+}
+
+
+def test_project_configuration_default_display_settings_have_no_pt3_3d_guides(client):
     project_id, headers = _create_pt3_guide_configuration_project(client, "defaults")
 
     response = client.get(f"/api/projects/{project_id}/configuration", headers=headers)
 
     assert response.status_code == 200, response.text
-    assert (
-        response.json()["config"]["display_settings"]["inspection_tile_max_columns"]
-        == 8
-    )
-    assert response.json()["config"]["display_settings"]["pt3_3d_guides"] == {
-        "crosshair_transparency_percent": 50,
-        "crosshair_line_width_px": 1.25,
-        "plane_outline_transparency_percent": 0,
-        "plane_outline_line_width_px": 1.25,
+    assert response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 8
     }
 
 
-def test_project_configuration_pt3_3d_guides_round_trip(client):
+def test_project_configuration_display_settings_round_trip_drops_pt3_3d_guides(client):
     project_id, headers = _create_pt3_guide_configuration_project(client, "round-trip")
     initial_response = client.get(
         f"/api/projects/{project_id}/configuration", headers=headers
@@ -1749,12 +1741,7 @@ def test_project_configuration_pt3_3d_guides_round_trip(client):
     assert initial_response.status_code == 200, initial_response.text
     config = initial_response.json()["config"]
     config["display_settings"]["inspection_tile_max_columns"] = 12
-    config["display_settings"]["pt3_3d_guides"] = {
-        "crosshair_transparency_percent": 25,
-        "crosshair_line_width_px": 2,
-        "plane_outline_transparency_percent": 80,
-        "plane_outline_line_width_px": 4.75,
-    }
+    config["display_settings"]["pt3_3d_guides"] = dict(LEGACY_PT3_3D_GUIDES)
 
     save_response = client.put(
         f"/api/projects/{project_id}/configuration",
@@ -1763,35 +1750,17 @@ def test_project_configuration_pt3_3d_guides_round_trip(client):
     )
 
     assert save_response.status_code == 200, save_response.text
-    saved_guides = save_response.json()["config"]["display_settings"]["pt3_3d_guides"]
-    assert saved_guides == {
-        "crosshair_transparency_percent": 25,
-        "crosshair_line_width_px": 2.0,
-        "plane_outline_transparency_percent": 80,
-        "plane_outline_line_width_px": 4.75,
+    assert save_response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 12
     }
-    assert isinstance(saved_guides["crosshair_line_width_px"], float)
-    assert (
-        save_response.json()["config"]["display_settings"][
-            "inspection_tile_max_columns"
-        ]
-        == 12
-    )
 
     reload_response = client.get(
         f"/api/projects/{project_id}/configuration", headers=headers
     )
     assert reload_response.status_code == 200, reload_response.text
-    assert (
-        reload_response.json()["config"]["display_settings"]["pt3_3d_guides"]
-        == saved_guides
-    )
-    assert (
-        reload_response.json()["config"]["display_settings"][
-            "inspection_tile_max_columns"
-        ]
-        == 12
-    )
+    assert reload_response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 12
+    }
 
 
 def test_project_configuration_accepts_legacy_display_settings_without_pt3_3d_guides(
@@ -1803,7 +1772,7 @@ def test_project_configuration_accepts_legacy_display_settings_without_pt3_3d_gu
     )
     assert initial_response.status_code == 200, initial_response.text
     legacy_config = initial_response.json()["config"]
-    legacy_config["display_settings"].pop("pt3_3d_guides")
+    legacy_config["display_settings"].pop("pt3_3d_guides", None)
 
     save_response = client.put(
         f"/api/projects/{project_id}/configuration",
@@ -1820,7 +1789,9 @@ def test_project_configuration_accepts_legacy_display_settings_without_pt3_3d_gu
     assert "pt3_3d_guides" not in reload_response.json()["config"]["display_settings"]
 
 
-def test_project_configuration_clone_preserves_pt3_3d_guides(client):
+def test_project_configuration_clone_copies_display_settings_without_pt3_3d_guides(
+    client,
+):
     headers = {
         "X-User-Id": "pt3-guide-clone@example.com",
         "X-User-Groups": '["pt3-guide-clone"]',
@@ -1836,13 +1807,8 @@ def test_project_configuration_clone_preserves_pt3_3d_guides(client):
     )
     assert source_response.status_code == 200, source_response.text
     source_config = source_response.json()["config"]
-    expected_guides = {
-        "crosshair_transparency_percent": 100,
-        "crosshair_line_width_px": 0.5,
-        "plane_outline_transparency_percent": 35,
-        "plane_outline_line_width_px": 6.0,
-    }
-    source_config["display_settings"]["pt3_3d_guides"] = expected_guides
+    source_config["display_settings"]["inspection_tile_max_columns"] = 5
+    source_config["display_settings"]["pt3_3d_guides"] = dict(LEGACY_PT3_3D_GUIDES)
     save_response = client.put(
         f"/api/projects/{source_project_id}/configuration",
         json={"config": source_config},
@@ -1857,18 +1823,16 @@ def test_project_configuration_clone_preserves_pt3_3d_guides(client):
     )
 
     assert clone_response.status_code == 200, clone_response.text
-    assert (
-        clone_response.json()["config"]["display_settings"]["pt3_3d_guides"]
-        == expected_guides
-    )
+    assert clone_response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 5
+    }
     target_response = client.get(
         f"/api/projects/{target_project_id}/configuration", headers=headers
     )
     assert target_response.status_code == 200, target_response.text
-    assert (
-        target_response.json()["config"]["display_settings"]["pt3_3d_guides"]
-        == expected_guides
-    )
+    assert target_response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 5
+    }
 
 
 def test_project_configuration_calibration_round_trip_and_clone(client):
@@ -2143,11 +2107,12 @@ def test_project_configuration_rejects_invalid_calibration(
         ("plane_outline_line_width_px", 6.01),
     ],
 )
-def test_project_configuration_rejects_invalid_pt3_3d_guides(
+def test_project_configuration_ignores_previously_invalid_pt3_3d_guides(
     client,
     field_name,
     invalid_value,
 ):
+    """pt3_3d_guides was retired: values that used to 422 are accepted and dropped."""
     project_id, headers = _create_pt3_guide_configuration_project(
         client, f"invalid-{field_name}"
     )
@@ -2156,7 +2121,9 @@ def test_project_configuration_rejects_invalid_pt3_3d_guides(
     )
     assert initial_response.status_code == 200, initial_response.text
     config = initial_response.json()["config"]
-    config["display_settings"]["pt3_3d_guides"][field_name] = invalid_value
+    guides = dict(LEGACY_PT3_3D_GUIDES)
+    guides[field_name] = invalid_value
+    config["display_settings"]["pt3_3d_guides"] = guides
     payload = {"config": config}
 
     if isinstance(invalid_value, float) and not math.isfinite(invalid_value):
@@ -2172,16 +2139,14 @@ def test_project_configuration_rejects_invalid_pt3_3d_guides(
             headers=headers,
         )
 
-    assert response.status_code == 422, response.text
+    assert response.status_code == 200, response.text
+    assert "pt3_3d_guides" not in response.json()["config"]["display_settings"]
     reload_response = client.get(
         f"/api/projects/{project_id}/configuration", headers=headers
     )
     assert reload_response.status_code == 200, reload_response.text
-    assert reload_response.json()["config"]["display_settings"]["pt3_3d_guides"] == {
-        "crosshair_transparency_percent": 50,
-        "crosshair_line_width_px": 1.25,
-        "plane_outline_transparency_percent": 0,
-        "plane_outline_line_width_px": 1.25,
+    assert reload_response.json()["config"]["display_settings"] == {
+        "inspection_tile_max_columns": 8
     }
 
 
@@ -2218,7 +2183,7 @@ def test_project_configuration_rejects_invalid_inspection_tile_max_columns(
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_configuration_defaults_use_project_type_defect_names(
     client, project_type
 ):
@@ -2253,8 +2218,8 @@ def test_project_configuration_defaults_use_project_type_defect_names(
     ]
 
 
-def test_project_configuration_round_trip_supports_progressive_pt2_users(client):
-    project_type = "PT2"
+def test_project_configuration_round_trip_supports_progressive_pt1_users(client):
+    project_type = "PT1"
     scenarios = [
         {
             "email": f"config-basic-{project_type.lower()}@example.com",
@@ -2283,21 +2248,7 @@ def test_project_configuration_round_trip_supports_progressive_pt2_users(client)
                         "definition": "Linear visible surface scratch",
                     }
                 ],
-                "process_settings": {
-                    "require_disposition_on_submit": True,
-                    "require_measurement_for_critical": False,
-                    "require_second_reviewer_for_reject": False,
-                    "configurable_hotkeys": {
-                        "accept_classification": "a",
-                        "reject_classification": "r",
-                        "toggle_shortcut_help": "h",
-                    },
-                },
-                "display_settings": {
-                    "default_colormap": "grayscale",
-                    "anomaly_colormap": "viridis",
-                    "grayscale_base_image": True,
-                },
+                "display_settings": {"inspection_tile_max_columns": 6},
             },
         },
         {
@@ -2344,21 +2295,7 @@ def test_project_configuration_round_trip_supports_progressive_pt2_users(client)
                         "definition": "Foreign inclusion in substrate",
                     },
                 ],
-                "process_settings": {
-                    "require_disposition_on_submit": True,
-                    "require_measurement_for_critical": True,
-                    "require_second_reviewer_for_reject": False,
-                    "configurable_hotkeys": {
-                        "accept_classification": "s",
-                        "reject_classification": "d",
-                        "toggle_shortcut_help": "f",
-                    },
-                },
-                "display_settings": {
-                    "default_colormap": "grayscale",
-                    "anomaly_colormap": "magma",
-                    "grayscale_base_image": True,
-                },
+                "display_settings": {"inspection_tile_max_columns": 10},
             },
         },
         {
@@ -2422,21 +2359,7 @@ def test_project_configuration_round_trip_supports_progressive_pt2_users(client)
                         "definition": "Material burn-through",
                     },
                 ],
-                "process_settings": {
-                    "require_disposition_on_submit": True,
-                    "require_measurement_for_critical": True,
-                    "require_second_reviewer_for_reject": True,
-                    "configurable_hotkeys": {
-                        "accept_classification": "z",
-                        "reject_classification": "x",
-                        "toggle_shortcut_help": "c",
-                    },
-                },
-                "display_settings": {
-                    "default_colormap": "grayscale",
-                    "anomaly_colormap": "turbo",
-                    "grayscale_base_image": False,
-                },
+                "display_settings": {"inspection_tile_max_columns": 12},
             },
         },
     ]
@@ -2494,6 +2417,7 @@ def test_project_configuration_round_trip_supports_progressive_pt2_users(client)
         saved_config = save_resp.json()["config"]
         for key, value in scenario["payload"].items():
             assert saved_config[key] == value
+        assert "process_settings" not in saved_config
 
         reload_resp = client.get(
             f"/api/projects/{project_id}/configuration", headers=headers
@@ -2502,6 +2426,7 @@ def test_project_configuration_round_trip_supports_progressive_pt2_users(client)
         reloaded_config = reload_resp.json()["config"]
         for key, value in scenario["payload"].items():
             assert reloaded_config[key] == value
+        assert "process_settings" not in reloaded_config
 
 
 def test_project_configuration_file_naming_scheme_survives_save_and_reload(client):
@@ -2515,7 +2440,7 @@ def test_project_configuration_file_naming_scheme_survives_save_and_reload(clien
             "name": "Filename hierarchy persistence",
             "description": "Verify filename decoding config persists",
             "meta_group_id": "config-filename-hierarchy",
-            "project_type": "PT2",
+            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -2670,8 +2595,10 @@ def test_project_configuration_metadata_parsers_survives_save_and_reload(client)
     )
 
 
-def test_project_configuration_rejects_invalid_hotkeys(client):
-    project_type = "PT2"
+def test_project_configuration_accepts_and_drops_legacy_invalid_hotkeys(client):
+    """Hotkeys were retired: a legacy payload with invalid hotkeys is accepted
+    and the retired sections are not persisted."""
+    project_type = "PT1"
     headers = {
         "X-User-Id": f"config-hotkey-invalid-{project_type.lower()}@example.com",
         "X-User-Groups": f'["{project_type.lower()}-config-hotkey-invalid"]',
@@ -2715,10 +2642,23 @@ def test_project_configuration_rejects_invalid_hotkeys(client):
         json={"config": invalid_payload},
         headers=headers,
     )
-    assert save_resp.status_code == 422, save_resp.text
+    assert save_resp.status_code == 200, save_resp.text
+    saved_config = save_resp.json()["config"]
+    assert "process_settings" not in saved_config
+    # Only retired display keys were sent; they are dropped and the
+    # remaining setting falls back to its default.
+    assert saved_config["display_settings"] == {"inspection_tile_max_columns": 8}
+
+    reload_resp = client.get(
+        f"/api/projects/{project_id}/configuration", headers=headers
+    )
+    assert reload_resp.status_code == 200, reload_resp.text
+    reloaded_config = reload_resp.json()["config"]
+    assert "process_settings" not in reloaded_config
+    assert reloaded_config["display_settings"] == {"inspection_tile_max_columns": 8}
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_configuration_clone_allows_same_project_type(client, project_type):
     group = f"{project_type.lower()}-clone-same-type"
     headers = {
@@ -2778,7 +2718,7 @@ def test_project_configuration_clone_allows_same_project_type(client, project_ty
 
 
 def test_project_configuration_clone_requires_access_to_source_project(client):
-    project_type = "PT2"
+    project_type = "PT1"
     source_headers = {
         "X-User-Id": f"clone-source-{project_type.lower()}@example.com",
         "X-User-Groups": f'["{project_type.lower()}-clone-source"]',
@@ -2824,7 +2764,7 @@ def test_project_configuration_clone_requires_access_to_source_project(client):
 
 
 def test_project_configuration_clone_rejects_same_source_and_target_project(client):
-    project_type = "PT2"
+    project_type = "PT1"
     headers = {
         "X-User-Id": f"clone-self-{project_type.lower()}@example.com",
         "X-User-Groups": f'["{project_type.lower()}-clone-self"]',
@@ -2854,11 +2794,11 @@ def test_project_configuration_clone_rejects_same_source_and_target_project(clie
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_configuration_clone_rejects_cross_project_type_source(
     client, project_type
 ):
-    source_type_by_target = {"PT1": "PT2", "PT2": "PT3", "PT3": "PT1"}
+    source_type_by_target = {"PT1": "PT3", "PT3": "PT1"}
     source_project_type = source_type_by_target[project_type]
 
     group = f"{project_type.lower()}-clone-type-guard"
@@ -2902,7 +2842,7 @@ def test_project_configuration_clone_rejects_cross_project_type_source(
 
 
 def test_project_configuration_interface_layout_default_save_and_load(client):
-    project_type = "PT2"
+    project_type = "PT1"
     group = f"{project_type.lower()}-layout-default"
     headers = {
         "X-User-Id": f"{project_type.lower()}-layout-default@example.com",
@@ -2952,7 +2892,7 @@ def test_project_configuration_interface_layout_default_save_and_load(client):
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_project_type_interface_layout_default_requires_admin_and_applies_to_matching_projects(
     client, project_type
 ):
@@ -3018,7 +2958,7 @@ def test_project_type_interface_layout_default_requires_admin_and_applies_to_mat
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_load_test_data_seeds_project_type_fixtures(client, project_type):
     headers = {
         "X-User-Id": f"loader-{project_type.lower()}@example.com",
@@ -3302,7 +3242,7 @@ def test_pt3_load_test_data_survives_fixture_image_upload_exception(client):
     assert images[0]["metadata"]["storage_status"] == "metadata_only"
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT2", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
 def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
     client, project_type
 ):
@@ -6077,7 +6017,7 @@ def test_multi_part_multi_modality_overlay_project_can_be_reset_to_empty(
             "name": "Reset regression project",
             "description": "several parts with repeated views, modalities, overlays, and annotations",
             "meta_group_id": "reset-workflow",
-            "project_type": "PT2",
+            "project_type": "PT1",
         },
         headers=headers,
     )

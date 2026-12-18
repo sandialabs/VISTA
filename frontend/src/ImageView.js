@@ -1,10 +1,12 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import './App.css';
 
 import ImageDisplay from './components/ImageDisplay';
 import ImageDeletionControls from './components/ImageDeletionControls';
-import { copyCurrentShareUrl } from './utils/shareLink';
+import DataSensitivityBanner from './components/DataSensitivityBanner';
+import useProjectDataSensitivity from './features/dataSensitivity/useProjectDataSensitivity';
+import { CALIBRATION_SOURCE, resolveImageCalibration } from './utils/calibration';
 import ImageNavigationSettings from './features/imageView/ImageNavigationSettings';
 import ImageViewHeader from './features/imageView/ImageViewHeader';
 import ImageViewSidebar from './features/imageView/ImageViewSidebar';
@@ -62,6 +64,7 @@ function ImageView() {
   const {
     classes,
     projectArchived,
+    projectConfiguration,
   } = useImageProjectData({ projectId, setError: reportError });
   const currentUser = useOptionalCurrentUser();
   const {
@@ -69,20 +72,6 @@ function ImageView() {
     isResizing,
     sidebarWidth,
   } = useResizableSidebar();
-  const [shareLinkMessage, setShareLinkMessage] = React.useState(null);
-
-  const handleCopySessionLink = useCallback(async () => {
-    try {
-      await copyCurrentShareUrl();
-      setShareLinkMessage({ type: 'success', text: 'Link copied to clipboard.' });
-    } catch (err) {
-      setShareLinkMessage({
-        type: 'error',
-        text: err?.message || 'Unable to copy link. Please copy the browser URL manually.',
-      });
-    }
-  }, []);
-
   const {
     autoSelectLatest,
     overlayOptions,
@@ -124,12 +113,10 @@ function ImageView() {
   });
 
   const {
-    calibration,
     error,
     image,
     loading,
     setError,
-    setRouteCalibration,
     setRouteError,
     setRouteLoading,
     updateCurrentImage,
@@ -141,6 +128,15 @@ function ImageView() {
     routeInstanceKey,
   });
   loaderActionsRef.current = { setError, updateCurrentImage };
+  // Calibration is configured only in Project Configuration: an image uses the
+  // advanced calibration matching its metadata, else the project calibration.
+  const calibrationStatus = useMemo(
+    () => (image ? resolveImageCalibration(image, projectConfiguration) : null),
+    [image, projectConfiguration],
+  );
+  const calibration = calibrationStatus?.calibration || null;
+  const calibrationConflict = calibrationStatus?.source === CALIBRATION_SOURCE.CONFLICT
+    && projectConfiguration?.calibration_settings?.suppress_missing_calibration_warning !== true;
 
   const handleBack = useCallback(() => {
     if (image && image.group_id) {
@@ -169,22 +165,18 @@ function ImageView() {
     skipDeletedImages,
   });
 
+  const dataSensitivity = useProjectDataSensitivity(projectId || image?.project_id || null);
+
   return (
     <div className="App" style={{ maxWidth: '100%', padding: '0' }}>
+      <DataSensitivityBanner setting={dataSensitivity} position="top" />
       <ImageViewHeader
         currentUser={currentUser}
         filename={image ? image.filename : 'Loading...'}
         onBack={handleBack}
-        onCopySessionLink={handleCopySessionLink}
       />
 
       <div className="container" style={{ maxWidth: '100%', padding: 'var(--space-4)' }}>
-        {shareLinkMessage && (
-          <div className={`alert alert-${shareLinkMessage.type}`} role="status">
-            {shareLinkMessage.text}
-          </div>
-        )}
-
         {projectArchived === true && (
           <div className="archived-project-notice">
             <strong>This project is archived.</strong> It is read-only (archived itself or inside an archived folder). Classifications, comments, reviews, and other edits are disabled.
@@ -199,6 +191,14 @@ function ImageView() {
             >
               &times;
             </button>
+          </div>
+        )}
+
+        {calibrationConflict && (
+          <div className="alert alert-error image-view-calibration-conflict" role="alert">
+            This image matches more than one advanced calibration in Project Configuration, so
+            measurements are shown in pixels. Change the image metadata or the advanced
+            calibrations so only one applies.
           </div>
         )}
 
@@ -224,7 +224,6 @@ function ImageView() {
               selectedMeasurementId={selectedMeasurementId}
               setAutoSelectLatest={setAutoSelectLatest}
               setOverlayOptions={setOverlayOptions}
-              setRouteCalibration={setRouteCalibration}
               setRouteError={setRouteError}
               setRouteLoading={setRouteLoading}
               setRouteSelectedMeasurementId={setRouteSelectedMeasurementId}
@@ -287,6 +286,7 @@ function ImageView() {
           />
         </div>
       </div>
+      <DataSensitivityBanner setting={dataSensitivity} position="bottom" />
     </div>
   );
 }

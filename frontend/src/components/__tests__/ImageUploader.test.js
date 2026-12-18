@@ -558,7 +558,7 @@ describe('ImageUploader', () => {
         reconciliationAttempts += 1;
         return { reconciled: reconciliationAttempts > 1 };
       });
-      const { props } = renderUploader({ projectType: 'PT2', onUploadComplete });
+      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
 
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/incoming' },
@@ -1075,7 +1075,7 @@ describe('ImageUploader', () => {
           json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }),
         });
 
-      renderUploader({ projectType: 'PT2' });
+      renderUploader({ projectType: 'PT3' });
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/incoming' },
       });
@@ -1115,7 +1115,7 @@ describe('ImageUploader', () => {
         json: ingestJson,
       });
       jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
 
       await loadSingleS3HierarchyFile();
 
@@ -1146,7 +1146,7 @@ describe('ImageUploader', () => {
       });
       jest.spyOn(console, 'error').mockImplementation(() => {});
       const onUploadComplete = jest.fn().mockResolvedValue({ reconciled: true });
-      const { props } = renderUploader({ projectType: 'PT2', onUploadComplete });
+      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
 
       await loadSingleS3HierarchyFile();
 
@@ -1175,7 +1175,7 @@ describe('ImageUploader', () => {
         json: ingestJson,
       });
       jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
 
       await loadSingleS3HierarchyFile();
 
@@ -1204,7 +1204,7 @@ describe('ImageUploader', () => {
         json: ingestJson,
       });
       jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
 
       await loadSingleS3HierarchyFile();
 
@@ -1231,7 +1231,7 @@ describe('ImageUploader', () => {
         .mockRejectedValueOnce(new TypeError('connection lost after ingest dispatch'));
       jest.spyOn(console, 'error').mockImplementation(() => {});
       const onUploadComplete = jest.fn().mockResolvedValue({ reconciled: true });
-      const { props } = renderUploader({ projectType: 'PT2', onUploadComplete });
+      const { props } = renderUploader({ projectType: 'PT3', onUploadComplete });
 
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/incoming' },
@@ -1312,7 +1312,7 @@ describe('ImageUploader', () => {
       });
       const hierarchyKeys = ['design_number', 'lot_number', 'set_number', 'serial_number', 'side', 'modality', 'overlay'];
       const { props } = renderUploader({
-        projectType: 'PT2',
+        projectType: 'PT3',
         projectConfiguration: {
           file_naming_scheme: {
             delimiter: '_',
@@ -1469,7 +1469,6 @@ describe('ImageUploader', () => {
   describe('Load Test Data', () => {
     test.each([
       ['PT1', false],
-      ['PT2', false],
       ['PT3', true],
     ])('shows the NIST CoCr loader only for %s projects', (projectType, expectsNistLoader) => {
       renderUploader({ projectType });
@@ -1484,9 +1483,9 @@ describe('ImageUploader', () => {
     });
 
     test.each([
-      ['PT1', 16, 0],
-      ['PT3', 64, 1],
-    ])('loads %s project test data and reports ingest counters', async (projectType, imagesCreated, partsCreated) => {
+      ['PT1', 'Image', 16, 0],
+      ['PT3', 'CT', 64, 1],
+    ])('loads %s project test data and reports ingest counters', async (projectType, typeLabel, imagesCreated, partsCreated) => {
       const payload = {
         project_type: projectType,
         images_created: imagesCreated,
@@ -1508,7 +1507,7 @@ describe('ImageUploader', () => {
         );
       });
       expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent(
-        `Loaded ${imagesCreated} new ${projectType} test images`
+        `Loaded ${imagesCreated} new ${typeLabel} test images`
       );
       expect(props.onUploadComplete).toHaveBeenCalledWith(
         payload,
@@ -1547,7 +1546,7 @@ describe('ImageUploader', () => {
           expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
         );
       });
-      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent('Loaded 64 new PT3 test images');
+      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent('Loaded 64 new CT test images');
       expect(props.onUploadComplete).toHaveBeenCalledWith(
         payload,
         expect.objectContaining({ source: 'test_data', confirmedSucceeded: 64, payload }),
@@ -1588,7 +1587,7 @@ describe('ImageUploader', () => {
       const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: false,
         status: 404,
-        json: async () => ({ detail: 'PT3 test stack not found' }),
+        json: async () => ({ detail: 'CT test stack not found' }),
       });
 
       const { props } = renderUploader({ projectType: 'PT3' });
@@ -1600,7 +1599,7 @@ describe('ImageUploader', () => {
           expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
         );
       });
-      expect(props.setError).toHaveBeenCalledWith('Failed to load PT3 test data. PT3 test stack not found');
+      expect(props.setError).toHaveBeenCalledWith('Failed to load CT test data. CT test stack not found');
     });
 
     test('loads the NIST CoCr pair from the exact fixture URL and refreshes project data', async () => {
@@ -1785,7 +1784,7 @@ describe('ImageUploader', () => {
         json: async () => batchPayload([{ id: 'img-1' }]),
       });
 
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
       const files = [makeFile('lot1_SN001.png')];
       selectFiles(files);
 
@@ -1882,7 +1881,7 @@ describe('ImageUploader', () => {
           }),
         });
 
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
       selectFiles([
         makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg'),
         makeFile('D1001_LOT01_SET01_SN0001_back_visual_false.jpg'),
@@ -1972,7 +1971,7 @@ describe('ImageUploader', () => {
         })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 }, discrepancies: [] }) });
 
-      renderUploader({ projectType: 'PT2', projectConfiguration });
+      renderUploader({ projectType: 'PT3', projectConfiguration });
       selectFiles([
         makeFile('DWG100_LT22_PN7_SN9_VWleft_MDvisual_false.png'),
         makeFile('DWG100_LT22_PN7_SN9_VWright_MDthermal_false.png'),
@@ -2043,7 +2042,7 @@ describe('ImageUploader', () => {
           json: async () => batchPayload([{ id: 'img-ignored', filename: 'D200_L03_P55_S888_Vfront_Mvisual_false.jpg' }]),
         });
 
-      renderUploader({ projectType: 'PT2', projectConfiguration });
+      renderUploader({ projectType: 'PT3', projectConfiguration });
       selectFiles([makeFile('D200_L03_P55_S888_Vfront_Mvisual_false.jpg')]);
 
       await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue(''));
@@ -2077,7 +2076,7 @@ describe('ImageUploader', () => {
         })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 }, discrepancies: [] }) });
 
-      renderUploader({ projectType: 'PT2', projectConfiguration });
+      renderUploader({ projectType: 'PT3', projectConfiguration });
       selectFiles([makeFile('D200-L03-B55-S888-Vfront-Mvisual-false.jpg')]);
 
       await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('-'));
@@ -2577,7 +2576,7 @@ describe('ImageUploader', () => {
           }),
         })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ counters: { parts_created: 1 } }) });
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
       selectFiles([
         makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg'),
         makeFile('D1001_LOT01_SET01_SN0001_back_visual_false.jpg'),
@@ -2655,7 +2654,7 @@ describe('ImageUploader', () => {
           });
         });
       jest.spyOn(console, 'error').mockImplementation(() => {});
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
       selectFiles([makeFile(filename)]);
       await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
@@ -2846,7 +2845,7 @@ describe('ImageUploader', () => {
         .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }) });
 
       renderUploader({
-        projectType: 'PT2',
+        projectType: 'PT3',
         projectConfiguration: { metadata_parsers: { nsipro: { parser_id: 'deployment_a' } } },
       });
       selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
@@ -2897,7 +2896,7 @@ describe('ImageUploader', () => {
         })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ project_id: 'proj-1', counters: { parts_created: 1 } }) });
 
-      renderUploader({ projectType: 'PT2' });
+      renderUploader({ projectType: 'PT3' });
       selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
       fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: '_' } });
       fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
@@ -3093,7 +3092,7 @@ describe('ImageUploader', () => {
           failed: [{ client_index: 1, filename: 'bad.png', code: 'validation_failed', detail: 'bad image' }],
         }),
       });
-      const { props } = renderUploader({ projectType: 'PT2' });
+      const { props } = renderUploader({ projectType: 'PT3' });
       fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), { target: { value: '{"lot":"L1"}' } });
       selectFiles([makeFile('ok.png'), makeFile('bad.png'), makeFile('omitted.png')]);
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));

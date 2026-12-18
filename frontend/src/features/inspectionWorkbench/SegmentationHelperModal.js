@@ -199,7 +199,7 @@ export function SegmentationHelperModal({ state, actions, dialogRef, closeButton
         <div className="modal-header segmentation-helper-header">
           <div>
             <h3>Segmentation Helpers</h3>
-            <p className="muted">Linked slice and volumetric tools for PT3 segment masks.</p>
+            <p className="muted">Linked slice and volumetric tools for CT segment masks.</p>
           </div>
           <button
             ref={closeButtonRef}

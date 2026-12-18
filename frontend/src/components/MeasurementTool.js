@@ -274,44 +274,6 @@ export default function MeasurementTool({
     };
   }, []);
 
-  // Show calibration error immediately when measure mode is active without calibration
-  if (!calibration && leftClickEnabled) {
-    return (
-      <div style={{
-        position: 'fixed',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        background: 'rgba(255, 255, 255, 0.95)',
-        padding: '24px',
-        borderRadius: '8px',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-        maxWidth: '400px',
-        textAlign: 'center',
-        zIndex: 2000
-      }}>
-        <h3 style={{ margin: '0 0 12px 0', color: '#dc2626' }}>No Calibration Set</h3>
-        <p style={{ margin: '0 0 16px 0', color: '#6b7280' }}>
-          Please set calibration in the Calibration section before using the measurement tool.
-        </p>
-        <button
-          onClick={onCancel}
-          style={{
-            padding: '8px 16px',
-            background: '#3b82f6',
-            color: 'white',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '14px'
-          }}
-        >
-          Close
-        </button>
-      </div>
-    );
-  }
-
   // Cursor: crosshair when in measure mode or actively drawing, inherit otherwise (shows container grab cursor)
   const cursor = showSaveDialog ? 'default' : (leftClickEnabled || isDrawing) ? 'crosshair' : 'inherit';
 

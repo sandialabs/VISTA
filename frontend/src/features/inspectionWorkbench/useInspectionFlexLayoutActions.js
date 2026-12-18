@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Actions } from 'flexlayout-react';
 import {
   INSPECTION_FLEX_TABSET_IDS,
+  INSPECTION_IMAGE_CLASSES_TAB,
   INSPECTION_NCR_TAB,
   INSPECTION_VIEW_ALL_IMAGES_TAB,
   RESIZE_HANDLE_WIDTH_PX,
@@ -40,7 +41,11 @@ export function useInspectionFlexLayoutActions({
   const handleInspectionViewTabSelection = useCallback((tabId) => {
     const tabKey = String(tabId || '').replace(/^inspection-tab-/, '');
     // Remember the right-column tab so a rebuilt layout model keeps it selected.
-    if (setActiveRightTab && (tabKey === INSPECTION_NCR_TAB || tabKey === inspectionHierarchy.rightColumn)) {
+    if (setActiveRightTab && (
+      tabKey === INSPECTION_NCR_TAB
+      || tabKey === INSPECTION_IMAGE_CLASSES_TAB
+      || tabKey === inspectionHierarchy.rightColumn
+    )) {
       setActiveRightTab(tabKey);
       return;
     }

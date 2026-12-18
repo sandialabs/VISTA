@@ -45,9 +45,16 @@ async function setup(page) {
       id: imageId,
       filename: imageFilename,
       size: imageSvg.length,
-      metadata: { calibration_override: { pixels_per_mm: 10 } },
+      metadata: {},
     }],
     mockParts: [mockPart],
+    // Calibration is configured only in Project Configuration.
+    mockConfiguration: {
+      image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
+      part_views: [{ id: 'front', label: 'Front', required_modalities: ['visual'], source: 'manual' }],
+      defect_types: [{ name: 'surface', color: '#ef4444', definition: '' }],
+      calibration: { pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm' },
+    },
   });
   await page.route(`**/api/images/${imageId}/content`, (route) => route.fulfill({
     status: 200, contentType: 'image/svg+xml', body: imageSvg,

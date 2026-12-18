@@ -10,7 +10,7 @@ OTHER = "data-scientists"
 
 def _project(client, name, group=GROUP):
     response = client.post(
-        "/api/projects/", json={"name": name, "meta_group_id": group, "project_type": "PT2"}
+        "/api/projects/", json={"name": name, "meta_group_id": group, "project_type": "PT1"}
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]

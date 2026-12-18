@@ -23,6 +23,7 @@ import {
 } from '../features/analyzeWorkbench/workflowParameters';
 import { buildOutputConfig } from '../features/analyzeWorkbench/workflowSerialization';
 import { useAnalyzeCheckpointState } from '../features/analyzeWorkbench/useAnalyzeCheckpointState';
+import { getProjectTypeLabel } from '../projectTypes';
 
 function groupMethods(methods) {
   return methods.reduce((groups, method) => {
@@ -62,6 +63,8 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
     clearStatus,
     exampleImageId,
     setExampleImageId,
+    selectionQuery,
+    applySelectionQuery,
     loadedImages,
     processImageSet,
     stagedImages,
@@ -231,7 +234,7 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
     <section className="analyze-workbench" aria-label="Analyze Workbench">
       <div className="analyze-command-strip">
         <div>
-          <p className="analyze-eyebrow">Analyze / {projectType || 'PT1'}</p>
+          <p className="analyze-eyebrow">Analyze / {getProjectTypeLabel(projectType)}</p>
           <h2>Pipeline Studio</h2>
         </div>
         <div className="analyze-source-stats" data-testid="analyze-source-summary">
@@ -319,6 +322,7 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
           setActiveCheckpointScope={setActiveCheckpointScope}
           stagedImages={stagedImages}
           loadedImages={loadedImages}
+          selectionQuery={selectionQuery}
           exampleImageId={exampleImageId}
           updateSelectedParameter={updateSelectedParameter}
           onSelectImages={() => setInputModalOpen(true)}
@@ -338,6 +342,12 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
           availableImages={availableImages}
           stagedImages={stagedImages}
           exampleImageId={exampleImageId}
+          selectionQuery={selectionQuery}
+          onApplyQuery={(query) => {
+            const result = applySelectionQuery(query);
+            if (result.ok) setSourceExample(result.exampleImageId);
+            return result;
+          }}
           onChooseExample={(value) => {
             setExampleImageId(value);
             setSourceExample(value);

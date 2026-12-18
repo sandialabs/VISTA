@@ -78,13 +78,12 @@ These guidelines are for AI coding agents (like GitHub Copilot Chat) working in 
   - Reuse helper components instead of duplicating UI logic for images, classes, and analyses.
   - `FilenameMetadataExtractor.js` provides optional metadata extraction from filenames during upload (simple delimiter or regex mode). It is integrated into `ImageUploader.js` and merges extracted metadata with manually entered JSON (manual values take precedence).
 
-## Excel Export
+## Production Report
 
-- `GET /api/projects/{project_id}/export-excel` returns a styled `.xlsx` file (one row per non-deleted image).
-- Backend: `routers/export.py` (uses `openpyxl`); bulk-fetches classifications, comments, and users to avoid N+1 queries.
-- Frontend: shared download helper in `src/utils/downloadExcel.js`, used by both `Project.js` and `ProjectReport.js`.
-- Columns are fully dynamic: Filename (always), then one column per unique `metadata_json` key found across all project images, then Review Status / Reviewer / Review Date (most recent review), then Image Classes, then Comment. No hardcoded field names.
-- Tests: `backend/tests/test_export.py`.
+- `GET /api/projects/{project_id}/production-report?format=csv|xlsx|pdf&columns=...` returns one text row per inspection part. Service: `backend/services/export/production_report.py`. UI: `frontend/src/components/ProjectReportTab.js`.
+- Columns, in fixed order: part identifier, disposition, disposition by, NCR identifier / comment / failure code / disposition code / status / approver (on by default), images, annotations (off by default), number of NCRs (on by default, last). Several NCRs on a part are joined with `" | "`.
+- Who set a part's disposition is stored in `InspectionPart.review_state_updated_by/_at`; always change `review_state` through `repositories.inspection.apply_part_review_state`.
+- Tests: `backend/tests/test_production_report.py`.
 
 ## Image Grouping
 
@@ -118,6 +117,7 @@ With `VISTA_AUTH_BACKEND=custom`, group membership comes from the groups the rev
 - **Capabilities, not role names:** `ROLE_CAPABILITIES` maps each role to capabilities (`project.create`, `config.edit`, `data.upload`, `data.unload`, `metadata.manager`, `inspection.work`, `annotations.delete`, `reviews.reset`, `roles.manage`, ...). Backend and UI check capabilities only. Change the matrix there and in `frontend/src/features/roles/capabilities.js` (Jest and pytest fixtures mirror it).
 - **Resolution** (`services/roles.py`): bootstrap admin from `ROLE_BOOTSTRAP_ADMINS`, then the debug mock user (Administrator everywhere), then a `user_roles` row, then Engineer. API keys and MCP calls act with their owner's role.
 - **Storage:** `user_roles` (one row per group and email) and append-only `user_role_history` (migration `20261117_0015`). API: `GET /api/me/roles`, `GET|PUT|DELETE /api/metagroups/{id}/roles` (Administrator of that group, proxy users only).
+- **Merged migration branches:** the user-roles / Metadata Manager chain (`20261117_0015` -> `20261118_0016`) and the UI-cleanup chain (`20261206_0015` -> `20261211_0016` -> `20261211_0017`) both branch from `20261116_0014`; the empty merge revision `20261216_0018` joins them into one head. New migrations go after `20261216_0018`. Head tests assert a single head and ancestry, not a specific head id.
 - **Enforcement:** every mutating route declares `require_capability(...)` (`utils/capabilities.py`); the declaration is checked against the target project's group inside `get_project_or_403` / `get_image_or_403` and the writable variants (which also refuse read-only roles). `backend/tests/test_role_route_audit.py` fails for any new mutating route without a declaration or an `EXEMPT` entry. Services raise `ForbiddenError`; Inspection review decisions go through `ensure_can_set_review_state`.
 - **Bootstrap admins:** `ROLE_BOOTSTRAP_ADMINS` is a comma-separated email list read from the environment at startup, never stored; removing an address revokes it on restart. Startup logs only a count. Never commit real addresses anywhere (code, tests, docs, manifests); tests use example.com addresses through `monkeypatch`.
 - **View as role:** an Administrator can preview another role from the account menu. The client sends `X-Simulate-Role` (`api/simulatedRole.js`, sessionStorage `vista.simulatedRole`); the backend honors it only for actual Administrators, and role management always uses the actual role. Reverse proxies must pass the header through.
@@ -126,7 +126,7 @@ With `VISTA_AUTH_BACKEND=custom`, group membership comes from the groups the rev
 
 ## Metadata Manager (Project Data subtab)
 
-- **Where:** Project Data > Metadata Manager (key `metadata`, ui_section `project_data.metadata`). Frontend in `frontend/src/features/metadataManager/` (`selection/`, `edit/`, `current/`, `preview/`, `history/`, `project/`); API client `src/api/metadataManager.js`. Backend: `routers/metadata_manager*.py`, `services/metadata_manager/`, `schemas/metadata_manager*.py`. The old `ProjectDataMetadataTab` is gone; its part-to-metadata-source association UI is `project/PartMetadataSources.js` (still saved through `PUT .../parts/{id}/metadata-sources`, `data.upload`). `BulkMetadataModal` and `MetadataEditDialog` remain for the gallery and image view.
+- **Where:** Project Data > Metadata Manager (key `metadata`). Frontend in `frontend/src/features/metadataManager/` (`selection/`, `edit/`, `current/`, `preview/`, `history/`, `project/`); API client `src/api/metadataManager.js`. Backend: `routers/metadata_manager*.py`, `services/metadata_manager/`, `schemas/metadata_manager*.py`. The old `ProjectDataMetadataTab` is gone; its part-to-metadata-source association UI is `project/PartMetadataSources.js` (still saved through `PUT .../parts/{id}/metadata-sources`, `data.upload`). `BulkMetadataModal` and `MetadataEditDialog` remain for the gallery and image view.
 - **Roles:** the subtab needs `metadata.view` (Viewer read-only; Technologist and Operator do not see it). Preview, apply and revert need `metadata.manager` (Engineer, Administrator). UI gates with `useProjectCan(CAP.METADATA_MANAGER)`.
 - **Image scope flow:** select images, stage edits in Current metadata, check the Preview, confirm. A selection is a JSON tree (`all`, `filename`, `metadata`, `images` (up to 500 ids), `and`/`or`/`not`; at most 200 nodes, depth 12). Matching is case-insensitive except regex, and user regexes are bounded (`patterns.py`). The text grammar (`selectionGrammar.js`) reads, for example, `(key:grade = A OR filename ~ lot7) AND NOT key:status = scrap`. Operations: set, remove, rename, replace, extract from filename, `extract_after_key`; each may carry an `only` selection. Preview and apply share one planner (`planning.py`). Apply sends the preview token, re-plans under a project row lock, and returns 409 when anything changed since the preview. Scale target is 10,000 images (`tests/test_metadata_manager_scale.py`).
 - **History:** append-only `metadata_change_batches` / `metadata_change_items` (migration `20261118_0016`). Versions are numbered per project and scope. "Reverted" is derived from later revert batches; rows are never updated. Reverts (one batch, one item, or back to a version) use the net change per key, flag values edited since as conflicts (policy `skip` or `overwrite`), and skip deleted images.
@@ -277,8 +277,14 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
   - Users come from the server, never the client.
 - **Approval rules:** put any future role checks in `ensure_can_approve_ncr`.
 - **Frontend:** the Inspection `NCR` tab (`frontend/src/features/inspectionWorkbench/NcrPane.js`) sits next to Annotations. Keep right-tab selection out of the flexlayout model memo deps, or dragged splitters reset.
-- **Reports and backups:** reports (`ncrs` in report JSON v3, NCR PDF pages) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
-- **ui_sections:** the backend config schema now persists `ui_sections`; they were previously dropped on save.
+- **Reports and backups:** the production report (NCR columns per part) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
+- **ui_sections:** retired with the other per-section UI visibility toggles; the backend ignores and strips them, and every section is always shown.
+
+## Data Sensitivity Banner
+
+- **Config:** project config `data_sensitivity` is `{enabled, text, color}` (`backend/schemas/data_sensitivity.py`). Text is at most 200 characters and required when enabled; color is `#RRGGBB`, stored in upper case. It is edited in the Project Configuration > General "Data Sensitivity" card (`DataSensitivitySection.js`: checkbox, text, color picker synced with a hex box). The text saves on blur or Enter, not per keystroke, and the inputs are never disabled while saving (that dropped focus mid-typing).
+- **Display:** `DataSensitivityBanner` renders at the top and bottom of every project-scoped page (`Project.js`, `GroupGalleryView.js`, `ImageView.js`), in page flow. The color is the background and the text is black or white for contrast. Pages without a loaded config use `useProjectDataSensitivity(projectId)`.
+- The Dashboard and exports show no marking.
 
 ## Container Image Hardening (Phased)
 

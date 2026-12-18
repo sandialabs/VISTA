@@ -8,7 +8,7 @@ const toolboxPayload = {
   methods: [
     {
       id: 'source.project_part_images',
-      name: 'Project Part Image Source',
+      name: 'Input Images',
       category: 'Input',
       description: 'Source',
       input_types: ['any'],
@@ -462,13 +462,13 @@ test('Analyze source chooser hides text fixtures and runs only the chosen exampl
   await page.getByRole('tab', { name: 'Analyze' }).click();
 
   await expect(page.getByTestId('analyze-source-summary')).toContainText('1 images');
-  await page.getByRole('button', { name: /Workflow block Loaded Part Images/i }).click();
-  await page.getByRole('button', { name: 'Select Images' }).click();
+  await page.getByRole('button', { name: /Workflow block Input Images/i }).click();
+  await page.getByRole('button', { name: 'Input Images Settings' }).click();
   const exampleSelect = page.locator('#analyze-param-example-image-modal');
   await expect(exampleSelect).toContainText('chosen-example.jpg');
   await expect(exampleSelect).not.toContainText('chosen-example_segmentation_true.txt');
   await exampleSelect.selectOption(jpgId);
-  await page.getByLabel('Close input source chooser').click();
+  await page.getByLabel('Close Input Images settings').click();
   await page.getByRole('button', { name: 'Run Example' }).click();
   await expect(page.getByTestId('analyze-run-summary')).toContainText('completed');
 

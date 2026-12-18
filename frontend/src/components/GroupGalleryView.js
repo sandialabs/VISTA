@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import ImageGallery from './ImageGallery';
+import DataSensitivityBanner from './DataSensitivityBanner';
+import useProjectDataSensitivity from '../features/dataSensitivity/useProjectDataSensitivity';
 import '../App.css';
 import { fetchGroup } from '../api/groups';
 import { fetchProjectImages } from '../api/images';
@@ -10,6 +12,7 @@ import useRouteRequestOwnership, { isAbortError } from '../utils/useRouteRequest
 function GroupGalleryView() {
   const { id: projectId, groupId } = useParams();
   const navigate = useNavigate();
+  const dataSensitivity = useProjectDataSensitivity(projectId);
   const location = useLocation();
   const isUngrouped = !groupId;
 
@@ -122,6 +125,7 @@ function GroupGalleryView() {
 
   return (
     <div className="App">
+      <DataSensitivityBanner setting={dataSensitivity} position="top" />
       <header className="project-header">
         <div className="project-header-content">
           <div className="project-nav">
@@ -176,6 +180,7 @@ function GroupGalleryView() {
           </div>
         </div>
       </div>
+      <DataSensitivityBanner setting={dataSensitivity} position="bottom" />
     </div>
   );
 }

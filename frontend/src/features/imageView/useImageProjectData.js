@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { fetchProjectClasses } from '../../api/classes';
-import { fetchProject } from '../../api/projects';
+import { fetchProject, fetchProjectConfiguration } from '../../api/projects';
 import useRouteRequestOwnership from '../../utils/useRouteRequestOwnership';
 import { isProjectReadOnly } from '../../utils/projectLock';
 
@@ -20,6 +20,10 @@ export default function useImageProjectData({ projectId, setError }) {
     archived: null,
     projectId: null,
   });
+  const [projectConfigurationState, setProjectConfigurationState] = useState({
+    config: null,
+    projectId: null,
+  });
   const activeProjectIdRef = useRef(projectId);
   activeProjectIdRef.current = projectId;
   const {
@@ -32,6 +36,37 @@ export default function useImageProjectData({ projectId, setError }) {
   const projectArchived = projectArchivedState.projectId === projectId
     ? projectArchivedState.archived
     : null;
+  const projectConfiguration = projectConfigurationState.projectId === projectId
+    ? projectConfigurationState.config
+    : null;
+
+  // Calibration comes only from the project configuration. A failed load
+  // leaves measurements in pixels rather than blocking the image view.
+  useEffect(() => {
+    setProjectConfigurationState({ config: null, projectId: projectId || null });
+    if (!projectId) return undefined;
+    const request = beginProjectRequest();
+    fetchProjectConfiguration(projectId, { signal: request.controller.signal })
+      .then((data) => {
+        if (isCurrentProjectRequest(request) && activeProjectIdRef.current === projectId) {
+          setProjectConfigurationState({
+            config: data?.config && typeof data.config === 'object' ? data.config : null,
+            projectId,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => releaseProjectRequest(request));
+    return () => {
+      request.controller.abort();
+      releaseProjectRequest(request);
+    };
+  }, [
+    beginProjectRequest,
+    isCurrentProjectRequest,
+    projectId,
+    releaseProjectRequest,
+  ]);
 
   useEffect(() => {
     setClassesState({ classes: [], projectId: projectId || null });
@@ -105,5 +140,6 @@ export default function useImageProjectData({ projectId, setError }) {
   return {
     classes,
     projectArchived,
+    projectConfiguration,
   };
 }

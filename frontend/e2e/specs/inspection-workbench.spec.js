@@ -2,7 +2,6 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mockInspectionWorkbenchRoutes } = require('../fixtures/inspectionWorkbenchMocks');
 
-const screenshotPath = path.resolve(__dirname, '../../artifacts/pr04-mpr-workbench.png');
 const pr09ScreenshotPath = path.resolve(__dirname, '../../artifacts/pr09-inspector-modalities-measurements.png');
 const pr11ScreenshotPath = path.resolve(__dirname, '../../artifacts/pr11-project-configuration.png');
 const pr14ScreenshotPath = path.resolve(__dirname, '../../artifacts/pr14-report-normalization-advanced.png');
@@ -216,7 +215,7 @@ test.describe('Project Data load images layout', () => {
   });
 });
 
-for (const projectType of ['PT1', 'PT2', 'PT3']) {
+for (const projectType of ['PT1', 'PT3']) {
   for (const simulatedUser of simulatedUsers) {
     test.describe(`Inspection Workbench E2E (${projectType}) ${simulatedUser}`, () => {
       test(`renders project data workflow for ${projectType} ${simulatedUser}`, async ({ page }) => {
@@ -501,12 +500,6 @@ test('All inspection row aggregates views and modalities across visible parts', 
         { id: 'side', label: 'Side', required_modalities: ['thermal'], source: 'manual' },
       ],
       defect_types: [{ name: 'Surface', color: '#ef4444', definition: 'Synthetic defect' }],
-      process_settings: {
-        configurable_hotkeys: { accept_classification: 'a', reject_classification: 'r', toggle_shortcut_help: 'h' },
-      },
-      ui_sections: {
-        'inspection.part_summary.views_row': true,
-      },
     },
   });
 
@@ -558,20 +551,6 @@ test('All inspection row aggregates views and modalities across visible parts', 
     payload.state?.selected_part_id === '__all_parts__'
   ))).toBeTruthy();
   expect(getImageDisplayOrderRequests()).toEqual([]);
-});
-
-test.describe('Inspection Workbench screenshot artifact', () => {
-  test('captures PT2 inspection workbench screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT2' });
-
-    await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Inspection' }).click();
-    await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
-
-    const panel = page.locator('section[aria-label="Inspection Workbench"]');
-    await expect(panel).toBeVisible();
-    await panel.screenshot({ path: screenshotPath });
-  });
 });
 
 test.describe('PT3 Real 3DGS mode', () => {
@@ -1341,7 +1320,7 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
   });
 });
 
-for (const projectType of ['PT1', 'PT2', 'PT3']) {
+for (const projectType of ['PT1', 'PT3']) {
   for (const simulatedUser of simulatedUsers) {
     test.describe(`PR-11 project configuration E2E (${projectType}) ${simulatedUser}`, () => {
       test(`saves, edits, and copies configuration for ${projectType} ${simulatedUser}`, async ({ page }) => {
@@ -1363,7 +1342,8 @@ for (const projectType of ['PT1', 'PT2', 'PT3']) {
         await page.getByLabel(`Defect type color ${newDefectIndex}`).fill('#0ea5e9');
         await page.getByLabel(`Defect type definition ${newDefectIndex}`).fill('Synthetic E2E defect type update');
 
-        await page.getByLabel('Default colormap').selectOption(simulatedUser === 'basic' ? 'magma' : 'viridis');
+        const tileColumns = simulatedUser === 'basic' ? '4' : '6';
+        await page.getByLabel('Maximum inspection images per row').fill(tileColumns);
         await page.getByRole('button', { name: 'Save Configuration' }).click();
         await expect(page.getByText('Configuration saved.')).toBeVisible();
 
@@ -1376,6 +1356,15 @@ for (const projectType of ['PT1', 'PT2', 'PT3']) {
         await expect.poll(() => getSavedConfigurations().some(
           ({ payload }) => JSON.stringify(payload).includes(defectLabel),
         )).toBeTruthy();
+        const savedWithDefect = getSavedConfigurations().find(
+          ({ payload }) => JSON.stringify(payload).includes(defectLabel),
+        );
+        expect(savedWithDefect.payload.config.display_settings.inspection_tile_max_columns).toBe(Number(tileColumns));
+        // Retired configuration sections are never persisted.
+        for (const retiredKey of ['process_settings', 'phase_settings', 'project_owner', 'current_user', 'ui_sections', 'serial_number_scheme']) {
+          expect(savedWithDefect.payload.config).not.toHaveProperty(retiredKey);
+        }
+        expect(savedWithDefect.payload.config.display_settings).not.toHaveProperty('default_colormap');
       });
     });
   }
@@ -1389,7 +1378,7 @@ test.describe('Project Configuration Access Group', () => {
       getProjectUpdateRequests,
       getSavedConfigurations,
     } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT2',
+      type: 'PT1',
       scenario: 'intermediate',
     });
 
