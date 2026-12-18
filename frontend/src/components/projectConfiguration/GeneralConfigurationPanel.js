@@ -53,7 +53,7 @@ export default function GeneralConfigurationPanel({
 
       <DisplaySettingsSection config={config} setConfig={setConfig} />
 
-      <DataSensitivitySection config={config} setConfig={setConfig} disabled={readOnly || saving} />
+      <DataSensitivitySection config={config} setConfig={setConfig} disabled={readOnly} />
 
       <CopyConfigurationSection
         currentProjectType={currentProjectType}

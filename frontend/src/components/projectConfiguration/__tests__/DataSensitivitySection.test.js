@@ -29,10 +29,59 @@ describe('DataSensitivitySection', () => {
     render(<Harness />);
     fireEvent.click(screen.getByLabelText('Enable data sensitivity marking'));
     expect(screen.getByText('Enter the marking text to show.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Sensitivity marking text'), { target: { value: 'CUI // SENSITIVE' } });
+    const textInput = screen.getByLabelText('Sensitivity marking text');
+    fireEvent.focus(textInput);
+    fireEvent.change(textInput, { target: { value: 'CUI // SENSITIVE' } });
+    fireEvent.blur(textInput);
     expect(latestConfig.data_sensitivity).toEqual({ enabled: true, text: 'CUI // SENSITIVE', color: '#007A33' });
     expect(screen.queryByText('Enter the marking text to show.')).not.toBeInTheDocument();
     expect(screen.getByTestId('data-sensitivity-banner-preview')).toHaveTextContent('CUI // SENSITIVE');
+  });
+
+  test('keeps typed text local until the field loses focus', () => {
+    render(<Harness initial={{ data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } }} />);
+    const textInput = screen.getByLabelText('Sensitivity marking text');
+    textInput.focus();
+    fireEvent.focus(textInput);
+    fireEvent.change(textInput, { target: { value: 'CUI // SEN' } });
+    expect(latestConfig.data_sensitivity.text).toBe('CUI');
+    expect(textInput).toHaveValue('CUI // SEN');
+    expect(textInput).toHaveFocus();
+    expect(screen.getByTestId('data-sensitivity-banner-preview')).toHaveTextContent('CUI // SEN');
+
+    fireEvent.change(textInput, { target: { value: 'CUI // SENSITIVE' } });
+    expect(latestConfig.data_sensitivity.text).toBe('CUI');
+    fireEvent.blur(textInput);
+    expect(latestConfig.data_sensitivity.text).toBe('CUI // SENSITIVE');
+  });
+
+  test('pressing Enter saves the text without leaving the field', () => {
+    render(<Harness initial={{ data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } }} />);
+    const textInput = screen.getByLabelText('Sensitivity marking text');
+    fireEvent.focus(textInput);
+    fireEvent.change(textInput, { target: { value: 'SECRET' } });
+    fireEvent.keyDown(textInput, { key: 'Enter' });
+    expect(latestConfig.data_sensitivity.text).toBe('SECRET');
+  });
+
+  test('shows the missing-text error only after the text is committed', () => {
+    render(<Harness initial={{ data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } }} />);
+    const textInput = screen.getByLabelText('Sensitivity marking text');
+    fireEvent.focus(textInput);
+    fireEvent.change(textInput, { target: { value: '' } });
+    expect(screen.queryByText('Enter the marking text to show.')).not.toBeInTheDocument();
+    fireEvent.blur(textInput);
+    expect(screen.getByText('Enter the marking text to show.')).toBeInTheDocument();
+  });
+
+  test('picks up text changed elsewhere while the field is not focused', () => {
+    const { rerender } = render(
+      <DataSensitivitySection config={{ data_sensitivity: { enabled: true, text: 'OLD', color: '#FF0000' } }} setConfig={() => {}} />,
+    );
+    rerender(
+      <DataSensitivitySection config={{ data_sensitivity: { enabled: true, text: 'NEW', color: '#FF0000' } }} setConfig={() => {}} />,
+    );
+    expect(screen.getByLabelText('Sensitivity marking text')).toHaveValue('NEW');
   });
 
   test('the color picker writes the hex value into the text box', () => {

@@ -60,7 +60,17 @@ test('the data sensitivity marking is configured in General and shown on every p
   const card = page.getByRole('region', { name: 'Data sensitivity' });
   await card.scrollIntoViewIfNeeded();
   await card.getByLabel('Enable data sensitivity marking').check();
-  await card.getByLabel('Sensitivity marking text').fill(MARKING_TEXT);
+  // Pausing mid-word must not save, blur, or disable the field; the text is
+  // committed only when focus leaves it.
+  const textInput = card.getByLabel('Sensitivity marking text');
+  await textInput.click();
+  await textInput.pressSequentially(MARKING_TEXT.slice(0, 5));
+  await page.waitForTimeout(1200);
+  await expect(textInput).toBeFocused();
+  await expect(textInput).toBeEnabled();
+  await textInput.pressSequentially(MARKING_TEXT.slice(5));
+  await expect(textInput).toHaveValue(MARKING_TEXT);
+  expect(getSavedConfigurations().some((saved) => saved?.data_sensitivity?.text)).toBe(false);
 
   // The picker writes the hex value into the text box, and the box drives the picker.
   await card.getByLabel('Banner color picker').fill('#ff8800');

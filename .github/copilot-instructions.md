@@ -282,7 +282,7 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 
 ## Data Sensitivity Banner
 
-- **Config:** project config `data_sensitivity` is `{enabled, text, color}` (`backend/schemas/data_sensitivity.py`). Text is at most 200 characters and required when enabled; color is `#RRGGBB`, stored in upper case. It is edited in the Project Configuration > General "Data Sensitivity" card (`DataSensitivitySection.js`: checkbox, text, color picker synced with a hex box).
+- **Config:** project config `data_sensitivity` is `{enabled, text, color}` (`backend/schemas/data_sensitivity.py`). Text is at most 200 characters and required when enabled; color is `#RRGGBB`, stored in upper case. It is edited in the Project Configuration > General "Data Sensitivity" card (`DataSensitivitySection.js`: checkbox, text, color picker synced with a hex box). The text saves on blur or Enter, not per keystroke, and the inputs are never disabled while saving (that dropped focus mid-typing).
 - **Display:** `DataSensitivityBanner` renders at the top and bottom of every project-scoped page (`Project.js`, `GroupGalleryView.js`, `ImageView.js`), in page flow. The color is the background and the text is black or white for contrast. Pages without a loaded config use `useProjectDataSensitivity(projectId)`.
 - The Dashboard and exports show no marking.
 

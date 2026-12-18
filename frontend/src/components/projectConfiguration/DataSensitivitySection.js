@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import DataSensitivityBanner from '../DataSensitivityBanner';
 import {
@@ -8,9 +8,17 @@ import {
 } from '../../features/dataSensitivity/dataSensitivity';
 
 // Project Configuration > General card controlling the marking banner shown
-// at the top and bottom of every project page.
+// at the top and bottom of every project page. `disabled` must not follow the
+// editor's saving state: disabling a focused input drops its focus.
 export default function DataSensitivitySection({ config, setConfig, disabled = false }) {
   const setting = normalizeDataSensitivity(config.data_sensitivity);
+  // The marking text is edited locally and written to config (which triggers
+  // validation and autosave) only when the field loses focus or on Enter.
+  const [textDraft, setTextDraft] = useState(setting.text);
+  const textFocusedRef = useRef(false);
+  useEffect(() => {
+    if (!textFocusedRef.current) setTextDraft(setting.text);
+  }, [setting.text]);
   // The hex box keeps partial typing locally; only valid colors reach config.
   const [hexDraft, setHexDraft] = useState(setting.color);
   useEffect(() => {
@@ -26,8 +34,13 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
     }));
   };
 
+  const commitText = () => {
+    if (textDraft !== setting.text) update({ text: textDraft });
+  };
+
   const hexInvalid = !isValidHexColor(hexDraft);
   const textMissing = setting.enabled && !setting.text.trim();
+  const previewText = textDraft.trim();
 
   return (
     <section className="part-detail-panel" aria-label="Data sensitivity">
@@ -49,13 +62,21 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
       <input
         id="data-sensitivity-text"
         type="text"
-        value={setting.text}
+        value={textDraft}
         maxLength={DATA_SENSITIVITY_TEXT_MAX_LENGTH}
         placeholder="For example: CUI // SENSITIVE"
         disabled={disabled}
         aria-invalid={textMissing}
         aria-describedby={textMissing ? 'data-sensitivity-text-error' : undefined}
-        onChange={(event) => update({ text: event.target.value })}
+        onFocus={() => { textFocusedRef.current = true; }}
+        onChange={(event) => setTextDraft(event.target.value)}
+        onBlur={() => {
+          textFocusedRef.current = false;
+          commitText();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commitText();
+        }}
       />
       {textMissing && (
         <p id="data-sensitivity-text-error" className="data-sensitivity-error" role="alert">
@@ -99,10 +120,10 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
           Enter a hex color like #RRGGBB.
         </p>
       )}
-      {setting.text.trim() && (
+      {previewText && (
         <div className="data-sensitivity-preview" aria-label="Data sensitivity preview">
           <span className="muted">Preview</span>
-          <DataSensitivityBanner setting={{ ...setting, enabled: true }} position="preview" />
+          <DataSensitivityBanner setting={{ ...setting, text: previewText, enabled: true }} position="preview" />
         </div>
       )}
     </section>

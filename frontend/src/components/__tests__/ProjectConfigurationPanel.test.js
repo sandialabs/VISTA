@@ -738,6 +738,28 @@ describe('ProjectConfigurationPanel', () => {
     }));
   });
 
+  test('does not autosave the data sensitivity text while the user is still typing in it', async () => {
+    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+    const input = await screen.findByLabelText('Sensitivity marking text');
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: 'CUI' } });
+    fireEvent.change(input, { target: { value: 'CUI // SENSITIVE' } });
+    // Wait past the autosave delay while the field keeps focus.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(configurationPutCalls()).toHaveLength(0);
+    expect(input).toHaveFocus();
+    expect(input).toBeEnabled();
+    expect(input).toHaveValue('CUI // SENSITIVE');
+
+    fireEvent.blur(input);
+    await waitFor(() => expect(configurationPutCalls()).toHaveLength(1));
+    expect(input).toBeEnabled();
+    expect(JSON.parse(configurationPutCalls()[0][1].body).config.data_sensitivity).toEqual(
+      expect.objectContaining({ text: 'CUI // SENSITIVE' }),
+    );
+  });
+
   test('still blocks leaving while the scale holds an invalid number', async () => {
     const panelRef = createRef();
     mockFetch(makeConfig('PT1', 'basic'), 'PT1');
