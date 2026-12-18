@@ -2,6 +2,7 @@ import { stopMiddleMouseDefault } from './inspectionUtils';
 import { MprSliceCanvas } from './MprSliceCanvas';
 import { FullscreenAnnotationOverlay } from './FullscreenAnnotationOverlay';
 import TextFileView from '../../components/TextFileView';
+import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
 // Class name and pointer handlers shared by the fullscreen image and MPR slice canvas.
 function buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers }) {
@@ -101,6 +102,7 @@ export function FullscreenImageStage({ readOnly, model, modal, tools, display, a
     handleFullscreenPanMouseUp,
   } = fullscreenHandlers;
   const { fullscreenSurfaceClassName, fullscreenSurfaceProps } = buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers });
+  const fullscreenFrameWheelRef = useNonPassiveWheel(handleFullscreenImageWheel);
   return (
               <div
 	                className={`inspection-fullscreen-image-frame ${fullscreenImageZoom.scale > 1 ? 'zoomed' : ''} ${fullscreenImagePanning ? 'panning' : ''}`}
@@ -111,7 +113,7 @@ export function FullscreenImageStage({ readOnly, model, modal, tools, display, a
 	                onMouseLeave={() => {
 	                  handleFullscreenPanMouseUp();
 	                }}
-                onWheel={handleFullscreenImageWheel}
+                ref={fullscreenFrameWheelRef}
               >
                 <div
                   className="inspection-fullscreen-image-zoom-layer"

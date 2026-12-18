@@ -1,0 +1,24 @@
+/*
+ * Inspection images are shown as close to their raw pixels as possible:
+ * scaling uses nearest-neighbor (image-rendering: pixelated) instead of the
+ * browser's smoothing. Loaded after App.css so these rules win.
+ *
+ * Not covered on purpose: CT/MPR slice canvases (.mpr-slice-canvas, which
+ * also carry .inspection-fullscreen-image in fullscreen, hence the img
+ * qualifier below) and the Images to Parts / Overlays chip thumbnails.
+ */
+
+/* Inspection View Parts tiles: base image, overlay backdrop and overlay. */
+.inspection-view-image,
+.inspection-view-image.analysis-overlay-image,
+/* Inspection fullscreen: image, overlay backdrop and overlay. */
+img.inspection-fullscreen-image,
+/* Project gallery thumbnails. */
+.gallery-item-image img,
+/* ImageView main image and ML heatmap overlay. */
+#image-display .view-image,
+.heatmap-overlay img,
+/* Analyze workbench image preview. */
+.analyze-preview-frame img {
+  image-rendering: pixelated;
+}

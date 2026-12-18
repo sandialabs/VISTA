@@ -8,6 +8,7 @@ import {
   PT3_RENDERER_RECONSTRUCTION_MODES,
 } from './mprConstants';
 import { handleMprOrbitKeyDown } from './mprOrbitKeys';
+import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
 function MprVolumeHeader({ navigation, volume, display, fullscreen, handlers }) {
   const {
@@ -195,6 +196,7 @@ export function MprVolumePane({ pt3SplatViewerBaseProps, navigation, volume, dis
     adjustZoom,
     resetViewport,
   });
+  const volumeWheelRef = useNonPassiveWheel(handleMprVolumeWheel);
   return (
     <>
       {mprFullscreenOpen && <div className="mpr-3d-fullscreen-backdrop" aria-hidden="true" onClick={closeMprFullscreen} />}
@@ -208,7 +210,7 @@ export function MprVolumePane({ pt3SplatViewerBaseProps, navigation, volume, dis
         onClick={() => {
           applyMprNavigationSession({ activePane: 'volume' });
         }}
-        onWheel={handleMprVolumeWheel}
+        ref={volumeWheelRef}
       >
         <MprVolumeHeader
           navigation={navigation}

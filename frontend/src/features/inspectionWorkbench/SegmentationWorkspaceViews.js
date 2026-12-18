@@ -9,6 +9,7 @@ import { getMprAxisImageDimensions } from './volumeDescriptors';
 import { getFallbackProjectionImage, getMprCrosshairStyle } from './mprGeometry';
 import { MprSliceCanvas } from './MprSliceCanvas';
 import { MprWindowedImage } from './MprWindowedImage';
+import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
 const PENDING_PREVIEW_STYLE = { color: '#fde047', fillOpacity: 0.3 };
 
@@ -204,6 +205,8 @@ export function SegmentationSliceStage({
   const visibleSegments = segments.filter((segment) => segmentVisibleOnSlice(segment, axis, canonicalSliceIndex));
   const brushPointerVisible = ['brush', 'eraser'].includes(tool) && pointerPreview;
   const brushPointerDiameter = Math.max(2, Number(brushSize) || 18);
+  const { onWheel: onStageWheel, ...pointerStageHandlers } = stageHandlers || {};
+  const stageWheelRef = useNonPassiveWheel(onStageWheel);
   return (
     <div
       className={`segmentation-slice-stage ${brushPointerVisible ? 'show-brush-pointer' : ''} ${activeToolMode === '3d' ? 'mode-3d' : ''}`}
@@ -214,7 +217,8 @@ export function SegmentationSliceStage({
         '--brush-pointer-size': `${brushPointerDiameter}px`,
         ...getMprCrosshairStyle(axis, slicePosition, mprDimensions, sliceImage.mprProjectionMirror),
       }}
-      {...stageHandlers}
+      {...pointerStageHandlers}
+      ref={stageWheelRef}
       data-testid="segmentation-helper-stage"
     >
       <SegmentationSliceImage axis={axis} sliceImage={sliceImage} />

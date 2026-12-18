@@ -1327,6 +1327,7 @@ export default function Pt3GaussianSplatViewer({
         onPointerMove={(event) => event.stopPropagation()}
         onPointerUp={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
+        data-wheel-isolated="true"
         onKeyDown={(event) => { if (!['Tab', 'Escape'].includes(event.key)) event.stopPropagation(); }}
       >
         <legend>Real 3DGS fit</legend>
@@ -1375,6 +1376,7 @@ export default function Pt3GaussianSplatViewer({
         onPointerMove={(event) => event.stopPropagation()}
         onPointerUp={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
+        data-wheel-isolated="true"
         onKeyDown={(event) => { if (!['Tab', 'Escape'].includes(event.key)) event.stopPropagation(); }}
       >
         <legend>Ray march</legend>
@@ -1543,6 +1545,7 @@ export default function Pt3GaussianSplatViewer({
         onPointerMove={(event) => event.stopPropagation()}
         onPointerUp={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
+        data-wheel-isolated="true"
         onKeyDown={(event) => { if (!['Tab', 'Escape'].includes(event.key)) event.stopPropagation(); }}
       >
         <legend>{mode === VIEWER_MODES.realSplat ? 'Real 3DGS visibility' : 'Simplified 3DGS visibility'}</legend>
@@ -1587,6 +1590,7 @@ export default function Pt3GaussianSplatViewer({
         onPointerMove={(event) => event.stopPropagation()}
         onPointerUp={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
+        data-wheel-isolated="true"
         onKeyDown={(event) => { if (!['Tab', 'Escape'].includes(event.key)) event.stopPropagation(); }}
       >
         <legend>Segments</legend>

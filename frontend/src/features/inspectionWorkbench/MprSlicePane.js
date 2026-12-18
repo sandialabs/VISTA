@@ -8,6 +8,7 @@ import { getFallbackProjectionImage, getMprCrosshairStyle } from './mprGeometry'
 import { buildMprSliceOverlays } from './mprSliceOverlays';
 import { renderCompositedSegmentationSegment } from './segmentationGeometry';
 import { getMprAxisImageDimensions } from './volumeDescriptors';
+import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
 function MprSliceSurface({ axis, label, fallbackImage, navigation, volume, display }) {
   const {
@@ -117,6 +118,7 @@ export function MprSlicePane({ axis, readOnly, navigation, volume, display, anno
   });
   const mprImageDimensions = getMprAxisImageDimensions(axis, mprDimensions, volumeCacheState.cache);
   const mprAnnotationUnit = handlers.getUnitForImage(handlers.getMprAnnotationImage(axis));
+  const paneWheelRef = useNonPassiveWheel((event) => handleMprPaneWheel(axis, event));
   return (
     <article
       className={`mpr-pane mpr-pane-${axis} ${activeMprPane === axis ? 'active-pane' : ''}`}
@@ -131,7 +133,7 @@ export function MprSlicePane({ axis, readOnly, navigation, volume, display, anno
         setFullscreenMeasureActive(false);
         resetFullscreenImageZoom();
       }}
-      onWheel={(event) => handleMprPaneWheel(axis, event)}
+      ref={paneWheelRef}
     >
       <header className="mpr-pane-header">
         <strong>{label}</strong>
