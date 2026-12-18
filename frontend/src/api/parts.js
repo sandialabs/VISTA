@@ -16,6 +16,11 @@ export function fetchPartAnnotations(projectId, partId, options = {}) {
   return apiJson(projectPartPath(projectId, partId, '/annotations'), options);
 }
 
+// Every Pass / Reset / Reject state change of a part, newest first.
+export function fetchPartReviewHistory(projectId, partId, options = {}) {
+  return apiJson(projectPartPath(projectId, partId, '/review-history'), options);
+}
+
 export function savePartAnnotation(projectId, partId, annotation, annotationId = '', options = {}) {
   const suffix = annotationId
     ? `/annotations/${encodePathSegment(annotationId)}`

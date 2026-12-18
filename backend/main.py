@@ -34,6 +34,7 @@ from routers import (
     image_text,
     images,
     inspection_ncrs,
+    inspection_review_history,
     inspection_workbench,
     metadata_manager,
     metadata_manager_history,
@@ -377,6 +378,7 @@ def create_app() -> FastAPI:
     api_router.include_router(groups.router)
     api_router.include_router(inspection_workbench.router)
     api_router.include_router(inspection_ncrs.router)
+    api_router.include_router(inspection_review_history.router)
     api_router.include_router(analyze.router)
     api_router.include_router(dashboard_settings.router)
     api_router.include_router(folders.router)

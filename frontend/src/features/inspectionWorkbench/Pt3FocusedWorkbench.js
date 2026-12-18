@@ -49,11 +49,18 @@ export function Pt3FocusedWorkbench({
   onOpenMetadata,
   mprViewport,
   annotationsPane,
+  historyPane = null,
   ncrPane = null,
   workbenchModal,
 }) {
   const [sideTab, setSideTab] = useState('annotations');
-  const activeSideTab = ncrPane ? sideTab : 'annotations';
+  // Side tabs: Annotations, review History, NCR (each optional but the first).
+  const sideTabs = [
+    ['annotations', 'Annotations', annotationsPane],
+    ['history', 'History', historyPane],
+    ['ncrs', 'NCR', ncrPane],
+  ].filter(([, , pane]) => pane);
+  const activeSideTab = sideTabs.some(([tabKey]) => tabKey === sideTab) ? sideTab : 'annotations';
   return (
     <div className="workbench-details workbench-details-pt3" ref={detailsRef}>
       <div className="pt3-mpr-topbar">
@@ -73,9 +80,9 @@ export function Pt3FocusedWorkbench({
           {mprViewport}
         </div>
         <aside className="pt3-annotations-column" aria-label="CT annotations">
-          {ncrPane && (
+          {sideTabs.length > 1 && (
             <div className="project-tabs pt3-side-tabs" role="tablist" aria-label="Inspection side panel">
-              {[['annotations', 'Annotations'], ['ncrs', 'NCR']].map(([tabKey, label]) => (
+              {sideTabs.map(([tabKey, label]) => (
                 <button
                   key={tabKey}
                   type="button"
@@ -89,7 +96,7 @@ export function Pt3FocusedWorkbench({
               ))}
             </div>
           )}
-          {activeSideTab === 'ncrs' ? ncrPane : annotationsPane}
+          {sideTabs.find(([tabKey]) => tabKey === activeSideTab)?.[2] || annotationsPane}
         </aside>
       </div>
       {workbenchModal}

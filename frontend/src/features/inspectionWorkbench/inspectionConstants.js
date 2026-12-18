@@ -19,6 +19,7 @@ export const MODALITY_METADATA_KEY = 'modality';
 export const INSPECTION_VIEW_ALL_IMAGES_TAB = 'view_all_images';
 export const INSPECTION_VIEW_PARTS_TAB = 'view_parts';
 export const INSPECTION_FILTER_IMAGES_COLUMN = 'filter_images';
+export const INSPECTION_REVIEW_HISTORY_TAB = 'review_history';
 export const INSPECTION_NCR_TAB = 'ncrs';
 export const INSPECTION_IMAGE_CLASSES_TAB = 'image_classes';
 export const DEFAULT_INSPECTION_COLUMN_WIDTHS = { leftPx: null, rightPx: null };

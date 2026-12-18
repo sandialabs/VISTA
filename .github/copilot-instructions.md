@@ -286,6 +286,17 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - **Reports and backups:** the production report (NCR columns per part) and export bundles (`ncrs.toml`, `project-backup.json` with history) include NCRs. Backup import restores them, renumbering when appending into a project that already has NCRs.
 - **ui_sections:** retired with the other per-section UI visibility toggles; the backend ignores and strips them, and every section is always shown.
 
+## Inspection Image Metadata Tab (No Annotation Shapes)
+
+- Annotation lines and boxes render only on the View Parts tab. On the Image Metadata tab, `InspectionImageTile` (`annotationsShown`) skips the annotation overlay and its edit handles, and ignores the tile draw/drag pointer handlers, so draw tools cannot create shapes that stay hidden. Clicking a tile still opens fullscreen, which shows the shapes. View All Images shows none because annotations load per selected part. Test: `metadataTabHidesAnnotations.test.js`.
+
+## Part Review History
+
+- **History tab:** the Inspection right column has a `History` tab between Annotations and NCR (`ReviewHistoryPane.js`, `useInspectionReviewHistory.js`), also a PT3 side tab. It lists user, date/time and Pass / Reset / Reject for the selected part, newest first.
+- **Storage:** append-only `inspection_part_review_events` (migration `20261218_0019`). Rows are written by `apply_part_review_state(..., db=, source=)` only when the state actually changes; unchanged clicks write nothing. Automatic rejects are logged with source `annotation` or `recalibration`. Never set `part.review_state` directly.
+- **API:** `GET /api/projects/{id}/parts/{part_id}/review-history` (read access). `actor_display` uses `User.username` when set (`services/user_display.py`).
+- **Backups:** `project-backup.json` key `part_review_events`, restored on import; part deletes remove their events explicitly.
+
 ## Data Sensitivity Banner
 
 - **Config:** project config `data_sensitivity` is `{enabled, text, color}` (`backend/schemas/data_sensitivity.py`). Text is at most 200 characters and required when enabled; color is `#RRGGBB`, stored in upper case. It is edited in the Project Configuration > General "Data Sensitivity" card (`DataSensitivitySection.js`: checkbox, text, color picker synced with a hex box). The text saves on blur or Enter, not per keystroke, and the inputs are never disabled while saving (that dropped focus mid-typing).

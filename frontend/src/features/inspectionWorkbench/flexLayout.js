@@ -5,6 +5,7 @@ import {
   INSPECTION_VIEW_PARTS_TAB,
   INSPECTION_FILTER_IMAGES_COLUMN,
   INSPECTION_NCR_TAB,
+  INSPECTION_REVIEW_HISTORY_TAB,
   INSPECTION_IMAGE_CLASSES_TAB,
   RESIZABLE_COLUMN_MIN_PX,
   RESIZE_HANDLE_WIDTH_PX,
@@ -158,9 +159,11 @@ export function createInspectionFlexLayoutModel({
   const leftWeight = getInspectionPaneWeight(leftRegion, 320);
   const centerWeight = getInspectionPaneWeight(inspectorRegion, FLEX_LAYOUT_CENTER_WEIGHT_PX);
   const rightWeight = getInspectionPaneWeight(rightRegion, 360);
-  // Right column: Annotations, then the optional NCR and image Classes tabs.
+  // Right column: Annotations, review History, then the optional NCR and
+  // image Classes tabs.
   const rightTabs = [
     createInspectionTab(inspectionHierarchy.rightColumn, rightRegion, 'Annotations'),
+    createInspectionTab(INSPECTION_REVIEW_HISTORY_TAB, { label: 'History' }, 'History'),
     ...(showNcrTab ? [createInspectionTab(INSPECTION_NCR_TAB, { label: 'NCR' }, 'NCR')] : []),
     ...(showImageClassesTab
       ? [createInspectionTab(INSPECTION_IMAGE_CLASSES_TAB, { label: 'Classes' }, 'Classes')]

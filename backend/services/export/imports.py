@@ -19,6 +19,7 @@ from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
 from services.export import image_class_import as image_class_import_service
 from services.export import ncr_import as ncr_import_service
+from services.export import part_review_events as review_event_service
 from services.export import storage as export_storage_service
 from services.inspection import calibration_storage
 from services.inspection import workspace as workspace_service
@@ -198,6 +199,7 @@ async def clear_project_import_data(db: AsyncSession, project_id: uuid.UUID) -> 
         delete(models.ImageClass).where(models.ImageClass.project_id == project_id)
     )
     await ncr_import_service.clear_project_ncrs(db, project_id)
+    await review_event_service.clear_project_review_events(db, project_id)
     await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id
@@ -433,6 +435,12 @@ async def import_project_backup_payload(
         records=payload.get("ncrs"),
         part_map=part_map,
     )
+    review_events_restored = await review_event_service.restore_project_review_events(
+        db,
+        project_id=db_project.id,
+        records=payload.get("part_review_events"),
+        part_map=part_map,
+    )
 
     image_map: dict[str, uuid.UUID] = {}
     files_uploaded = 0
@@ -606,4 +614,5 @@ async def import_project_backup_payload(
         "files_uploaded": files_uploaded,
         "missing_files": missing_files,
         "ncrs_created": ncrs_restored,
+        "review_events_created": review_events_restored,
     }

@@ -144,6 +144,7 @@ Key models and their relationships:
 - **ImageReview**: Review verification records for images (statuses: pass, reject_pending, reject_confirmed)
 - **ProjectMetadata**: Key-value metadata for projects
 - **InspectionNcr** / **InspectionNcrHistory**: Nonconformance reports on inspection parts and their append-only change history (see "Inspection Nonconformance Reports")
+- **InspectionPartReviewEvent**: Append-only Pass / Reset / Reject history of inspection parts (see "Part Review History")
 - **ApiKey**: API key authentication for programmatic access
 
 ### Frontend Structure
@@ -488,6 +489,10 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - `AnnotationEditModal`'s backdrop has the class `annotation-edit-modal` (z-index 1400). Keep it above `.inspection-fullscreen-modal` (1300), or the dialog opens hidden behind the fullscreen view. The two modals are siblings, so closing the editor leaves fullscreen open.
 - Fullscreen measurement lines and labels render at `getAnnotationLineOpacity(line, annotationOpacityMultiplier)` (`annotationOverlayRendering.js`), the same global-times-line opacity tiles and MPR panes use, so a transparency set in Annotation Details shows in every view. Do not render fullscreen lines at the global multiplier alone.
 
+## Inspection Image Metadata Tab (No Annotation Shapes)
+
+- Annotation lines and boxes render only on the View Parts tab. On the Image Metadata tab, `InspectionImageTile` (`annotationsShown`) skips the annotation overlay and its edit handles, and ignores the tile draw/drag pointer handlers, so draw tools cannot create shapes that stay hidden. Clicking a tile still opens fullscreen, which shows the shapes. View All Images shows none because annotations load per selected part. Test: `metadataTabHidesAnnotations.test.js`.
+
 ## Inspection Draw Tools Own the Pointer
 
 - While Measure, Draw box, or Crop is active, existing measurement lines and boxes render without their move/edit hit targets (`.inspection-annotation-drag-target`, endpoint and corner dots), so new shapes can be drawn over existing ones. Fullscreen: `FullscreenMeasurementLines` / `FullscreenBoxHandles` check `isFullscreenDrawToolActive(tools)`. Tiles: `buildTileView` sets `annotationDrawToolActive` from `annotationToolMode` and `InspectionImageTile` skips `renderTileAnnotationEditingTargets`.
@@ -616,6 +621,16 @@ For operational security, AI coding agents must never indicate which LLM or prov
 - Local builds behind TLS inspection: `VISTA_EXTRA_CA_FILE=/path/outside/repo/ca.pem scripts/build_image.sh [--target test]`. The CA is a build secret (`extra_ca`) mounted only by the download steps of `python`, `checkpoints`, `ui`, `builder` and the OpenCV recipe, combined with the system bundle on a tmpfs, never in a layer, the build context or git; `scripts/check_image_ca.sh IMAGE CA_FILE` (run by the helper) proves it is absent. CI passes no secrets (a test enforces it). Never disable TLS verification instead.
 - `diskcache` (pickle) is replaced by `utils/file_cache.py`: JSON header plus raw bytes, only JSON types, bytes and tuples, atomic writes, LRU eviction by mtime under `CACHE_SIZE_MB`, `<kind>:<uuid>:` invalidation removes one directory. Store Pydantic models as `model_dump(mode="json")` and validate on read. `minio` (unused) is gone and `fastapi[all]` became `fastapi` plus `pydantic[email]`.
 - GPU: `utils/accelerator.py` (`resolve_torch_device`, `VISTA_MODEL_SERVICE_DEVICE=auto` picks cuda:0, then mps, then cpu) places SAM, both YOLO paths and Anomalib. Trained Anomalib checkpoints run through the real `anomalib` package (`segmentation_integrations/anomalib_runtime.py`, `weights_only=True`, `pre_trained=False`); untrained requests keep the built-in `vista.patchcore` scorer. Both images set `ULTRALYTICS_SAFE_LOAD=1`, so YOLO checkpoints load with `weights_only=True` plus ultralytics' class allowlist instead of a full unpickle (SAM already gets torch's `weights_only=True` default); do not remove it. Run the image on a GPU with `podman run --device nvidia.com/gpu=all` (NVIDIA Container Toolkit plus a CDI spec). Native GPU tests: `backend/tests/test_native_gpu_runtimes.py` (opt-in).
+
+## Part Review History (Inspection History Tab)
+
+- **What:** every change of an inspection part's `review_state` (the Pass / Reset / Reject buttons, plus automatic rejects) is logged with user, time and action. The Inspection right column shows it in a **History** tab between Annotations and NCR (`INSPECTION_REVIEW_HISTORY_TAB`, `ReviewHistoryPane`, `useInspectionReviewHistory`); PT3 shows it as a side tab in `Pt3FocusedWorkbench`. The tab is always shown.
+- **Data:** append-only `inspection_part_review_events` (model `InspectionPartReviewEvent` in `core/part_review_models.py`, migration `20261218_0019`): `from_state`, `to_state`, `source`, `actor`, `at`. No backfill; parts reviewed earlier show "No review history yet."
+- **Recording:** `repositories.inspection.apply_part_review_state(part, state, actor, db=..., source=...)` stages the row in the same transaction, **only when the state actually changes**. A click that leaves the state unchanged (Pass on a passed part, or Pass forced back to Reject by a reject-part annotation) writes nothing, although it still updates `review_state_updated_by/_at`. Sources: `button`, `annotation` ("Reject (annotation)"), `recalibration` ("Reject (system)", actor `system:recalibration`), `creation` (part created with a non-default state), `import`. Route every review-state write through `apply_part_review_state`; do not assign `part.review_state` directly.
+- **API:** `GET /api/projects/{project_id}/parts/{part_id}/review-history` (`routers/inspection_review_history.py`, read access, newest first). `action` is `pass` / `reset` / `reject`; `actor_display` is `User.username` when set, otherwise the stored email (`services/user_display.py`, shared with the production report).
+- **Deletes and backups:** deleting a part deletes its events explicitly (`delete_part_review_events`, since not every database enforces FKs). `project-backup.json` carries `part_review_events`; import restores them for the imported parts (`services/export/part_review_events.py`); older backups without the key import with no history. The production report does not include history.
+- **Frontend refresh:** the hook reloads when the selected part's id, `review_state` or `review_state_updated_at` changes, so a button press or a rejecting annotation shows up at once.
+- **Tests:** `backend/tests/test_part_review_history.py`; Jest `ReviewHistoryPane.test.js`, `InspectionReviewHistoryTab.test.js`, `flexLayoutRightTabs.test.js`; e2e `frontend/e2e/specs/inspection-review-history.spec.js`.
 
 ## Data Sensitivity Banner (Project Configuration > General)
 

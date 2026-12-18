@@ -587,7 +587,11 @@ async def recompute_project_measurements(
             }
             if annotations_reject_part(next_annotations):
                 inspection_repository.apply_part_review_state(
-                    part, "reject_confirmed", RECALIBRATION_ACTOR
+                    part,
+                    "reject_confirmed",
+                    RECALIBRATION_ACTOR,
+                    db=db,
+                    source="recalibration",
                 )
             updated_parts.append(part)
     return {

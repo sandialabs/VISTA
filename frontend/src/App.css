@@ -11618,6 +11618,50 @@ ul li:hover {
   grid-column: 1 / -1;
 }
 
+/* Inspection review (Pass / Reset / Reject) history tab. */
+.review-history-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+
+.review-history-pane > .muted {
+  margin: 0;
+}
+
+.measurement-list .review-history-entry {
+  display: flex;
+  cursor: default;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.review-history-badge {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.review-history-pass {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.review-history-reject {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.review-history-reset,
+.review-history-other {
+  background: #e5e7eb;
+  color: #374151;
+}
+
 .ncr-status-badge {
   border-radius: 999px;
   padding: 2px 8px;

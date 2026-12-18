@@ -20,12 +20,13 @@ from typing import Any
 from urllib.parse import quote
 
 import anyio
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
 from services.errors import UnprocessableError
 from services.inspection.ncr_serialization import format_ncr_label
+from services.user_display import display_actor, usernames_by_email
 from utils.metadata_values import parse_metadata_boolean
 from utils.part_image_maps import LEGACY_IMAGE_MAP_KEYS
 
@@ -257,32 +258,6 @@ def part_identifier(part) -> str:
     return display or str(part.serial_number or "")
 
 
-async def _usernames_by_email(db: AsyncSession, emails: set[str]) -> dict[str, str]:
-    lowered = {email.strip().lower() for email in emails if email and email.strip()}
-    if not lowered:
-        return {}
-    mapping: dict[str, str] = {}
-    email_list = sorted(lowered)
-    for start in range(0, len(email_list), 500):
-        chunk = email_list[start : start + 500]
-        result = await db.execute(
-            select(models.User.email, models.User.username).where(
-                func.lower(models.User.email).in_(chunk)
-            )
-        )
-        for email, username in result.all():
-            if email and username and str(username).strip():
-                mapping[str(email).lower()] = str(username).strip()
-    return mapping
-
-
-def _display_actor(actor: Any, usernames: dict[str, str]) -> str:
-    value = str(actor or "").strip()
-    if not value:
-        return ""
-    return usernames.get(value.lower(), value)
-
-
 async def collect_production_rows(
     db: AsyncSession, project_id: uuid.UUID
 ) -> list[dict]:
@@ -347,7 +322,7 @@ async def collect_production_rows(
         for ncr in part_ncrs
         if ncr.approved_by
     }
-    usernames = await _usernames_by_email(db, actors)
+    usernames = await usernames_by_email(db, actors)
 
     rows = []
     for part in parts:
@@ -365,7 +340,7 @@ async def collect_production_rows(
                 "part_id": str(part.id),
                 "part_identifier": part_identifier(part),
                 "disposition": disposition_label(part.review_state),
-                "disposition_by": _display_actor(
+                "disposition_by": display_actor(
                     part.review_state_updated_by, usernames
                 )
                 or UNKNOWN_ACTOR,
@@ -378,7 +353,7 @@ async def collect_production_rows(
                         "status": NCR_STATUS_LABELS.get(
                             ncr.status, str(ncr.status or "")
                         ),
-                        "approver": _display_actor(ncr.approved_by, usernames)
+                        "approver": display_actor(ncr.approved_by, usernames)
                         if ncr.status == "approved"
                         else "",
                     }

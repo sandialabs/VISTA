@@ -29,21 +29,59 @@ def apply_part_review_state(
     review_state: str,
     actor: str | None,
     *,
+    db: AsyncSession,
+    source: str,
     record_unchanged: bool = False,
 ) -> bool:
     """Set ``part.review_state`` and record who changed it and when.
 
     The actor/timestamp are recorded when the state actually changes, or
     always when ``record_unchanged`` is true (an explicit user decision that
-    re-confirms the current state). Returns True when the actor was recorded.
+    re-confirms the current state). A real change also stages one append-only
+    review history row (``source`` says how it happened). Returns True when
+    the actor was recorded.
     """
-    changed = part.review_state != review_state
+    previous = part.review_state
+    changed = previous != review_state
     part.review_state = review_state
+    if changed:
+        stage_part_review_event(
+            db,
+            part,
+            from_state=previous,
+            to_state=review_state,
+            actor=actor,
+            source=source,
+        )
     if changed or record_unchanged:
         part.review_state_updated_by = (actor or "system")[:255]
         part.review_state_updated_at = datetime.now(UTC)
         return True
     return False
+
+
+def stage_part_review_event(
+    db: AsyncSession,
+    part: models.InspectionPart,
+    *,
+    from_state: str | None,
+    to_state: str,
+    actor: str | None,
+    source: str,
+    at: datetime | None = None,
+) -> models.InspectionPartReviewEvent:
+    """Add one review history row for ``part`` to the session (not committed)."""
+    event = models.InspectionPartReviewEvent(
+        part=part,
+        project_id=part.project_id,
+        from_state=from_state,
+        to_state=to_state,
+        source=source,
+        actor=(actor or "system")[:255],
+        at=at or datetime.now(UTC),
+    )
+    db.add(event)
+    return event
 
 
 async def create_inspection_batch(
@@ -183,10 +221,18 @@ async def create_inspection_part(
     db_part = models.InspectionPart(
         project_id=project_id, metadata_json=metadata_payload, **payload
     )
+    db.add(db_part)
     if db_part.review_state and db_part.review_state != "unreviewed":
         db_part.review_state_updated_by = (created_by or "system")[:255]
         db_part.review_state_updated_at = datetime.now(UTC)
-    db.add(db_part)
+        stage_part_review_event(
+            db,
+            db_part,
+            from_state=None,
+            to_state=db_part.review_state,
+            actor=created_by,
+            source="creation",
+        )
     if commit:
         await db.commit()
         await db.refresh(db_part)
@@ -362,13 +408,19 @@ async def update_inspection_part_review_state(
     review_state: str,
     updated_by: str | None = None,
     record_unchanged: bool = True,
+    source: str = "button",
 ) -> models.InspectionPart | None:
     part = await get_inspection_part(db=db, project_id=project_id, part_id=part_id)
     if not part:
         return None
 
     apply_part_review_state(
-        part, review_state, updated_by, record_unchanged=record_unchanged
+        part,
+        review_state,
+        updated_by,
+        db=db,
+        source=source,
+        record_unchanged=record_unchanged,
     )
     await db.commit()
     await db.refresh(part)
@@ -699,6 +751,21 @@ async def _detach_part_ncrs(
     await db.execute(statement)
 
 
+async def delete_part_review_events(
+    db: AsyncSession, *, project_id: uuid.UUID, part_id: uuid.UUID | None = None
+) -> None:
+    """Delete review history rows before their parts are deleted.
+
+    The FK cascades, but not every supported database enforces foreign keys.
+    """
+    statement = delete(models.InspectionPartReviewEvent).where(
+        models.InspectionPartReviewEvent.project_id == project_id
+    )
+    if part_id is not None:
+        statement = statement.where(models.InspectionPartReviewEvent.part_id == part_id)
+    await db.execute(statement)
+
+
 async def delete_inspection_part(
     db: AsyncSession,
     project_id: uuid.UUID,
@@ -721,6 +788,7 @@ async def delete_inspection_part(
         part_id=part_id,
     )
     await _detach_part_ncrs(db, project_id=project_id, part_id=part_id)
+    await delete_part_review_events(db, project_id=project_id, part_id=part_id)
     result = await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id,
@@ -753,6 +821,7 @@ async def delete_all_inspection_parts(
     # the part deletion itself available.
     await _delete_inspection_part_metadata_fields(db, project_id=project_id)
     await _detach_part_ncrs(db, project_id=project_id)
+    await delete_part_review_events(db, project_id=project_id)
     result = await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id,

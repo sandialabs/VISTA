@@ -17,6 +17,8 @@ import useAnnotationMutation from '../features/inspectionWorkbench/useAnnotation
 import useAnnotationDrafts from '../features/inspectionWorkbench/useAnnotationDrafts';
 import useInspectionPartSelection from '../features/inspectionWorkbench/useInspectionPartSelection';
 import useInspectionNcrPane from '../features/inspectionWorkbench/useInspectionNcrPane';
+import useInspectionReviewHistory from '../features/inspectionWorkbench/useInspectionReviewHistory';
+import { ReviewHistoryPane } from '../features/inspectionWorkbench/ReviewHistoryPane';
 import useInspectionImageClasses from '../features/inspectionWorkbench/useInspectionImageClasses';
 import {
   buildImageClassPaneEntries,
@@ -302,6 +304,8 @@ function InspectionWorkbenchPanel({
   const { showNcrTab, activeRightTab, setActiveRightTab, ncrPaneProps } = useInspectionNcrPane({
     projectId, projectConfiguration, selectedPart, readOnly,
   });
+  const reviewHistory = useInspectionReviewHistory({ projectId, selectedPart });
+  const reviewHistoryPaneProps = { selectedPart, reviewHistory };
   const {
     availableLayoutWidth,
     inspectionFlexLayoutModel,
@@ -900,6 +904,7 @@ function InspectionWorkbenchPanel({
   });
   const inspectionFlexLayoutFactory = createInspectionFlexLayoutFactory({
     annotationsPaneProps, centerPaneProps, imageClassesPaneProps, inspectionHierarchy, ncrPaneProps, partPaneProps,
+    reviewHistoryPaneProps,
   });
   const segmentationHelperSliceImage = buildSegmentationHelperSliceImage({
     activeVolumeOverlayCaches, displayWindow, hasVolumeImageSource, mprDerived, mprProjectionMirror,
@@ -936,6 +941,7 @@ function InspectionWorkbenchPanel({
                 }}
                 mprViewport={<MprViewport {...mprViewportProps} />}
                 annotationsPane={<AnnotationsPane {...annotationsPaneProps} />}
+                historyPane={<ReviewHistoryPane {...reviewHistoryPaneProps} />}
                 ncrPane={ncrPaneProps ? <NcrPane {...ncrPaneProps} /> : null}
                 workbenchModal={<WorkbenchUtilityModal {...workbenchUtilityModalProps} />}
               />

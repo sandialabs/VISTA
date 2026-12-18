@@ -1,5 +1,10 @@
 import { createInspectionFlexLayoutModel } from '../flexLayout';
-import { INSPECTION_FLEX_TABSET_IDS, INSPECTION_IMAGE_CLASSES_TAB, INSPECTION_NCR_TAB } from '../inspectionConstants';
+import {
+  INSPECTION_FLEX_TABSET_IDS,
+  INSPECTION_IMAGE_CLASSES_TAB,
+  INSPECTION_NCR_TAB,
+  INSPECTION_REVIEW_HISTORY_TAB,
+} from '../inspectionConstants';
 
 const HIERARCHY = {
   leftColumn: 'part_summary',
@@ -25,28 +30,35 @@ function rightTabset(options) {
 const tabNames = (tabset) => tabset.children.map((tab) => [tab.component, tab.name]);
 
 describe('inspection right column tabs', () => {
-  test('shows Annotations, NCR and Classes in that order when enabled', () => {
+  test('shows Annotations, History, NCR and Classes in that order when enabled', () => {
     const tabset = rightTabset({ showNcrTab: true, showImageClassesTab: true });
     expect(tabNames(tabset)).toEqual([
       ['annotations', 'Annotations'],
+      [INSPECTION_REVIEW_HISTORY_TAB, 'History'],
       [INSPECTION_NCR_TAB, 'NCR'],
       [INSPECTION_IMAGE_CLASSES_TAB, 'Classes'],
     ]);
-    expect(tabset.children[2].id).toBe('inspection-tab-image_classes');
+    expect(tabset.children[1].id).toBe('inspection-tab-review_history');
+    expect(tabset.children[3].id).toBe('inspection-tab-image_classes');
   });
 
-  test('omits disabled tabs', () => {
-    expect(tabNames(rightTabset({}))).toEqual([['annotations', 'Annotations']]);
+  test('omits disabled tabs; History is always shown', () => {
+    expect(tabNames(rightTabset({}))).toEqual([
+      ['annotations', 'Annotations'],
+      [INSPECTION_REVIEW_HISTORY_TAB, 'History'],
+    ]);
     expect(tabNames(rightTabset({ showImageClassesTab: true }))).toEqual([
       ['annotations', 'Annotations'],
+      [INSPECTION_REVIEW_HISTORY_TAB, 'History'],
       [INSPECTION_IMAGE_CLASSES_TAB, 'Classes'],
     ]);
   });
 
   test.each([
-    [{ showNcrTab: true, showImageClassesTab: true }, INSPECTION_IMAGE_CLASSES_TAB, 2],
-    [{ showNcrTab: true, showImageClassesTab: true }, INSPECTION_NCR_TAB, 1],
-    [{ showImageClassesTab: true }, INSPECTION_IMAGE_CLASSES_TAB, 1],
+    [{ showNcrTab: true, showImageClassesTab: true }, INSPECTION_IMAGE_CLASSES_TAB, 3],
+    [{ showNcrTab: true, showImageClassesTab: true }, INSPECTION_NCR_TAB, 2],
+    [{ showNcrTab: true, showImageClassesTab: true }, INSPECTION_REVIEW_HISTORY_TAB, 1],
+    [{ showImageClassesTab: true }, INSPECTION_IMAGE_CLASSES_TAB, 2],
     [{ showNcrTab: true, showImageClassesTab: true }, 'annotations', 0],
     [{ showNcrTab: true, showImageClassesTab: true }, null, 0],
     // A remembered tab that is no longer shown falls back to Annotations.

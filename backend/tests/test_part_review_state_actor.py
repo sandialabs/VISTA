@@ -159,18 +159,39 @@ def test_reject_part_annotation_records_annotation_author(client):
     assert listed[0]["review_state_updated_by"] == "annotator@example.com"
 
 
-def test_apply_part_review_state_only_records_on_change():
-    part = models.InspectionPart(serial_number="X", review_state="pass")
-    assert apply_part_review_state(part, "pass", "someone@example.com") is False
-    assert part.review_state_updated_by is None
+class _RecordingSession:
+    def __init__(self):
+        self.added = []
 
-    assert apply_part_review_state(part, "reject_confirmed", None) is True
+    def add(self, obj):
+        self.added.append(obj)
+
+
+def test_apply_part_review_state_only_records_on_change():
+    db = _RecordingSession()
+    part = models.InspectionPart(serial_number="X", review_state="pass")
+    assert (
+        apply_part_review_state(part, "pass", "someone@example.com", db=db, source="button")
+        is False
+    )
+    assert part.review_state_updated_by is None
+    assert db.added == []
+
+    assert apply_part_review_state(part, "reject_confirmed", None, db=db, source="annotation") is True
     assert part.review_state == "reject_confirmed"
     assert part.review_state_updated_by == "system"
     assert part.review_state_updated_at <= datetime.now(UTC)
+    assert len(db.added) == 1
+    event = db.added[0]
+    assert (event.from_state, event.to_state) == ("pass", "reject_confirmed")
+    assert (event.source, event.actor) == ("annotation", "system")
 
-    assert apply_part_review_state(part, "reject_confirmed", "x" * 400, record_unchanged=True)
+    assert apply_part_review_state(
+        part, "reject_confirmed", "x" * 400, db=db, source="button", record_unchanged=True
+    )
     assert len(part.review_state_updated_by) == 255
+    # Re-confirming the same state updates the actor but writes no history.
+    assert len(db.added) == 1
 
 
 def test_forced_reject_does_not_reattribute_to_user_who_asked_for_pass(client):

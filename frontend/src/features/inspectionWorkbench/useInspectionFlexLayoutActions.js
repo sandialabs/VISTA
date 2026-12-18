@@ -4,6 +4,7 @@ import {
   INSPECTION_FLEX_TABSET_IDS,
   INSPECTION_IMAGE_CLASSES_TAB,
   INSPECTION_NCR_TAB,
+  INSPECTION_REVIEW_HISTORY_TAB,
   INSPECTION_VIEW_ALL_IMAGES_TAB,
   RESIZE_HANDLE_WIDTH_PX,
 } from './inspectionConstants';
@@ -43,6 +44,7 @@ export function useInspectionFlexLayoutActions({
     // Remember the right-column tab so a rebuilt layout model keeps it selected.
     if (setActiveRightTab && (
       tabKey === INSPECTION_NCR_TAB
+      || tabKey === INSPECTION_REVIEW_HISTORY_TAB
       || tabKey === INSPECTION_IMAGE_CLASSES_TAB
       || tabKey === inspectionHierarchy.rightColumn
     )) {

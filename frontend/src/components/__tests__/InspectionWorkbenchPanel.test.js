@@ -4545,7 +4545,7 @@ describe('InspectionWorkbenchPanel', () => {
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
     const rightTabset = screen.getByTestId('inspection-right-tabset');
     const rightTabBar = within(rightTabset).getAllByRole('tablist')[0];
-    expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
+    expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'History', 'NCR', 'Classes']);
 
     // Tiles show no class indicators; classes live in the Classes tab.
     expect(screen.queryByRole('list', { name: /Image classes applied to/ })).not.toBeInTheDocument();
@@ -4626,7 +4626,7 @@ describe('InspectionWorkbenchPanel', () => {
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
     const rightTabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
     await waitFor(() => {
-      expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR', 'Classes']);
+      expect(within(rightTabBar).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'History', 'NCR', 'Classes']);
     });
     expect(screen.getByLabelText('Image Order Part view toggles')).toBeInTheDocument();
     expect(screen.getByLabelText('Image Order Part modality toggles')).toBeInTheDocument();

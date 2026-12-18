@@ -213,14 +213,14 @@ describe('Inspection NCR tab', () => {
     mockFetch();
     await renderWorkbench();
     const rightTabset = screen.getByTestId('inspection-right-tabset');
-    expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'NCR', 'Classes']);
+    expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'History', 'NCR', 'Classes']);
   });
 
   test('stays visible when a legacy config tries to hide inspection.ncrs through ui_sections', async () => {
     mockFetch({ projectConfiguration: { ncr_configuration: NCR_CONFIG, ui_sections: { 'inspection.ncrs': false } } });
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly={false} />);
     const rightTabset = await screen.findByTestId('inspection-right-tabset');
-    await waitFor(() => expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'NCR', 'Classes']));
+    await waitFor(() => expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'History', 'NCR', 'Classes']));
   });
 
   test('form populates dropdowns from the NCR configuration and requires every field', async () => {
@@ -488,7 +488,7 @@ describe('Inspection NCR tab', () => {
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" readOnly={false} />);
     const aside = await screen.findByRole('complementary', { name: 'CT annotations' });
     const sideTabs = within(aside).getByRole('tablist', { name: 'Inspection side panel' });
-    expect(within(sideTabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'NCR']);
+    expect(within(sideTabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'History', 'NCR']);
     expect(within(aside).queryByRole('region', { name: 'Nonconformance reports' })).not.toBeInTheDocument();
     fireEvent.click(within(sideTabs).getByRole('tab', { name: 'NCR' }));
     const pane = await within(aside).findByRole('region', { name: 'Nonconformance reports' });

@@ -145,7 +145,7 @@ async def _persist_part_annotations(
         raise PartNotFoundError("Inspection part not found")
     if annotations_reject_part(annotations):
         inspection_repository.apply_part_review_state(
-            persisted, "reject_confirmed", updated_by
+            persisted, "reject_confirmed", updated_by, db=db, source="annotation"
         )
     if commit:
         await db.commit()
@@ -303,6 +303,7 @@ async def update_part_review_state(
         # A forced reject is not this user's decision; only re-record the
         # actor when the state applied is the one they asked for.
         record_unchanged=requested_state == review_state,
+        source="button" if requested_state == review_state else "annotation",
     )
     if not updated:
         raise PartNotFoundError("Inspection part not found")

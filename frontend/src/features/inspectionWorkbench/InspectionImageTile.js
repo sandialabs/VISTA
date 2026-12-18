@@ -43,6 +43,16 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
     handleTileAnnotationGeometryDragMove,
     finishTileAnnotationGeometryDrag,
   } = handlers;
+  // The Image Metadata tab shows metadata over a dimmed image. Annotation
+  // lines and boxes belong to the View Parts tab: on this tab they are neither
+  // drawn nor drawable, so draw tools cannot create shapes that stay hidden.
+  const annotationsShown = tabKey !== 'image_metadata';
+  const noop = () => {};
+  const onTilePointerDown = annotationsShown ? handleTileBoxPointerDown : noop;
+  const onTilePointerMove = annotationsShown ? handleTileAnnotationPointerMove : noop;
+  const onTilePointerUp = annotationsShown ? handleTileBoxPointerUp : noop;
+  const onTilePointerCancel = annotationsShown ? handleTileBoxPointerCancel : noop;
+  const onTileAnnotationClick = annotationsShown ? handleTileAnnotationPointerDown : () => false;
                 // Accessible names use the image's own label (title/filename),
                 // not a value synthesized from user metadata.
                 const tileLabel = String(entry.label || entry.filename || entry.imageRef || '');
@@ -102,7 +112,7 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                 const tileOverlayGeometry = [...tileMeasurementLines, ...tileBoxes, ...tilePreviewLines, ...tilePreviewBoxes][0];
                 const tileOverlayWidth = Math.max(1, Number(tileOverlayGeometry?.imageWidth) || 1000);
                 const tileOverlayHeight = Math.max(1, Number(tileOverlayGeometry?.imageHeight) || 1000);
-                const tileAnnotationOverlay = (
+                const tileAnnotationOverlay = annotationsShown && (
                   <AnnotationOverlaySvg
                     imageWidth={tileOverlayWidth}
                     imageHeight={tileOverlayHeight}
@@ -206,17 +216,17 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
                         <div
                           className="inspection-overlay-composite inspection-image-annotation-surface"
 	                          data-testid="inspection-overlay-composite"
-	                          onPointerDown={(event) => handleTileBoxPointerDown(event, imageId)}
-	                          onPointerMove={(event) => handleTileAnnotationPointerMove(event, imageId)}
-	                          onPointerUp={(event) => handleTileBoxPointerUp(event, imageId)}
-	                          onPointerCancel={handleTileBoxPointerCancel}
+	                          onPointerDown={(event) => onTilePointerDown(event, imageId)}
+	                          onPointerMove={(event) => onTilePointerMove(event, imageId)}
+	                          onPointerUp={(event) => onTilePointerUp(event, imageId)}
+	                          onPointerCancel={onTilePointerCancel}
 	                          onClick={(event) => {
 	                            event.stopPropagation();
 	                            if (suppressNextTileClickRef.current) {
 	                              suppressNextTileClickRef.current = false;
 	                              return;
 	                            }
-	                            if (handleTileAnnotationPointerDown(event, imageId)) return;
+	                            if (onTileAnnotationClick(event, imageId)) return;
 	                            setSelectedImageRef(imageRef);
 	                            setFullscreenImageModal({
 	                              imageId: String(imageId),
@@ -262,17 +272,17 @@ export function InspectionImageTile({ entry, tabKey, readOnly, isHighlighted = f
 	                      ) : imageId ? (
                         <div
                           className="inspection-image-annotation-surface"
-	                          onPointerDown={(event) => handleTileBoxPointerDown(event, imageId)}
-	                          onPointerMove={(event) => handleTileAnnotationPointerMove(event, imageId)}
-	                          onPointerUp={(event) => handleTileBoxPointerUp(event, imageId)}
-	                          onPointerCancel={handleTileBoxPointerCancel}
+	                          onPointerDown={(event) => onTilePointerDown(event, imageId)}
+	                          onPointerMove={(event) => onTilePointerMove(event, imageId)}
+	                          onPointerUp={(event) => onTilePointerUp(event, imageId)}
+	                          onPointerCancel={onTilePointerCancel}
                           onClick={(event) => {
                             event.stopPropagation();
                             if (suppressNextTileClickRef.current) {
                               suppressNextTileClickRef.current = false;
                               return;
                             }
-                            if (handleTileAnnotationPointerDown(event, imageId)) return;
+                            if (onTileAnnotationClick(event, imageId)) return;
                             setSelectedImageRef(imageRef);
                             setFullscreenImageModal({ imageId: String(imageId), label: tileLabel, isText: isTileImageText });
                           }}
