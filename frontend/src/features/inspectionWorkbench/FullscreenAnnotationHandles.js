@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { getAnnotationBoxCornerViewBoxPosition, getMeasurementEndpointViewBoxPosition, getMeasurementLabelViewBoxPosition, getMeasurementLineLabel } from './inspectionAnnotationGeometry';
 import { DEFAULT_ANNOTATION_FRAME, projectAnnotationBox, projectAnnotationLine } from './annotationOverlayFrame';
 import { AnchorCenterDot, anchorRingProps } from './annotationAnchorHandle';
-import { measurementLabelHaloProps } from './annotationOverlayRendering';
+import { getAnnotationLineOpacity, measurementLabelHaloProps } from './annotationOverlayRendering';
 
 // While Draw Box, Measure, or Crop is active the tool owns the pointer:
 // existing shapes render without hit targets, so a new shape can be drawn over
@@ -39,6 +39,7 @@ export function FullscreenMeasurementLines({ readOnly, model, tools, display, fu
                       const endpointPositions = getMeasurementEndpointViewBoxPosition(line, frame);
                       const endpointActive = fullscreenEditingEndpoint?.lineId === String(line.id)
                         || String(fullscreenBoundsEditAnnotationId || '') === String(line.id);
+                      const lineOpacity = getAnnotationLineOpacity(line, annotationOpacityMultiplier);
                       return (
                         <g key={line.id}>
                           <line
@@ -46,7 +47,7 @@ export function FullscreenMeasurementLines({ readOnly, model, tools, display, fu
                             stroke={line.color}
                             strokeWidth="3"
                             pointerEvents="none"
-                            opacity={annotationOpacityMultiplier}
+                            opacity={lineOpacity}
                           />
                           <text
                             className="inspection-measurement-label"
@@ -56,7 +57,7 @@ export function FullscreenMeasurementLines({ readOnly, model, tools, display, fu
                             fill={line.color}
                             fontSize="20"
                             pointerEvents="none"
-                            opacity={annotationOpacityMultiplier}
+                            opacity={lineOpacity}
                             {...measurementLabelHaloProps(20)}
                           >
                             {labelText}

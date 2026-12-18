@@ -482,6 +482,12 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 - Ignored but kept for older versions: per-image `calibration_override` and project `calibration_default`. Session calibrations and `CalibrationManager` are gone from this version.
 - An interim build shipped Alembic revision `20261209_0015`; `backend/scripts/retire_calibration_revision.py` (run by `run_migrations.py`) moves its data back to shared storage and restamps `20261116_0014`.
 
+## Inspection Fullscreen Annotation Edit
+
+- The fullscreen (single image) Annotations list (`FullscreenAnnotationList.js`) has an **Edit** button on annotation and external-overlay rows. It calls the same `openInspectionItemConfigModal` as the gallery Annotations pane (passed in through `fullscreenHandlers` in `fullscreenModalProps.js`) and opens the shared `AnnotationEditModal` ("Annotation Details"). Do not add a second editor. The button is disabled for read-only users, as in the gallery. Its accessible name is `Edit fullscreen annotation|overlay <title>`, which keeps it distinct from the pane's `Edit annotation ...`, because the pane stays mounted behind fullscreen.
+- `AnnotationEditModal`'s backdrop has the class `annotation-edit-modal` (z-index 1400). Keep it above `.inspection-fullscreen-modal` (1300), or the dialog opens hidden behind the fullscreen view. The two modals are siblings, so closing the editor leaves fullscreen open.
+- Fullscreen measurement lines and labels render at `getAnnotationLineOpacity(line, annotationOpacityMultiplier)` (`annotationOverlayRendering.js`), the same global-times-line opacity tiles and MPR panes use, so a transparency set in Annotation Details shows in every view. Do not render fullscreen lines at the global multiplier alone.
+
 ## Inspection Draw Tools Own the Pointer
 
 - While Measure, Draw box, or Crop is active, existing measurement lines and boxes render without their move/edit hit targets (`.inspection-annotation-drag-target`, endpoint and corner dots), so new shapes can be drawn over existing ones. Fullscreen: `FullscreenMeasurementLines` / `FullscreenBoxHandles` check `isFullscreenDrawToolActive(tools)`. Tiles: `buildTileView` sets `annotationDrawToolActive` from `annotationToolMode` and `InspectionImageTile` skips `renderTileAnnotationEditingTargets`.

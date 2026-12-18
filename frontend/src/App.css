@@ -6590,7 +6590,7 @@ ul li:hover {
 
 .inspection-fullscreen-annotation {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
   align-items: center;
   border: 2px solid #3b82f6;
   border-radius: 6px;
@@ -6629,6 +6629,7 @@ ul li:hover {
 
 .inspection-fullscreen-annotation-body,
 .inspection-fullscreen-annotation-visibility,
+.inspection-fullscreen-annotation-edit,
 .inspection-fullscreen-annotation-crop,
 .inspection-fullscreen-annotation-delete {
   border: 0;
@@ -6670,6 +6671,31 @@ ul li:hover {
 .inspection-fullscreen-annotation-length {
   color: #475569;
   font-size: 0.78rem;
+}
+
+.inspection-fullscreen-annotation-edit {
+  align-self: stretch;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0 8px;
+}
+
+.inspection-fullscreen-annotation-edit:hover:not(:disabled),
+.inspection-fullscreen-annotation-edit:focus-visible {
+  background: #e2e8f0;
+  outline: none;
+}
+
+.inspection-fullscreen-annotation-edit:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The Annotation Details modal also opens from the fullscreen image view, so it
+   must stack above .inspection-fullscreen-modal (1300). */
+.annotation-edit-modal {
+  z-index: 1400;
 }
 
 .inspection-fullscreen-annotation-crop {

@@ -43,6 +43,7 @@ const buildFullscreenHandlers = ({
   setFullscreenBoundsEditAnnotationId: fullscreenSession.setFullscreenBoundsEditAnnotationId,
   cropBoxAnnotation: input.cropBoxAnnotation,
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
+  openInspectionItemConfigModal: input.openInspectionItemConfigModal,
   getAnnotationSourceImageIdForImage: input.getAnnotationSourceImageIdForImage,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
   getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,

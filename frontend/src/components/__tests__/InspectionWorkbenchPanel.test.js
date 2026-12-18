@@ -5033,6 +5033,60 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByTestId('fullscreen-annotation-list')).toHaveTextContent('4.20 mm');
   });
 
+  test('edits an annotation from the fullscreen annotation list with the shared modal', async () => {
+    mockWorkbenchFetch({
+      ...scenarioByUser[0],
+      projectConfiguration: { defect_types: [{ name: 'Surface Crack' }, { name: 'Porosity' }] },
+      parts: [{
+        ...scenarioByUser[0].parts[0],
+        metadata: {
+          ...scenarioByUser[0].parts[0].metadata,
+          annotations: [{
+            id: 'measurement-a',
+            image_id: 'part-basic-1-image-1',
+            defect_class: 'Porosity',
+            comment: 'Line check',
+            geometry: { line: { x1: 100, y1: 80, x2: 280, y2: 160, imageWidth: 400, imageHeight: 200 } },
+            measurements: { length_mm: 4.2 },
+          }],
+        },
+      }],
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    await waitFor(() => expect(screen.getByLabelText('tile measurement overlay')).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Loading annotations…')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByAltText('front-basic.png view'));
+    const fullscreenList = await screen.findByTestId('fullscreen-annotation-list');
+    expect(screen.queryByRole('dialog', { name: 'Edit annotation' })).not.toBeInTheDocument();
+    fireEvent.click(within(fullscreenList).getByRole('button', { name: /^Edit fullscreen annotation/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit annotation' });
+    expect(dialog.closest('.modal')).toHaveClass('annotation-edit-modal');
+    expect(screen.getByLabelText('Edit annotation defect type')).toHaveValue('Porosity');
+    expect(screen.getByLabelText('Edit annotation comment')).toHaveValue('Line check');
+    fireEvent.change(screen.getByLabelText('Edit annotation disposition'), { target: { value: 'accepted' } });
+    fireEvent.change(screen.getByLabelText('Edit annotation comment'), { target: { value: 'Fullscreen edit' } });
+    fireEvent.change(screen.getByLabelText('Edit annotation overlay transparency percent'), { target: { value: '65' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit annotation' })).not.toBeInTheDocument());
+    const patchCall = global.fetch.mock.calls.find((call) => (
+      call[0].includes('/annotations/measurement-a') && call[1]?.method === 'PATCH'
+    ));
+    const patchBody = JSON.parse(patchCall[1].body);
+    expect(patchBody.comment).toBe('Fullscreen edit');
+    expect(patchBody.disposition).toBe('accepted');
+    expect(patchBody.metadata).toEqual(expect.objectContaining({ annotation_fill_opacity: 0.35 }));
+    // The fullscreen line and its label must pick up the new transparency, as tiles do.
+    await waitFor(() => {
+      const fullscreenOverlay = screen.getByLabelText('fullscreen measurement overlay');
+      const visibleLine = fullscreenOverlay.querySelector('line[pointer-events="none"]');
+      expect(Number(visibleLine.getAttribute('opacity'))).toBeCloseTo(0.35);
+      expect(Number(fullscreenOverlay.querySelector('.inspection-measurement-label').getAttribute('opacity'))).toBeCloseTo(0.35);
+    });
+    expect(screen.getByLabelText('Close fullscreen image')).toBeInTheDocument();
+    expect(screen.getByTestId('fullscreen-annotation-list')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit annotation Fullscreen edit' })).toBeInTheDocument());
+  });
+
   test('reject part annotations reject the part and can be focused from part summary', async () => {
     const rejectPart = {
       ...scenarioByUser[0].parts[0],

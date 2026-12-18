@@ -253,6 +253,12 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 
 - Each annotation belongs only to the image it was drawn on. `getAnnotationSourceImageId` (`frontend/src/features/inspectionWorkbench/partImageRefs.js`) returns the tile's own image id; overlays with `overlay_base_image_id`, Analyze outputs, and same-view images in other modalities do not render, save to, or highlight the base image's annotations. The base image is still drawn under an overlay as a visual backdrop only. Do not reintroduce a base-image lookup for annotation ownership.
 
+## Inspection Fullscreen Annotation Edit
+
+- The fullscreen (single image) Annotations list (`FullscreenAnnotationList.js`) has an **Edit** button on annotation and external-overlay rows. It calls the same `openInspectionItemConfigModal` as the gallery Annotations pane (passed in through `fullscreenHandlers` in `fullscreenModalProps.js`) and opens the shared `AnnotationEditModal` ("Annotation Details"). Do not add a second editor. The button is disabled for read-only users, as in the gallery. Its accessible name is `Edit fullscreen annotation|overlay <title>`, which keeps it distinct from the pane's `Edit annotation ...`, because the pane stays mounted behind fullscreen.
+- `AnnotationEditModal`'s backdrop has the class `annotation-edit-modal` (z-index 1400). Keep it above `.inspection-fullscreen-modal` (1300), or the dialog opens hidden behind the fullscreen view. The two modals are siblings, so closing the editor leaves fullscreen open.
+- Fullscreen measurement lines and labels render at `getAnnotationLineOpacity(line, annotationOpacityMultiplier)` (`annotationOverlayRendering.js`), the same global-times-line opacity tiles and MPR panes use, so a transparency set in Annotation Details shows in every view. Do not render fullscreen lines at the global multiplier alone.
+
 ## Inspection Draw Tools Own the Pointer
 
 - While Measure, Draw box, or Crop is active, existing shapes render without move/edit hit targets in both fullscreen (`FullscreenAnnotationHandles.js`) and tiles (`annotationDrawToolActive` in `centerPaneProps.js`), so users can draw over existing annotations. Any hit target layered above the fullscreen `<img>` triggers its `onMouseLeave` and cancels the tool.

@@ -896,7 +896,7 @@ function InspectionWorkbenchPanel({
     annotationDrafts, annotationDraftsRef, calibratedGeometry, cancelAnnotationDraft, centerPaneProps, cropBoxAnnotation,
     croppingAnnotationId, deleteMeasurementAnnotation, fullscreenPointer, fullscreenSession,
     fullscreenTools, getAnnotationSourceImageIdForImage,
-    mprViewportProps, projectId, projectType, readOnly, setSelectedAnnotationId,
+    mprViewportProps, openInspectionItemConfigModal, projectId, projectType, readOnly, setSelectedAnnotationId,
   });
   const inspectionFlexLayoutFactory = createInspectionFlexLayoutFactory({
     annotationsPaneProps, centerPaneProps, imageClassesPaneProps, inspectionHierarchy, ncrPaneProps, partPaneProps,
