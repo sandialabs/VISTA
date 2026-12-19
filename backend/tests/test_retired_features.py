@@ -180,19 +180,20 @@ def test_migration_is_noop_without_pt2(legacy_engine):
 
 
 def test_project_type_constants():
-    assert PROJECT_TYPES == ("PT1", "PT3")
+    assert PROJECT_TYPES == ("PT1",)
     assert normalize_project_type("PT2") == "PT1"
     assert normalize_project_type(" pt2 ") == "PT1"
-    assert normalize_project_type("pt3") == "PT3"
+    assert normalize_project_type("pt3") == "PT1"
     assert normalize_project_type("bogus") == "PT1"
     assert normalize_project_type(None) == "PT1"
     assert map_legacy_project_type("PT2") == "PT1"
     assert map_legacy_project_type(None) is None
     assert project_type_label("PT1") == "Image"
-    assert project_type_label("PT3") == "CT"
 
 
-@pytest.mark.parametrize("value", ["PT2", "pt2", " PT2 ", "PT4", "Image", "CT", ""])
+@pytest.mark.parametrize(
+    "value", ["PT2", "pt2", " PT2 ", "PT3", "pt3", "PT4", "Image", "CT", ""]
+)
 def test_create_and_update_reject_unsupported_project_types(value):
     with pytest.raises(ValidationError):
         ProjectCreate(name="p", meta_group_id="g", project_type=value)
@@ -204,7 +205,7 @@ def test_create_accepts_supported_project_types():
     assert ProjectCreate(
         name="p", meta_group_id="g", project_type="pt1"
     ).project_type == ("PT1")
-    assert ProjectUpdate(project_type=" pt3 ").project_type == "PT3"
+    assert ProjectUpdate(project_type=" pt1 ").project_type == "PT1"
 
 
 LEGACY_CONFIG = {
@@ -390,7 +391,7 @@ def test_unmigrated_project_types_read_as_image(client, stored):
 def test_dashboard_type_filter_matches_displayed_type(client):
     legacy = _create(client, "legacy pt2")
     _set_stored_type(legacy, "PT2")
-    lower_ct = _create(client, "lower ct", "PT3")
+    lower_ct = _create(client, "lower ct")
     _set_stored_type(lower_ct, "pt3")
     image = _create(client, "image")
 
@@ -422,9 +423,12 @@ def test_clone_between_legacy_and_current_same_type(client):
     )
     assert response.status_code == 200, response.text
 
-    ct_source = _create(client, "ct source", "PT3")
+    # Legacy CT (PT3) rows stay a distinct type: they clone among themselves
+    # but never with Image projects.
+    ct_source = _create(client, "ct source")
     _set_stored_type(ct_source, "pt3")
-    ct_target = _create(client, "ct target", "PT3")
+    ct_target = _create(client, "ct target")
+    _set_stored_type(ct_target, "PT3")
     response = client.post(
         f"/api/projects/{ct_target}/configuration/clone",
         json={"source_project_id": ct_source},

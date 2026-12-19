@@ -2,10 +2,11 @@ import React, { useState, useCallback, useRef, useEffect, useMemo, useReducer } 
 import FilenameMetadataExtractor from './FilenameMetadataExtractor';
 import AssociatedMetadataPanel from './AssociatedMetadataPanel';
 import UploadActionsPanel from './UploadActionsPanel';
-import { getConfiguredNsiproParserId } from '../metadata/nsiproParsers';
 import {
   buildMetadataWithAssociatedReference,
   isAssociatedMetadataFile,
+  isRetiredMetadataFile,
+  UNSUPPORTED_METADATA_FILE_MESSAGE,
 } from '../utils/associatedMetadataFile';
 import S3ImportPanel from './S3ImportPanel';
 import ImageUploadDropArea from './ImageUploadDropArea';
@@ -32,7 +33,7 @@ import {
 const S3_PICKER_PAGE_SIZE = 100;
 const DEFAULT_EXTRACTOR_INITIAL_CONFIG = { mode: 'simple', pattern: '_', keys: [] };
 
-function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = null, onUploadComplete, onProjectMetadataLoaded, setError }) {
+function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onProjectMetadataLoaded, setError }) {
   const [isDragOver, setIsDragOver] = useState(false);
   // Image projects have no saved filename convention, so the decoder starts
   // from the session defaults.
@@ -42,10 +43,6 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
   );
   const [legacyExtractorConfig, setLegacyExtractorConfig] = useState(null);
   const extractorConfig = legacyExtractorConfig || savedExtractorConfig;
-  const nsiproParserId = useMemo(
-    () => getConfiguredNsiproParserId(projectConfiguration),
-    [projectConfiguration],
-  );
   const [uploadQueue, dispatchUploadQueue] = useReducer(uploadQueueReducer, initialUploadQueueState);
   const selectedFiles = uploadQueue.localFiles;
   const uploading = isQueueUploading(uploadQueue, UPLOAD_SOURCES.LOCAL);
@@ -106,8 +103,6 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
     resetAssociatedMetadataState,
   } = useAssociatedMetadataFile({
     projectId,
-    nsiproParserId,
-    projectConfiguration,
     onProjectMetadataLoaded,
     acquireDataOperation,
     isDataOperationCurrent,
@@ -205,14 +200,20 @@ function ImageUploader({ projectId, projectType = 'PT1', projectConfiguration = 
   }, []);
 
   const applySelectedUploadFiles = useCallback(async (files) => {
-    const fileList = Array.from(files || []);
+    const allFiles = Array.from(files || []);
+    const rejectedFiles = allFiles.filter(isRetiredMetadataFile);
+    const fileList = allFiles.filter((file) => !rejectedFiles.includes(file));
     const metadataFile = fileList.find(isAssociatedMetadataFile) || null;
     const uploadFiles = fileList.filter((file) => file !== metadataFile);
     dispatchUploadQueue({ type: 'local_files_selected', files: uploadFiles });
+    if (rejectedFiles.length > 0) {
+      const names = rejectedFiles.map((file) => file.name).join(', ');
+      setError(`${names} ${rejectedFiles.length === 1 ? 'was' : 'were'} not added. ${UNSUPPORTED_METADATA_FILE_MESSAGE}`);
+    }
     if (metadataFile) {
       await applyAssociatedMetadataFile(metadataFile);
     }
-  }, [applyAssociatedMetadataFile]);
+  }, [applyAssociatedMetadataFile, setError]);
 
   // Handle file input change
   const handleFileChange = async (e) => {

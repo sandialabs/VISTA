@@ -13,7 +13,7 @@ from utils import boto3_client as object_storage
 def test_project_bundle_json_supports_progressive_users_per_project_type(client):
     import json as _json
 
-    project_types = ("PT1", "PT3")
+    project_types = ("PT1",)
     scenarios = (
         {
             "user": "basic",
@@ -22,7 +22,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 1,
             "overlay_layers": ["mask_base"],
             "annotation_count": 1,
-            "segmentation_runs": 1,
             "measurement_runs": 1,
         },
         {
@@ -32,7 +31,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 2,
             "overlay_layers": ["mask_base", "heatmap"],
             "annotation_count": 2,
-            "segmentation_runs": 2,
             "measurement_runs": 2,
         },
         {
@@ -42,7 +40,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 3,
             "overlay_layers": ["mask_base", "heatmap", "depth"],
             "annotation_count": 3,
-            "segmentation_runs": 3,
             "measurement_runs": 3,
         },
     )
@@ -66,7 +63,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
 
             total_annotations = 0
             total_overlay_layers = 0
-            total_segmentation_runs = 0
             total_measurement_runs = 0
 
             for idx in range(scenario["part_count"]):
@@ -89,10 +85,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
                 ]
                 if scenario["level"] > 1 and idx == 0:
                     annotations[0]["modality"] = ""
-                segmentation_runs = [
-                    {"overlay_id": f"overlay-{idx}-{run_idx}"}
-                    for run_idx in range(scenario["segmentation_runs"])
-                ]
                 measurement_runs = [
                     {"run_id": f"measure-{idx}-{run_idx}"}
                     for run_idx in range(scenario["measurement_runs"])
@@ -100,12 +92,12 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
                 part_metadata = {
                     "overlay_layers": scenario["overlay_layers"],
                     "annotations": annotations,
-                    "segmentation_runs": segmentation_runs,
+                    # Legacy CT segmentation runs are stored but no longer counted.
+                    "segmentation_runs": [{"overlay_id": f"overlay-{idx}"}],
                     "measurement_runs": measurement_runs,
                 }
                 total_annotations += len(annotations)
                 total_overlay_layers += len(scenario["overlay_layers"])
-                total_segmentation_runs += len(segmentation_runs)
                 total_measurement_runs += len(measurement_runs)
 
                 part_resp = client.post(
@@ -161,10 +153,7 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
                 payload["bundle_summary"]["overlays"]["configured_layers"]
                 == total_overlay_layers
             )
-            assert (
-                payload["bundle_summary"]["overlays"]["segmentation_runs"]
-                == total_segmentation_runs
-            )
+            assert "segmentation_runs" not in payload["bundle_summary"]["overlays"]
             assert (
                 len(payload["bundle_summary"]["overlays"]["records"])
                 == total_overlay_layers
@@ -189,7 +178,7 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1"])
 def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     client, project_type
 ):
@@ -244,7 +233,7 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     assert payload["bundle_summary"]["parts"]["total"] == 1
     assert payload["bundle_summary"]["annotations"]["total"] == 0
     assert payload["bundle_summary"]["overlays"]["configured_layers"] == 0
-    assert payload["bundle_summary"]["overlays"]["segmentation_runs"] == 0
+    assert "segmentation_runs" not in payload["bundle_summary"]["overlays"]
     assert payload["bundle_summary"]["measurements"]["ai_runs"] == 0
     assert payload["bundle_summary"]["annotations"]["records"] == []
     assert payload["bundle_summary"]["overlays"]["records"] == []
@@ -252,7 +241,7 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     assert payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"] == 0
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
+@pytest.mark.parametrize("project_type", ["PT1"])
 def test_project_bundle_json_flags_dropped_non_object_metadata_items(
     client, project_type
 ):
@@ -313,9 +302,11 @@ def test_project_bundle_json_flags_dropped_non_object_metadata_items(
 
     assert payload["bundle_summary"]["annotations"]["total"] == 1
     assert payload["bundle_summary"]["overlays"]["configured_layers"] == 1
-    assert payload["bundle_summary"]["overlays"]["segmentation_runs"] == 1
+    assert "segmentation_runs" not in payload["bundle_summary"]["overlays"]
+    assert "segmentation_runs" not in part_summary["counts"]
     assert payload["bundle_summary"]["measurements"]["ai_runs"] == 1
-    assert part_summary["counts"]["dropped_non_object_metadata_items"] == 5
+    # The legacy segmentation_runs list is ignored, so its junk is not counted.
+    assert part_summary["counts"]["dropped_non_object_metadata_items"] == 4
     assert "metadata_items_dropped_non_object" in part_summary["discrepancy_codes"]
     assert payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"] == 1
 
@@ -327,7 +318,7 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
             "name": "Bundle JSON Access",
             "description": "access check",
             "meta_group_id": "bundle-json-private",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
     )
     assert project_resp.status_code == 201
@@ -340,7 +331,7 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
 
 
 def test_project_bundle_archive_supports_progressive_users_per_project_type(client):
-    project_types = ("PT1", "PT3")
+    project_types = ("PT1",)
     scenarios = (
         {
             "user": "basic",
@@ -494,7 +485,7 @@ def test_project_bundle_archive_respects_export_option_flags(client):
             "name": "Bundle Option Flags",
             "description": "option flag coverage",
             "meta_group_id": "bundle-options",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -544,7 +535,7 @@ def test_project_bundle_archive_streams_image_artifacts_as_valid_zip(
             "name": "Bundle Images Only",
             "description": "image artifact export coverage",
             "meta_group_id": "bundle-images",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )

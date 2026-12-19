@@ -1,19 +1,16 @@
 import json
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.project_types import normalize_project_type
+from core.project_types import project_type_for_read
 from core.roles import Capability as C
 from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
 from schemas import inspection_parts as inspection_part_schemas
-from schemas import inspection_pt3 as inspection_pt3_schemas
 from schemas import inspection_measurements as inspection_measurement_schemas
-from schemas import inspection_volumes as inspection_volume_schemas
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import users as user_schemas
 from services import roles as role_service
@@ -25,8 +22,6 @@ from services.inspection import (
     part_ingest,
     part_metadata_sources,
     part_source_images,
-    pt3_splat_job_start,
-    pt3_splat_status,
     test_fixtures,
 )
 from services.inspection import (
@@ -267,141 +262,6 @@ async def update_inspection_part_metadata_sources(
     )
 
 
-@router.post(
-    "/projects/{project_id}/parts/{part_id}/volume-splat-assets",
-    response_model=inspection_pt3_schemas.PT3SplatGenerationStatus,
-    dependencies=[require_capability(C.INSPECTION_WORK)],
-)
-async def create_pt3_volume_splat_asset(
-    project_id: uuid.UUID,
-    project: WritableProject,
-    part_id: uuid.UUID,
-    payload: inspection_pt3_schemas.PT3SplatConversionRequest,
-    background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    launch = await pt3_splat_job_start.launch_simplified_splat_job(
-        db,
-        project_type=project.project_type,
-        project_id=project_id,
-        part_id=part_id,
-        payload=payload,
-        requested_by=current_user.email,
-    )
-    background_tasks.add_task(launch.task, *launch.task_args, **launch.task_kwargs)
-    return launch.status
-
-
-@router.get(
-    "/projects/{project_id}/parts/{part_id}/volume-splat-assets/status",
-    response_model=inspection_pt3_schemas.PT3SplatGenerationStatus,
-)
-async def get_pt3_part_volume_splat_status(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    part_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await pt3_splat_status.get_part_splat_status(
-        db, project_id=project_id, part_id=part_id
-    )
-
-
-@router.post(
-    "/projects/{project_id}/parts/{part_id}/real-gaussian-splat-assets",
-    response_model=inspection_pt3_schemas.PT3RealSplatGenerationStatus,
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[require_capability(C.INSPECTION_WORK)],
-)
-async def create_pt3_real_gaussian_splat_asset(
-    project_id: uuid.UUID,
-    project: WritableProject,
-    part_id: uuid.UUID,
-    payload: inspection_pt3_schemas.PT3RealSplatOptimizationRequest,
-    background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    launch = await pt3_splat_job_start.launch_real_splat_job(
-        db,
-        project_type=project.project_type,
-        project_id=project_id,
-        part_id=part_id,
-        payload=payload,
-        requested_by=current_user.email,
-    )
-    background_tasks.add_task(launch.task, *launch.task_args, **launch.task_kwargs)
-    return launch.status
-
-
-@router.get(
-    "/projects/{project_id}/parts/{part_id}/real-gaussian-splat-assets/status",
-    response_model=inspection_pt3_schemas.PT3RealSplatGenerationStatus,
-)
-async def get_pt3_real_gaussian_splat_status(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    part_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await pt3_splat_status.get_part_real_splat_status(
-        db, project_id=project_id, part_id=part_id
-    )
-
-
-@router.get(
-    "/projects/{project_id}/parts/{part_id}/real-gaussian-splat-assets/{cache_key}"
-)
-async def get_pt3_real_gaussian_splat_asset(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    part_id: uuid.UUID,
-    cache_key: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    asset_path = await pt3_splat_status.real_splat_asset_file(
-        db, project_id=project_id, part_id=part_id, cache_key=cache_key
-    )
-    return FileResponse(
-        asset_path, media_type="application/json", filename=asset_path.name
-    )
-
-
-@router.get(
-    "/projects/{project_id}/volume-stacks/{volume_stack_id}/splat-status",
-    response_model=inspection_pt3_schemas.PT3SplatGenerationStatus,
-)
-async def get_pt3_volume_stack_splat_status(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    volume_stack_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await pt3_splat_status.get_volume_stack_splat_status(
-        db, project_id=project_id, volume_stack_id=volume_stack_id
-    )
-
-
-@router.get("/projects/{project_id}/parts/{part_id}/volume-splat-assets/{cache_key}")
-async def get_pt3_volume_splat_asset(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    part_id: uuid.UUID,
-    cache_key: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    asset_path, media_type = await pt3_splat_status.simplified_splat_asset_file(
-        db, project_id=project_id, part_id=part_id, cache_key=cache_key
-    )
-    return FileResponse(asset_path, media_type=media_type, filename=asset_path.name)
-
-
 @router.patch(
     "/projects/{project_id}/parts/{part_id}",
     response_model=inspection_part_schemas.InspectionPart,
@@ -563,48 +423,6 @@ async def update_inspection_part_manual_flag(
             status_code=status.HTTP_404_NOT_FOUND, detail="Inspection part not found"
         )
     return inspection_part_service.serialize_inspection_part(updated)
-
-
-@router.post(
-    "/projects/{project_id}/parts/{part_id}/segmentation-runs",
-    response_model=inspection_volume_schemas.InspectionSegmentationInvokeResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[require_capability(C.INSPECTION_WORK)],
-)
-async def invoke_part_segmentation(
-    project_id: uuid.UUID,
-    project: WritableProject,
-    part_id: uuid.UUID,
-    payload: inspection_volume_schemas.InspectionSegmentationInvokeRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await inspection_measurement_service.invoke_part_segmentation(
-        db,
-        project_id=project_id,
-        part_id=part_id,
-        axis=payload.axis,
-        slice_index=payload.slice_index,
-        user_email=current_user.email,
-    )
-
-
-@router.post(
-    "/projects/{project_id}/parts/{part_id}/slice-segmentation",
-    response_model=inspection_volume_schemas.InspectionSliceSegmentationResponse,
-    dependencies=[require_capability(C.INSPECTION_WORK)],
-)
-async def segment_inspection_slice(
-    project_id: uuid.UUID,
-    project: ReadableProject,
-    part_id: uuid.UUID,
-    payload: inspection_volume_schemas.InspectionSliceSegmentationRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await inspection_measurement_service.segment_inspection_slice(
-        db, project_id=project_id, part_id=part_id, payload=payload
-    )
 
 
 @router.post(
@@ -921,9 +739,11 @@ async def clone_project_configuration(
     source_project = await get_project_or_403(
         payload.source_project_id, db, current_user
     )
-    if normalize_project_type(source_project.project_type) != normalize_project_type(
-        target_project.project_type
-    ):
+    # Compare the types as displayed: retired PT2 reads as PT1, while a stored
+    # retired CT (PT3) row stays distinct and cannot exchange configuration.
+    if project_type_for_read(
+        source_project.project_type or "PT1"
+    ) != project_type_for_read(target_project.project_type or "PT1"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(

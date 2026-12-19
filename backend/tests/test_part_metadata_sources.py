@@ -24,7 +24,7 @@ def test_part_metadata_sources_association_combines_nsipro_metadata(client):
             "name": "Metadata sources project",
             "description": "Regression coverage for project-level metadata association",
             "meta_group_id": "metadata-sources-group",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -34,8 +34,8 @@ def test_part_metadata_sources_association_combines_nsipro_metadata(client):
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
         json={
-            "serial_number": "SN-PT3-001",
-            "display_name": "PT3 assigned part",
+            "serial_number": "SN-001",
+            "display_name": "Assigned part",
             "metadata": {
                 "source_images": [
                     {
@@ -110,7 +110,7 @@ async def test_part_metadata_source_association_adds_and_clears_query_fields(
         description="manual association field-table coverage",
         meta_group_id="metadata-sources-group",
         created_by=user.email,
-        project_type="PT3",
+        project_type="PT1",
     )
     db_session.add(project)
     await db_session.commit()
@@ -179,9 +179,7 @@ async def test_part_metadata_source_association_adds_and_clears_query_fields(
         project_id=project.id,
         project=project,
         part_id=part.id,
-        payload=InspectionPartMetadataSourcesUpdateRequest(
-            metadata_source_keys=[]
-        ),
+        payload=InspectionPartMetadataSourcesUpdateRequest(metadata_source_keys=[]),
         db=db_session,
         current_user=user,
     )
@@ -211,7 +209,7 @@ async def test_manual_metadata_source_update_preserves_bulk_nsipro_fields(
         description="bulk and manual source field-table coverage",
         meta_group_id="metadata-sources-group",
         created_by=user.email,
-        project_type="PT3",
+        project_type="PT1",
     )
     db_session.add(project)
     await db_session.commit()
@@ -306,9 +304,7 @@ async def test_manual_metadata_source_update_preserves_bulk_nsipro_fields(
         project_id=project.id,
         project=project,
         part_id=part.id,
-        payload=InspectionPartMetadataSourcesUpdateRequest(
-            metadata_source_keys=[]
-        ),
+        payload=InspectionPartMetadataSourcesUpdateRequest(metadata_source_keys=[]),
         db=db_session,
         current_user=user,
     )

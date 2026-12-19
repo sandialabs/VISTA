@@ -59,7 +59,7 @@ def _create_project_with_part_image(client, *, inline_payload=None):
             "name": "Toolkit Analyze Project",
             "description": "Analyze toolkit segmentation regression",
             "meta_group_id": "toolkit-analyze",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -120,7 +120,7 @@ def _create_project_with_custom_image(
             "name": "Toolkit Analyze Functional Project",
             "description": "Analyze toolkit functional regression",
             "meta_group_id": "toolkit-analyze",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )

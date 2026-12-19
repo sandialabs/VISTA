@@ -2037,6 +2037,58 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByLabelText('Part With Unload view toggles')).not.toHaveTextContent('back');
   });
 
+  test('renders a legacy part and image whose stored metadata still carries .nsipro fields', async () => {
+    const legacyNsipro = { capture: { scanner: 'CT-9', operator: 'alice' } };
+    const part = {
+      ...buildRegressionPart('part-legacy-nsipro', 'Legacy Nsipro Part', 'legacy.png', 'img-legacy'),
+      metadata: {
+        configured_views: ['front'],
+        modalities: ['visual'],
+        view_images: { front: 'legacy.png' },
+        nsipro_metadata: legacyNsipro,
+        nsipro_payload: { extracted_fields: { operator: 'alice' }, raw: 'operator=alice' },
+        nsipro_metadata_sources: [{ key: 'associated_upload_metadata:scan.nsipro:abcd1234', file_type: 'nsipro' }],
+        associated_metadata_ref: 'associated_upload_metadata:scan.nsipro:abcd1234',
+        associated_metadata: { file_type: 'nsipro', parser: 'nsipro-key-value', nsipro_metadata: legacyNsipro },
+        source_images: [{
+          filename: 'legacy.png',
+          image_id: 'img-legacy',
+          side: 'front',
+          modality: 'visual',
+          overlay: false,
+          nsipro_metadata: legacyNsipro,
+          nsipro_payload: 'operator=alice',
+        }],
+        annotations: [],
+      },
+    };
+    mockWorkbenchFetch({
+      user: 'legacy-nsipro',
+      batches: [{ id: 'batch-1', name: 'Batch 1' }],
+      workspaceState: { selected_batch_id: 'batch-1', selected_part_id: 'part-legacy-nsipro' },
+      parts: [part],
+      projectImages: [{
+        id: 'img-legacy',
+        filename: 'legacy.png',
+        metadata: {
+          part_id: 'part-legacy-nsipro',
+          view_name: 'front',
+          nsipro_metadata: legacyNsipro,
+          associated_metadata: { file_type: 'nsipro', parser: 'nsipro-key-value' },
+        },
+      }],
+    });
+
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+
+    expect(await screen.findAllByText('Legacy Nsipro Part')).toHaveLength(2);
+    expect(screen.getByAltText('legacy.png view')).toHaveAttribute('src', '/api/images/img-legacy/content');
+    fireEvent.click(screen.getByRole('tab', { name: 'Image Metadata' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Metadata for legacy.png')).toHaveTextContent('view_name');
+    });
+  });
+
   test('keeps remaining parts and loaded images visible after part deletion and image unload happen together', async () => {
     const survivor = {
       ...buildRegressionPart('part-survivor', 'Survivor Part', 'survivor-loaded.png', 'img-survivor-loaded'),

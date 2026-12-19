@@ -36,7 +36,6 @@ const invalidValuesConfig = () => ({
   display_settings: {
     inspection_tile_max_columns: 'abc',
   },
-  metadata_parsers: { nsipro: { parser_id: '   ', extra: 1 } },
   file_naming_scheme: {
     use_filename_convention: false,
     hierarchy_levels: [{ id: '  ', label: ' Lot ', abbreviation: ' L ' }, {}],
@@ -58,6 +57,7 @@ const legacyRetiredSections = () => ({
   current_user: 'legacy-user',
   ui_sections: { 'project_configuration.general': false, 'main.inspection': false },
   serial_number_scheme: { batch_sn_enabled: true, part_sn_enabled: false },
+  metadata_parsers: { nsipro: { parser_id: 'deployment_a', extra: 1 } },
 });
 
 const legacyRetiredDisplaySettings = () => ({
@@ -119,6 +119,15 @@ describe('normalizeProjectConfiguration characterization', () => {
     expect(EMPTY_CONFIG.display_settings).toEqual({ inspection_tile_max_columns: 8 });
   });
 
+  it('drops the retired .nsipro metadata_parsers section from legacy configurations', () => {
+    expect(RETIRED_CONFIGURATION_KEYS).toContain('metadata_parsers');
+    const legacy = { ...validConfig(), metadata_parsers: { nsipro: { parser_id: 'deployment_a' } } };
+    const normalized = normalizeProjectConfiguration(legacy, 'PT1');
+    expect(normalized).not.toHaveProperty('metadata_parsers');
+    expect(normalized).toEqual(normalizeProjectConfiguration(validConfig(), 'PT1'));
+    expect(normalizeProjectConfiguration({ metadata_parsers: 'garbage' }, 'PT1')).not.toHaveProperty('metadata_parsers');
+  });
+
   it.each([['PT1']])('strips retired sections and display settings from legacy %s configurations', (projectType) => {
     const legacy = {
       ...validConfig(),
@@ -138,7 +147,7 @@ describe('normalizeProjectConfiguration characterization', () => {
 
 describe('section normalizers characterization', () => {
   it.each([
-    ['display_settings'], ['file_naming_scheme'], ['metadata_parsers'],
+    ['display_settings'], ['file_naming_scheme'],
   ])('normalizes %s from empty, valid, and invalid input', (key) => {
     const outputs = [undefined, {}, validConfig(), invalidValuesConfig()]
       .map((config) => normalizeSection(key, config));

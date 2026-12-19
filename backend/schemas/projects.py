@@ -8,8 +8,20 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from core.project_types import (
     DEFAULT_PROJECT_TYPE,
     PROJECT_TYPE_PATTERN,
+    READ_PROJECT_TYPE_PATTERN,
+    UNSUPPORTED_PROJECT_TYPE_DETAIL,
+    is_unsupported_project_type,
     project_type_for_read,
 )
+
+
+def _normalize_requested_project_type(value):
+    """Trim/upper-case a requested type and reject retired CT (PT3) clearly."""
+    if isinstance(value, str):
+        if is_unsupported_project_type(value):
+            raise ValueError(UNSUPPORTED_PROJECT_TYPE_DETAIL)
+        return value.strip().upper()
+    return value
 
 
 class ProjectBase(BaseModel):
@@ -32,9 +44,7 @@ class ProjectBase(BaseModel):
     @classmethod
     def normalize_project_type(cls, v: str) -> str:
         """Normalize project type identifiers."""
-        if isinstance(v, str):
-            return v.strip().upper()
-        return v
+        return _normalize_requested_project_type(v)
 
 
 class ProjectCreate(ProjectBase):
@@ -56,9 +66,7 @@ class ProjectUpdate(BaseModel):
     @classmethod
     def normalize_project_type(cls, v: str | None) -> str | None:
         """Normalize project type identifiers when provided."""
-        if isinstance(v, str):
-            return v.strip().upper()
-        return v
+        return _normalize_requested_project_type(v)
 
     @field_validator("name", "project_type")
     @classmethod
@@ -115,12 +123,19 @@ class Project(ProjectBase):
     effective_archived: bool = False
     locked_by_folder_id: uuid.UUID | None = None
 
+    project_type: str = Field(
+        default=DEFAULT_PROJECT_TYPE, pattern=READ_PROJECT_TYPE_PATTERN
+    )
+
     model_config = {"from_attributes": True, "populate_by_name": True}
 
     @field_validator("project_type", mode="before")
     @classmethod
-    def map_legacy_project_type_on_read(cls, v):
-        """Legacy or non-canonical stored types (e.g. PT2) read as a supported type."""
+    def normalize_project_type(cls, v):
+        """Legacy or non-canonical stored types (e.g. PT2) read as a supported type.
+
+        A stored retired CT (PT3) row reads back as ``PT3`` instead of failing.
+        """
         return project_type_for_read(v)
 
 

@@ -48,6 +48,7 @@ const RETIRED_KEYS = [
   'current_user',
   'ui_sections',
   'serial_number_scheme',
+  'metadata_parsers',
 ];
 const RETIRED_DISPLAY_SETTINGS_KEYS = ['default_colormap', 'anomaly_colormap', 'grayscale_base_image', 'pt3_3d_guides'];
 
@@ -76,6 +77,7 @@ function makeLegacyConfig(projectType, syntheticUser = 'basic') {
       'project_configuration.display_options': false,
       'project_configuration.copy_configuration': false,
     },
+    metadata_parsers: { nsipro: { parser_id: 'deployment_a' } },
     serial_number_scheme: {
       batch_sn_enabled: true,
       sub_batching_enabled: true,

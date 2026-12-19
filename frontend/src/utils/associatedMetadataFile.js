@@ -1,7 +1,10 @@
-// Associated metadata-file (.json / .nsipro) parsing helpers used by image uploads.
-import { parseNsiproText } from '../metadata/nsiproParsers';
+// Associated metadata-file (.json) parsing helpers used by image uploads.
 
-export const ASSOCIATED_METADATA_EXTENSIONS = ['.json', '.nsipro'];
+export const ASSOCIATED_METADATA_EXTENSIONS = ['.json'];
+export const UNSUPPORTED_METADATA_FILE_MESSAGE = 'Unsupported metadata file type. Choose a .json file.';
+// Metadata formats VISTA no longer reads. Such files dropped among images are
+// neither uploaded as images nor parsed as metadata.
+const RETIRED_METADATA_EXTENSIONS = ['.nsipro'];
 
 export function getFileExtension(filename = '') {
   const normalized = String(filename).toLowerCase();
@@ -25,15 +28,13 @@ function stableStringHash(value = '') {
   return hash.toString(16).padStart(8, '0');
 }
 
-// Associated .nsipro files are decoded in the frontend before upload ingest so
-// users get immediate validation feedback and the ingest payload can include the
-// parser id/version/hash contract. The backend remains authoritative: ingest
-// dereferences associated_metadata_ref from project metadata, validates parser
-// contract fields in strict mode, and normalizes the persisted .nsipro payload.
-export function parseAssociatedMetadataText(text, filename = '', options = {}) {
+// Associated .json files are parsed in the frontend before upload so users get
+// immediate validation feedback. The backend remains authoritative: ingest
+// dereferences associated_metadata_ref from project metadata.
+export function parseAssociatedMetadataText(text, filename = '') {
   const extension = getFileExtension(filename);
   if (!ASSOCIATED_METADATA_EXTENSIONS.includes(extension)) {
-    throw new Error('Unsupported metadata file type. Choose a .json or .nsipro file.');
+    throw new Error(UNSUPPORTED_METADATA_FILE_MESSAGE);
   }
 
   const trimmed = String(text || '').trim();
@@ -41,19 +42,19 @@ export function parseAssociatedMetadataText(text, filename = '', options = {}) {
     throw new Error('Metadata file is empty.');
   }
 
-  if (extension === '.json') {
-    try {
-      return { parser: 'json', metadata: JSON.parse(trimmed) };
-    } catch (err) {
-      throw new Error('Invalid JSON metadata file.');
-    }
+  try {
+    return { parser: 'json', metadata: JSON.parse(trimmed) };
+  } catch (err) {
+    throw new Error('Invalid JSON metadata file.');
   }
-
-  return parseNsiproText(trimmed, filename, options);
 }
 
 export function isAssociatedMetadataFile(file) {
   return ASSOCIATED_METADATA_EXTENSIONS.includes(getFileExtension(file?.name));
+}
+
+export function isRetiredMetadataFile(file) {
+  return RETIRED_METADATA_EXTENSIONS.includes(getFileExtension(file?.name));
 }
 
 export function readAssociatedMetadataFileText(file) {
@@ -79,10 +80,6 @@ export function buildAssociatedMetadataBundle(file, text, parsedResult) {
       filename: file?.name || 'metadata',
       file_type: extension.replace(/^\./, ''),
       parser: parsedResult.parser,
-      parser_id: parsedResult.parser_id,
-      requested_parser_id: parsedResult.requested_parser_id,
-      parser_version: parsedResult.parser_version,
-      parser_hash: parsedResult.parser_hash,
       warnings: Array.isArray(parsedResult.warnings) ? parsedResult.warnings : [],
       source_filename: parsedResult.source_filename || file?.name || 'metadata',
       content_hash: contentHash,
@@ -90,16 +87,6 @@ export function buildAssociatedMetadataBundle(file, text, parsedResult) {
       metadata: parsedResult.metadata,
     },
   };
-}
-
-function getRecordNsiproMetadata(recordMetadata) {
-  const candidates = [
-    recordMetadata?.nsipro_metadata,
-    recordMetadata?.nsipro_payload,
-    recordMetadata?.associated_metadata?.nsipro_metadata,
-    recordMetadata?.associated_metadata?.nsipro_payload,
-  ];
-  return candidates.find((candidate) => candidate && typeof candidate === 'object') || null;
 }
 
 export function getAssociatedMetadataFields(recordMetadata) {
@@ -111,11 +98,6 @@ export function getAssociatedMetadataFields(recordMetadata) {
     fields.associated_metadata = recordMetadata.associated_metadata;
   }
   return fields;
-}
-
-export function getNsiproIngestMetadata(recordMetadata) {
-  const nsiproMetadata = getRecordNsiproMetadata(recordMetadata);
-  return nsiproMetadata ? { nsipro_metadata: nsiproMetadata } : {};
 }
 
 export function buildMetadataWithAssociatedReference(baseMetadata, associatedMetadataReference = null) {
@@ -135,10 +117,6 @@ export function buildAssociatedMetadataImageReference(bundle) {
     filename: bundle.value.filename,
     file_type: bundle.value.file_type,
     parser: bundle.value.parser,
-    parser_id: bundle.value.parser_id,
-    requested_parser_id: bundle.value.requested_parser_id,
-    parser_version: bundle.value.parser_version,
-    parser_hash: bundle.value.parser_hash,
     source_filename: bundle.value.source_filename || bundle.value.filename,
     content_hash: bundle.value.content_hash,
   };

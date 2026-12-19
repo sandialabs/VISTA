@@ -18,7 +18,7 @@ from PIL import Image
 
 import utils.boto3_client as boto3_client_module
 from services.images import upload as image_upload_service
-from tests.legacy_volume_records import insert_legacy_image_row
+from tests.legacy_rows import insert_legacy_image_row
 
 VOLUME_DETAIL = (
     "3D volume files (.npy, .npz, .inspiro) are not supported; upload 2D images instead"

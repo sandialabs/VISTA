@@ -7,7 +7,11 @@ import zipfile
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
-from core.project_types import project_type_for_read
+from core.project_types import (
+    UNSUPPORTED_PROJECT_TYPE_DETAIL,
+    is_unsupported_project_type,
+    project_type_for_read,
+)
 from services.errors import ValidationFailedError
 from services.export import bundles as export_bundle_service
 from services.export import project_backups as export_project_backup_service
@@ -66,6 +70,8 @@ def load_project_backup_payload(archive: zipfile.ZipFile, path: str) -> dict:
         raise ValidationFailedError(f"Invalid project backup payload: {path}") from exc
     if not isinstance(payload.get("project"), dict):
         raise ValidationFailedError(f"Project backup payload missing project: {path}")
+    if is_unsupported_project_type(payload["project"].get("project_type")):
+        raise ValidationFailedError(UNSUPPORTED_PROJECT_TYPE_DETAIL)
     return payload
 
 

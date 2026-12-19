@@ -10,6 +10,7 @@ from core import models
 from core.project_types import (
     DEFAULT_PROJECT_TYPE,
     LEGACY_PROJECT_TYPE_ALIASES,
+    UNSUPPORTED_PROJECT_TYPES,
     normalize_project_type,
 )
 from repositories import audit as audit_repository
@@ -38,12 +39,6 @@ WORKSPACE_PANEL_LAYOUT_DEFAULTS = {
         "height_px": 420,
         "orientation": "vertical",
     },
-    "mpr_controls": {
-        "is_open": True,
-        "width_px": 360,
-        "height_px": 360,
-        "orientation": "vertical",
-    },
 }
 WORKSPACE_INSPECTOR_DEFAULTS = {
     "normalization_triage_field": "",
@@ -66,9 +61,24 @@ def normalize_panel_dimension(
     return max(minimum, min(maximum, parsed))
 
 
+# Workspace-state sections saved by removed features (the CT/PT3 MPR viewer).
+# Older saved state may still hold them; they are dropped on read and save.
+# Removed panels (``mpr_controls``) drop out because ``panel_layout`` is
+# rebuilt from WORKSPACE_PANEL_LAYOUT_DEFAULTS.
+RETIRED_WORKSPACE_STATE_KEYS = ("mpr",)
+
+
 def normalize_workspace_state(raw_state: object) -> dict:
     """Normalize a raw workspace state payload into a safe, defaulted shape."""
-    safe_state = raw_state.copy() if isinstance(raw_state, dict) else {}
+    safe_state = (
+        {
+            key: value
+            for key, value in raw_state.items()
+            if key not in RETIRED_WORKSPACE_STATE_KEYS
+        }
+        if isinstance(raw_state, dict)
+        else {}
+    )
     raw_layout = safe_state.get("panel_layout")
     normalized_layout = {}
     for panel_key, defaults in WORKSPACE_PANEL_LAYOUT_DEFAULTS.items():
@@ -264,25 +274,6 @@ def default_project_configuration(
         },
         "ncr_configuration": default_ncr_configuration(),
     }
-    if project_type_name != "PT1":
-        config["file_naming_scheme"] = {
-            "use_filename_convention": True,
-            "hierarchy_levels": [
-                {
-                    "id": "drawing_number",
-                    "label": "Drawing Number",
-                    "abbreviation": "D",
-                },
-                {"id": "part_number", "label": "Part Number", "abbreviation": "P"},
-                {"id": "lot_number", "label": "Lot Number", "abbreviation": "L"},
-                {"id": "serial_number", "label": "Serial Number", "abbreviation": "S"},
-                {"id": "revision", "label": "Revision", "abbreviation": "R"},
-            ],
-            "image_descriptors": [
-                {"id": "view", "label": "View", "abbreviation": "V"},
-                {"id": "modality", "label": "Modality", "abbreviation": "M"},
-            ],
-        }
     return config
 
 
@@ -315,6 +306,7 @@ RETIRED_CONFIGURATION_KEYS = (
     "current_user",
     "ui_sections",
     "serial_number_scheme",
+    "file_naming_scheme",
 )
 RETIRED_DISPLAY_SETTINGS_KEYS = (
     "default_colormap",
@@ -368,11 +360,12 @@ def _sanitized_display_settings(display_settings: object) -> dict:
 
 
 def configuration_for_project_type(config: dict, project_type: str | None) -> dict:
-    """Return config with retired keys and keys not applicable to the type removed."""
-    resolved = strip_retired_configuration_keys(config)
-    if normalize_project_type_name(project_type) == "PT1":
-        resolved.pop("file_naming_scheme", None)
-    return resolved
+    """Return config with retired keys removed.
+
+    Every supported project type shares one configuration shape; the
+    ``project_type`` argument is kept for callers and future per-type rules.
+    """
+    return strip_retired_configuration_keys(config)
 
 
 def dump_project_configuration_payload(
@@ -420,7 +413,7 @@ def is_retired_project_type_metadata_key(key: object) -> bool:
     if not key.startswith(prefix):
         return False
     suffix = key[len(prefix) :].strip().upper()
-    return suffix in LEGACY_PROJECT_TYPE_ALIASES
+    return suffix in LEGACY_PROJECT_TYPE_ALIASES or suffix in UNSUPPORTED_PROJECT_TYPES
 
 
 def project_type_interface_layout_metadata_key(project_type: str) -> str:

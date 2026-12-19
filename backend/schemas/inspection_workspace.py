@@ -49,22 +49,6 @@ class InspectionProjectInterfaceLayoutConfig(BaseModel):
     default_model: dict[str, Any] | None = None
 
 
-class InspectionProjectFileNamingEntryConfig(BaseModel):
-    id: str = Field(default="other", max_length=128)
-    label: str = Field(default="", max_length=255)
-    abbreviation: str = Field(default="", max_length=64)
-
-
-class InspectionProjectFileNamingSchemeConfig(BaseModel):
-    use_filename_convention: bool = True
-    hierarchy_levels: list[InspectionProjectFileNamingEntryConfig] = Field(
-        default_factory=list
-    )
-    image_descriptors: list[InspectionProjectFileNamingEntryConfig] = Field(
-        default_factory=list
-    )
-
-
 class InspectionProjectNsiproParserConfig(BaseModel):
     parser_id: str = Field(default="default", max_length=128)
     parser_version: str | None = Field(default=None, max_length=128)
@@ -318,8 +302,8 @@ class InspectionProjectNcrConfiguration(BaseModel):
 
 class InspectionProjectConfiguration(BaseModel):
     # Retired sections (process_settings, phase_settings, project_owner,
-    # current_user, ui_sections, serial_number_scheme) are ignored on input so
-    # older clients and backups still validate; see
+    # current_user, ui_sections, serial_number_scheme, file_naming_scheme) are
+    # ignored on input so older clients and backups still validate; see
     # services.inspection.workspace.RETIRED_CONFIGURATION_KEYS.
     image_modalities: list[InspectionProjectModalityConfig] = Field(
         default_factory=list
@@ -334,9 +318,6 @@ class InspectionProjectConfiguration(BaseModel):
     )
     metadata_parsers: InspectionProjectMetadataParsersConfig = Field(
         default_factory=InspectionProjectMetadataParsersConfig
-    )
-    file_naming_scheme: InspectionProjectFileNamingSchemeConfig = Field(
-        default_factory=InspectionProjectFileNamingSchemeConfig
     )
     calibration: InspectionProjectCalibrationConfig | None = None
     calibration_settings: InspectionProjectCalibrationSettingsConfig = Field(

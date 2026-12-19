@@ -87,7 +87,6 @@ function ProjectDataPanel({
                 <ImageUploader
                   projectId={projectId}
                   projectType={project?.project_type}
-                  projectConfiguration={projectConfiguration}
                   onUploadComplete={handleUploadComplete}
                   onProjectMetadataLoaded={handleProjectMetadataLoaded}
                   setError={setActiveProjectError}

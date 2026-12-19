@@ -1854,9 +1854,9 @@ describe('ImageUploader', () => {
       }));
     });
 
-    test('treats a .nsipro selected with image files as associated metadata instead of an upload image', async () => {
+    test('treats a .json selected with image files as associated metadata instead of an upload image', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-nsipro-metadata' }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-json-metadata' }) })
         .mockResolvedValueOnce({
           ok: true,
           status: 201,
@@ -1864,238 +1864,95 @@ describe('ImageUploader', () => {
         });
 
       renderUploader();
-      const metadataFile = new File(['[capture]\noperator=alice\nexposure=12'], 'scan.nsipro', { type: 'text/plain' });
+      const metadataFile = new File(['{"capture":{"operator":"alice","exposure":12}}'], 'scan.json', { type: 'application/json' });
       selectFiles([makeFile('photo.png'), metadataFile]);
 
-      expect(await screen.findByText(/Parsed scan\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Parsed scan\.json as associated_upload_metadata:/i)).toBeInTheDocument();
       expect(screen.getByText(/1 file selected/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
       const projectMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
       expect(projectMetadataPayload.value).toEqual(expect.objectContaining({
-        filename: 'scan.nsipro',
-        file_type: 'nsipro',
+        filename: 'scan.json',
+        file_type: 'json',
+        parser: 'json',
         metadata: { capture: { operator: 'alice', exposure: 12 } },
       }));
+      expect(projectMetadataPayload.value).not.toHaveProperty('parser_id');
       const uploadBody = fetchSpy.mock.calls[1][1].body;
-      expect(uploadBody.getAll('files')[0].name).toBe('photo.png');
+      expect(uploadBody.getAll('files').map((file) => file.name)).toEqual(['photo.png']);
       const imageMetadata = (await batchManifest(uploadBody))[0].metadata;
       expect(imageMetadata.associated_metadata_ref).toBe(projectMetadataPayload.key);
       expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
-        filename: 'scan.nsipro',
-        parser: 'nsipro-key-value',
-      }));
-      expect(imageMetadata.nsipro_metadata).toBeUndefined();
-    });
-
-
-    test('stores a deployment-specific .nsipro once and uses lightweight references on uploaded images', async () => {
-      const deploymentNsiproFixture = [
-        '[Deployment]',
-        'Deployment ID = DEP-42',
-        'Line ID = LINE-7',
-        'Build Number = 118',
-        '[Custom Fields]',
-        'Inspection Lot = LOT-ALPHA',
-        'Operator Badge = QA-17',
-        'Scan Mode = micro CT',
-      ].join('\n');
-
-      expect(parseAssociatedMetadataText(deploymentNsiproFixture, 'deployment-a.nsipro', {
-        projectConfiguration: { metadata_parsers: { nsipro: { parser_id: 'deployment_a' } } },
-      })).toEqual(expect.objectContaining({
-        parser: 'nsipro-key-value',
-        parser_id: 'deployment_a',
-        parser_hash: 'sha256:d1c01fbbf53558bc44e1fcc73a8f537f0feec684ef38b8c919beefb59c1be6bb',
-        metadata: {
-          deployment: {
-            deployment_id: 'DEP-42',
-            line_id: 'LINE-7',
-            build_number: 118,
-          },
-          custom_fields: {
-            inspection_lot: 'LOT-ALPHA',
-            operator_badge: 'QA-17',
-            scan_mode: 'micro CT',
-          },
-        },
-      }));
-
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-deployment-metadata' }) })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' }]),
-        });
-
-      renderUploader({
-        projectConfiguration: { metadata_parsers: { nsipro: { parser_id: 'deployment_a' } } },
-      });
-      selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
-      fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: '_' } });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'design_number, lot_number, set_number, serial_number, side, modality, overlay' },
-      });
-      const metadataFile = new File([deploymentNsiproFixture], 'deployment-a.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
-
-      expect(await screen.findByText(/Parsed deployment-a\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      const storedMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
-      expect(storedMetadataPayload.value).toEqual(expect.objectContaining({
-        filename: 'deployment-a.nsipro',
-        file_type: 'nsipro',
-        parser_id: 'deployment_a',
-        metadata: expect.objectContaining({
-          custom_fields: expect.objectContaining({ operator_badge: 'QA-17' }),
-        }),
-      }));
-
-      const imageMetadata = (await batchManifest(fetchSpy.mock.calls[1][1].body))[0].metadata;
-      expect(imageMetadata.nsipro_metadata).toBeUndefined();
-      expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
-        parser_id: 'deployment_a',
-        parser_hash: storedMetadataPayload.value.parser_hash,
-      }));
-
-      expect(imageMetadata.associated_metadata_ref).toBe(storedMetadataPayload.key);
-      expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
-    });
-
-    test('keeps decoded .nsipro fields only in project metadata and references them from uploaded images', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-metadata' }) })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-front', filename: 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg' }]),
-        });
-
-      renderUploader();
-      selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
-      fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: '_' } });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'design_number, lot_number, set_number, serial_number, side, modality, overlay' },
-      });
-      const metadataFile = new File([
-        '[deployment]\ndeployment_id=DEP-42\noperator=alice\nfixture=F-7\nraw_content=',
-        'x'.repeat(3000),
-      ], 'deployment.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
-
-      expect(await screen.findByText(/Parsed deployment\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      const projectMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
-      expect(projectMetadataPayload.value.metadata.deployment).toEqual(expect.objectContaining({
-        deployment_id: 'DEP-42',
-        operator: 'alice',
-        fixture: 'F-7',
-      }));
-
-      const imageMetadata = (await batchManifest(fetchSpy.mock.calls[1][1].body))[0].metadata;
-      expect(imageMetadata.associated_metadata_ref).toBe(projectMetadataPayload.key);
-      expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
-        reference_type: 'project_metadata',
-        project_metadata_key: projectMetadataPayload.key,
-        filename: 'deployment.nsipro',
-        file_type: 'nsipro',
-      }));
-      expect(imageMetadata.associated_metadata.metadata).toBeUndefined();
-      expect(imageMetadata.nsipro_metadata).toBeUndefined();
-
-      expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
-        parser: 'nsipro-key-value',
+        filename: 'scan.json',
+        parser: 'json',
         content_hash: projectMetadataPayload.value.content_hash,
       }));
+      expect(imageMetadata.associated_metadata.metadata).toBeUndefined();
       expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
     });
 
-    test('parses .nsipro key-value metadata files', async () => {
-      expect(parseAssociatedMetadataText('[capture]\noperator=alice\nexposure: 12\nvalid=true', 'scan.nsipro')).toEqual({
-        parser: 'nsipro-key-value',
-        parser_id: 'default',
-        parser_version: '1.0.0',
-        parser_hash: 'sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df',
-        metadata: {
-          capture: {
-            operator: 'alice',
-            exposure: 12,
-            valid: true,
-          },
-        },
-        warnings: [],
-        source_filename: 'scan.nsipro',
-      });
+    test('refuses a .nsipro chosen as associated metadata with a clear message', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
+      const { props } = renderUploader();
+      selectFiles([makeFile('photo.png')]);
+      const metadataFile = new File(['operator=alice'], 'scan.nsipro', { type: 'text/plain' });
+      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
+      expect(metadataInput).toHaveAttribute('accept', '.json,application/json');
+      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
+      fireEvent.change(metadataInput);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported metadata file type. Choose a .json file.');
+      expect(screen.queryByText(/Parsed scan\.nsipro/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Load Metadata' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(props.setError).not.toHaveBeenCalledWith(null);
     });
 
-
-    test('uses project configuration metadata_parsers.nsipro.parser_id for .nsipro association uploads', async () => {
+    test('does not treat a .nsipro dropped among images as metadata or as an image', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, json: async () => ({ key: 'stored-metadata' }) })
         .mockResolvedValueOnce({
           ok: true,
           status: 201,
           json: async () => batchPayload([{ id: 'img-1', filename: 'photo.png' }]),
         });
-
-      renderUploader({
-        projectConfiguration: {
-          metadata_parsers: { nsipro: { parser_id: 'deployment_a' } },
-        },
+      const { props } = renderUploader();
+      const dropArea = document.querySelector('.upload-area');
+      const nsiproFile = new File(['operator=alice'], 'scan.nsipro', { type: 'text/plain' });
+      await act(async () => {
+        fireEvent.drop(dropArea, { dataTransfer: { files: [makeFile('photo.png'), nsiproFile] } });
       });
-      selectFiles([makeFile('photo.png')]);
-      const metadataFile = new File(['operator=alice'], 'deployment.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
 
-      expect(await screen.findByText(/Parsed deployment\.nsipro as associated_upload_metadata:/i)).toBeInTheDocument();
+      await waitFor(() => expect(props.setError).toHaveBeenCalledWith(
+        'scan.nsipro was not added. Unsupported metadata file type. Choose a .json file.',
+      ));
+      expect(screen.getByText(/1 file selected/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Parsed scan\.nsipro/i)).not.toBeInTheDocument();
+      expect(screen.getByText('No metadata file chosen')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
-      const projectMetadataPayload = JSON.parse(fetchSpy.mock.calls[0][1].body);
-      expect(projectMetadataPayload.value).toEqual(expect.objectContaining({
-        filename: 'deployment.nsipro',
-        file_type: 'nsipro',
-        parser: 'nsipro-key-value',
-        parser_id: 'deployment_a',
-        metadata: { operator: 'alice' },
-      }));
-      const imageMetadata = (await batchManifest(fetchSpy.mock.calls[1][1].body))[0].metadata;
-      expect(imageMetadata.associated_metadata).toEqual(expect.objectContaining({
-        parser: 'nsipro-key-value',
-        parser_id: 'deployment_a',
-      }));
+      await waitForSuccessfulUpload(props);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('No files selected')).toBeInTheDocument();
+      const uploadBody = fetchSpy.mock.calls[0][1].body;
+      expect(uploadBody.getAll('files').map((file) => file.name)).toEqual(['photo.png']);
+      const imageMetadata = (await batchManifest(uploadBody))[0].metadata || {};
+      expect(imageMetadata.associated_metadata_ref).toBeUndefined();
     });
 
-    test('fails closed with a clear upload error for unknown configured .nsipro parser ids', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
+    test('drop area advertises image files and .json metadata only', () => {
+      renderUploader();
+      expect(screen.getByText('Supports image files and one associated .json metadata file')).toBeInTheDocument();
+      expect(document.getElementById('file-input').getAttribute('accept')).not.toMatch(/nsipro/i);
+      expect(document.body.textContent).not.toMatch(/nsipro/i);
+    });
 
-      renderUploader({
-        projectConfiguration: {
-          metadata_parsers: { nsipro: { parser_id: 'unknown_deployment' } },
-        },
-      });
-      selectFiles([makeFile('photo.png')]);
-      const metadataFile = new File(['operator=alice'], 'deployment.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('Unknown .nsipro parser configured: unknown_deployment.');
-      expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-      expect(fetchSpy).not.toHaveBeenCalled();
+    test('rejects .nsipro text through the associated metadata parser', () => {
+      expect(() => parseAssociatedMetadataText('[capture]\noperator=alice', 'scan.nsipro'))
+        .toThrow('Unsupported metadata file type. Choose a .json file.');
     });
 
     test('blocks upload when associated metadata has an unsupported type', async () => {

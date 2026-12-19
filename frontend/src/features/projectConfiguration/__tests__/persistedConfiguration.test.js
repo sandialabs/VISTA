@@ -13,6 +13,7 @@ describe('toPersistedConfiguration', () => {
       current_user: 'user',
       ui_sections: { 'project_configuration.general': false },
       serial_number_scheme: { batch_sn_enabled: true },
+      metadata_parsers: { nsipro: { parser_id: 'default' } },
     };
     const before = JSON.parse(JSON.stringify(config));
 
@@ -32,6 +33,7 @@ describe('toPersistedConfiguration', () => {
   test('covers exactly the retired top-level sections', () => {
     expect([...RETIRED_CONFIGURATION_KEYS].sort()).toEqual([
       'current_user',
+      'metadata_parsers',
       'phase_settings',
       'process_settings',
       'project_owner',

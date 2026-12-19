@@ -20,13 +20,15 @@ def test_project_schema_validation():
     assert p.meta_group_id == "g"
     assert p.project_type == "PT1"
 
-    p3 = ProjectCreate(
-        name="N3", description=None, meta_group_id="g", project_type="pt3"
-    )
-    assert p3.project_type == "PT3"
+    with pytest.raises(ValidationError, match="CT \\(PT3\\) projects are no longer"):
+        ProjectCreate(
+            name="N3", description=None, meta_group_id="g", project_type="pt3"
+        )
 
     with pytest.raises(ValidationError):
-        ProjectCreate(name="N2", description=None, meta_group_id="g", project_type="pt2")
+        ProjectCreate(
+            name="N2", description=None, meta_group_id="g", project_type="pt2"
+        )
 
 
 def test_data_instance_metadata_validator_handles_str_json():

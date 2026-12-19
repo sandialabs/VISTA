@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from metadata.nsipro_parsers import parse_nsipro_text
 from utils.metadata_values import parse_metadata_boolean
 
 FALLBACK_HIERARCHY_KEYS = [
@@ -17,15 +16,6 @@ FALLBACK_HIERARCHY_KEYS = [
     "modality",
     "overlay",
 ]
-
-
-def load_nsipro_metadata_fixture(root: Path) -> dict | None:
-    """Parse the first ``.nsipro`` fixture file found under root, if any."""
-    nsipro_files = sorted(root.glob("*.nsipro"))
-    if not nsipro_files:
-        return None
-    nsipro_path = nsipro_files[0]
-    return parse_nsipro_text(nsipro_path.read_text(encoding="utf-8"), nsipro_path.name)
 
 
 def metadata_from_hierarchy_filename(path: Path) -> dict | None:

@@ -165,8 +165,11 @@ const SOURCE_RECORD_STRUCTURAL_KEYS = new Set([
   'crop_annotation_id', 'crop_title', 'crop_subtitle', 'cropSubtitle', 'crop_bbox',
   'analysis_output', 'analysis_source_image_id', 'analysis_source_filename', 'analysis_method_id',
   'analysis_method_name', 'analysis_workflow_name', 'analysis_detections', 'analysis_label',
-  'associated_metadata', 'associated_metadata_ref', 'nsipro_metadata', 'nsipro_payload',
+  'associated_metadata', 'associated_metadata_ref',
   'content_type', 'concurrent_record_revision',
+  // Retired: written by older versions' .nsipro ingest. Stored rows may still
+  // carry them; they stay hidden rather than surfacing as user metadata.
+  'nsipro_metadata', 'nsipro_payload',
 ]);
 
 export function getSourceRecordUserMetadata(record) {

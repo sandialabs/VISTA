@@ -386,12 +386,10 @@ def _finite_number(value: Any) -> float | None:
 def is_recalibratable_annotation(annotation: Any) -> bool:
     """Return whether an annotation is a 2D line/box measured on one image.
 
-    3D features (MPR slice annotations, cubes, VISTA segments) and manual
-    measurements without drawn geometry are excluded.
+    Legacy 3D entries (slice annotations with an ``axis``, cubes, segments)
+    and manual measurements without drawn geometry are excluded.
     """
     if not isinstance(annotation, dict) or not annotation.get("image_id"):
-        return False
-    if annotation.get("annotation_kind") == "vista_segment":
         return False
     geometry = annotation.get("geometry")
     if not isinstance(geometry, dict):

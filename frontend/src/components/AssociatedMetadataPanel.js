@@ -22,7 +22,7 @@ function AssociatedMetadataPanel({
           <input
             id="associated-metadata-input"
             type="file"
-            accept=".json,.nsipro,application/json"
+            accept=".json,application/json"
             onChange={onFileChange}
             disabled={busy}
           />
@@ -39,7 +39,7 @@ function AssociatedMetadataPanel({
           </button>
         </div>
         <small className="form-text">
-          Choose one .json or .nsipro file after selecting images to reference it from uploaded images, or choose a metadata file by itself and click Load Metadata to associate it with the whole project.
+          Choose one .json file after selecting images to reference it from uploaded images, or choose a metadata file by itself and click Load Metadata to associate it with the whole project.
         </small>
         {parsing && (
           <div className="form-text" role="status">Parsing associated metadata…</div>

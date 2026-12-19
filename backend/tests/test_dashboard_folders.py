@@ -30,12 +30,17 @@ OTHER = "project-alpha-group"
 # --- helpers ---------------------------------------------------------------
 
 
-def _project(client, name, group=GROUP, folder_id=None, **extra):
+def _project(client, name, group=GROUP, folder_id=None, stored_type=None, **extra):
     body = {"name": name, "meta_group_id": group, **extra}
     if folder_id:
         body["folder_id"] = folder_id
     r = client.post("/api/projects/", json=body)
     assert r.status_code == 201, r.text
+    if stored_type is not None:
+        # Retired types (CT/PT3) cannot be created; seed them as legacy rows.
+        from tests.legacy_rows import set_stored_project_type
+
+        set_stored_project_type(r.json()["id"], stored_type)
     return r.json()
 
 
@@ -742,7 +747,7 @@ def test_filters_and_pagination(client):
     for i in range(7):
         _project(client, f"t1-{i}", project_type="PT1")
     for i in range(3):
-        _project(client, f"t3-{i}", project_type="PT3")
+        _project(client, f"t3-{i}", stored_type="PT3")
     res = _items(client, project_type="pt3")
     assert res["total_projects"] == 3
     page = _items(client, limit=4, offset=4)
@@ -992,7 +997,7 @@ def test_type_and_creator_filters_keep_folders_visible_and_filter_inside(client)
     the projects inside them are filtered too."""
     f = _folder(client, "Line")
     _project(client, "pt1 inside", folder_id=f["id"], project_type="PT1")
-    _project(client, "pt3 inside", folder_id=f["id"], project_type="PT3")
+    _project(client, "pt3 inside", folder_id=f["id"], stored_type="PT3")
     _project(client, "pt1 root", project_type="PT1")
     root = _items(client, project_type="PT3")
     assert [x["name"] for x in root["folders"]] == ["Line"]

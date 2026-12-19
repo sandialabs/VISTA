@@ -38,6 +38,8 @@ export const RETIRED_CONFIGURATION_KEYS = Object.freeze([
   'current_user',
   'ui_sections',
   'serial_number_scheme',
+  // Held only the .nsipro parser selection; .nsipro support was removed.
+  'metadata_parsers',
 ]);
 const RETIRED_DISPLAY_SETTINGS_KEYS = Object.freeze([
   'default_colormap',
@@ -265,21 +267,6 @@ function normalizeDisplaySettings(value) {
   };
 }
 
-const DEFAULT_NSIPRO_PARSER_ID = 'default';
-
-function normalizeMetadataParsers(value) {
-  const nsipro = value?.nsipro || {};
-  const parserId = typeof nsipro.parser_id === 'string' && nsipro.parser_id.trim()
-    ? nsipro.parser_id.trim()
-    : DEFAULT_NSIPRO_PARSER_ID;
-  return {
-    nsipro: {
-      ...nsipro,
-      parser_id: parserId,
-    },
-  };
-}
-
 const DEFAULT_FILE_NAMING_SCHEME = {
   use_filename_convention: true,
   hierarchy_levels: [
@@ -336,7 +323,6 @@ export const CONFIGURATION_SECTIONS = Object.freeze({
     validate: validateDefectTypes,
   },
   display_settings: { default: DEFAULT_DISPLAY_SETTINGS, normalize: normalizeDisplaySettings },
-  metadata_parsers: { default: normalizeMetadataParsers(), normalize: normalizeMetadataParsers },
   // Image projects do not store a filename convention, so the section is
   // dropped from normalized output. normalize() still yields the default scheme
   // for readers of an absent section (normalizeConfigurationSection).

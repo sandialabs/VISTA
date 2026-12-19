@@ -22,7 +22,7 @@ def _setup(client, name):
             "name": name,
             "description": None,
             "meta_group_id": "part-sources",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )

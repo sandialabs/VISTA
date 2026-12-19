@@ -422,7 +422,7 @@ async def test_inspection_part_delete_cascades_metadata_field_rows(db_session):
     project = Project(
         name="field cascade part",
         meta_group_id="field-cascade",
-        project_type="PT3",
+        project_type="PT1",
     )
     db_session.add(project)
     await db_session.flush()
@@ -455,12 +455,12 @@ async def test_bulk_part_delete_removes_only_the_project_metadata_field_rows(
     project = Project(
         name="bulk field cleanup project",
         meta_group_id="field-cascade",
-        project_type="PT3",
+        project_type="PT1",
     )
     other_project = Project(
         name="bulk field cleanup isolation project",
         meta_group_id="field-cascade",
-        project_type="PT3",
+        project_type="PT1",
     )
     db_session.add_all([project, other_project])
     await db_session.flush()
@@ -507,7 +507,7 @@ async def test_project_delete_cascades_metadata_field_rows(db_session):
     project = Project(
         name="field cascade project",
         meta_group_id="field-cascade",
-        project_type="PT3",
+        project_type="PT1",
     )
     part = InspectionPart(
         serial_number="SN-FIELD-CASCADE-PROJECT",

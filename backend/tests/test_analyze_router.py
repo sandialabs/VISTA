@@ -38,7 +38,7 @@ def _create_project_with_part_image(client):
             "name": "Analyze Project",
             "description": "typed toolbox contract",
             "meta_group_id": "analyze-group",
-            "project_type": "PT3",
+            "project_type": "PT1",
         },
         headers=headers,
     )

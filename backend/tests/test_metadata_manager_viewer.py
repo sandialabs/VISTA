@@ -87,19 +87,6 @@ def test_viewer_routes_are_registered():
     assert f"{prefix}/project/metadata" in paths
 
 
-def test_tests_keep_volume_cache_out_of_the_source_tree():
-    """Host test runs used to create backend/_cache/volume-files (mode 0700).
-
-    The dev container cannot read it, and uvicorn's --reload watcher (polling
-    on WSL) crashed on it, leaving the dev server on stale code: new routes
-    answered a bare 404. conftest.py points VOLUME_CACHE_DIR at a temp dir.
-    """
-    from utils.volume_cache import volume_cache_root
-
-    backend = REPO_ROOT / "backend"
-    assert not volume_cache_root().is_relative_to(backend)
-
-
 def test_dev_backend_reload_ignores_unreadable_directories():
     """Where watchfiles uses inotify, skip unreadable directories."""
     compose = (REPO_ROOT / "docker-compose.dev.yml").read_text()
