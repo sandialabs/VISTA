@@ -5,6 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
+from core.project_types import UNSUPPORTED_PROJECT_TYPE_DETAIL
+from core.retired_ct import is_pt3_layout_default_key
+from core.retired_nsipro import (
+    NSIPRO_RETIRED_DETAIL,
+    is_nsipro_metadata_bundle,
+    is_nsipro_project_metadata_key,
+)
 from core.roles import Capability as C
 from repositories import project_metadata as metadata_repository
 from schemas import project_metadata as project_metadata_schemas
@@ -21,6 +28,24 @@ router = APIRouter(
 )
 
 
+def _reject_retired_nsipro_value(key: str, value: Any) -> None:
+    """Refuse storing retired ``.nsipro`` or CT (PT3) project metadata.
+
+    Covers ``.nsipro`` bundles (also wrapped under ``metadata``, listed, or
+    JSON-encoded), ``nsipro.*`` keys and the PT3 interface-layout default.
+    """
+    if is_nsipro_project_metadata_key(key) or is_nsipro_metadata_bundle(value):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{NSIPRO_RETIRED_DETAIL} (metadata key {key!r})",
+        )
+    if is_pt3_layout_default_key(key):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{UNSUPPORTED_PROJECT_TYPE_DETAIL} (metadata key {key!r})",
+        )
+
+
 @router.post(
     "/projects/{project_id}/metadata",
     response_model=project_metadata_schemas.ProjectMetadata,
@@ -35,6 +60,7 @@ async def create_project_metadata(
 ):
     # Check if the user has access to the project (and that it's not archived)
     await get_project_or_403_writable(project_id, db, current_user)
+    _reject_retired_nsipro_value(metadata.key, metadata.value)
 
     # Create the metadata create object
     metadata_create = project_metadata_schemas.ProjectMetadataCreate(
@@ -114,6 +140,7 @@ async def update_project_metadata(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Key in the path must match the key in the request body",
         )
+    _reject_retired_nsipro_value(metadata.key, metadata.value)
 
     # Create the metadata create object
     metadata_create = project_metadata_schemas.ProjectMetadataCreate(
@@ -196,6 +223,9 @@ async def update_project_metadata_dict(
     """
     # Check if the user has access to the project (and that it's not archived)
     await get_project_or_403_writable(project_id, db, current_user)
+
+    for key, value in metadata_dict.items():
+        _reject_retired_nsipro_value(key, value)
 
     # Create or update each metadata entry
     for key, value in metadata_dict.items():

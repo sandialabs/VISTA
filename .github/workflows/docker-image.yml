@@ -75,8 +75,8 @@ jobs:
 
     - name: Lint and type-check backend
       run: |
-        uv run ruff check backend/services backend/repositories backend/schemas backend/utils/metadata_values.py backend/metadata
-        uv run ruff format --check backend/services backend/repositories backend/schemas backend/utils/metadata_values.py backend/metadata
+        uv run ruff check backend/services backend/repositories backend/schemas backend/utils/metadata_values.py
+        uv run ruff format --check backend/services backend/repositories backend/schemas backend/utils/metadata_values.py
         uv run mypy
 
     - name: Set up test environment

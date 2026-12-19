@@ -1,5 +1,7 @@
 import {
+  getAggregateLayerAvailability,
   getAggregatePartImageRefs,
+  getPartLayerAvailability,
   getAnnotationSourceImageId,
   getPartImageRefs,
   isInspectionItemForImageEntry,
@@ -100,5 +102,28 @@ describe('legacy .nsipro fields on part source records', () => {
     const refs = getPartImageRefs(legacyPart, lookup);
     expect(refs).toHaveLength(1);
     expect(refs[0].sourceMetadata).toEqual({ side: 'front' });
+  });
+});
+
+describe('layer availability ignores legacy vista_segment annotations', () => {
+  const legacyOnlyPart = {
+    id: 'legacy-part',
+    metadata: {
+      annotations: [{ id: 'seg-1', annotation_kind: 'vista_segment', disposition: 'reject_part' }],
+    },
+  };
+  const supportedPart = {
+    id: 'supported-part',
+    metadata: { annotations: [{ id: 'box-1', annotation_kind: 'annotation' }] },
+  };
+
+  test('per-part flag', () => {
+    expect(getPartLayerAvailability(legacyOnlyPart, []).annotation).toBe(false);
+    expect(getPartLayerAvailability(supportedPart, []).annotation).toBe(true);
+  });
+
+  test('aggregate flag', () => {
+    expect(getAggregateLayerAvailability([], [legacyOnlyPart]).annotation).toBe(false);
+    expect(getAggregateLayerAvailability([], [legacyOnlyPart, supportedPart]).annotation).toBe(true);
   });
 });

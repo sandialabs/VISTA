@@ -377,10 +377,20 @@ async def import_project_backup_payload(
         key = export_bundle_service.dedupe_import_filename(
             source_key or "imported.metadata", metadata_key_counts
         )
+        value = source_metadata.get("value_json")
+        if str(source_key or "").startswith(
+            workspace_service.WORKSPACE_STATE_KEY_PREFIX
+        ) and isinstance(value, dict):
+            # Retired workspace-state sections (CT ``mpr``) are dropped, as on save.
+            value = {
+                state_key: state_value
+                for state_key, state_value in value.items()
+                if state_key not in workspace_service.RETIRED_WORKSPACE_STATE_KEYS
+            }
         db_metadata = models.ProjectMetadata(
             project_id=db_project.id,
             key=key,
-            value=source_metadata.get("value_json"),
+            value=value,
         )
         if key == PROJECT_CONFIGURATION_KEY:
             imported_configuration = db_metadata

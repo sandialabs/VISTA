@@ -55,38 +55,14 @@ async def test_alembic_head_contains_current_inspection_part_schema(
                         "inspection_parts"
                     )
                 },
-                "metadata_columns": {
-                    column["name"]: column
-                    for column in inspect(sync_connection).get_columns(
-                        "inspection_part_metadata_fields"
-                    )
-                },
-                "metadata_indexes": {
-                    index["name"]
-                    for index in inspect(sync_connection).get_indexes(
-                        "inspection_part_metadata_fields"
-                    )
-                },
-                "metadata_uniques": {
-                    constraint["name"]
-                    for constraint in inspect(sync_connection).get_unique_constraints(
-                        "inspection_part_metadata_fields"
-                    )
-                },
-                "metadata_checks": {
-                    constraint["name"]
-                    for constraint in inspect(sync_connection).get_check_constraints(
-                        "inspection_part_metadata_fields"
-                    )
-                },
-                "metadata_foreign_keys": inspect(sync_connection).get_foreign_keys(
-                    "inspection_part_metadata_fields"
-                ),
             }
         )
 
     assert database_heads == expected_heads
     assert "20260723_0009" in head_ancestry
+    assert "20261217_0019" in head_ancestry
+    # 20261217_0019 drops the retired .nsipro field index.
+    assert "inspection_part_metadata_fields" not in schema["tables"]
     assert {
         "id",
         "project_id",
@@ -98,48 +74,6 @@ async def test_alembic_head_contains_current_inspection_part_schema(
         "created_at",
         "updated_at",
     } <= set(schema["part_columns"])
-    assert "inspection_part_metadata_fields" in schema["tables"]
-    assert {
-        "id",
-        "project_id",
-        "part_id",
-        "source_ref",
-        "source_filename",
-        "field_path",
-        "field_path_hash",
-        "field_name",
-        "ordinal",
-        "value_type",
-        "value_json",
-        "value_text",
-        "value_text_hash",
-        "value_number",
-        "value_boolean",
-        "created_at",
-    } == set(schema["metadata_columns"])
-    assert schema["metadata_columns"]["created_at"]["type"].timezone is True
-    assert {
-        "ix_inspection_part_metadata_fields_project_path_text",
-        "ix_inspection_part_metadata_fields_project_path_number",
-        "ix_inspection_part_metadata_fields_project_path_boolean",
-        "ix_inspection_part_metadata_fields_part_source",
-    } <= schema["metadata_indexes"]
-    assert (
-        "uix_inspection_part_metadata_fields_part_source_path_hash"
-        in schema["metadata_uniques"]
-    )
-    assert "ck_inspection_part_metadata_fields_value_type" in schema["metadata_checks"]
-    assert {
-        (
-            tuple(foreign_key["constrained_columns"]),
-            foreign_key["referred_table"],
-            foreign_key["options"].get("ondelete"),
-        )
-        for foreign_key in schema["metadata_foreign_keys"]
-    } == {
-        (("part_id",), "inspection_parts", "CASCADE"),
-        (("project_id",), "projects", "CASCADE"),
-    }
 
 
 @pytest.mark.asyncio
@@ -168,7 +102,6 @@ async def test_postgres_applies_server_defaults_and_timezone_aware_timestamps(
     project_id = uuid.uuid4()
     batch_id = uuid.uuid4()
     part_id = uuid.uuid4()
-    field_id = uuid.uuid4()
     before = datetime.now(UTC)
 
     async with postgres_engine.begin() as connection:
@@ -235,34 +168,6 @@ async def test_postgres_applies_server_defaults_and_timezone_aware_timestamps(
                 },
             )
         ).one()
-        field_created_at = (
-            await connection.execute(
-                text(
-                    """
-                    INSERT INTO inspection_part_metadata_fields (
-                        id, project_id, part_id, source_ref, field_path,
-                        field_path_hash, field_name, ordinal, value_type
-                    )
-                    VALUES (
-                        :id, :project_id, :part_id, :source_ref, :field_path,
-                        :field_path_hash, :field_name, :ordinal, :value_type
-                    )
-                    RETURNING created_at
-                    """
-                ),
-                {
-                    "id": field_id,
-                    "project_id": project_id,
-                    "part_id": part_id,
-                    "source_ref": "defaults-source",
-                    "field_path": "$.defaults",
-                    "field_path_hash": "a" * 64,
-                    "field_name": "defaults",
-                    "ordinal": 0,
-                    "value_type": "null",
-                },
-            )
-        ).scalar_one()
         configured_timezone = (
             await connection.execute(text("SHOW TIME ZONE"))
         ).scalar_one()
@@ -273,7 +178,6 @@ async def test_postgres_applies_server_defaults_and_timezone_aware_timestamps(
         project_row.created_at,
         batch_row.created_at,
         part_row.created_at,
-        field_created_at,
     ]
     assert configured_timezone == "America/Denver"
     assert user_row.is_active is True
@@ -528,7 +432,7 @@ async def test_concurrent_deletes_remove_metadata_shared_only_by_deleted_images(
     postgres_session_factory,
     monkeypatch,
 ):
-    metadata_key = "associated:concurrent-shared.nsipro"
+    metadata_key = "associated:concurrent-shared.json"
     async with postgres_session_factory() as session:
         user = models.User(email="concurrent-shared-metadata@example.com")
         project = models.Project(
@@ -541,7 +445,7 @@ async def test_concurrent_deletes_remove_metadata_shared_only_by_deleted_images(
         project_metadata = models.ProjectMetadata(
             project_id=project.id,
             key=metadata_key,
-            value={"source_filename": "concurrent-shared.nsipro"},
+            value={"source_filename": "concurrent-shared.json"},
         )
         images = [
             models.DataInstance(

@@ -5,6 +5,7 @@ import useInspectionPartSelection, {
   filterInspectionParts,
   getPartRejectAnnotation,
   getPartReviewState,
+  getSupportedPartAnnotations,
   hasDroppedMetadataField,
 } from '../useInspectionPartSelection';
 
@@ -81,6 +82,44 @@ describe('inspection part selection helpers', () => {
       'part-b',
       'part-c',
     ]);
+  });
+});
+
+describe('legacy vista_segment annotations', () => {
+  const legacyOnlyPart = {
+    id: 'legacy-part',
+    review_state: 'unreviewed',
+    metadata: {
+      annotations: [
+        { id: 'seg-1', annotation_kind: 'vista_segment', disposition: 'reject_part' },
+        { id: 'seg-2', disposition: 'reject_part', geometry: { segment: { mask: 'x' } } },
+      ],
+    },
+  };
+
+  test('do not produce a reject annotation or reject review state', () => {
+    expect(getSupportedPartAnnotations(legacyOnlyPart)).toEqual([]);
+    expect(getPartRejectAnnotation(legacyOnlyPart)).toBeNull();
+    expect(getPartReviewState(legacyOnlyPart)).toBe('unreviewed');
+  });
+
+  test('are excluded from review filters', () => {
+    expect(filterInspectionParts({ parts: [legacyOnlyPart], reviewFilter: 'reject_confirmed' })).toEqual([]);
+    expect(filterInspectionParts({ parts: [legacyOnlyPart], reviewFilter: 'none' })).toEqual([legacyOnlyPart]);
+  });
+
+  test('still allow a supported reject annotation alongside a legacy row', () => {
+    const mixed = {
+      ...legacyOnlyPart,
+      metadata: {
+        annotations: [
+          ...legacyOnlyPart.metadata.annotations,
+          { id: 'box-1', annotation_kind: 'annotation', disposition: 'reject_part' },
+        ],
+      },
+    };
+    expect(getPartRejectAnnotation(mixed)?.id).toBe('box-1');
+    expect(getPartReviewState(mixed)).toBe('reject_confirmed');
   });
 });
 

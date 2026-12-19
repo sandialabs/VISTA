@@ -23,6 +23,7 @@ This administrator guide is organized into the following sections:
 - [Environment Configuration](admin/configuration.md)
 - [Reverse Proxy Setup](admin/authentication.md#reverse-proxy-configuration)
 - [Database Migrations](admin/database.md#database-migrations)
+- [Upgrading: retired CT, 3D volume and .nsipro data](admin/database.md#upgrading-retired-ct-3d-volume-and-nsipro-data)
 - [Security Checklist](admin/authentication.md#security-checklist)
 
 ## Overview

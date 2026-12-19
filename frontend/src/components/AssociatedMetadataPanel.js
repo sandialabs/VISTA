@@ -51,7 +51,7 @@ function AssociatedMetadataPanel({
         )}
         {saved && (
           <div className="alert alert-success" role="status">
-            Loaded {saved.filename} as project metadata. It will display with every image or slice in this project.
+            Loaded {saved.filename} as project metadata. It will display with every image in this project.
           </div>
         )}
         {error && (

@@ -70,7 +70,6 @@ describe('buildWorkflow', () => {
       invalidation_policy: 'source_workflow_toolbox_model',
       provenance_level: 'full',
       export_policy: 'materialize_on_export',
-      volume_policy: 'recipe_volume_sparse_artifacts',
       destination: 'analysis_artifacts',
       preserve_original: true,
       write_detection_metadata: true,
@@ -111,6 +110,26 @@ describe('workflow persistence', () => {
     expect(sourceless).toEqual({
       nodes: fallback, processImageIds: ['img-1', 'img-2', 'img-3'], exampleImageId: 'img-2', selectionQuery: '',
     });
+  });
+
+  it('ignores a retired volume_policy in a saved workflow', () => {
+    const saved = workflowMetadataValue({ nodes: sampleNodes(), processImageIds: ['img-1'], exampleImageId: 'img-1' });
+    const legacy = JSON.parse(JSON.stringify({
+      ...saved,
+      volume_policy: 'recipe_volume_sparse_artifacts',
+      nodes: saved.nodes.map((node) => (node.method_id === 'output.versioned_image_artifact'
+        ? { ...node, parameters: { ...node.parameters, volume_policy: 'recipe_volume_sparse_artifacts' } }
+        : node)),
+    }));
+    const restored = restoreSavedWorkflow(legacy, METHODS, [], INPUT_SOURCE);
+    expect(restored.nodes).toHaveLength(saved.nodes.length);
+    expect(restored.processImageIds).toEqual(['img-1']);
+    const workflow = buildWorkflow({
+      nodes: restored.nodes, inputSource: INPUT_SOURCE, selectedImageIds: ['img-1'],
+      exampleImageId: 'img-1', runScope: 'all', methodById,
+    });
+    expect(workflow.output).not.toHaveProperty('volume_policy');
+    expect(JSON.stringify(workflow)).not.toContain('volume_policy');
   });
 
   it('saves and restores the Input Images selection query', () => {

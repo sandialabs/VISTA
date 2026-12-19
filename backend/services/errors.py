@@ -83,6 +83,13 @@ class PayloadTooLargeError(ServiceError):
     default_detail = "Payload too large"
 
 
+class UnsupportedMediaTypeError(ServiceError):
+    """Raised when stored content is of a type the endpoint cannot render."""
+
+    status_code = 415
+    default_detail = "Unsupported media type"
+
+
 class UnprocessableError(ServiceError):
     """Raised when the request is well-formed but cannot be processed."""
 

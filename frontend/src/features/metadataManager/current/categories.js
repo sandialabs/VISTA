@@ -13,7 +13,7 @@ export const CATEGORIES = [
   {
     key: 'derived',
     label: 'Derived',
-    description: 'Determined by VISTA from the data file, such as pixel_dtype and frame_count.',
+    description: 'Determined by VISTA from the data file, such as pixel_dtype, width and height.',
     empty: 'No derived metadata.',
   },
   {

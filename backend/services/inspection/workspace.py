@@ -264,11 +264,6 @@ def default_project_configuration(
         "display_settings": {
             "inspection_tile_max_columns": 8,
         },
-        "metadata_parsers": {
-            "nsipro": {
-                "parser_id": "default",
-            },
-        },
         "interface_layout": {
             "default_model": None,
         },
@@ -287,7 +282,6 @@ def prune_config_to_source_shape(
         return persisted_config
     pruned = dict(persisted_config)
     for optional_key in (
-        "metadata_parsers",
         "interface_layout",
         "calibration",
     ):
@@ -307,6 +301,8 @@ RETIRED_CONFIGURATION_KEYS = (
     "ui_sections",
     "serial_number_scheme",
     "file_naming_scheme",
+    # Retired with .nsipro support; associated metadata is JSON only.
+    "metadata_parsers",
 )
 RETIRED_DISPLAY_SETTINGS_KEYS = (
     "default_colormap",
@@ -372,25 +368,7 @@ def dump_project_configuration_payload(
     config: inspection_workspace_schemas.InspectionProjectConfiguration,
 ) -> dict:
     """Dump an inspection project configuration to a JSON-safe dict."""
-    dumped = config.model_dump(mode="json", exclude_unset=True)
-    metadata_parsers = dumped.get("metadata_parsers")
-    nsipro_dump = (
-        metadata_parsers.get("nsipro") if isinstance(metadata_parsers, dict) else None
-    )
-    nsipro_config = getattr(getattr(config, "metadata_parsers", None), "nsipro", None)
-    fields_set = getattr(nsipro_config, "model_fields_set", set())
-    if isinstance(nsipro_dump, dict):
-        for optional_key, default_value in (
-            ("parser_version", None),
-            ("parser_hash", None),
-            ("strict_version_match", False),
-        ):
-            if (
-                optional_key not in fields_set
-                and nsipro_dump.get(optional_key) == default_value
-            ):
-                nsipro_dump.pop(optional_key, None)
-    return dumped
+    return config.model_dump(mode="json", exclude_unset=True)
 
 
 def strip_optional_default_sections(config: dict) -> dict:
@@ -398,8 +376,6 @@ def strip_optional_default_sections(config: dict) -> dict:
     if not isinstance(config, dict):
         return {}
     pruned = dict(config)
-    if pruned.get("metadata_parsers") == {"nsipro": {"parser_id": "default"}}:
-        pruned.pop("metadata_parsers", None)
     if pruned.get("interface_layout") == {"default_model": None}:
         pruned.pop("interface_layout", None)
     return pruned

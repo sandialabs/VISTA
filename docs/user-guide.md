@@ -150,7 +150,7 @@ Every change is recorded under History. Revert a whole version, one image, or go
 Current metadata is shown in three sections:
 
 - **User supplied:** values people entered, such as lot number and modality, whether typed at upload, extracted from filenames, or set in the Metadata Manager
-- **Derived:** values VISTA read from the data file at upload, such as `pixel_dtype`, `bit_depth`, `width`, `height` and, for TIFF and volumes, `frame_count`; text files (for example segmentation `.txt` files) get `text_encoding` and `line_count`. Images uploaded before an inspection was added keep only what was recorded then
+- **Derived:** values VISTA read from the data file at upload, such as `pixel_dtype`, `bit_depth`, `width` and `height`; text files (for example segmentation `.txt` files) get `text_encoding` and `line_count`. Images uploaded before an inspection was added keep only what was recorded then
 - **Internal:** bookkeeping VISTA uses itself, such as `storage_status` and Analyze provenance. This section starts collapsed, and many images have none
 
 The Project metadata view shows the project's own keys the same way, followed by its list of changes (set, remove, rename, link a parent or child project) and its preview.

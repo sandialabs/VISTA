@@ -1,4 +1,4 @@
-import { ALL_PARTS_ID } from './useInspectionPartSelection';
+import { ALL_PARTS_ID, getSupportedPartAnnotations } from './useInspectionPartSelection';
 import { parseMetadataBoolean } from '../../utils/imageIdentity';
 import { getProjectImageRecord, isDeletedProjectImageRecord } from './imageLookup';
 import { safeDecodeFilename } from './inspectionUtils';
@@ -415,11 +415,20 @@ export function getAllLoadedImageRefModalities(imageRefs = [], projectConfigurat
   return orderLoadedModalities(loadedModalities, projectModalities, true);
 }
 
+export function getPartLayerAvailability(part, imageRefs = []) {
+  return {
+    source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
+    overlay: imageRefs.some((entry) => entry.overlay),
+    annotation: getSupportedPartAnnotations(part).length > 0,
+    crop: imageRefs.some((entry) => entry.cropChild),
+  };
+}
+
 export function getAggregateLayerAvailability(imageRefs = [], parts = []) {
   return {
     source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
     overlay: imageRefs.some((entry) => entry.overlay),
-    annotation: parts.some((part) => Array.isArray(part?.metadata?.annotations) && part.metadata.annotations.length > 0),
+    annotation: parts.some((part) => getSupportedPartAnnotations(part).length > 0),
     crop: imageRefs.some((entry) => entry.cropChild),
   };
 }

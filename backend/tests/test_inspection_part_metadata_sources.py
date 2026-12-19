@@ -4,13 +4,6 @@ import uuid
 from unittest.mock import patch
 
 
-def _deep_metadata(depth: int) -> dict:
-    node: dict = {"leaf": 1}
-    for index in range(depth):
-        node = {f"level{index}": node}
-    return node
-
-
 def _setup(client, name):
     headers = {
         "X-User-Id": "part-sources@example.com",
@@ -72,7 +65,7 @@ def test_metadata_sources_reports_missing_source_key(client):
     assert response.json()["detail"] == "Metadata source 'absent-key' not found"
 
 
-def test_metadata_sources_non_nsipro_value_is_combined_without_nsipro(client):
+def test_metadata_sources_json_value_is_combined(client):
     project_id, part_id, headers = _setup(client, "Sources plain value")
     _store_metadata(
         client,
@@ -94,8 +87,7 @@ def test_metadata_sources_non_nsipro_value_is_combined_without_nsipro(client):
         "parser_id": None,
     }
     assert metadata["project_metadata_combined"] == {"a": 1}
-    assert metadata["nsipro_metadata_sources"] == []
-    assert metadata["nsipro_metadata"] == {}
+    assert not any(key.startswith("nsipro") for key in metadata)
 
     cleared = _put_sources(client, project_id, part_id, headers, [])
     assert cleared.status_code == 200, cleared.text
@@ -103,35 +95,6 @@ def test_metadata_sources_non_nsipro_value_is_combined_without_nsipro(client):
     assert cleared_metadata["associated_metadata_ref"] is None
     assert cleared_metadata["associated_metadata"] is None
     assert cleared_metadata["project_metadata_combined"] == {}
-
-
-def test_metadata_sources_field_limit_returns_422_and_rolls_back(client):
-    project_id, part_id, headers = _setup(client, "Sources field limit")
-    _store_metadata(
-        client,
-        project_id,
-        headers,
-        "associated_upload_metadata:deep.nsipro",
-        {
-            "filename": "deep.nsipro",
-            "file_type": "nsipro",
-            "parser_id": "default",
-            "metadata": _deep_metadata(40),
-        },
-    )
-    response = _put_sources(
-        client,
-        project_id,
-        part_id,
-        headers,
-        ["associated_upload_metadata:deep.nsipro"],
-    )
-    assert response.status_code == 422
-    assert "maximum depth" in response.json()["detail"]
-
-    parts = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts.status_code == 200, parts.text
-    assert parts.json()[0]["metadata"] == {"keep": "me"}
 
 
 def test_metadata_sources_rejects_unreadable_project(client):

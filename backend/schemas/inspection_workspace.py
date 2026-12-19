@@ -49,19 +49,6 @@ class InspectionProjectInterfaceLayoutConfig(BaseModel):
     default_model: dict[str, Any] | None = None
 
 
-class InspectionProjectNsiproParserConfig(BaseModel):
-    parser_id: str = Field(default="default", max_length=128)
-    parser_version: str | None = Field(default=None, max_length=128)
-    parser_hash: str | None = Field(default=None, max_length=255)
-    strict_version_match: bool = False
-
-
-class InspectionProjectMetadataParsersConfig(BaseModel):
-    nsipro: InspectionProjectNsiproParserConfig = Field(
-        default_factory=InspectionProjectNsiproParserConfig
-    )
-
-
 CALIBRATION_RULES_MAX_ENTRIES = 100
 CALIBRATION_RULE_ID_MAX_LENGTH = 64
 CALIBRATION_METADATA_KEY_MAX_LENGTH = 128
@@ -302,8 +289,9 @@ class InspectionProjectNcrConfiguration(BaseModel):
 
 class InspectionProjectConfiguration(BaseModel):
     # Retired sections (process_settings, phase_settings, project_owner,
-    # current_user, ui_sections, serial_number_scheme, file_naming_scheme) are
-    # ignored on input so older clients and backups still validate; see
+    # current_user, ui_sections, serial_number_scheme, file_naming_scheme,
+    # metadata_parsers) are ignored on input so older clients and backups
+    # still validate; see
     # services.inspection.workspace.RETIRED_CONFIGURATION_KEYS.
     image_modalities: list[InspectionProjectModalityConfig] = Field(
         default_factory=list
@@ -315,9 +303,6 @@ class InspectionProjectConfiguration(BaseModel):
     )
     interface_layout: InspectionProjectInterfaceLayoutConfig = Field(
         default_factory=InspectionProjectInterfaceLayoutConfig
-    )
-    metadata_parsers: InspectionProjectMetadataParsersConfig = Field(
-        default_factory=InspectionProjectMetadataParsersConfig
     )
     calibration: InspectionProjectCalibrationConfig | None = None
     calibration_settings: InspectionProjectCalibrationSettingsConfig = Field(

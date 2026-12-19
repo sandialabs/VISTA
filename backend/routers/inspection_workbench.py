@@ -469,7 +469,7 @@ async def list_part_annotations(
             status_code=status.HTTP_404_NOT_FOUND, detail="Inspection part not found"
         )
 
-    annotations = inspection_annotation_service.part_annotations(part)
+    annotations = inspection_annotation_service.listable_part_annotations(part)
     if not include_hidden:
         annotations = [
             annotation

@@ -27,7 +27,7 @@ def image_color_layout(
     if len(image.getbands()) == 1:
         return 1, "scalar"
     raise ValueError(
-        f"Unsupported volume image pixel mode {image.mode!r}: expected a "
+        f"Unsupported image pixel mode {image.mode!r}: expected a "
         "single-band scalar, RGB, or RGBA image"
     )
 

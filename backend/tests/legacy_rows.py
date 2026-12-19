@@ -81,3 +81,22 @@ def set_stored_project_type(project_id: str | uuid.UUID, value: str) -> None:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
     loop.run_until_complete(_set_project_type(uuid.UUID(str(project_id)), value))
+
+
+async def _merge_part_metadata(part_id: uuid.UUID, patch: dict[str, Any]) -> None:
+    from tests.conftest import TestingSessionLocal
+
+    async with TestingSessionLocal() as session:
+        part = await session.get(models.InspectionPart, part_id)
+        part.metadata_json = {**(part.metadata_json or {}), **patch}
+        await session.commit()
+
+
+def merge_legacy_part_metadata(part_id: str | uuid.UUID, patch: dict[str, Any]) -> None:
+    """Merge legacy keys (e.g. CT ``segmentation_runs``) into a stored part."""
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    loop.run_until_complete(_merge_part_metadata(uuid.UUID(str(part_id)), patch))

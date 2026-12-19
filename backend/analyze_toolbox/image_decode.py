@@ -8,10 +8,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
+from core.retired_ct import has_multiple_frames, image_record_is_retired_volume
+
 from .contracts import WorkflowImageInput
 
-# Retired 3D volume formats: legacy records are rejected, never decoded.
-_RETIRED_VOLUME_EXTENSIONS = frozenset({".npy", ".npz", ".inspiro"})
+# Retired 3D volume records (by extension or metadata) are rejected, never decoded.
 _NUMPY_MAGIC = b"\x93NUMPY"
 _TIFF_EXTENSIONS = (".tif", ".tiff")
 _ORDINARY_IMAGE_EXTENSIONS = (".bmp", ".gif", ".jpeg", ".jpg", ".png", ".webp")
@@ -28,10 +29,12 @@ def is_supported_analyze_source_filename(filename: str | None) -> bool:
 
 
 def is_retired_volume_source(filename: str | None, metadata: object = None) -> bool:
-    """Return whether a legacy record describes a retired 3D volume source."""
-    if Path(str(filename or "")).suffix.lower() in _RETIRED_VOLUME_EXTENSIONS:
-        return True
-    return isinstance(metadata, dict) and metadata.get("load_mode") == "volume"
+    """Return whether a legacy record describes a retired 3D volume source.
+
+    Matches volume extensions (ignoring trailing dots/whitespace),
+    ``load_mode: volume`` and Analyze ``volume_overlay`` outputs.
+    """
+    return image_record_is_retired_volume(filename, metadata)
 
 
 def retired_volume_source_detail(filename: str | None) -> str:
@@ -50,7 +53,8 @@ def decode_workflow_image(image_input: WorkflowImageInput) -> Image.Image:
         raise ValueError(retired_volume_source_detail(image_input.filename))
     try:
         return _decode_pillow_image(image_input.data, image_input.filename)
-    except (UnidentifiedImageError, OSError, SyntaxError) as exc:
+    except (UnidentifiedImageError, OSError, SyntaxError, TypeError) as exc:
+        # Pillow raises TypeError for TIFFs whose IFDs lack required tags.
         raise ValueError(
             f"Analyze source image '{image_input.filename}' could not be decoded"
         ) from exc
@@ -58,8 +62,9 @@ def decode_workflow_image(image_input: WorkflowImageInput) -> Image.Image:
 
 def _decode_pillow_image(payload: bytes, filename: str | None) -> Image.Image:
     with Image.open(io.BytesIO(payload)) as image:
-        frame_count = int(getattr(image, "n_frames", 1) or 1)
-        if image.format == "TIFF" and frame_count > 1:
+        # ``has_multiple_frames`` seeks to frame 1; ``n_frames`` would walk
+        # every TIFF IFD.
+        if image.format == "TIFF" and has_multiple_frames(image):
             raise ValueError(
                 f"Analyze source '{filename}' is a multi-frame TIFF stack; "
                 "only single-frame images are supported"
@@ -84,7 +89,7 @@ def _array_to_rgb_image(array: np.ndarray) -> Image.Image:
         return Image.fromarray(normalized, mode=mode).convert("RGB")
     if normalized.ndim == 3 and normalized.shape[-1] == 1:
         return Image.fromarray(normalized[:, :, 0], mode="L").convert("RGB")
-    raise ValueError("Analyze slice must be scalar, RGB, or RGBA")
+    raise ValueError("Analyze image must be scalar, RGB, or RGBA")
 
 
 def _normalize_to_uint8(array: np.ndarray) -> np.ndarray:

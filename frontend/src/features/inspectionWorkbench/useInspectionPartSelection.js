@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { filterSupportedInspectionAnnotations } from '../../components/inspectionAnnotationAdapter';
 
 export const ALL_PARTS_ID = '__all_parts__';
 
@@ -16,9 +17,15 @@ export function isRejectPartAnnotation(annotation) {
   return String(annotation?.disposition || '').trim().toLowerCase() === REJECT_PART_DISPOSITION;
 }
 
+// Annotations embedded in part metadata, minus retired kinds (legacy
+// 'vista_segment' rows). Use this for every derived read (reject state,
+// layer flags) so hidden legacy rows cannot drive visible UI state.
+export function getSupportedPartAnnotations(part) {
+  return filterSupportedInspectionAnnotations(part?.metadata?.annotations);
+}
+
 export function getPartRejectAnnotation(part) {
-  const annotations = Array.isArray(part?.metadata?.annotations) ? part.metadata.annotations : [];
-  return annotations.find(isRejectPartAnnotation) || null;
+  return getSupportedPartAnnotations(part).find(isRejectPartAnnotation) || null;
 }
 
 export function getPartReviewState(part) {

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
 
+from core.retired_ct import annotation_is_retired_segment
 from repositories import audit as audit_repository
 from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
@@ -20,6 +22,8 @@ _AnnotationRecord = inspection_annotation_schemas.InspectionAnnotationRecord
 REJECT_PART_DISPOSITION = "reject_part"
 INSPECTION_MAX_ANNOTATIONS_PER_PART = 2_048
 INSPECTION_MAX_ANNOTATIONS_JSON_BYTES = 32 * 1024 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 class AnnotationLimitError(UnprocessableError, ValueError):
@@ -60,12 +64,46 @@ def part_annotations(
 def annotations_reject_part(
     annotations: list[dict], *, reject_disposition: str = REJECT_PART_DISPOSITION
 ) -> bool:
-    """Return whether any annotation marks the part as rejected."""
+    """Return whether any annotation marks the part as rejected.
+
+    Retired ``vista_segment`` annotations are ignored: they cannot be seen or
+    edited in the workbench, so a stored legacy segment must not force a
+    rejection.
+    """
     return any(
         str(annotation.get("disposition") or "").strip().lower() == reject_disposition
         for annotation in annotations
         if isinstance(annotation, dict)
+        and not annotation_is_retired_segment(annotation)
     )
+
+
+def listable_part_annotations(part: Any) -> list[dict]:
+    """Return the part's annotations that pass the read schema.
+
+    Stored entries written by older versions may be malformed (for example a
+    legacy segment without ``defect_class``). They are skipped, with one
+    warning per request, instead of failing the whole listing. Nothing is
+    rewritten in storage.
+    """
+    readable = []
+    skipped = 0
+    for annotation in part_annotations(part):
+        try:
+            inspection_annotation_schemas.InspectionAnnotation.model_validate(
+                annotation
+            )
+        except ValidationError:
+            skipped += 1
+            continue
+        readable.append(annotation)
+    if skipped:
+        logger.warning(
+            "Skipped %d unreadable stored annotation(s) on inspection part %s",
+            skipped,
+            getattr(part, "id", None),
+        )
+    return readable
 
 
 def validate_annotation_collection_limits(
@@ -204,6 +242,18 @@ async def update_part_annotation(
 
     for annotation in existing_annotations:
         if annotation.get("id") == str(annotation_id):
+            if annotation_is_retired_segment(annotation):
+                # Stored legacy segments can only be deleted; any edit (even
+                # changing the kind and geometry) would convert retired data.
+                raise AnnotationValidationError(
+                    [
+                        {
+                            "loc": [],
+                            "msg": inspection_annotation_schemas.RETIRED_SEGMENT_DETAIL,
+                            "type": "value_error",
+                        }
+                    ]
+                )
             annotation = {
                 **annotation,
                 **update_payload,

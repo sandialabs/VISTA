@@ -130,6 +130,54 @@ kubectl logs alembic-migrate
 kubectl delete pod alembic-migrate
 ```
 
+### Upgrading: retired CT, 3D volume and .nsipro data
+
+This version removes the CT (`PT3`) project type, all 3D volume handling
+(`.npy`, `.npz` and `.inspiro` files, multi-frame TIFF stacks, MPR views,
+segmentation runs and 3D segment annotations) and `.nsipro` metadata. Migration
+`20261217_0019` has no safe automatic conversion for that data, so it **refuses
+to run while any of it exists** and changes nothing. When nothing blocks, it
+removes retired settings the application already ignores and drops the
+`inspection_part_metadata_fields` table (the `.nsipro` field index).
+
+A blocked upgrade fails with an error like:
+
+```text
+RuntimeError: Cannot retire CT (PT3), 3D volume and .nsipro support: 2 project(s) still contain that data.
+Export or delete the listed data with the previous VISTA version, then rerun the migration. Nothing was changed.
+  project 1b6c...: CT (PT3) project
+  project 7f02...: 3D volume image file (.npy); multi-frame TIFF stack
+```
+
+Each affected project is listed by id with the reasons (up to 50 projects,
+then a count of the rest). Blocking data includes:
+
+- projects whose type is `PT3`;
+- images that are `.npy`, `.npz`, `.inspiro` or `.nsipro` files, multi-frame
+  TIFF stacks, carry 3D volume metadata, or are Analyze volume overlays;
+- inspection parts with CT data (`segmentation_runs`, `mpr`, `volume_shape`,
+  `volume_stack_id`, `pt3_*` keys), `vista_segment` annotations, or `.nsipro`
+  metadata;
+- `.nsipro` project metadata, the PT3 interface layout default, and any rows in
+  `inspection_part_metadata_fields`.
+
+Soft-deleted images still count; only hard-deleted image records are ignored.
+
+To unblock the upgrade:
+
+1. Back up the database (see [Backup & Recovery](#backup--recovery)).
+2. While still running the previous VISTA version, export anything you need to
+   keep from the listed projects (project backup or export bundle).
+3. Delete the listed projects, or the affected images and parts, in the
+   previous version, and hard-delete (purge) deleted images so they no longer
+   count.
+4. Deploy this version and rerun `alembic upgrade head`.
+
+This version cannot open or import that data again, and the backend rejects new
+volume (including multi-frame TIFF) and `.nsipro` uploads with a validation
+error. Downgrading `20261217_0019` recreates `inspection_part_metadata_fields`
+empty; the removed settings are not restored.
+
 ### Creating New Migrations
 
 After modifying models in `backend/core/models.py`:

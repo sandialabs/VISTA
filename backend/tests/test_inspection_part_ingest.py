@@ -3,13 +3,6 @@
 from unittest.mock import patch
 
 
-def _deep_metadata(depth: int) -> dict:
-    node: dict = {"leaf": 1}
-    for index in range(depth):
-        node = {f"level{index}": node}
-    return node
-
-
 def _create_project(client, name, project_type="PT1"):
     headers = {
         "X-User-Id": "part-ingest@example.com",
@@ -92,86 +85,6 @@ def test_ingest_counts_created_existing_and_discrepancies(client):
     parts = client.get(f"/api/projects/{project_id}/parts", headers=headers).json()
     unassigned = next(part for part in parts if part["serial_number"] == "SN3")
     assert unassigned["batch_id"] is None
-
-
-def test_ingest_field_limit_returns_422_and_rolls_back_batches_and_parts(client):
-    project_id, headers = _create_project(client, "Ingest field limit")
-    metadata_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": "associated_upload_metadata:deep.nsipro",
-            "value": {
-                "file_type": "nsipro",
-                "source_filename": "deep.nsipro",
-                "metadata": _deep_metadata(40),
-            },
-        },
-        headers=headers,
-    )
-    assert metadata_resp.status_code == 201, metadata_resp.text
-
-    response = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "batches": [
-                {
-                    "name": "ROLLBACK-BATCH",
-                    "parts": [
-                        {
-                            "serial_number": "SN-DEEP",
-                            "metadata": {
-                                "associated_metadata_ref": (
-                                    "associated_upload_metadata:deep.nsipro"
-                                )
-                            },
-                        }
-                    ],
-                }
-            ]
-        },
-        headers=headers,
-    )
-    assert response.status_code == 422
-    assert "maximum depth" in response.json()["detail"]
-    assert client.get(f"/api/projects/{project_id}/parts", headers=headers).json() == []
-    assert (
-        client.get(f"/api/projects/{project_id}/batches", headers=headers).json() == []
-    )
-
-
-def test_ingest_stored_bundle_without_metadata_or_text_returns_422(client):
-    project_id, headers = _create_project(client, "Ingest empty bundle")
-    metadata_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": "associated_upload_metadata:empty.nsipro",
-            "value": {"file_type": "nsipro", "source_filename": "empty.nsipro"},
-        },
-        headers=headers,
-    )
-    assert metadata_resp.status_code == 201, metadata_resp.text
-
-    response = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "unassigned_parts": [
-                {
-                    "serial_number": "SN-EMPTY",
-                    "metadata": {
-                        "associated_metadata_ref": (
-                            "associated_upload_metadata:empty.nsipro"
-                        )
-                    },
-                }
-            ]
-        },
-        headers=headers,
-    )
-    assert response.status_code == 422
-    assert response.json()["detail"] == (
-        "Associated .nsipro metadata does not contain parsed metadata or raw text."
-    )
-    assert client.get(f"/api/projects/{project_id}/parts", headers=headers).json() == []
 
 
 def test_ingest_rejects_unreadable_project(client):

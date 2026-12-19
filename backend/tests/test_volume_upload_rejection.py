@@ -10,6 +10,7 @@ import base64
 import io
 import json
 import struct
+import uuid
 import zipfile
 
 import numpy as np
@@ -360,24 +361,29 @@ def _tiff_with_looping_ifd() -> bytes:
 
 
 @pytest.mark.parametrize(
-    "builder",
-    [_truncated_multi_frame_tiff, _tiff_with_dangling_next_ifd],
+    ("builder", "detail_prefix"),
+    [
+        # The second IFD is present, so it is refused as a stack before the
+        # truncated pixel data is read.
+        (_truncated_multi_frame_tiff, STACK_DETAIL),
+        (_tiff_with_dangling_next_ifd, "Invalid TIFF image data"),
+    ],
     ids=["truncated-multi-frame", "dangling-next-ifd"],
 )
-def test_lying_tiff_header_is_clean_client_error(client, builder):
+def test_lying_tiff_header_is_clean_client_error(client, builder, detail_prefix):
     pid = _create_project(client)
     payload = builder()
 
     single = _upload(client, pid, "liar.tif", payload, "image/tiff")
     assert single.status_code == 400, single.text
-    assert single.json()["detail"].startswith("Invalid TIFF image data")
+    assert single.json()["detail"].startswith(detail_prefix)
 
     batch = _batch(client, pid, [("liar.tif", payload)])
     assert batch.status_code == 201, batch.text
     assert batch.json()["uploaded"] == []
     [failure] = batch.json()["failed"]
     assert failure["code"] == "validation_failed"
-    assert failure["detail"].startswith("Invalid TIFF image data")
+    assert failure["detail"].startswith(detail_prefix)
     _assert_no_images(client, pid)
 
 
@@ -607,3 +613,189 @@ def test_analyze_start_on_legacy_volume_record_does_not_500(client):
     )
 
     assert validate.status_code < 500, validate.text
+
+
+# --------------------------------------------------------------------------
+# Filename normalization: trailing dots and whitespace do not hide a volume
+# --------------------------------------------------------------------------
+
+PADDED_VOLUME_NAMES = ["a.npy ", "a.npy.", "a.NPY..", "a.inspiro ", "a.npz."]
+
+
+@pytest.mark.parametrize("filename", PADDED_VOLUME_NAMES)
+def test_padded_volume_filenames_are_rejected(client, filename):
+    pid = _create_project(client)
+
+    single = _upload(client, pid, filename, b"garbage not numpy")
+    _assert_rejected(single, VOLUME_DETAIL)
+
+    batch = _batch(client, pid, [(filename, b"garbage not numpy")])
+    assert batch.status_code == 201, batch.text
+    assert batch.json()["uploaded"] == []
+    _assert_no_images(client, pid)
+
+
+def test_volume_filename_helpers_normalize_trailing_noise():
+    from analyze_toolbox.image_decode import is_retired_volume_source
+    from core.retired_ct import image_record_is_retired_volume, is_volume_filename
+    from services.images.metadata import is_unsupported_volume_filename
+
+    for name in PADDED_VOLUME_NAMES + ["a.npy\t", "dir/VOL.NPY", "x.inspiro"]:
+        assert is_volume_filename(name), name
+        assert is_unsupported_volume_filename(name), name
+        assert is_retired_volume_source(name), name
+    for name in ["a.png", "a.npy.png", "npy", "", None, "a.tif."]:
+        assert not is_volume_filename(name), name
+    assert image_record_is_retired_volume("a.png", {"load_mode": "volume"})
+    assert image_record_is_retired_volume(
+        "a.png", {"analysis_output_kind": "volume_overlay"}
+    )
+    assert is_retired_volume_source("a.png", {"analysis_output_kind": "volume_overlay"})
+    assert not image_record_is_retired_volume("a.png", {"load_mode": "image"})
+
+
+def test_s3_import_rejects_padded_volume_keys(client, fake_s3):
+    pid = _create_project(client)
+    keys = ["incoming/a.png", "incoming/b.npy.", "incoming/c.npz "]
+
+    response = client.post(
+        f"/api/projects/{pid}/s3/import",
+        json={"s3_url": "s3://bucket/incoming", "keys": keys},
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert [item["filename"] for item in body["imported"]] == ["a.png"]
+    assert body["failed"] == [{"key": key, "error": VOLUME_DETAIL} for key in keys[1:]]
+    assert fake_s3.copy_calls == ["incoming/a.png"]
+
+
+# --------------------------------------------------------------------------
+# TIFF frame detection never walks every IFD (n_frames is quadratic)
+# --------------------------------------------------------------------------
+
+
+def _many_ifd_tiff(ifd_count: int) -> bytes:
+    """A little-endian TIFF with ``ifd_count`` 1x1 IFDs sharing one strip."""
+    entries = 8
+    ifd_size = 2 + entries * 12 + 4
+    data_offset = 8 + ifd_count * ifd_size
+    out = bytearray(b"II*\x00" + struct.pack("<I", 8))
+    tags = [
+        (256, 3, 1, 1),
+        (257, 3, 1, 1),
+        (258, 3, 1, 8),
+        (259, 3, 1, 1),
+        (262, 3, 1, 1),
+        (273, 4, 1, data_offset),
+        (278, 3, 1, 1),
+        (279, 4, 1, 1),
+    ]
+    for index in range(ifd_count):
+        next_ifd = len(out) + ifd_size if index < ifd_count - 1 else 0
+        out += struct.pack("<H", entries)
+        for tag, kind, count, value in tags:
+            if kind == 4:
+                out += struct.pack("<HHII", tag, kind, count, value)
+            else:
+                out += struct.pack("<HHIHH", tag, kind, count, value, 0)
+        out += struct.pack("<I", next_ifd)
+    out += b"\x00"
+    return bytes(out)
+
+
+def test_tiff_with_many_ifds_is_rejected_quickly(client):
+    import time
+
+    pid = _create_project(client)
+    payload = _many_ifd_tiff(30_000)
+
+    started = time.perf_counter()
+    response = _upload(client, pid, "bomb.tif", payload, "image/tiff")
+    elapsed = time.perf_counter() - started
+
+    _assert_rejected(response, STACK_DETAIL)
+    # Pillow's n_frames needs several seconds for this file.
+    assert elapsed < 1.5, elapsed
+    _assert_no_images(client, pid)
+
+
+def test_frame_detection_does_not_use_n_frames(monkeypatch):
+    from PIL import TiffImagePlugin
+
+    from analyze_toolbox.contracts import WorkflowImageInput
+    from analyze_toolbox.image_decode import decode_workflow_image
+    from services.images import metadata as image_metadata_service
+
+    original = TiffImagePlugin.TiffImageFile.n_frames
+
+    def _guarded(self):
+        # Reading a frame count Pillow already knows is free; walking the
+        # remaining IFDs to compute it is what must never happen.
+        if self._n_frames is None:
+            raise AssertionError("n_frames must not walk the IFD chain")
+        return original.fget(self)
+
+    monkeypatch.setattr(TiffImagePlugin.TiffImageFile, "n_frames", property(_guarded))
+    with Image.open(io.BytesIO(_tiff_bytes(frame_count=3))) as stack:
+        assert image_metadata_service._is_multi_frame_tiff(stack, is_tiff_name=True)
+        assert stack.tell() == 0
+    with Image.open(io.BytesIO(_uint16_tiff_bytes())) as single:
+        assert not image_metadata_service._is_multi_frame_tiff(
+            single, is_tiff_name=True
+        )
+        intensity = image_metadata_service.image_intensity_metadata_from_open_image(
+            single
+        )
+    assert intensity["pixel_value_range"]["max"] > intensity["pixel_value_range"]["min"]
+    with pytest.raises(ValueError, match="multi-frame TIFF stack"):
+        decode_workflow_image(
+            WorkflowImageInput(
+                image_id=uuid.uuid4(), filename="s.tif", data=_tiff_bytes(frame_count=2)
+            )
+        )
+
+
+def test_single_frame_uint16_tiff_upload_records_intensity_range(client):
+    pid = _create_project(client)
+
+    response = _upload(client, pid, "deep.tif", _uint16_tiff_bytes(), "image/tiff")
+
+    assert response.status_code == 201, response.text
+    value_range = response.json()["metadata"]["pixel_value_range"]
+    assert value_range["max"] > value_range["min"]
+
+
+# --------------------------------------------------------------------------
+# Legacy volume thumbnails: clean 415, no traceback
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("filename", "metadata", "payload"),
+    [
+        ("legacy.npy", {}, _npy_bytes()),
+        ("legacy-stack.tif", {"load_mode": "volume"}, b"not a tiff"),
+    ],
+    ids=["npy", "undecodable-volume-labeled"],
+)
+def test_legacy_volume_thumbnail_is_415_without_traceback(
+    client, caplog, filename, metadata, payload
+):
+    pid = _create_project(client)
+    image_id = insert_legacy_image_row(
+        project_id=pid,
+        filename=filename,
+        raw=payload,
+        metadata={
+            **metadata,
+            "analysis_inline_image_base64": base64.b64encode(payload).decode(),
+        },
+    )
+
+    with caplog.at_level("ERROR"):
+        response = client.get(f"/api/images/{image_id}/thumbnail")
+
+    assert response.status_code == 415, response.text
+    assert "no longer supported" in response.json()["detail"]
+    assert not [record for record in caplog.records if record.exc_info]

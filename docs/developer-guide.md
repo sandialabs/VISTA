@@ -90,13 +90,9 @@ VISTA is a full-stack application for managing, classifying, and collaborating o
 └── podman-compose.yml      # Development infrastructure
 ```
 
-### Implementation Recipes
-
-- [Replace the default `.nsipro` parser](nsipro-default-parser-replacement-recipe.md) when a deployment uses one custom `.nsipro` data extraction function as the default parser.
-
 ### Analyze Pipeline Studio
 
-Pipeline Studio is implemented by `backend/analyze_toolbox/` and the React `AnalyzeWorkbenchTab` component. The default OpenCV and SAM blocks call local adapters in `backend/utils/segmentation_integrations/`; keep their native toolkit imports behind lazy runtime loaders so test collection and xdist workers do not import OpenCV/SAM extensions until an operational run needs them. The backend test suite forces `VISTA_DISABLE_NATIVE_SEGMENTATION_RUNTIME` on and fakes the OpenCV runtime unless `VISTA_RUN_NATIVE_SEGMENTATION_TESTS=true`, so a bare `pytest` run inside the deployment image (which sets the flag to `false`) cannot load real checkpoints per worker. The executor decodes ordinary image files and representative center slices from `.npy`, `.npz`, `.inspiro`, and multi-frame TIFF inputs before applying workflow nodes. OpenCV defaults include `options.min_peak_distance_px = 1`; SAM can run without prompts or a checkpoint by using a foreground fallback mask.
+Pipeline Studio is implemented by `backend/analyze_toolbox/` and the React `AnalyzeWorkbenchTab` component. The default OpenCV and SAM blocks call local adapters in `backend/utils/segmentation_integrations/`; keep their native toolkit imports behind lazy runtime loaders so test collection and xdist workers do not import OpenCV/SAM extensions until an operational run needs them. The backend test suite forces `VISTA_DISABLE_NATIVE_SEGMENTATION_RUNTIME` on and fakes the OpenCV runtime unless `VISTA_RUN_NATIVE_SEGMENTATION_TESTS=true`, so a bare `pytest` run inside the deployment image (which sets the flag to `false`) cannot load real checkpoints per worker. The executor decodes ordinary single-frame 2D image files before applying workflow nodes; legacy 3D volume sources (`.npy`, `.npz`, `.inspiro`, multi-frame TIFF, or volume metadata) left over from the retired CT product are rejected with a clear error. OpenCV defaults include `options.min_peak_distance_px = 1`; SAM can run without prompts or a checkpoint by using a foreground fallback mask.
 
 ### Inspection Workbench All Part
 
@@ -1173,7 +1169,7 @@ async function loadData() {
 
 ### Linting
 
-**Python:** the project uses Ruff (lint and format) and mypy, not black/isort/flake8. CI enforces both on `backend/services`, `backend/repositories`, `backend/schemas`, `backend/utils/metadata_values.py`, and `backend/metadata`; expand mypy's scope in `pyproject.toml` as more modules stabilize.
+**Python:** the project uses Ruff (lint and format) and mypy, not black/isort/flake8. CI enforces both on `backend/services`, `backend/repositories`, `backend/schemas`, and `backend/utils/metadata_values.py`; expand mypy's scope in `pyproject.toml` as more modules stabilize.
 ```bash
 ruff check <changed files>
 ruff format <changed files>

@@ -10,10 +10,12 @@ import uuid
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
-from PIL import Image, ImageSequence
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
+from core.retired_ct import VOLUME_EXTENSIONS, has_multiple_frames, is_volume_filename
+from core.retired_nsipro import NSIPRO_RETIRED_DETAIL, is_nsipro_filename
 from schemas import images as image_schemas
 from services.errors import ValidationFailedError
 from services.images import file_kinds, header_metadata
@@ -24,7 +26,7 @@ from utils.serialization import to_data_instance_schema
 from utils.transactions import commit_database_transaction
 
 # 3D volume formats VISTA no longer accepts; uploads are rejected outright.
-UNSUPPORTED_VOLUME_EXTENSIONS = frozenset({".npy", ".npz", ".inspiro"})
+UNSUPPORTED_VOLUME_EXTENSIONS = VOLUME_EXTENSIONS
 UNSUPPORTED_VOLUME_DETAIL = (
     "3D volume files (.npy, .npz, .inspiro) are not supported; upload 2D images instead"
 )
@@ -81,12 +83,9 @@ def flatten_image_extrema(extrema: Any) -> list[tuple[float, float]]:
 def should_scan_image_intensity(
     image: Image.Image,
     *,
-    frame_count: int,
     bit_depth: int | None,
 ) -> bool:
     """Return whether exact extrema justify decoding the image payload."""
-    if frame_count > 1:
-        return True
     if bit_depth is not None and bit_depth > 8:
         return True
     return len(image.getbands()) <= 1
@@ -142,24 +141,17 @@ def prepare_thumbnail_image(image: Image.Image) -> tuple[Image.Image, str]:
 
 
 def image_intensity_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
-    """Return pixel value range and dtype metadata for an already-open image."""
-    frame_ranges: list[tuple[float, float]] = []
-    frame_count = max(1, int(getattr(image, "n_frames", 1) or 1))
+    """Return pixel value range and dtype metadata for an already-open image.
+
+    Only the first frame is read: multi-frame TIFF stacks are rejected before
+    this runs, and frame counting (``n_frames``) is avoided on purpose because
+    it walks every TIFF IFD.
+    """
     pixel_dtype, bit_depth, signed = dtype_from_pillow_mode(image)
-    if not should_scan_image_intensity(
-        image, frame_count=frame_count, bit_depth=bit_depth
-    ):
+    if not should_scan_image_intensity(image, bit_depth=bit_depth):
         return {}
 
-    for frame in ImageSequence.Iterator(image):
-        if pixel_dtype is None or bit_depth is None:
-            candidate_dtype, candidate_bit_depth, candidate_signed = (
-                dtype_from_pillow_mode(frame)
-            )
-            pixel_dtype = pixel_dtype or candidate_dtype
-            bit_depth = bit_depth or candidate_bit_depth
-            signed = signed or candidate_signed
-        frame_ranges.extend(flatten_image_extrema(frame.getextrema()))
+    frame_ranges = flatten_image_extrema(image.getextrema())
 
     if not frame_ranges or (pixel_dtype is None and bit_depth is None):
         return {}
@@ -197,8 +189,12 @@ def image_color_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
 
 
 def is_unsupported_volume_filename(filename: str | None) -> bool:
-    """Return whether a filename has a retired 3D volume extension."""
-    return Path(str(filename or "")).suffix.lower() in UNSUPPORTED_VOLUME_EXTENSIONS
+    """Return whether a filename has a retired 3D volume extension.
+
+    Trailing whitespace and dots are ignored, so ``"a.npy "`` and ``"a.npy."``
+    are volumes too.
+    """
+    return is_volume_filename(filename)
 
 
 def reject_unsupported_volume_upload(file: UploadedFile) -> None:
@@ -223,7 +219,7 @@ def reject_unsupported_volume_upload(file: UploadedFile) -> None:
 def _is_multi_frame_tiff(image: Image.Image, *, is_tiff_name: bool) -> bool:
     if not (is_tiff_name or image.format == "TIFF"):
         return False
-    return int(getattr(image, "n_frames", 1) or 1) > 1
+    return has_multiple_frames(image)
 
 
 def inspect_upload_image_metadata(
@@ -278,6 +274,8 @@ def inspect_upload_file(
     validate_ordinary_header: bool = False,
 ) -> tuple[dict[str, Any], int | None]:
     """Run blocking upload inspection before the object-storage stream starts."""
+    if is_nsipro_filename(file.filename):
+        raise ValidationFailedError(NSIPRO_RETIRED_DETAIL)
     reject_unsupported_volume_upload(file)
     try:
         file.file.seek(0, io.SEEK_END)

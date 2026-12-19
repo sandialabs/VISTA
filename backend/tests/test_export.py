@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.legacy_rows import merge_legacy_part_metadata
 from utils import boto3_client as object_storage
 
 
@@ -92,8 +93,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
                 part_metadata = {
                     "overlay_layers": scenario["overlay_layers"],
                     "annotations": annotations,
-                    # Legacy CT segmentation runs are stored but no longer counted.
-                    "segmentation_runs": [{"overlay_id": f"overlay-{idx}"}],
                     "measurement_runs": measurement_runs,
                 }
                 total_annotations += len(annotations)
@@ -111,6 +110,12 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
                     headers=headers,
                 )
                 assert part_resp.status_code == 201, part_resp.text
+                # Legacy CT segmentation runs (rejected on write now) may still
+                # be stored; they are no longer counted.
+                merge_legacy_part_metadata(
+                    part_resp.json()["id"],
+                    {"segmentation_runs": [{"overlay_id": f"overlay-{idx}"}]},
+                )
 
             for image_idx in range(scenario["image_count"]):
                 files = {
@@ -285,13 +290,17 @@ def test_project_bundle_json_flags_dropped_non_object_metadata_items(
                     {"id": "overlay-1", "label": "Mask", "color": "#22c55e"},
                     9,
                 ],
-                "segmentation_runs": [{"overlay_id": "overlay-1"}, None],
                 "measurement_runs": [{"run_id": "run-1", "status": "completed"}, False],
             },
         },
         headers=headers,
     )
     assert part_resp.status_code == 201, part_resp.text
+    # A legacy CT list (rejected on write now) stored by an older version.
+    merge_legacy_part_metadata(
+        part_resp.json()["id"],
+        {"segmentation_runs": [{"overlay_id": "overlay-1"}, None]},
+    )
 
     bundle_resp = client.get(
         f"/api/projects/{project_id}/export-bundle-json", headers=headers
@@ -410,6 +419,12 @@ def test_project_bundle_archive_supports_progressive_users_per_project_type(clie
                     headers=headers,
                 )
                 assert part_resp.status_code == 201, part_resp.text
+                # Legacy CT segmentation runs (rejected on write now) may still
+                # be stored; they are no longer counted.
+                merge_legacy_part_metadata(
+                    part_resp.json()["id"],
+                    {"segmentation_runs": [{"overlay_id": f"overlay-{idx}"}]},
+                )
 
             for image_idx in range(scenario["image_count"]):
                 files = {

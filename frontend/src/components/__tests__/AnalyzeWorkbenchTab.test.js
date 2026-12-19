@@ -310,7 +310,6 @@ describe('AnalyzeWorkbenchTab', () => {
       invalidation_policy: 'source_workflow_toolbox_model',
       provenance_level: 'full',
       export_policy: 'materialize_on_export',
-      volume_policy: 'recipe_volume_sparse_artifacts',
       preserve_original: true,
       write_detection_metadata: true,
       write_segmentation_overlays: true,

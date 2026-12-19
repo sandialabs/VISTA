@@ -220,6 +220,12 @@ helm install --namespace vista-tk-dev -f .\helm\dev-values.yaml vista-tk helm/
 helm upgrade --namespace vista-tk-prod -f helm/prod-values.yaml --install --force-conflicts --take-ownership vista-tk helm/
 ```
 
+**Upgrading to this version:** CT (PT3) projects, 3D volume images and
+`.nsipro` metadata are no longer supported. Migration `20261217_0019` refuses to
+run while any of that data exists and lists the affected projects. Clean them up
+with the previous version before upgrading; see
+[Upgrading: retired CT, 3D volume and .nsipro data](database.md#upgrading-retired-ct-3d-volume-and-nsipro-data).
+
 ## Manual Installation
 
 For development or custom deployments without Docker.
