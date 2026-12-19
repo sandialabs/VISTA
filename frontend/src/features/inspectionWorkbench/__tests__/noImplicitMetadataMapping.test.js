@@ -3,7 +3,7 @@
 // no placeholder values. These tests pin the three examples from the
 // "implicit metadata mapping" issue plus the generalized replacements.
 import {
-  getConfiguredImageDescriptorFilterKeys,
+  DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
   getDefaultMetadataFilterKeys,
   getImageMetadataFilterOptions,
   getImageRefMetadata,
@@ -97,24 +97,17 @@ describe('no implicit mapping of user metadata in the inspection UI', () => {
 });
 
 describe('generalized grouping defaults', () => {
-  test('default grouping key follows the project filename convention descriptors', () => {
-    const projectConfiguration = {
-      file_naming_scheme: {
-        hierarchy_levels: [{ id: 'serial_number', label: 'Serial', abbreviation: 'S' }],
-        image_descriptors: [
-          { id: 'other', label: 'Angle', abbreviation: 'A' },
-          { id: 'channel', label: 'Channel', abbreviation: 'C' },
-        ],
-      },
-    };
-    const configured = getConfiguredImageDescriptorFilterKeys(projectConfiguration);
-    expect(configured).toEqual(['angle', 'channel']);
+  test('default grouping key prefers the default image descriptors ("view" first)', () => {
+    expect(DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS).toEqual(['view', 'modality']);
     const refs = refsFor([
-      { filename: 'a.png', image_id: 'a', angle: 'x', channel: 'R', station: 1 },
-      { filename: 'b.png', image_id: 'b', angle: 'y', channel: 'G', station: 2 },
+      { filename: 'a.png', image_id: 'a', angle: 'x', view: 'front', station: 1 },
+      { filename: 'b.png', image_id: 'b', angle: 'y', view: 'back', station: 2 },
     ]);
-    const defaults = getDefaultMetadataFilterKeys(getImageMetadataFilterOptions(refs, {}), configured);
-    expect(defaults.primary).toBe('angle');
+    const defaults = getDefaultMetadataFilterKeys(
+      getImageMetadataFilterOptions(refs, {}),
+      DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
+    );
+    expect(defaults.primary).toBe('view');
     expect(defaults.modality).toBe('');
   });
 
@@ -125,12 +118,6 @@ describe('generalized grouping defaults', () => {
     ]);
     const defaults = getDefaultMetadataFilterKeys(getImageMetadataFilterOptions(refs, {}), []);
     expect(defaults.primary).toBe('station');
-  });
-
-  test('a disabled filename convention contributes no default keys', () => {
-    expect(getConfiguredImageDescriptorFilterKeys({
-      file_naming_scheme: { use_filename_convention: false, image_descriptors: [{ id: 'view' }] },
-    })).toEqual([]);
   });
 });
 

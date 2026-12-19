@@ -95,10 +95,6 @@ export function getMeasurementLinesByImageId(annotations) {
       imageHeight,
       color,
       opacity: getAnnotationFillOpacity(annotation, 1),
-      axis: line.axis || annotation?.geometry?.axis || '',
-      sliceIndex: Number.isFinite(Number(line.slice_index ?? line.sliceIndex ?? annotation?.geometry?.slice_index ?? annotation?.geometry?.sliceIndex))
-        ? Number(line.slice_index ?? line.sliceIndex ?? annotation?.geometry?.slice_index ?? annotation?.geometry?.sliceIndex)
-        : null,
       distanceMm: Number.isFinite(lengthMm) ? lengthMm : null,
       distancePx,
     };
@@ -138,10 +134,6 @@ export function getBoxAnnotationsByImageId(annotations) {
       imageHeight,
       color,
       fillOpacity: getAnnotationFillOpacity(annotation),
-      axis: annotation?.geometry?.box?.axis || annotation?.geometry?.axis || '',
-      sliceIndex: Number.isFinite(Number(annotation?.geometry?.box?.slice_index ?? annotation?.geometry?.box?.sliceIndex ?? annotation?.geometry?.slice_index ?? annotation?.geometry?.sliceIndex))
-        ? Number(annotation?.geometry?.box?.slice_index ?? annotation?.geometry?.box?.sliceIndex ?? annotation?.geometry?.slice_index ?? annotation?.geometry?.sliceIndex)
-        : null,
       widthMm: Number.isFinite(widthMm) ? widthMm : null,
       heightMm: Number.isFinite(heightMm) ? heightMm : null,
     };

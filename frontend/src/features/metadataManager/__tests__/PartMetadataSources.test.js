@@ -92,27 +92,4 @@ describe('PartMetadataSources', () => {
     expect(within(dialog).getByText('metadata.capture.operator')).toBeInTheDocument();
     expect(within(dialog).getByText('alice')).toBeInTheDocument();
   });
-
-  test('legacy .nsipro project metadata and parts carrying nsipro fields render as generic metadata', async () => {
-    const legacySource = {
-      filename: 'legacy.nsipro',
-      file_type: 'nsipro',
-      parser: 'nsipro-key-value',
-      parser_id: 'default',
-      nsipro_metadata: { capture: { scanner: 'CT-9' } },
-    };
-    const legacyPart = buildPart({
-      associated_metadata_ref: 'legacy',
-      associated_metadata: { project_metadata_key: 'legacy', file_type: 'nsipro', nsipro_payload: { raw: 'x' } },
-      nsipro_metadata: { capture: { scanner: 'CT-9' } },
-      nsipro_payload: { raw: 'x' },
-    });
-    render(<PartMetadataSources projectId="proj-1" metadata={{ legacy: legacySource }} parts={[legacyPart]} />);
-
-    expect(screen.getByRole('button', { name: 'legacy (legacy.nsipro)' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Assigned part/i })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    const dialog = await screen.findByRole('dialog', { name: /Metadata source legacy/i });
-    expect(within(dialog).getByText('CT-9')).toBeInTheDocument();
-  });
 });

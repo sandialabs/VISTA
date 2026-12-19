@@ -14,26 +14,22 @@ from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
-from core.retired_ct import VOLUME_EXTENSIONS, has_multiple_frames, is_volume_filename
-from core.retired_nsipro import NSIPRO_RETIRED_DETAIL, is_nsipro_filename
 from schemas import images as image_schemas
 from services.errors import ValidationFailedError
 from services.images import file_kinds, header_metadata
 from services.images.header_metadata import dtype_from_pillow_mode
 from services.images.header_metadata import image_color_layout as _image_color_layout
+from services.images.upload_rules import (
+    MULTI_FRAME_TIFF_DETAIL,
+    has_multiple_frames,
+    normalized_filename_suffix,
+    reject_multi_frame_tiff_content,
+    unsupported_filename_detail,
+)
 from utils import cache_manager
 from utils.serialization import to_data_instance_schema
 from utils.transactions import commit_database_transaction
 
-# 3D volume formats VISTA no longer accepts; uploads are rejected outright.
-UNSUPPORTED_VOLUME_EXTENSIONS = VOLUME_EXTENSIONS
-UNSUPPORTED_VOLUME_DETAIL = (
-    "3D volume files (.npy, .npz, .inspiro) are not supported; upload 2D images instead"
-)
-MULTI_FRAME_TIFF_DETAIL = (
-    "Multi-frame TIFF stacks are not supported; upload single-frame images"
-)
-NUMPY_MAGIC = b"\x93NUMPY"
 TIFF_EXTENSIONS = {".tif", ".tiff"}
 PNG_EXTENSIONS = {".png"}
 ORDINARY_IMAGE_EXTENSIONS = (
@@ -188,34 +184,6 @@ def image_color_metadata_from_open_image(image: Image.Image) -> dict[str, Any]:
     return {"channel_count": channel_count, "color_mode": color_mode}
 
 
-def is_unsupported_volume_filename(filename: str | None) -> bool:
-    """Return whether a filename has a retired 3D volume extension.
-
-    Trailing whitespace and dots are ignored, so ``"a.npy "`` and ``"a.npy."``
-    are volumes too.
-    """
-    return is_volume_filename(filename)
-
-
-def reject_unsupported_volume_upload(file: UploadedFile) -> None:
-    """Raise if an upload is a 3D volume by extension or by NumPy content.
-
-    Content sniffing catches a raw NumPy array uploaded under another name.
-    Archives are not opened here: an image-named ZIP simply fails image
-    decoding, and opening it would read an unbounded central directory.
-    """
-    if is_unsupported_volume_filename(file.filename):
-        raise ValidationFailedError(UNSUPPORTED_VOLUME_DETAIL)
-    try:
-        file.file.seek(0)
-        head = file.file.read(len(NUMPY_MAGIC))
-        if head.startswith(NUMPY_MAGIC):
-            raise ValidationFailedError(UNSUPPORTED_VOLUME_DETAIL)
-    finally:
-        with contextlib.suppress(Exception):
-            file.file.seek(0)
-
-
 def _is_multi_frame_tiff(image: Image.Image, *, is_tiff_name: bool) -> bool:
     if not (is_tiff_name or image.format == "TIFF"):
         return False
@@ -233,8 +201,7 @@ def inspect_upload_image_metadata(
     pixel size, dtype and bit depth from the header. Multi-frame TIFF stacks
     are rejected: VISTA only stores single-frame 2D images.
     """
-    filename = (file.filename or "").lower()
-    suffix = Path(filename).suffix
+    suffix = normalized_filename_suffix(file.filename)
     is_tiff = suffix in TIFF_EXTENSIONS
     is_png = suffix in PNG_EXTENSIONS
     is_ordinary_image = suffix in ORDINARY_IMAGE_EXTENSIONS
@@ -274,9 +241,16 @@ def inspect_upload_file(
     validate_ordinary_header: bool = False,
 ) -> tuple[dict[str, Any], int | None]:
     """Run blocking upload inspection before the object-storage stream starts."""
-    if is_nsipro_filename(file.filename):
-        raise ValidationFailedError(NSIPRO_RETIRED_DETAIL)
-    reject_unsupported_volume_upload(file)
+    unsupported_detail = unsupported_filename_detail(file.filename)
+    if unsupported_detail is not None:
+        raise ValidationFailedError(unsupported_detail)
+    if normalized_filename_suffix(file.filename) not in ORDINARY_IMAGE_EXTENSIONS:
+        # Image-named files get one Pillow open below, which checks frames.
+        # Anything else is sniffed so a stack cannot hide behind its name.
+        try:
+            reject_multi_frame_tiff_content(file.file)
+        except ValueError as exc:
+            raise ValidationFailedError(str(exc)) from exc
     try:
         file.file.seek(0, io.SEEK_END)
         file_size = file.file.tell()

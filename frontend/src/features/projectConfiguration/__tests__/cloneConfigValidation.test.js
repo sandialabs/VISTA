@@ -52,7 +52,6 @@ describe('getCloneConfigOrThrow', () => {
         default_colormap: 'plasma',
         anomaly_colormap: 42,
         grayscale_base_image: 'true',
-        pt3_3d_guides: { crosshair_transparency_percent: 500 },
       },
     };
     expect(getCloneConfigOrThrow({ config })).toBe(config);

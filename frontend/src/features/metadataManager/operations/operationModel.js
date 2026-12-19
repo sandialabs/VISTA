@@ -1,4 +1,4 @@
-import { buildConfiguredFilenameFields, VISTA_HIERARCHY_KEYS } from '../../../components/FilenameMetadataExtractor';
+import { VISTA_HIERARCHY_KEYS } from '../../../components/FilenameMetadataExtractor';
 
 export const OPERATION_LABELS = {
   set: 'Set a value',
@@ -9,9 +9,7 @@ export const OPERATION_LABELS = {
   extract_after_key: 'Set a key from the filename',
 };
 
-// Keys the filename convention and part hierarchy rely on.
-export function conventionKeys(projectConfiguration) {
-  const keys = new Set(VISTA_HIERARCHY_KEYS);
-  buildConfiguredFilenameFields(projectConfiguration?.file_naming_scheme).forEach((field) => keys.add(field.key));
-  return keys;
+// Keys the part hierarchy relies on.
+export function conventionKeys() {
+  return new Set(VISTA_HIERARCHY_KEYS);
 }

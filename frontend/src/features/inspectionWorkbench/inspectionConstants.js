@@ -7,8 +7,8 @@ export const DEFAULT_OVERLAY_LAYERS = [
   { id: 'voids', label: 'Voids', color: '#f59e0b' },
 ];
 // The two user-metadata filter rows have no hardcoded default key. Until the
-// user picks one, they default to the project's configured image descriptors
-// (see getConfiguredImageDescriptorFilterKeys), then to discovered keys.
+// user picks one, they default to the default image descriptor keys
+// (see DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS), then to discovered keys.
 export const DEFAULT_PRIMARY_IMAGE_FILTER_KEY = '';
 export const DEFAULT_MODALITY_IMAGE_FILTER_KEY = '';
 // "layer" is a VISTA system field (source / overlay / crop), not user metadata.

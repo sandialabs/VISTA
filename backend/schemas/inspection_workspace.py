@@ -289,9 +289,8 @@ class InspectionProjectNcrConfiguration(BaseModel):
 
 class InspectionProjectConfiguration(BaseModel):
     # Retired sections (process_settings, phase_settings, project_owner,
-    # current_user, ui_sections, serial_number_scheme, file_naming_scheme,
-    # metadata_parsers) are ignored on input so older clients and backups
-    # still validate; see
+    # current_user, ui_sections, serial_number_scheme) are ignored on input
+    # so older clients and backups still validate; see
     # services.inspection.workspace.RETIRED_CONFIGURATION_KEYS.
     image_modalities: list[InspectionProjectModalityConfig] = Field(
         default_factory=list

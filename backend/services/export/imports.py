@@ -13,7 +13,6 @@ from sqlalchemy import func as _func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
-from core.project_types import is_unsupported_project_type, normalize_project_type
 from repositories import users as user_repository
 from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
@@ -25,6 +24,9 @@ from services.inspection import workspace as workspace_service
 from utils import cache_manager
 
 PROJECT_CONFIGURATION_KEY = workspace_service.PROJECT_CONFIGURATION_KEY
+ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY = (
+    workspace_service.ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
+)
 
 
 class ImportAccessError(ForbiddenError, PermissionError):
@@ -60,7 +62,6 @@ def _split_imported_configuration(
     *,
     project_id: uuid.UUID,
     configuration: models.ProjectMetadata | None,
-    project_type: str | None,
     has_rules_row: bool,
     has_settings_row: bool,
 ) -> None:
@@ -73,9 +74,7 @@ def _split_imported_configuration(
     if configuration is None or not isinstance(configuration.value, dict):
         return
     stored, rules, settings = calibration_storage_split(configuration.value)
-    configuration.value = workspace_service.configuration_for_project_type(
-        stored, project_type
-    )
+    configuration.value = workspace_service.strip_retired_configuration_keys(stored)
     if rules is not None and not has_rules_row:
         db.add(
             models.ProjectMetadata(
@@ -308,7 +307,6 @@ async def import_project_backup_payload(
             name=project_name,
             description=source_project.get("description") or "",
             meta_group_id=target_group,
-            project_type=normalize_project_type(source_project.get("project_type")),
             created_by=current_user.email,
             is_archived=bool(source_project.get("is_archived", False)),
             archived_at=None,
@@ -323,14 +321,6 @@ async def import_project_backup_payload(
         db_project = target_project
         if mode == "overwrite_active":
             await clear_project_import_data(db, db_project.id)
-            # Archives with a retired CT (PT3) type were rejected when the
-            # payload was loaded. A legacy PT3 target keeps its stored type
-            # unless the archive names one, so it is never silently converted.
-            source_type = source_project.get("project_type")
-            if source_type or not is_unsupported_project_type(db_project.project_type):
-                db_project.project_type = normalize_project_type(
-                    source_type or db_project.project_type
-                )
             db_project.description = (
                 source_project.get("description") or db_project.description
             )
@@ -365,28 +355,22 @@ async def import_project_backup_payload(
         group_map[str(source_group.get("id"))] = db_group.id
 
     # Project metadata (including calibration rows shared with older VISTA
-    # versions) is restored as-is.
+    # versions) is restored as-is, except the all-projects layout default: it
+    # applies to every project, so a restore must not change it.
     imported_configuration: models.ProjectMetadata | None = None
     imported_keys: set[str] = set()
     for source_metadata in payload.get("project_metadata", []):
         source_key = source_metadata.get("key")
-        if workspace_service.is_retired_project_type_metadata_key(source_key):
-            # Interface-layout defaults for retired project types are never read.
+        if (
+            str(source_key or "").strip().lower()
+            == ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
+        ):
             continue
         imported_keys.add(str(source_key))
         key = export_bundle_service.dedupe_import_filename(
             source_key or "imported.metadata", metadata_key_counts
         )
         value = source_metadata.get("value_json")
-        if str(source_key or "").startswith(
-            workspace_service.WORKSPACE_STATE_KEY_PREFIX
-        ) and isinstance(value, dict):
-            # Retired workspace-state sections (CT ``mpr``) are dropped, as on save.
-            value = {
-                state_key: state_value
-                for state_key, state_value in value.items()
-                if state_key not in workspace_service.RETIRED_WORKSPACE_STATE_KEYS
-            }
         db_metadata = models.ProjectMetadata(
             project_id=db_project.id,
             key=key,
@@ -606,7 +590,6 @@ async def import_project_backup_payload(
         db,
         project_id=db_project.id,
         configuration=imported_configuration,
-        project_type=db_project.project_type,
         has_rules_row=calibration_storage.CALIBRATION_RULES_KEY in imported_keys,
         has_settings_row=calibration_storage.CALIBRATION_SETTINGS_KEY in imported_keys,
     )

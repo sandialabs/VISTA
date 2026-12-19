@@ -2,7 +2,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
-import { getProjectTypeLabel } from './projectTypes';
 import { rolesResponse } from './features/roles/__fixtures__/rolesResponse';
 
 jest.setTimeout(30000);
@@ -74,13 +73,6 @@ function installFetch(legacyFetch) {
   global.fetch = withDashboardAdapter(legacyFetch);
 }
 
-function projectTypeCardMatcher(projectType) {
-  const expected = getProjectTypeLabel(projectType, { short: true });
-  return (_content, element) => element?.classList?.contains('dash-col-type')
-    && element.tagName === 'TD'
-    && element.textContent === expected;
-}
-
 test('renders image management platform header', async () => {
   installFetch(jest.fn((input) => {
     const url = typeof input === 'string' ? input : input.url;
@@ -128,7 +120,6 @@ test('renders dashboard project rows with loaded image and part counts', async (
             name: 'Dashboard Counts Project',
             description: 'Project card count regression',
             meta_group_id: 'counts-group',
-            project_type: 'PT1',
             image_count: 7,
             part_count: 3,
           },
@@ -225,19 +216,16 @@ test('dashboard debug mode surfaces detailed persistent project load errors', as
   jest.useRealTimers();
 });
 
-describe('project type UI exposure', () => {
-  const projectTypes = ['PT1'];
-  const EXPECTED_TYPE_LABELS = { PT1: 'Image' };
-
-  function expectProjectTypeOptions() {
-    const options = within(screen.getByLabelText('Project Type *')).getAllByRole('option');
-    expect(options.map((option) => [option.value, option.textContent])).toEqual([
-      ['PT1', 'Image'],
-    ]);
+describe('dashboard project workflows', () => {
+  // Projects have no type: no Project Type control in the create/edit modals
+  // and no Type column on the dashboard.
+  function expectNoProjectTypeControl() {
+    expect(screen.queryByLabelText(/Project Type/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /project type/i })).not.toBeInTheDocument();
   }
 
-  function dashboardTypeCells() {
-    return Array.from(document.querySelectorAll('td.dash-col-type')).map((cell) => cell.textContent);
+  function expectNoTypeColumn() {
+    expect(screen.queryByRole('columnheader', { name: 'Type' })).not.toBeInTheDocument();
   }
   const simulatedUsers = [
     { label: 'basic', complexity: 1 },
@@ -245,7 +233,7 @@ describe('project type UI exposure', () => {
     { label: 'advanced', complexity: 3 },
   ];
 
-  function mockDashboardFetches({ projectType, userScenario }) {
+  function mockDashboardFetches({ userScenario }) {
     installFetch(jest.fn((input, init = {}) => {
       const url = typeof input === 'string' ? input : input.url;
       const method = (init.method || 'GET').toUpperCase();
@@ -254,14 +242,14 @@ describe('project type UI exposure', () => {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => ({ email: `${userScenario.label}-${projectType.toLowerCase()}@example.com` }),
+          json: async () => ({ email: `${userScenario.label}-image@example.com` }),
         });
       }
       if (url.endsWith('/api/users/me/groups')) {
         return Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => [`${projectType.toLowerCase()}-${userScenario.label}-group`],
+          json: async () => [`image-${userScenario.label}-group`],
         });
       }
 
@@ -271,11 +259,10 @@ describe('project type UI exposure', () => {
           status: 200,
           json: async () => ([
             {
-              id: `proj-${projectType.toLowerCase()}-${userScenario.label}`,
-              name: `${projectType} ${userScenario.label} synthetic`,
+              id: `proj-image-${userScenario.label}`,
+              name: `Image ${userScenario.label} synthetic`,
               description: `complexity-${userScenario.complexity}`,
-              meta_group_id: `${projectType.toLowerCase()}-${userScenario.label}-group`,
-              project_type: projectType,
+              meta_group_id: `image-${userScenario.label}-group`,
             },
           ]),
         });
@@ -287,7 +274,7 @@ describe('project type UI exposure', () => {
           ok: true,
           status: 201,
           json: async () => ({
-            id: `new-${projectType.toLowerCase()}-${userScenario.label}`,
+            id: `new-image-${userScenario.label}`,
             ...payload,
           }),
         });
@@ -349,7 +336,6 @@ describe('project type UI exposure', () => {
               name: 'Preview Project',
               description: 'from new database',
               meta_group_id: 'settings-group',
-              project_type: 'PT1',
               image_count: 3,
               part_count: 2,
             }],
@@ -362,7 +348,6 @@ describe('project type UI exposure', () => {
           name: 'Accepted Project',
           description: 'active database',
           meta_group_id: 'settings-group',
-          project_type: 'PT3',
           image_count: 4,
           part_count: 1,
         }];
@@ -478,7 +463,6 @@ describe('project type UI exposure', () => {
               name: 'Fresh Preview',
               description: '',
               meta_group_id: 'settings-group',
-              project_type: 'PT1',
               image_count: 0,
               part_count: 0,
             }],
@@ -515,7 +499,6 @@ describe('project type UI exposure', () => {
             name: 'Stale Preview',
             description: '',
             meta_group_id: 'settings-group',
-            project_type: 'PT1',
           }],
         }),
       });
@@ -768,10 +751,10 @@ describe('project type UI exposure', () => {
     expect(await screen.findByText(/Postgres database URL updated for this backend session/i)).toBeInTheDocument();
   });
 
-  test.each(projectTypes.flatMap((projectType) => simulatedUsers.map((userScenario) => ({ projectType, userScenario }))))(
-    'shows selected project type for $projectType $userScenario.label simulated workflow',
-    async ({ projectType, userScenario }) => {
-      mockDashboardFetches({ projectType, userScenario });
+  test.each(simulatedUsers.map((userScenario) => ({ userScenario })))(
+    'creates a project without a project type for the $userScenario.label simulated workflow',
+    async ({ userScenario }) => {
+      mockDashboardFetches({ userScenario });
       const user = userEvent.setup();
 
       render(
@@ -780,34 +763,31 @@ describe('project type UI exposure', () => {
         </BrowserRouter>
       );
 
-      expect(await screen.findByText(projectTypeCardMatcher(projectType))).toBeInTheDocument();
-      expect(dashboardTypeCells()).toEqual([EXPECTED_TYPE_LABELS[projectType]]);
+      expect(await screen.findByText(`Image ${userScenario.label} synthetic`)).toBeInTheDocument();
+      expectNoTypeColumn();
 
       await user.click(screen.getByRole('button', { name: 'New Project' }));
-      expectProjectTypeOptions();
-      await user.type(screen.getByLabelText('Project Name *'), `${projectType} ${userScenario.label} created`);
+      expectNoProjectTypeControl();
+      await user.type(screen.getByLabelText('Project Name *'), `Image ${userScenario.label} created`);
       // The access group is chosen from the groups the user belongs to.
       const groupSelect = screen.getByLabelText('Access Group *');
       expect(groupSelect.tagName).toBe('SELECT');
-      expect(groupSelect).toHaveValue(`${projectType.toLowerCase()}-${userScenario.label}-group`);
-      await user.selectOptions(screen.getByLabelText('Project Type *'), projectType);
+      expect(groupSelect).toHaveValue(`image-${userScenario.label}-group`);
       await user.click(screen.getByRole('button', { name: 'Create Project' }));
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith(
           '/api/projects/',
-          expect.objectContaining({
-            method: 'POST',
-            body: expect.stringContaining(`"project_type":"${projectType}"`),
-          })
+          expect.objectContaining({ method: 'POST' })
         );
       });
       const post = global.fetch.mock.calls.find(([url, init]) => url === '/api/projects/' && init?.method === 'POST');
-      expect(JSON.parse(post[1].body).meta_group_id).toBe(`${projectType.toLowerCase()}-${userScenario.label}-group`);
+      expect(JSON.parse(post[1].body)).not.toHaveProperty('project_type');
+      expect(JSON.parse(post[1].body).meta_group_id).toBe(`image-${userScenario.label}-group`);
     }
   );
 
-  test('keeps selected project type on the dashboard row even if create response omits project_type', async () => {
+  test('creates the first project without a Project Type control or project_type', async () => {
     const created = [];
     installFetch(jest.fn((input, init = {}) => {
       const url = typeof input === 'string' ? input : input.url;
@@ -838,8 +818,6 @@ describe('project type UI exposure', () => {
 
       if (url.endsWith('/api/projects/') && method === 'POST') {
         const payload = JSON.parse(init.body || '{}');
-        // The stored project keeps the requested type even though this
-        // create response omits it.
         created.push({ id: 'created-image', ...payload });
         return Promise.resolve({
           ok: true,
@@ -866,28 +844,25 @@ describe('project type UI exposure', () => {
     await user.click(await screen.findByRole('button', { name: 'Create Your First Project' }));
     await user.type(screen.getByLabelText('Project Name *'), 'Test Image');
     expect(screen.getByLabelText('Access Group *')).toHaveValue('image-group');
-    expectProjectTypeOptions();
-    expect(screen.getByLabelText('Project Type *')).toHaveValue('PT1');
+    expectNoProjectTypeControl();
     await user.click(screen.getByRole('button', { name: 'Create Project' }));
 
-    expect(await screen.findByText(projectTypeCardMatcher('PT1'))).toBeInTheDocument();
-    expect(dashboardTypeCells()).toEqual(['Image']);
+    expect(await screen.findByText('Test Image')).toBeInTheDocument();
+    expectNoTypeColumn();
     const post = global.fetch.mock.calls.find(([url, init]) => url === '/api/projects/' && init?.method === 'POST');
-    expect(JSON.parse(post[1].body).project_type).toBe('PT1');
+    expect(JSON.parse(post[1].body)).toEqual({
+      name: 'Test Image',
+      description: '',
+      meta_group_id: 'image-group',
+    });
   });
 
-  test.each([
-    ['PT1'],
-    // Red team: a legacy project still stored as PT3 (the removed CT type)
-    // lists and edits as an Image project instead of crashing.
-    ['PT3'],
-  ])('shows the project row menu and allows editing a %s project as an Image project', async (storedProjectType) => {
+  test('shows the project row menu and edits a project without a Project Type control', async () => {
     let stored = {
       id: 'project-1',
       name: 'Project Original',
       description: 'Original description',
       meta_group_id: 'g1',
-      project_type: storedProjectType,
     };
     installFetch(jest.fn((input, init = {}) => {
       const url = typeof input === 'string' ? input : input.url;
@@ -947,15 +922,12 @@ describe('project type UI exposure', () => {
     const nameInput = screen.getByLabelText('Project Name *');
     await user.clear(nameInput);
     await user.type(nameInput, 'Project Edited');
-    expectProjectTypeOptions();
-    expect(screen.getByLabelText('Project Type *')).toHaveValue('PT1');
-    expect(dashboardTypeCells()).toEqual(['Image']);
-    expect(screen.queryByText('CT')).not.toBeInTheDocument();
+    expectNoProjectTypeControl();
+    expectNoTypeColumn();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText('Project Edited')).toBeInTheDocument();
-    expect(screen.getByText(projectTypeCardMatcher('PT1'))).toBeInTheDocument();
-    expect(dashboardTypeCells()).toEqual(['Image']);
+    expectNoTypeColumn();
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         '/api/projects/project-1',
@@ -964,13 +936,7 @@ describe('project type UI exposure', () => {
     });
     const put = global.fetch.mock.calls.find(([url, init]) => url === '/api/projects/project-1' && init?.method === 'PUT');
     const body = JSON.parse(put[1].body);
-    expect(body.name).toBe('Project Edited');
-    if (storedProjectType === 'PT1') {
-      expect(body.project_type).toBe('PT1');
-    } else {
-      // The legacy type is not silently rewritten by a name edit.
-      expect(body).not.toHaveProperty('project_type');
-    }
+    expect(body).toEqual({ name: 'Project Edited', description: 'Original description' });
   });
 
 
@@ -1065,11 +1031,11 @@ describe('project type UI exposure', () => {
     );
   });
 
-  test.each(projectTypes.flatMap((projectType) => simulatedUsers.map((userScenario) => ({ projectType, userScenario }))))(
-    'requires checkbox confirmation for $projectType $userScenario.label simulated delete workflow',
-    async ({ projectType, userScenario }) => {
+  test.each(simulatedUsers.map((userScenario) => ({ userScenario })))(
+    'requires checkbox confirmation for $userScenario.label simulated delete workflow',
+    async ({ userScenario }) => {
       let isDeleted = false;
-      const projectName = `${projectType} ${userScenario.label} delete target`;
+      const projectName = `Image ${userScenario.label} delete target`;
       const expectedPhrase = `DELETE ${projectName}`;
       installFetch(jest.fn((input, init = {}) => {
         const url = typeof input === 'string' ? input : input.url;
@@ -1079,14 +1045,14 @@ describe('project type UI exposure', () => {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => ({ email: `${userScenario.label}-${projectType.toLowerCase()}@example.com` }),
+            json: async () => ({ email: `${userScenario.label}-image@example.com` }),
           });
         }
         if (url.endsWith('/api/users/me/groups')) {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => [`${projectType.toLowerCase()}-${userScenario.label}-group`],
+            json: async () => [`image-${userScenario.label}-group`],
           });
         }
 
@@ -1096,17 +1062,16 @@ describe('project type UI exposure', () => {
             status: 200,
             json: async () => (isDeleted ? [] : [
               {
-                id: `project-${projectType.toLowerCase()}-${userScenario.label}`,
+                id: `project-image-${userScenario.label}`,
                 name: projectName,
                 description: `complexity-${userScenario.complexity}`,
-                meta_group_id: `${projectType.toLowerCase()}-${userScenario.label}-group`,
-                project_type: projectType,
+                meta_group_id: `image-${userScenario.label}-group`,
               },
             ]),
           });
         }
 
-        if (url.endsWith(`/api/projects/project-${projectType.toLowerCase()}-${userScenario.label}`) && method === 'DELETE') {
+        if (url.endsWith(`/api/projects/project-image-${userScenario.label}`) && method === 'DELETE') {
           const payload = JSON.parse(init.body || '{}');
           if (payload.confirmation_phrase !== expectedPhrase) {
             return Promise.resolve({
@@ -1133,8 +1098,8 @@ describe('project type UI exposure', () => {
         </BrowserRouter>
       );
 
-      await screen.findByText(new RegExp(`${projectType} ${userScenario.label} delete target`));
-      await user.click(screen.getByRole('button', { name: new RegExp(`Project options for ${projectType} ${userScenario.label} delete target`) }));
+      await screen.findByText(new RegExp(`Image ${userScenario.label} delete target`));
+      await user.click(screen.getByRole('button', { name: new RegExp(`Project options for Image ${userScenario.label} delete target`) }));
       await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
       const deleteProjectButton = screen.getByRole('button', { name: 'Delete Project' });
@@ -1151,22 +1116,22 @@ describe('project type UI exposure', () => {
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith(
-          `/api/projects/project-${projectType.toLowerCase()}-${userScenario.label}`,
+          `/api/projects/project-image-${userScenario.label}`,
           expect.objectContaining({
             method: 'DELETE',
-            body: expect.stringContaining(`DELETE ${projectType} ${userScenario.label} delete target`),
+            body: expect.stringContaining(`DELETE Image ${userScenario.label} delete target`),
           })
         );
       });
       await waitFor(() => {
-        expect(screen.queryByText(`${projectType} ${userScenario.label} delete target`)).not.toBeInTheDocument();
+        expect(screen.queryByText(`Image ${userScenario.label} delete target`)).not.toBeInTheDocument();
       });
     }
   );
 
-  test.each(projectTypes.flatMap((projectType) => simulatedUsers.map((userScenario) => ({ projectType, userScenario }))))(
-    'disables delete menu action when user lacks group authorization for $projectType $userScenario.label workflow',
-    async ({ projectType, userScenario }) => {
+  test.each(simulatedUsers.map((userScenario) => ({ userScenario })))(
+    'disables delete menu action when user lacks group authorization for $userScenario.label workflow',
+    async ({ userScenario }) => {
       installFetch(jest.fn((input, init = {}) => {
         const url = typeof input === 'string' ? input : input.url;
         const method = (init.method || 'GET').toUpperCase();
@@ -1175,14 +1140,14 @@ describe('project type UI exposure', () => {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => ({ email: `${userScenario.label}-${projectType.toLowerCase()}@example.com` }),
+            json: async () => ({ email: `${userScenario.label}-image@example.com` }),
           });
         }
         if (url.endsWith('/api/users/me/groups')) {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: async () => [`${projectType.toLowerCase()}-other-group`],
+            json: async () => [`image-other-group`],
           });
         }
         if (url.endsWith('/api/projects/') && method === 'GET') {
@@ -1191,11 +1156,10 @@ describe('project type UI exposure', () => {
             status: 200,
             json: async () => ([
               {
-                id: `project-${projectType.toLowerCase()}-${userScenario.label}`,
-                name: `${projectType} ${userScenario.label} restricted project`,
+                id: `project-image-${userScenario.label}`,
+                name: `Image ${userScenario.label} restricted project`,
                 description: `complexity-${userScenario.complexity}`,
-                meta_group_id: `${projectType.toLowerCase()}-${userScenario.label}-group`,
-                project_type: projectType,
+                meta_group_id: `image-${userScenario.label}-group`,
               },
             ]),
           });
@@ -1210,8 +1174,8 @@ describe('project type UI exposure', () => {
         </BrowserRouter>
       );
 
-      await screen.findByText(`${projectType} ${userScenario.label} restricted project`);
-      await user.click(screen.getByRole('button', { name: new RegExp(`Project options for ${projectType} ${userScenario.label} restricted project`) }));
+      await screen.findByText(`Image ${userScenario.label} restricted project`);
+      await user.click(screen.getByRole('button', { name: new RegExp(`Project options for Image ${userScenario.label} restricted project`) }));
       const deleteMenuItem = screen.getByRole('menuitem', { name: 'Delete' });
       expect(deleteMenuItem).toBeDisabled();
       expect(deleteMenuItem).toHaveAttribute('title', 'You do not have access to delete this project.');

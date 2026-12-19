@@ -11,7 +11,6 @@ const baseOptions = {
   hiddenSecondaryImageFilterValues: [],
   projectConfiguration: { image_modalities: [{ id: 'visual' }] },
   projectImageLookup: {},
-  projectType: 'PT1',
   renderCategories: ['source', 'crop'],
   selectedPartImageRefs: [],
 };
@@ -55,18 +54,5 @@ describe('getVisibleInspectionImageRefs', () => {
       selectedPartImageRefs: refs,
     });
     expect(ids(visible)).toEqual(['front-overlay', 'back-overlay']);
-  });
-
-  test('a legacy PT3 project type gets no special overlay handling', () => {
-    const refs = [source('base'), source('mask', { overlay: true, overlayBaseImageId: 'base-image', modality: 'segmentation' })];
-    const options = {
-      ...baseOptions,
-      projectType: 'PT3',
-      projectConfiguration: {},
-      enabledModalities: ['visual', 'segmentation'],
-      renderCategories: ['source'],
-      selectedPartImageRefs: refs,
-    };
-    expect(ids(getVisibleInspectionImageRefs(options))).toEqual(['base']);
   });
 });

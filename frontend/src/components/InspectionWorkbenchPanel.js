@@ -78,7 +78,6 @@ import { useProjectCapabilities } from '../features/roles/RoleContext';
 
 function InspectionWorkbenchPanel({
   projectId,
-  projectType,
   readOnly = false,
   hierarchy,
   launchFilters,

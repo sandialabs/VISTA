@@ -186,7 +186,6 @@ export const buildBoxGeometryUpdatePayload = ({
     ...(existingAnnotation?.geometry || {}),
     imageWidth: nextBox.imageWidth,
     imageHeight: nextBox.imageHeight,
-    ...(nextBox.axis ? { axis: nextBox.axis, slice_index: nextBox.sliceIndex } : {}),
     box: {
       x: nextBox.x,
       y: nextBox.y,
@@ -194,7 +193,6 @@ export const buildBoxGeometryUpdatePayload = ({
       height: nextBox.height,
       imageWidth: nextBox.imageWidth,
       imageHeight: nextBox.imageHeight,
-      ...(nextBox.axis ? { axis: nextBox.axis, slice_index: nextBox.sliceIndex } : {}),
     },
   },
   measurements: getBoxMeasurements(nextBox, pixelsPerMm),

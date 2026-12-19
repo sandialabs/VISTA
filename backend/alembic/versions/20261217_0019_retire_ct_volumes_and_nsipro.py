@@ -1,4 +1,4 @@
-"""Retire the CT (PT3) project type, 3D volume data and ``.nsipro`` metadata.
+"""Retire project types, CT (PT3) and 3D volume data, and ``.nsipro`` metadata.
 
 VISTA no longer supports CT projects, 3D volume images (``.npy``, ``.npz``,
 ``.inspiro`` and multi-frame TIFF stacks) or ``.nsipro`` metadata. There is
@@ -9,13 +9,19 @@ then rerun the migration.
 
 When nothing blocks, the migration:
 
-- strips retired settings that the application already ignores: the
-  ``metadata_parsers`` and ``file_naming_scheme`` configuration sections and
-  the ``mpr`` section of saved workspace state;
+- sets every project's ``project_type`` to ``PT1``: VISTA has a single
+  project kind and no longer exposes a project type;
+- strips retired settings that the application no longer reads: the
+  ``metadata_parsers`` and ``file_naming_scheme`` configuration sections, the
+  ``pt3_3d_guides`` display setting and the ``mpr`` section of saved
+  workspace state;
+- replaces the per-project-type interface layout defaults with one default
+  for all projects (the most recent PT1 default, if any);
 - drops the ``inspection_part_metadata_fields`` table, which only indexed
   parsed ``.nsipro`` fields.
 
-Downgrade recreates the table empty. The stripped settings are not restored.
+Downgrade recreates the table empty and copies the all-projects layout default
+back to the PT1 key. Stripped settings and project types are not restored.
 
 Revision ID: 20261217_0019
 Revises: 20261216_0018
@@ -42,13 +48,19 @@ depends_on = None
 METADATA_FIELDS_TABLE = "inspection_part_metadata_fields"
 PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
 WORKSPACE_STATE_KEY_PREFIX = "inspection_workbench.workspace_state:"
-PT3_LAYOUT_DEFAULT_KEY = (
-    "inspection_workbench.project_type_interface_layout_default:PT3"
+PROJECT_TYPE_LAYOUT_DEFAULT_PREFIX = (
+    "inspection_workbench.project_type_interface_layout_default:"
+)
+PT1_LAYOUT_DEFAULT_KEY = f"{PROJECT_TYPE_LAYOUT_DEFAULT_PREFIX}PT1"
+PT3_LAYOUT_DEFAULT_KEY = f"{PROJECT_TYPE_LAYOUT_DEFAULT_PREFIX}PT3"
+ALL_PROJECTS_LAYOUT_DEFAULT_KEY = (
+    "inspection_workbench.all_projects_interface_layout_default"
 )
 NSIPRO_PROJECT_METADATA_KEY_PREFIX = "nsipro."
 
 RETIRED_CONFIGURATION_KEYS = ("metadata_parsers", "file_naming_scheme")
 RETIRED_WORKSPACE_STATE_KEYS = ("mpr",)
+RETIRED_DISPLAY_SETTINGS_KEYS = ("pt3_3d_guides",)
 
 VOLUME_EXTENSIONS = frozenset({".npy", ".npz", ".inspiro"})
 TIFF_EXTENSIONS = frozenset({".tif", ".tiff"})
@@ -183,6 +195,25 @@ def image_block_reasons(filename, metadata) -> list[str]:
     return reasons
 
 
+def _annotation_is_3d_geometry(annotation) -> bool:
+    """Return whether an annotation was drawn in the removed 3D views.
+
+    The MPR workbench stored a slice ``axis`` on the geometry or its line/box,
+    and the 3D view stored ``cube`` geometry.
+    """
+    if not isinstance(annotation, dict):
+        return False
+    geometry = annotation.get("geometry")
+    if not isinstance(geometry, dict):
+        return False
+    if "cube" in geometry or geometry.get("axis"):
+        return True
+    return any(
+        isinstance(geometry.get(shape), dict) and geometry[shape].get("axis")
+        for shape in ("line", "box")
+    )
+
+
 def _annotation_is_segment(annotation) -> bool:
     if not isinstance(annotation, dict):
         return False
@@ -215,6 +246,10 @@ def part_block_reasons(metadata) -> list[str]:
         _annotation_is_segment(item) for item in annotations
     ):
         reasons.append("3D segment (vista_segment) annotations")
+    if isinstance(annotations, list) and any(
+        _annotation_is_3d_geometry(item) for item in annotations
+    ):
+        reasons.append("3D slice or cube annotations")
     if _metadata_has_nsipro(metadata):
         reasons.append(".nsipro part metadata")
     return reasons
@@ -340,15 +375,147 @@ def _strip_retired_settings(bind) -> None:
         value = _as_dict(row.value)
         if value is None:
             continue
-        retired = (
-            RETIRED_CONFIGURATION_KEYS
-            if row.key == PROJECT_CONFIGURATION_KEY
-            else RETIRED_WORKSPACE_STATE_KEYS
+        if row.key == PROJECT_CONFIGURATION_KEY:
+            cleaned = _without(value, RETIRED_CONFIGURATION_KEYS)
+            display = cleaned.get("display_settings")
+            if isinstance(display, dict):
+                cleaned_display = _without(display, RETIRED_DISPLAY_SETTINGS_KEYS)
+                if cleaned_display != display:
+                    cleaned = {**cleaned, "display_settings": cleaned_display}
+        else:
+            cleaned = _without(value, RETIRED_WORKSPACE_STATE_KEYS)
+        if cleaned != value:
+            bind.execute(
+                sa.update(typed).where(typed.c.id == row.id).values(value=cleaned)
+            )
+
+
+def _without(value: dict, keys) -> dict:
+    return {key: item for key, item in value.items() if key not in keys}
+
+
+def _collapse_layout_defaults(bind) -> None:
+    """Keep the newest PT1 layout default as the one all-projects default.
+
+    "Newest" matches the application's resolver: ``coalesce(updated_at,
+    created_at)`` descending (a row saved once has no ``updated_at``), with the
+    row id as a deterministic tie-break. The database does the ordering, so
+    mixed timestamp offsets compare correctly.
+    """
+    columns = {c["name"] for c in sa.inspect(bind).get_columns("project_metadata")}
+    rows = _table(
+        "project_metadata",
+        "id",
+        "project_id",
+        "key",
+        "value",
+        *(name for name in ("created_at", "updated_at") if name in columns),
+    )
+    typed = sa.table(
+        "project_metadata",
+        sa.column("id"),
+        sa.column("project_id"),
+        sa.column("key"),
+    )
+    saved_at = [
+        rows.c[name] for name in ("updated_at", "created_at") if name in columns
+    ]
+    order = []
+    if saved_at:
+        order.append(
+            (sa.func.coalesce(*saved_at) if len(saved_at) > 1 else saved_at[0])
+            .desc()
+            .nulls_last()
         )
-        if not any(key in value for key in retired):
-            continue
-        cleaned = {key: item for key, item in value.items() if key not in retired}
-        bind.execute(sa.update(typed).where(typed.c.id == row.id).values(value=cleaned))
+    order.append(rows.c.id)
+    pt1_rows = bind.execute(
+        sa.select(rows.c.id, rows.c.project_id, rows.c.value)
+        .where(rows.c.key == PT1_LAYOUT_DEFAULT_KEY)
+        .order_by(*order)
+    ).fetchall()
+    keep = next((row for row in pt1_rows if _as_dict(row.value) is not None), None)
+
+    bind.execute(
+        sa.delete(typed).where(
+            typed.c.key.startswith(PROJECT_TYPE_LAYOUT_DEFAULT_PREFIX, autoescape=True),
+            *([typed.c.id != keep.id] if keep is not None else []),
+        )
+    )
+    if keep is None:
+        return
+    # An all-projects row cannot exist before this migration, but never let one
+    # collide with the (project_id, key) unique constraint.
+    bind.execute(
+        sa.delete(typed).where(
+            typed.c.project_id == keep.project_id,
+            typed.c.key == ALL_PROJECTS_LAYOUT_DEFAULT_KEY,
+        )
+    )
+    bind.execute(
+        sa.update(typed)
+        .where(typed.c.id == keep.id)
+        .values(key=ALL_PROJECTS_LAYOUT_DEFAULT_KEY)
+    )
+
+
+def _restore_pt1_layout_default(bind) -> None:
+    columns = {c["name"] for c in sa.inspect(bind).get_columns("project_metadata")}
+    rows = _table(
+        "project_metadata",
+        "id",
+        "project_id",
+        "key",
+        *(name for name in ("created_at", "updated_at") if name in columns),
+    )
+    typed = sa.table(
+        "project_metadata", sa.column("id"), sa.column("project_id"), sa.column("key")
+    )
+    saved_at = [
+        rows.c[name] for name in ("updated_at", "created_at") if name in columns
+    ]
+    order = []
+    if saved_at:
+        order.append(
+            (sa.func.coalesce(*saved_at) if len(saved_at) > 1 else saved_at[0])
+            .desc()
+            .nulls_last()
+        )
+    order.append(rows.c.id)
+    newest = bind.execute(
+        sa.select(rows.c.id, rows.c.project_id)
+        .where(rows.c.key == ALL_PROJECTS_LAYOUT_DEFAULT_KEY)
+        .order_by(*order)
+        .limit(1)
+    ).first()
+    if newest is None:
+        return
+    bind.execute(
+        sa.delete(typed).where(
+            typed.c.key == ALL_PROJECTS_LAYOUT_DEFAULT_KEY, typed.c.id != newest.id
+        )
+    )
+    bind.execute(
+        sa.delete(typed).where(
+            typed.c.project_id == newest.project_id,
+            typed.c.key == PT1_LAYOUT_DEFAULT_KEY,
+        )
+    )
+    bind.execute(
+        sa.update(typed)
+        .where(typed.c.id == newest.id)
+        .values(key=PT1_LAYOUT_DEFAULT_KEY)
+    )
+
+
+def _set_single_project_type(bind) -> None:
+    projects = sa.table("projects", sa.column("project_type"))
+    bind.execute(
+        sa.update(projects)
+        .where(
+            sa.or_(projects.c.project_type.is_(None), projects.c.project_type != "PT1")
+        )
+        .values(project_type="PT1")
+    )
 
 
 def upgrade():
@@ -358,15 +525,26 @@ def upgrade():
     if blockers:
         raise RuntimeError(blocker_message(blockers))
 
-    if "project_metadata" in set(sa.inspect(bind).get_table_names()):
+    tables = set(sa.inspect(bind).get_table_names())
+    if "projects" in tables:
+        _set_single_project_type(bind)
+    if "project_metadata" in tables:
         _strip_retired_settings(bind)
+        _collapse_layout_defaults(bind)
 
     if METADATA_FIELDS_TABLE in set(sa.inspect(bind).get_table_names()):
         op.drop_table(METADATA_FIELDS_TABLE)
 
 
 def downgrade():
-    """Recreate the (empty) metadata-fields table with its 20260723_0009 schema."""
+    """Recreate the empty fields table and restore the PT1 layout-default key.
+
+    Only the newest all-projects default is renamed back; a PT1 row already on
+    that project is replaced so the (project_id, key) constraint holds.
+    """
+    bind = op.get_bind()
+    if "project_metadata" in set(sa.inspect(bind).get_table_names()):
+        _restore_pt1_layout_default(bind)
     op.create_table(
         METADATA_FIELDS_TABLE,
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),

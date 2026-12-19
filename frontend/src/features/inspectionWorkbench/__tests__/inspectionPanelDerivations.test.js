@@ -13,21 +13,10 @@ describe('inspection panel derivations', () => {
     })).toEqual(['Crack', 'Void', 'Pit']);
   });
 
-  test('getEffectiveInspectionHierarchy never adds an MPR tab, even for a legacy PT3 project', () => {
-    const pt1 = getEffectiveInspectionHierarchy({}, 'PT1');
-    expect(pt1.centerTabs).not.toContain('mpr');
-    const pt3 = getEffectiveInspectionHierarchy({}, 'PT3');
-    expect(pt3.centerTabs).toEqual(pt1.centerTabs);
-    expect(pt3.regions.mpr).toBeUndefined();
-  });
-
-  test('getEffectiveInspectionHierarchy drops a retired mpr center tab from a custom hierarchy', () => {
-    const hierarchy = getEffectiveInspectionHierarchy({ centerTabs: ['mpr', 'view_parts'] });
-    expect(hierarchy.centerTabs).not.toContain('mpr');
-    expect(hierarchy.centerTabs).toContain('view_parts');
-    const onlyMpr = getEffectiveInspectionHierarchy({ centerTabs: ['mpr'] });
-    expect(onlyMpr.centerTabs).not.toContain('mpr');
-    expect(onlyMpr.centerTabs.length).toBeGreaterThan(0);
+  test('getEffectiveInspectionHierarchy uses the default center tabs unless a hierarchy lists its own', () => {
+    expect(getEffectiveInspectionHierarchy({}).centerTabs).toEqual(['view_all_images', 'view_parts', 'image_metadata']);
+    expect(getEffectiveInspectionHierarchy({ centerTabs: ['image_metadata'] }).centerTabs)
+      .toEqual(['view_all_images', 'image_metadata']);
   });
 
   test('findSelectedInspectionItem prefers the selected annotation then the key', () => {

@@ -121,9 +121,6 @@ jest.mock('../components/InspectionWorkbenchPanel', () => {
           selectedPartId: 'part-43',
           selectedImageRef: 'image-8',
           reviewFilter: 'pass',
-          activeMetadataTab: 'other',
-          activeMprPane: 'coronal',
-          activeOverlayIds: ['overlay-a'],
         }, { replace: true })}
       >
         Share inspection state
@@ -254,7 +251,7 @@ describe('Project image summary loading', () => {
     window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
     global.fetch = jest.fn((url) => {
       if (url === '/api/projects/proj-1') {
-        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Large Image Project', project_type: 'PT1' }) });
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Large Image Project' }) });
       }
       if (url === '/api/projects/proj-1/metadata-dict') {
         return Promise.resolve({ ok: true, json: async () => ({}) });
@@ -306,7 +303,6 @@ describe('Project image summary loading', () => {
     const projectPayload = {
       id: 'proj-1',
       name: 'Large Image Project',
-      project_type: 'PT1',
       meta_group_id: 'source-group',
       is_archived: false,
     };
@@ -342,7 +338,6 @@ describe('Project image summary loading', () => {
           json: async () => ({
             id: 'proj-1',
             name: 'Large Image Project',
-            project_type: 'PT1',
             meta_group_id: 'line-group',
             is_archived: false,
             effective_archived: true,
@@ -733,7 +728,7 @@ describe('Project route transition quarantine', () => {
         return projectAResponse.promise;
       }
       if (url === '/api/projects/project-b') {
-        return Promise.resolve(jsonResponse({ id: 'project-b', name: 'Project B', project_type: 'PT1' }));
+        return Promise.resolve(jsonResponse({ id: 'project-b', name: 'Project B' }));
       }
       if (url === '/api/projects/project-b/metadata-dict') {
         return Promise.resolve(jsonResponse({ owner: 'B' }));
@@ -777,7 +772,7 @@ describe('Project route transition quarantine', () => {
     expect(projectASignal.aborted).toBe(true);
 
     await act(async () => {
-      projectAResponse.resolve(jsonResponse({ id: 'project-a', name: 'Late Project A', project_type: 'PT1' }));
+      projectAResponse.resolve(jsonResponse({ id: 'project-a', name: 'Late Project A' }));
       await Promise.resolve();
     });
 
@@ -841,7 +836,6 @@ describe('Project route transition quarantine', () => {
         return Promise.resolve(jsonResponse({
           id: projectId,
           name: projectId === 'project-a' ? 'Project A' : 'Project B',
-          project_type: 'PT1',
         }));
       }
       if (suffix === 'metadata-dict') return Promise.resolve(jsonResponse({}));
@@ -898,7 +892,7 @@ describe('Project route transition quarantine', () => {
 
     global.fetch = jest.fn((url, options = {}) => {
       if (url === '/api/projects/project-a') {
-        return Promise.resolve(jsonResponse({ id: 'project-a', name: 'Project A', project_type: 'PT1' }));
+        return Promise.resolve(jsonResponse({ id: 'project-a', name: 'Project A' }));
       }
       const aKey = {
         '/api/projects/project-a/metadata-dict': 'metadata',
@@ -910,7 +904,7 @@ describe('Project route transition quarantine', () => {
         return deferredA[aKey].promise;
       }
       if (url === '/api/projects/project-b') {
-        return Promise.resolve(jsonResponse({ id: 'project-b', name: 'Project B', project_type: 'PT1' }));
+        return Promise.resolve(jsonResponse({ id: 'project-b', name: 'Project B' }));
       }
       if (url === '/api/projects/project-b/metadata-dict') {
         return Promise.resolve(jsonResponse({ owner: 'B' }));
@@ -993,7 +987,7 @@ describe('Project route transition quarantine', () => {
       if (!match) return Promise.resolve(jsonResponse({}));
       const [, projectId, suffix = ''] = match;
       const isB = projectId === 'project-b';
-      if (!suffix) return Promise.resolve(jsonResponse({ id: projectId, name: isB ? 'Project B' : 'Project A', project_type: 'PT1' }));
+      if (!suffix) return Promise.resolve(jsonResponse({ id: projectId, name: isB ? 'Project B' : 'Project A' }));
       if (suffix === 'metadata-dict') return Promise.resolve(jsonResponse({ owner: isB ? 'B' : 'A' }));
       if (suffix === 'classes') return Promise.resolve(jsonResponse([]));
       if (suffix === 'configuration') return Promise.resolve(jsonResponse({ config: {} }));
@@ -1076,7 +1070,7 @@ describe('Project route ownership for project data actions', () => {
     const [, projectId, suffix = ''] = match;
     const isB = projectId === 'project-b';
     if (!suffix) {
-      return Promise.resolve(jsonResponse({ id: projectId, name: isB ? 'Project B' : 'Project A', project_type: 'PT1' }));
+      return Promise.resolve(jsonResponse({ id: projectId, name: isB ? 'Project B' : 'Project A' }));
     }
     if (suffix === 'configuration') return Promise.resolve(jsonResponse({ config: {} }));
     if (suffix === 'data-summary') {
@@ -1266,10 +1260,10 @@ describe('Project route ownership for project data actions', () => {
   });
 });
 
-function mockProjectFetch({ name = 'Header Project', projectType = 'PT1', config = {} } = {}) {
+function mockProjectFetch({ name = 'Header Project', config = {} } = {}) {
   global.fetch = jest.fn((url) => {
     if (url === '/api/projects/proj-1') {
-      return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name, project_type: projectType }) });
+      return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name }) });
     }
     if (url === '/api/projects/proj-1/metadata-dict') return Promise.resolve({ ok: true, json: async () => ({}) });
     if (url === '/api/projects/proj-1/classes') return Promise.resolve({ ok: true, json: async () => [] });
@@ -1292,20 +1286,16 @@ function resetProjectRouteState(search = '') {
   window.history.pushState({}, '', `/project/proj-1${search}`);
 }
 
-describe('Project title bar type label', () => {
+describe('Project title bar', () => {
   beforeEach(() => resetProjectRouteState());
   afterEach(() => jest.clearAllMocks());
 
-  test.each([
-    ['PT1', 'Type: Image'],
-    ['PT3', 'Type: Image'],
-    ['PT2', 'Type: Image'],
-  ])('renders the user-facing label for %s', async (projectType, expectedText) => {
-    mockProjectFetch({ name: 'Configurable Type Project', projectType });
+  test('shows the project name without a project type label', async () => {
+    mockProjectFetch({ name: 'Header Title Project' });
     render(<Project />);
 
-    expect(await screen.findByText(expectedText)).toBeInTheDocument();
-    expect(screen.queryByText(`Type: ${projectType}`)).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Header Title Project' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Type:/)).not.toBeInTheDocument();
   });
 });
 
@@ -1326,7 +1316,7 @@ describe('Project tab autosave coordination', () => {
     window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
     global.fetch = jest.fn((url) => {
       if (url === '/api/projects/proj-1') {
-        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Autosave Project', project_type: 'PT1' }) });
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Autosave Project' }) });
       }
       if (url === '/api/projects/proj-1/metadata-dict') {
         return Promise.resolve({ ok: true, json: async () => ({}) });
@@ -1398,13 +1388,13 @@ describe('Project tab autosave coordination', () => {
 describe('Project query parameter tab selection', () => {
   beforeEach(() => {
     mockPendingAutosave = false;
-    mockSearch = '?tab=inspection&part=part-42&batch=batch-9&review=manual&image=image-7&metadataTab=details&mprPane=coronal&overlays=overlay-a';
+    mockSearch = '?tab=inspection&part=part-42&batch=batch-9&review=manual&image=image-7';
     mockNavigate.mockClear();
     mockNavigate.mockImplementation(mockNavigateToLocation);
     window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
     global.fetch = jest.fn((url) => {
       if (url === '/api/projects/proj-1') {
-        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Inspection Project', project_type: 'PT1' }) });
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Inspection Project' }) });
       }
       if (url === '/api/projects/proj-1/metadata-dict') {
         return Promise.resolve({ ok: true, json: async () => ({}) });
@@ -1501,13 +1491,12 @@ describe('Project query parameter tab selection', () => {
     expect(screen.getByTestId('inspection-read-only')).toHaveTextContent('true');
   });
 
-  test('passes no MPR session to the Inspection workbench and keeps it across tab navigation', async () => {
+  test('passes no project type to the Inspection workbench and keeps it across tab navigation', async () => {
     render(<Project />);
 
     await waitFor(() => expect(screen.getByText('Inspection workbench')).toBeInTheDocument());
     const propNames = screen.getByTestId('inspection-prop-names').textContent.split(',');
-    expect(propNames).not.toContain('mprSession');
-    expect(propNames).not.toContain('onMprSessionChange');
+    expect(propNames).not.toContain('projectType');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Analyze' }));
     await waitFor(() => expect(screen.getByText('Analyze workbench')).toBeInTheDocument());
@@ -1532,7 +1521,7 @@ describe('Project query parameter tab selection', () => {
     expect(screen.queryByText('Metadata manager')).not.toBeInTheDocument();
   });
 
-  test('replaces the parent route query with allowlisted inspection share state and drops retired 3D params', async () => {
+  test('replaces the parent route query with allowlisted inspection share state', async () => {
     render(<Project />);
 
     await waitFor(() => expect(screen.getByText('Inspection workbench')).toBeInTheDocument());

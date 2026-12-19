@@ -8,12 +8,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from core.retired_ct import has_multiple_frames, image_record_is_retired_volume
-
 from .contracts import WorkflowImageInput
 
-# Retired 3D volume records (by extension or metadata) are rejected, never decoded.
-_NUMPY_MAGIC = b"\x93NUMPY"
 _TIFF_EXTENSIONS = (".tif", ".tiff")
 _ORDINARY_IMAGE_EXTENSIONS = (".bmp", ".gif", ".jpeg", ".jpg", ".png", ".webp")
 SUPPORTED_ANALYZE_SOURCE_EXTENSIONS = frozenset(
@@ -28,31 +24,10 @@ def is_supported_analyze_source_filename(filename: str | None) -> bool:
     )
 
 
-def is_retired_volume_source(filename: str | None, metadata: object = None) -> bool:
-    """Return whether a legacy record describes a retired 3D volume source.
-
-    Matches volume extensions (ignoring trailing dots/whitespace),
-    ``load_mode: volume`` and Analyze ``volume_overlay`` outputs.
-    """
-    return image_record_is_retired_volume(filename, metadata)
-
-
-def retired_volume_source_detail(filename: str | None) -> str:
-    """Return the client-safe rejection message for a retired volume source."""
-    return (
-        f"Analyze source '{filename}' is a 3D volume; 3D volume sources are "
-        "no longer supported"
-    )
-
-
 def decode_workflow_image(image_input: WorkflowImageInput) -> Image.Image:
-    """Decode a single-frame 2D image; 3D volumes and stacks are rejected."""
-    if is_retired_volume_source(image_input.filename, image_input.metadata):
-        raise ValueError(retired_volume_source_detail(image_input.filename))
-    if bytes(image_input.data[: len(_NUMPY_MAGIC)]) == _NUMPY_MAGIC:
-        raise ValueError(retired_volume_source_detail(image_input.filename))
+    """Decode a 2D image; only the first frame of a multi-frame file is used."""
     try:
-        return _decode_pillow_image(image_input.data, image_input.filename)
+        return _decode_pillow_image(image_input.data)
     except (UnidentifiedImageError, OSError, SyntaxError, TypeError) as exc:
         # Pillow raises TypeError for TIFFs whose IFDs lack required tags.
         raise ValueError(
@@ -60,15 +35,10 @@ def decode_workflow_image(image_input: WorkflowImageInput) -> Image.Image:
         ) from exc
 
 
-def _decode_pillow_image(payload: bytes, filename: str | None) -> Image.Image:
+def _decode_pillow_image(payload: bytes) -> Image.Image:
     with Image.open(io.BytesIO(payload)) as image:
-        # ``has_multiple_frames`` seeks to frame 1; ``n_frames`` would walk
-        # every TIFF IFD.
-        if image.format == "TIFF" and has_multiple_frames(image):
-            raise ValueError(
-                f"Analyze source '{filename}' is a multi-frame TIFF stack; "
-                "only single-frame images are supported"
-            )
+        # Pillow opens on frame 0; frames are never counted (``n_frames``
+        # walks every TIFF IFD).
         decoded = image.copy()
         decoded.load()
     return _pillow_image_to_rgb(decoded)

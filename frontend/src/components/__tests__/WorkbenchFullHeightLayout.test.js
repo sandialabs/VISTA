@@ -47,10 +47,6 @@ describe('full-height workbench layout CSS contracts', () => {
 });
 
 describe('inspection CSS contracts', () => {
-  test('no styles remain for the removed 3D workbench', () => {
-    expect(appCss).not.toMatch(/\.(pt3-|mpr-|segmentation-helper|splat-config|volume-slice)/);
-  });
-
   test('aggregate part label on inspection tiles stays visible in the tile title', () => {
     // jsdom ignores stylesheets, so the render tests cannot catch a rule that hides
     // this label. Guard it here: a blanket small-element hide previously blanked the

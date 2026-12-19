@@ -37,7 +37,9 @@ def engine(tmp_path):
             "CREATE TABLE projects (id TEXT PRIMARY KEY, "
             "project_type VARCHAR(16) NOT NULL DEFAULT 'PT1')",
             "CREATE TABLE project_metadata (id TEXT PRIMARY KEY, "
-            "project_id TEXT NOT NULL, key VARCHAR(255) NOT NULL, value JSON)",
+            "project_id TEXT NOT NULL, key VARCHAR(255) NOT NULL, value JSON, "
+            "created_at TIMESTAMP, updated_at TIMESTAMP, "
+            "UNIQUE (project_id, key))",
             "CREATE TABLE inspection_parts (id TEXT PRIMARY KEY, "
             "project_id TEXT NOT NULL, metadata JSON)",
             "CREATE TABLE data_instances (id TEXT PRIMARY KEY, "
@@ -498,3 +500,182 @@ def test_upgrade_leaves_no_streaming_options_on_shared_connection(engine):
         default.DefaultExecutionContext.create_server_side_cursor = original
     assert "SELECT" in server_side
     assert FIELDS_TABLE not in _tables(engine)
+
+
+ALL_PROJECTS_LAYOUT_KEY = "inspection_workbench.all_projects_interface_layout_default"
+PT2_LAYOUT_KEY = "inspection_workbench.project_type_interface_layout_default:PT2"
+
+
+def _metadata_rows(engine) -> dict:
+    with engine.connect() as conn:
+        return {
+            row.id: (row.key, row.value)
+            for row in conn.execute(
+                sa.text("SELECT id, key, value FROM project_metadata")
+            )
+        }
+
+
+@pytest.mark.parametrize(
+    "geometry",
+    [
+        {"line": {"x1": 0, "y1": 0, "x2": 1, "y2": 1, "axis": "axial"}},
+        {"box": {"x": 0, "y": 0, "width": 1, "height": 1, "axis": "coronal"}},
+        {"axis": "sagittal", "slice_index": 4},
+        {"cube": {"x": 0, "y": 0, "z": 0}},
+    ],
+    ids=["line-axis", "box-axis", "geometry-axis", "cube"],
+)
+def test_3d_slice_and_cube_annotations_block(engine, geometry):
+    project_id = _project(engine)
+    _insert(
+        engine,
+        "inspection_parts",
+        project_id=project_id,
+        metadata={
+            "annotations": [{"annotation_kind": "measurement", "geometry": geometry}]
+        },
+    )
+    _assert_blocked(engine, project_id, "3D slice or cube annotations")
+
+
+def test_2d_annotations_with_empty_axis_do_not_block(engine):
+    project_id = _project(engine)
+    _insert(
+        engine,
+        "inspection_parts",
+        project_id=project_id,
+        metadata={
+            "annotations": [
+                {
+                    "geometry": {
+                        "line": {"x1": 0, "y1": 0, "x2": 1, "y2": 1, "axis": ""}
+                    }
+                },
+                {"geometry": {"box": {"x": 0, "y": 0, "width": 1, "height": 1}}},
+            ]
+        },
+    )
+    _run(engine, migration.upgrade)
+
+
+def test_upgrade_strips_pt3_3d_guides_display_setting(engine):
+    project_id = _project(engine)
+    config = {
+        "display_settings": {"pt3_3d_guides": {"enabled": True}, "theme": "dark"},
+        "defect_types": [],
+    }
+    _insert(
+        engine,
+        "project_metadata",
+        id="config",
+        project_id=project_id,
+        key=CONFIG_KEY,
+        value=config,
+    )
+    _run(engine, migration.upgrade)
+    assert json.loads(_metadata_rows(engine)["config"][1]) == {
+        "display_settings": {"theme": "dark"},
+        "defect_types": [],
+    }
+
+
+@pytest.mark.parametrize("stored", ["PT2", " pt1 ", "pt1", "", "Image"])
+def test_upgrade_sets_every_project_type_to_pt1(engine, stored):
+    project_id = _project(engine, stored)
+    _run(engine, migration.upgrade)
+    with engine.connect() as conn:
+        value = conn.execute(
+            sa.text("SELECT project_type FROM projects WHERE id = :id"),
+            {"id": project_id},
+        ).scalar()
+    assert value == "PT1"
+
+
+def test_upgrade_keeps_newest_pt1_layout_default_for_all_projects(engine):
+    first, second = _project(engine), _project(engine)
+    for row_id, project_id, key, stamp in (
+        ("old", first, PT1_LAYOUT_KEY, "2026-01-01 00:00:00"),
+        ("new", second, PT1_LAYOUT_KEY, "2026-06-01 00:00:00"),
+        ("pt2", first, PT2_LAYOUT_KEY, "2026-09-01 00:00:00"),
+    ):
+        _insert(
+            engine,
+            "project_metadata",
+            id=row_id,
+            project_id=project_id,
+            key=key,
+            value={"layout": row_id},
+            updated_at=stamp,
+        )
+    _run(engine, migration.upgrade)
+    rows = _metadata_rows(engine)
+    assert set(rows) == {"new"}
+    assert rows["new"][0] == ALL_PROJECTS_LAYOUT_KEY
+    assert json.loads(rows["new"][1]) == {"layout": "new"}
+
+    _run(engine, migration.downgrade)
+    assert _metadata_rows(engine)["new"][0] == PT1_LAYOUT_KEY
+
+
+def test_upgrade_without_layout_defaults_creates_none(engine):
+    _project(engine)
+    _run(engine, migration.upgrade)
+    assert not any(
+        key == ALL_PROJECTS_LAYOUT_KEY for key, _ in _metadata_rows(engine).values()
+    )
+
+
+def test_layout_collapse_matches_app_resolver_ordering(engine):
+    """A default saved once (no updated_at) counts by its created_at."""
+    older, newer = _project(engine), _project(engine)
+    _insert(
+        engine,
+        "project_metadata",
+        id="updated-long-ago",
+        project_id=older,
+        key=PT1_LAYOUT_KEY,
+        value={"layout": "older"},
+        created_at="2025-01-01 00:00:00",
+        updated_at="2025-02-01 00:00:00",
+    )
+    _insert(
+        engine,
+        "project_metadata",
+        id="saved-once-recently",
+        project_id=newer,
+        key=PT1_LAYOUT_KEY,
+        value={"layout": "newer"},
+        created_at="2026-06-01 00:00:00",
+    )
+    _run(engine, migration.upgrade)
+    rows = _metadata_rows(engine)
+    assert set(rows) == {"saved-once-recently"}
+    assert rows["saved-once-recently"][0] == ALL_PROJECTS_LAYOUT_KEY
+
+
+def test_downgrade_does_not_collide_with_a_pt1_row_on_the_same_project(engine):
+    project_id = _project(engine)
+    _insert(
+        engine,
+        "project_metadata",
+        id="global",
+        project_id=project_id,
+        key=PT1_LAYOUT_KEY,
+        value={"layout": "global"},
+        created_at="2026-01-01 00:00:00",
+    )
+    _run(engine, migration.upgrade)
+    # After upgrade the PT1 key is an ordinary key and can be written again.
+    _insert(
+        engine,
+        "project_metadata",
+        id="rewritten",
+        project_id=project_id,
+        key=PT1_LAYOUT_KEY,
+        value={"layout": "rewritten"},
+    )
+    _run(engine, migration.downgrade)
+    rows = _metadata_rows(engine)
+    assert rows == {"global": (PT1_LAYOUT_KEY, rows["global"][1])}
+    assert json.loads(rows["global"][1]) == {"layout": "global"}

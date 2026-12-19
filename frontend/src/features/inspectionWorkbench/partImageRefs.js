@@ -1,4 +1,4 @@
-import { ALL_PARTS_ID, getSupportedPartAnnotations } from './useInspectionPartSelection';
+import { ALL_PARTS_ID } from './useInspectionPartSelection';
 import { parseMetadataBoolean } from '../../utils/imageIdentity';
 import { getProjectImageRecord, isDeletedProjectImageRecord } from './imageLookup';
 import { safeDecodeFilename } from './inspectionUtils';
@@ -167,9 +167,6 @@ const SOURCE_RECORD_STRUCTURAL_KEYS = new Set([
   'analysis_method_name', 'analysis_workflow_name', 'analysis_detections', 'analysis_label',
   'associated_metadata', 'associated_metadata_ref',
   'content_type', 'concurrent_record_revision',
-  // Retired: written by older versions' .nsipro ingest. Stored rows may still
-  // carry them; they stay hidden rather than surfacing as user metadata.
-  'nsipro_metadata', 'nsipro_payload',
 ]);
 
 export function getSourceRecordUserMetadata(record) {
@@ -415,11 +412,15 @@ export function getAllLoadedImageRefModalities(imageRefs = [], projectConfigurat
   return orderLoadedModalities(loadedModalities, projectModalities, true);
 }
 
+function hasPartAnnotations(part) {
+  return Array.isArray(part?.metadata?.annotations) && part.metadata.annotations.length > 0;
+}
+
 export function getPartLayerAvailability(part, imageRefs = []) {
   return {
     source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
     overlay: imageRefs.some((entry) => entry.overlay),
-    annotation: getSupportedPartAnnotations(part).length > 0,
+    annotation: hasPartAnnotations(part),
     crop: imageRefs.some((entry) => entry.cropChild),
   };
 }
@@ -428,7 +429,7 @@ export function getAggregateLayerAvailability(imageRefs = [], parts = []) {
   return {
     source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
     overlay: imageRefs.some((entry) => entry.overlay),
-    annotation: parts.some((part) => getSupportedPartAnnotations(part).length > 0),
+    annotation: parts.some(hasPartAnnotations),
     crop: imageRefs.some((entry) => entry.cropChild),
   };
 }

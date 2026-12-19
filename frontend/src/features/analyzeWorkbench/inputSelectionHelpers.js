@@ -39,8 +39,7 @@ export function sanitizeAnalyzeInputSource(inputSource) {
 export function imageLabel(image) {
   const filename = image?.filename || 'Image';
   const side = image?.side ? ` / ${image.side}` : '';
-  const slice = image?.slice_index !== null && image?.slice_index !== undefined ? ` / slice ${image.slice_index}` : '';
-  return `${filename}${side}${slice}`;
+  return `${filename}${side}`;
 }
 
 export function partIdFor(part) {

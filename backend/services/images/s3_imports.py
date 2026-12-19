@@ -16,11 +16,9 @@ from urllib.parse import unquote, urlparse
 from pydantic import ValidationError
 
 from core.config import settings
-from core.retired_nsipro import NSIPRO_RETIRED_DETAIL, is_nsipro_filename
 from schemas import images as image_schemas
 from services.errors import PayloadTooLargeError, UpstreamError, ValidationFailedError
 from services.images import limits as image_limit_service
-from services.images import metadata as image_metadata_service
 from services.images import upload as image_upload_service
 from utils.boto3_client import list_s3_objects
 
@@ -207,15 +205,6 @@ def validate_import_items(
 def _validated_item(
     request: image_schemas.S3ImportRequest, position: int, key: str, bucket: str
 ) -> S3ImportItem:
-    # Only the key is checked (volume extensions, ignoring trailing dots and
-    # whitespace): object content is not inspected here, because the import
-    # copies objects server-side without downloading them. A volume or stack
-    # stored under an image name is still refused when Analyze decodes it
-    # (NumPy magic and multi-frame TIFF are rejected at decode time).
-    if image_metadata_service.is_unsupported_volume_filename(key):
-        raise ValueError(image_metadata_service.UNSUPPORTED_VOLUME_DETAIL)
-    if is_nsipro_filename(key):
-        raise ValueError(NSIPRO_RETIRED_DETAIL)
     if not is_supported_s3_file(key):
         raise ValueError("Unsupported file type")
     # Provenance is assigned last and cannot be overridden by shared or

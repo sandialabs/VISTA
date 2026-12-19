@@ -5,11 +5,10 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-from core.retired_nsipro import NSIPRO_RETIRED_DETAIL, is_nsipro_metadata_bundle
 from repositories import audit as audit_repository
 from repositories import inspection as inspection_repository
 from repositories import project_metadata as project_metadata_repository
-from services.errors import NotFoundError, UnprocessableError
+from services.errors import NotFoundError
 from services.inspection import parts as inspection_part_service
 
 
@@ -49,8 +48,6 @@ def combine_metadata_source_values(source_payloads: list[dict]) -> dict:
 
 
 def _add_source(resolved: _ResolvedSources, key: str, value: dict) -> None:
-    if is_nsipro_metadata_bundle(value):
-        raise UnprocessableError(f"{NSIPRO_RETIRED_DETAIL} (metadata source {key!r})")
     resolved.source_refs.append(
         {
             "project_metadata_key": key,
@@ -135,14 +132,9 @@ async def _write_in_transaction(*, db, project_id, part_id, patch, user_email):
 
 
 async def update_inspection_part_metadata_sources(
-    *, db, project, project_id: uuid.UUID, part_id: uuid.UUID, payload, user_email: str
+    *, db, project_id: uuid.UUID, part_id: uuid.UUID, payload, user_email: str
 ) -> dict:
-    """Replace a part's metadata-source association.
-
-    Sources that are retired ``.nsipro`` bundles are refused with 422.
-    ``project`` is accepted for callers.
-    """
-    del project
+    """Replace a part's metadata-source association."""
     part = await inspection_repository.get_inspection_part_for_update(
         db=db, project_id=project_id, part_id=part_id
     )

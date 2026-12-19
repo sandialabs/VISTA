@@ -86,7 +86,6 @@ function ProjectDataPanel({
               <div className="upload-section">
                 <ImageUploader
                   projectId={projectId}
-                  projectType={project?.project_type}
                   onUploadComplete={handleUploadComplete}
                   onProjectMetadataLoaded={handleProjectMetadataLoaded}
                   setError={setActiveProjectError}
@@ -141,7 +140,6 @@ function ProjectDataPanel({
           projectId={projectId}
           parts={projectParts}
           images={projectImages}
-          projectConfiguration={projectConfiguration}
           onAssignmentsChanged={handleProjectCollectionsChanged}
           setError={setActiveProjectError}
         />
@@ -177,7 +175,6 @@ function ProjectDataPanel({
       {activeProjectDataTab === 'metadata' && projectPartsAvailable && (
         <MetadataManagerTab
           projectId={projectId}
-          projectConfiguration={projectConfiguration}
           metadata={metadata}
           parts={projectParts}
           onAssociationsChanged={handleMetadataAssociationsChanged}

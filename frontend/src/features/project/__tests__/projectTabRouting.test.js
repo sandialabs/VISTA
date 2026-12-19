@@ -27,12 +27,6 @@ describe('parseProjectTabQuery', () => {
     expect(parseProjectTabQuery('?tab=inspection').queryInspectionLaunchFilters).toBeNull();
     expect(parseProjectTabQuery('?tab=analyze&batch=b1').queryInspectionLaunchFilters).toBeNull();
   });
-
-  test('ignores retired 3D share params in old links', () => {
-    expect(parseProjectTabQuery('?tab=inspection&part=p1&mprPane=coronal&overlays=a,b&metadataTab=other').queryInspectionLaunchFilters)
-      .toEqual({ selected_part_id: 'p1' });
-    expect(parseProjectTabQuery('?tab=inspection&mprPane=volume&overlays=x').queryInspectionLaunchFilters).toBeNull();
-  });
 });
 
 describe('normalizeInterfaceHierarchy and selectMainTab', () => {
@@ -59,11 +53,5 @@ describe('project tab search builders', () => {
     const share = new URLSearchParams({ part: 'p2' });
     expect(buildInspectionShareSearch('?tab=inspection&batch=b1&keep=1', share)).toBe('tab=inspection&keep=1&part=p2');
     expect(buildInspectionShareSearch('?tab=inspection&part=p2', share)).toBeNull();
-  });
-
-  test('drops retired 3D share params when the share state is rewritten', () => {
-    const share = new URLSearchParams({ part: 'p2' });
-    expect(buildInspectionShareSearch('?tab=inspection&part=p2&mprPane=coronal&overlays=a&metadataTab=other', share))
-      .toBe('tab=inspection&part=p2');
   });
 });

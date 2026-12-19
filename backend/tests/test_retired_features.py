@@ -1,4 +1,4 @@
-"""Retired PT2 project type: migration, validation, import mapping, and legacy configs."""
+"""Retired features: the PT2 migration (0017) and retired configuration sections."""
 
 import importlib.util
 import json
@@ -7,16 +7,8 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from pydantic import ValidationError
 
-from core.project_types import (
-    PROJECT_TYPES,
-    map_legacy_project_type,
-    normalize_project_type,
-    project_type_label,
-)
 from schemas.inspection_workspace import InspectionProjectConfiguration
-from schemas.projects import ProjectCreate, ProjectUpdate
 from services.inspection import workspace as workspace_service
 
 MIGRATION_PATH = (
@@ -179,35 +171,6 @@ def test_migration_is_noop_without_pt2(legacy_engine):
         )
 
 
-def test_project_type_constants():
-    assert PROJECT_TYPES == ("PT1",)
-    assert normalize_project_type("PT2") == "PT1"
-    assert normalize_project_type(" pt2 ") == "PT1"
-    assert normalize_project_type("pt3") == "PT1"
-    assert normalize_project_type("bogus") == "PT1"
-    assert normalize_project_type(None) == "PT1"
-    assert map_legacy_project_type("PT2") == "PT1"
-    assert map_legacy_project_type(None) is None
-    assert project_type_label("PT1") == "Image"
-
-
-@pytest.mark.parametrize(
-    "value", ["PT2", "pt2", " PT2 ", "PT3", "pt3", "PT4", "Image", "CT", ""]
-)
-def test_create_and_update_reject_unsupported_project_types(value):
-    with pytest.raises(ValidationError):
-        ProjectCreate(name="p", meta_group_id="g", project_type=value)
-    with pytest.raises(ValidationError):
-        ProjectUpdate(project_type=value)
-
-
-def test_create_accepts_supported_project_types():
-    assert ProjectCreate(
-        name="p", meta_group_id="g", project_type="pt1"
-    ).project_type == ("PT1")
-    assert ProjectUpdate(project_type=" pt1 ").project_type == "PT1"
-
-
 LEGACY_CONFIG = {
     "defect_types": [{"name": "Crack", "color": "#ef4444"}],
     "process_settings": {
@@ -224,7 +187,6 @@ LEGACY_CONFIG = {
         "anomaly_colormap": "viridis",
         "grayscale_base_image": "maybe",
         "inspection_tile_max_columns": 6,
-        "pt3_3d_guides": {"crosshair_line_width_px": "nan"},
     },
 }
 
@@ -238,23 +200,19 @@ def test_schema_ignores_retired_sections_even_if_invalid():
 
 
 def test_strip_retired_configuration_keys():
-    stripped = workspace_service.configuration_for_project_type(LEGACY_CONFIG, "PT3")
+    stripped = workspace_service.strip_retired_configuration_keys(LEGACY_CONFIG)
     assert set(stripped) == {"defect_types", "display_settings"}
     assert stripped["display_settings"] == {"inspection_tile_max_columns": 6}
     # The input is not mutated.
-    assert "pt3_3d_guides" in LEGACY_CONFIG["display_settings"]
+    assert "anomaly_colormap" in LEGACY_CONFIG["display_settings"]
     assert workspace_service.strip_retired_configuration_keys(None) == {}
 
 
 def test_default_configuration_has_no_retired_sections():
-    for project_type in ("PT1", "PT3", "PT2"):
-        config = workspace_service.default_project_configuration(project_type)
-        for key in workspace_service.RETIRED_CONFIGURATION_KEYS:
-            assert key not in config
-        assert config["display_settings"] == {"inspection_tile_max_columns": 8}
-    assert "file_naming_scheme" not in workspace_service.default_project_configuration(
-        "PT2"
-    )
+    config = workspace_service.default_project_configuration()
+    for key in workspace_service.RETIRED_CONFIGURATION_KEYS:
+        assert key not in config
+    assert config["display_settings"] == {"inspection_tile_max_columns": 8}
 
 
 def test_workspace_state_drops_retired_shortcut_help_flag():
@@ -265,25 +223,8 @@ def test_workspace_state_drops_retired_shortcut_help_flag():
     assert state["inspector"]["view_name"] == "front"
 
 
-def test_project_response_maps_unmigrated_pt2_rows_to_pt1():
-    import datetime
-
-    from schemas.projects import Project
-
-    project = Project.model_validate(
-        {
-            "id": uuid.uuid4(),
-            "name": "legacy",
-            "meta_group_id": "g",
-            "project_type": "PT2",
-            "created_at": datetime.datetime.now(datetime.UTC),
-        }
-    )
-    assert project.project_type == "PT1"
-
-
 # --------------------------------------------------------------------------
-# API behavior with legacy (unmigrated) rows and legacy stored configuration
+# API behavior with legacy stored configuration
 # --------------------------------------------------------------------------
 
 LEGACY_GROUP = "legacy-types"
@@ -303,36 +244,14 @@ def _run(coro):
     return asyncio.get_event_loop().run_until_complete(coro)
 
 
-def _create(client, name, project_type="PT1"):
+def _create(client, name):
     response = client.post(
         "/api/projects/",
-        json={
-            "name": name,
-            "meta_group_id": LEGACY_GROUP,
-            "project_type": project_type,
-        },
+        json={"name": name, "meta_group_id": LEGACY_GROUP},
         headers=LEGACY_HEADERS,
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
-
-
-def _set_stored_type(project_id, value):
-    from sqlalchemy import update
-
-    from core import models
-    from tests.conftest import TestingSessionLocal
-
-    async def apply():
-        async with TestingSessionLocal() as session:
-            await session.execute(
-                update(models.Project)
-                .where(models.Project.id == uuid.UUID(project_id))
-                .values(project_type=value)
-            )
-            await session.commit()
-
-    _run(apply())
 
 
 def _stored_config(project_id):
@@ -369,96 +288,6 @@ def _store_config(project_id, value):
             await session.commit()
 
     _run(apply())
-
-
-@pytest.mark.parametrize("stored", ["PT2", " pt2 ", "pt1", "BOGUS", ""])
-def test_unmigrated_project_types_read_as_image(client, stored):
-    project_id = _create(client, f"legacy {stored!r}")
-    _set_stored_type(project_id, stored)
-    detail = client.get(f"/api/projects/{project_id}", headers=LEGACY_HEADERS)
-    assert detail.status_code == 200, detail.text
-    assert detail.json()["project_type"] == "PT1"
-    listing = client.get("/api/projects/", headers=LEGACY_HEADERS)
-    assert listing.status_code == 200, listing.text
-    items = client.get(
-        "/api/dashboard/items",
-        params={"meta_group_id": LEGACY_GROUP},
-        headers=LEGACY_HEADERS,
-    )
-    assert items.status_code == 200, items.text
-
-
-def test_dashboard_type_filter_matches_displayed_type(client):
-    legacy = _create(client, "legacy pt2")
-    _set_stored_type(legacy, "PT2")
-    lower_ct = _create(client, "lower ct")
-    _set_stored_type(lower_ct, "pt3")
-    image = _create(client, "image")
-
-    def names(project_type):
-        response = client.get(
-            "/api/dashboard/items",
-            params={"meta_group_id": LEGACY_GROUP, "project_type": project_type},
-            headers=LEGACY_HEADERS,
-        )
-        assert response.status_code == 200, response.text
-        return sorted(project["name"] for project in response.json()["projects"])
-
-    assert names("PT1") == ["image", "legacy pt2"]
-    assert names("pt1") == ["image", "legacy pt2"]
-    assert names("PT2") == ["image", "legacy pt2"]
-    assert names("PT3") == ["lower ct"]
-    assert names("BOGUS") == []
-    assert image
-
-
-def test_clone_between_legacy_and_current_same_type(client):
-    legacy = _create(client, "legacy source")
-    _set_stored_type(legacy, "PT2")
-    target = _create(client, "target")
-    response = client.post(
-        f"/api/projects/{target}/configuration/clone",
-        json={"source_project_id": legacy},
-        headers=LEGACY_HEADERS,
-    )
-    assert response.status_code == 200, response.text
-
-    # Legacy CT (PT3) rows stay a distinct type: they clone among themselves
-    # but never with Image projects.
-    ct_source = _create(client, "ct source")
-    _set_stored_type(ct_source, "pt3")
-    ct_target = _create(client, "ct target")
-    _set_stored_type(ct_target, "PT3")
-    response = client.post(
-        f"/api/projects/{ct_target}/configuration/clone",
-        json={"source_project_id": ct_source},
-        headers=LEGACY_HEADERS,
-    )
-    assert response.status_code == 200, response.text
-
-    cross = client.post(
-        f"/api/projects/{ct_target}/configuration/clone",
-        json={"source_project_id": target},
-        headers=LEGACY_HEADERS,
-    )
-    assert cross.status_code == 400, cross.text
-
-
-def test_type_layout_default_from_legacy_project_uses_normalized_key(client):
-    legacy = _create(client, "legacy layout source")
-    _set_stored_type(legacy, "PT2")
-    reader = _create(client, "layout reader")
-    response = client.post(
-        f"/api/projects/{legacy}/configuration/interface-layout/project-type-default",
-        json={"layout_model": LAYOUT},
-        headers=LEGACY_HEADERS,
-    )
-    assert response.status_code == 200, response.text
-    assert PT1_LAYOUT_KEY in _stored_config(legacy)
-    assert PT2_LAYOUT_KEY not in _stored_config(legacy)
-    config = client.get(f"/api/projects/{reader}/configuration", headers=LEGACY_HEADERS)
-    assert config.status_code == 200, config.text
-    assert config.json()["config"]["interface_layout"]["default_model"] == LAYOUT
 
 
 @pytest.mark.parametrize(
@@ -526,7 +355,7 @@ def test_clone_does_not_copy_malformed_or_retired_settings(client):
     assert "ui_sections" not in stored
 
 
-def test_legacy_archive_import_drops_retired_keys_and_pt2_layout(client):
+def test_legacy_archive_import_drops_retired_keys(client):
     import io
     import zipfile
 
@@ -535,7 +364,6 @@ def test_legacy_archive_import_drops_retired_keys_and_pt2_layout(client):
         source,
         {
             "defect_types": [],
-            "file_naming_scheme": {"use_filename_convention": True},
             "process_settings": "garbage",
             "ui_sections": {"a": False},
             "display_settings": "bad",
@@ -558,19 +386,14 @@ def test_legacy_archive_import_drops_retired_keys_and_pt2_layout(client):
                     exported_config = backup.get("project_configuration") or {}
                     assert "process_settings" not in exported_config
                     assert "ui_sections" not in exported_config
-                    backup["project"]["project_type"] = " pt2 "
                     for entry in backup.get("project_metadata", []):
                         if entry.get("key") == CONFIG_KEY:
                             entry["value_json"] = {
                                 "defect_types": [],
-                                "file_naming_scheme": {"use_filename_convention": True},
                                 "process_settings": "garbage",
                                 "ui_sections": {"a": False},
                                 "display_settings": "bad",
                             }
-                    backup.setdefault("project_metadata", []).append(
-                        {"key": PT2_LAYOUT_KEY, "value_json": LAYOUT}
-                    )
                     data = json.dumps(backup).encode()
                 legacy.writestr(info, data)
     preview = client.post(
@@ -579,7 +402,6 @@ def test_legacy_archive_import_drops_retired_keys_and_pt2_layout(client):
         headers=LEGACY_HEADERS,
     )
     assert preview.status_code == 200, preview.text
-    assert preview.json()["projects"][0]["project_type"] == "PT1"
     imported = client.post(
         "/api/projects/import",
         files={"file": ("p.vistabundle", buffer.getvalue(), "application/zip")},
@@ -589,8 +411,7 @@ def test_legacy_archive_import_drops_retired_keys_and_pt2_layout(client):
     assert imported.status_code == 200, imported.text
     new_id = imported.json()["projects_created"][0]["new_project_id"]
     stored = _stored_config(new_id)
-    assert PT2_LAYOUT_KEY not in stored
     config = stored[CONFIG_KEY]
-    for key in ("process_settings", "ui_sections", "file_naming_scheme"):
+    for key in ("process_settings", "ui_sections"):
         assert key not in config
     assert config["display_settings"] == {"inspection_tile_max_columns": 8}

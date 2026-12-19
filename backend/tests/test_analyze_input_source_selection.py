@@ -24,7 +24,6 @@ def _create_project(client):
             "name": "Analyze Input Selection",
             "description": "source filtering regression",
             "meta_group_id": "analyze-input",
-            "project_type": "PT1",
         },
         headers=headers,
     )

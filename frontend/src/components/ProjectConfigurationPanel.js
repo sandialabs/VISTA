@@ -10,7 +10,7 @@ import { rethrowWithServerDetail } from '../api/client';
 import {
   cloneProjectConfiguration,
   saveProjectInterfaceLayoutDefault,
-  saveProjectTypeInterfaceLayoutDefault,
+  saveAllProjectsInterfaceLayoutDefault,
 } from '../api/projects';
 import { normalizeProjectConfiguration } from '../features/projectConfiguration/configurationSchema';
 import { getCloneConfigOrThrow } from '../features/projectConfiguration/cloneConfigValidation';
@@ -21,7 +21,6 @@ import CalibrationConfigurationPanel from './projectConfiguration/CalibrationCon
 import NcrConfigurationPanel from './projectConfiguration/NcrConfigurationPanel';
 import TransientStatusBanner from './TransientStatusBanner';
 import { isProjectReadOnly } from '../utils/projectLock';
-import { getProjectTypeLabel } from '../projectTypes';
 
 const CONFIGURATION_SUBTABS = [
   { id: 'general', label: 'General', panelId: 'configuration-general-panel' },
@@ -33,7 +32,6 @@ const CONFIGURATION_SUBTAB_IDS = new Set(CONFIGURATION_SUBTABS.map((subtab) => s
 const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel({
   projectId,
   project = null,
-  projectType,
   currentInterfaceLayout = null,
   isAdminUser = false,
   onConfigurationSaved = null,
@@ -48,7 +46,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     config,
     setConfig,
     availableProjects,
-    currentProjectType,
     loading,
     saving,
     error,
@@ -67,7 +64,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   } = useProjectConfigurationEditor({
     ref,
     projectId,
-    projectType,
     readOnly,
     onConfigurationSaved,
   });
@@ -85,13 +81,12 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   }, [activeConfigurationSubtab, onActiveSubtabChange]);
 
   const [savingInterfaceLayoutDefault, setSavingInterfaceLayoutDefault] = useState(false);
-  const [savingProjectTypeLayoutDefault, setSavingProjectTypeLayoutDefault] = useState(false);
+  const [savingAllProjectsLayoutDefault, setSavingAllProjectsLayoutDefault] = useState(false);
   const hasCompatibleCopySources = availableProjects.length > 0;
   const selectedCopySourceProject = availableProjects.find((project) => project.id === copySourceProjectId) || null;
   const [primaryError, diagnosticError] = typeof error === 'string'
     ? error.split('\n\n', 2)
     : ['', ''];
-  const activeProjectType = projectType || currentProjectType;
   // The calibration scale input only exists on the Calibration subtab. An
   // unfinished scale there is never applied to the configuration, so it must
   // not keep blocking saves once that subtab is left.
@@ -141,7 +136,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
         setConfig((previous) => normalizeProjectConfiguration({
           ...previous,
           ...payload.config,
-        }, activeProjectType));
+        }));
         if (typeof onConfigurationSaved === 'function') {
           onConfigurationSaved(payload.config);
         }
@@ -155,26 +150,26 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     }
   };
 
-  const saveInterfaceLayoutAsProjectTypeDefault = async () => {
-    if (!currentInterfaceLayout || savingProjectTypeLayoutDefault || !isAdminUser) return;
+  const saveInterfaceLayoutAsAllProjectsDefault = async () => {
+    if (!currentInterfaceLayout || savingAllProjectsLayoutDefault || !isAdminUser) return;
     try {
-      setSavingProjectTypeLayoutDefault(true);
+      setSavingAllProjectsLayoutDefault(true);
       setError(null);
       setStatusMessage('');
-      const payload = await saveProjectTypeInterfaceLayoutDefault(
+      const payload = await saveAllProjectsInterfaceLayoutDefault(
         projectId,
         currentInterfaceLayout,
-        { errorLabel: `Failed to save ${getProjectTypeLabel(activeProjectType)} interface default` },
+        { errorLabel: 'Failed to save the interface default for all projects' },
       );
       if (payload?.config && typeof onConfigurationSaved === 'function') {
         onConfigurationSaved(payload.config);
       }
-      setStatusMessage(`Current interface saved as the default for ${getProjectTypeLabel(activeProjectType)} projects.`);
+      setStatusMessage('Current interface saved as the default for all projects.');
     } catch (err) {
-      const message = err.message || 'Failed to save project type interface default';
+      const message = err.message || 'Failed to save the interface default for all projects';
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
     } finally {
-      setSavingProjectTypeLayoutDefault(false);
+      setSavingAllProjectsLayoutDefault(false);
     }
   };
 
@@ -205,10 +200,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
         });
 
       const clonedConfig = getCloneConfigOrThrow(cloneData);
-      const nextClonedConfig = normalizeProjectConfiguration(
-        clonedConfig,
-        currentProjectType || projectType,
-      );
+      const nextClonedConfig = normalizeProjectConfiguration(clonedConfig);
       markConfigurationSynced(nextClonedConfig);
       setConfig(nextClonedConfig);
       const copiedFromProject = selectedCopySourceProject?.name || 'existing project';
@@ -278,7 +270,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               addDefectType={addDefectType}
               updateDefectType={updateDefectType}
               removeDefectType={removeDefectType}
-              currentProjectType={currentProjectType}
               hasCompatibleCopySources={hasCompatibleCopySources}
               availableProjects={availableProjects}
               copySourceProjectId={copySourceProjectId}
@@ -337,12 +328,12 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               <button
                 className="btn btn-secondary"
                 type="button"
-                disabled={readOnly || !currentInterfaceLayout || savingProjectTypeLayoutDefault}
-                onClick={saveInterfaceLayoutAsProjectTypeDefault}
+                disabled={readOnly || !currentInterfaceLayout || savingAllProjectsLayoutDefault}
+                onClick={saveInterfaceLayoutAsAllProjectsDefault}
               >
-                {savingProjectTypeLayoutDefault
-                  ? 'Saving Type Layout...'
-                  : `Save Current Interface as ${getProjectTypeLabel(activeProjectType)} Default`}
+                {savingAllProjectsLayoutDefault
+                  ? 'Saving Layout...'
+                  : 'Save Current Interface as Default for All Projects'}
               </button>
             )}
             <span className="configuration-action-status" aria-live="polite">

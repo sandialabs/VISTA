@@ -1,16 +1,14 @@
-"""Red-team tests: 3D volume data is rejected at every ingestion and Analyze path.
+"""Upload checks: 3D volume files, ``.nsipro`` files and multi-frame TIFF stacks.
 
-VISTA stores 2D images only. ``.npy``/``.npz``/``.inspiro`` volumes and
-multi-frame TIFF stacks must be refused with a clean client error at single
-upload, batch upload, S3 listing and S3 import, and legacy volume records
-that already exist must not crash Analyze.
+VISTA stores single-frame 2D images only. ``.npy``/``.npz``/``.inspiro``
+volumes, ``.nsipro`` files and multi-frame TIFF stacks are refused with a
+clean client error at single and batch upload; S3 listing and import only
+accept the 2D image extension allowlist.
 """
 
-import base64
 import io
 import json
 import struct
-import uuid
 import zipfile
 
 import numpy as np
@@ -19,20 +17,14 @@ from PIL import Image
 
 import utils.boto3_client as boto3_client_module
 from services.images import upload as image_upload_service
-from tests.legacy_rows import insert_legacy_image_row
+from services.images import upload_rules
 
 VOLUME_DETAIL = (
     "3D volume files (.npy, .npz, .inspiro) are not supported; upload 2D images instead"
 )
 STACK_DETAIL = "Multi-frame TIFF stacks are not supported; upload single-frame images"
-RETIRED_VOLUME_METADATA_KEYS = (
-    "load_mode",
-    "tiff_dimensionality",
-    "frame_count",
-    "volume_shape",
-    "voxel_dtype",
-    "interpretation",
-    "source_kind",
+NSIPRO_DETAIL = (
+    ".nsipro metadata is no longer supported; associate .json metadata instead"
 )
 
 
@@ -174,36 +166,6 @@ def test_batch_upload_rejects_volume_extensions_per_item(client, filename, build
 
 
 @pytest.mark.parametrize(
-    ("filename", "payload"),
-    [
-        ("disguised.png", _npy_bytes()),
-        ("disguised.tif", _npy_bytes()),
-        ("disguised.jpg", _npy_bytes(shape=(2, 2), dtype=np.uint8)),
-        # No extension at all: content sniffing still catches NumPy data.
-        ("no-extension", _npy_bytes()),
-    ],
-    ids=[
-        "npy-as-png",
-        "npy-as-tif",
-        "npy-as-jpg",
-        "npy-no-extension",
-    ],
-)
-def test_upload_rejects_numpy_content_under_another_name(client, filename, payload):
-    pid = _create_project(client)
-
-    response = _upload(client, pid, filename, payload, "image/png")
-
-    _assert_rejected(response, VOLUME_DETAIL)
-    _assert_no_images(client, pid)
-
-    batch = _batch(client, pid, [(filename, payload)])
-    assert batch.status_code == 201, batch.text
-    assert batch.json()["uploaded"] == []
-    assert batch.json()["failed"][0]["detail"] == VOLUME_DETAIL
-
-
-@pytest.mark.parametrize(
     "payload_factory", [_npz_bytes, _inspiro_bytes], ids=["npz", "inspiro"]
 )
 @pytest.mark.parametrize("filename", ["archive.png", "archive.webp"])
@@ -298,8 +260,6 @@ def test_single_frame_tiff_is_accepted_with_2d_metadata_only(client):
     assert metadata["pixel_dtype"] == "uint16"
     assert metadata["bit_depth"] == 16
     assert metadata["intensity_range"] == {"min": 100, "max": 65000}
-    for key in RETIRED_VOLUME_METADATA_KEYS:
-        assert key not in metadata
 
 
 def test_single_frame_rgb_tiff_batch_upload_is_accepted(client):
@@ -312,22 +272,6 @@ def test_single_frame_rgb_tiff_batch_upload_is_accepted(client):
     metadata = uploaded["image"]["metadata"]
     assert metadata["color_mode"] == "rgb"
     assert metadata["width"] == 7 and metadata["height"] == 6
-    for key in RETIRED_VOLUME_METADATA_KEYS:
-        assert key not in metadata
-
-
-def test_client_supplied_volume_metadata_on_2d_upload_is_not_a_volume(client):
-    """Retired keys a client sends are kept as user metadata, never acted on."""
-    pid = _create_project(client)
-
-    response = client.post(
-        f"/api/projects/{pid}/images",
-        files={"file": ("slice.png", io.BytesIO(_png_bytes()), "image/png")},
-        data={"metadata": json.dumps({"load_mode": "volume"})},
-    )
-
-    assert response.status_code == 201, response.text
-    assert client.get(f"/api/projects/{pid}/parts").json() == []
 
 
 def _truncated_multi_frame_tiff() -> bytes:
@@ -394,19 +338,7 @@ def test_tiff_ifd_loop_is_read_as_one_frame_without_hanging(client):
     response = _upload(client, pid, "loop.tif", _tiff_with_looping_ifd(), "image/tiff")
 
     assert response.status_code == 201, response.text
-    metadata = response.json()["metadata"]
-    for key in RETIRED_VOLUME_METADATA_KEYS:
-        assert key not in metadata
-
-
-def test_png_with_numpy_bytes_is_rejected_not_crashed(client):
-    pid = _create_project(client)
-    payload = _npy_bytes(shape=(4, 4), dtype=np.uint8)
-
-    response = _upload(client, pid, "image.png", payload, "image/png")
-
-    assert response.status_code == 400
-    assert response.json()["detail"] == VOLUME_DETAIL
+    assert response.json()["metadata"]["width"] == 8
 
 
 class _FakeS3:
@@ -463,13 +395,16 @@ def test_s3_listing_omits_volume_extensions(client, monkeypatch):
     ]
 
 
-def test_s3_import_rejects_volume_keys_before_storage(client, fake_s3):
+def test_s3_import_rejects_non_image_keys_before_storage(client, fake_s3):
     pid = _create_project(client)
     keys = [
         "incoming/a.png",
         "incoming/b.npy",
         "incoming/C.NPZ",
         "incoming/d.inspiro",
+        "incoming/e.nsipro",
+        "incoming/f.npy.",
+        "incoming/g.npz ",
     ]
 
     response = client.post(
@@ -480,139 +415,11 @@ def test_s3_import_rejects_volume_keys_before_storage(client, fake_s3):
     assert response.status_code == 201, response.text
     body = response.json()
     assert [item["filename"] for item in body["imported"]] == ["a.png"]
-    assert body["failed"] == [{"key": key, "error": VOLUME_DETAIL} for key in keys[1:]]
+    assert body["failed"] == [
+        {"key": key, "error": "Unsupported file type"} for key in keys[1:]
+    ]
     assert fake_s3.head_calls == ["incoming/a.png"]
     assert fake_s3.copy_calls == ["incoming/a.png"]
-
-
-# --- Analyze on legacy volume records -------------------------------------
-
-
-def _analyze_project_with_part(client, filename, metadata, payload):
-    pid = _create_project(client, name=f"analyze-{filename}")
-    image_id = insert_legacy_image_row(
-        project_id=pid,
-        filename=filename,
-        raw=payload,
-        metadata={
-            **metadata,
-            "analysis_inline_image_base64": base64.b64encode(payload).decode("ascii"),
-        },
-    )
-    part = client.post(
-        f"/api/projects/{pid}/parts",
-        json={
-            "serial_number": "LEGACY-1",
-            "display_name": "Legacy",
-            "metadata": {
-                "source_images": [{"filename": filename, "image_id": str(image_id)}]
-            },
-        },
-    )
-    assert part.status_code == 201, part.text
-    return pid, str(image_id)
-
-
-def _analyze_workflow(pid, image_id):
-    return {
-        "name": "legacy volume analyze",
-        "source": {
-            "id": "manual",
-            "label": "Manual",
-            "kind": "manual_selection",
-            "project_id": pid,
-            "selected_image_ids": [image_id],
-            "image_count": 1,
-            "part_count": 1,
-        },
-        "nodes": [
-            {
-                "id": "input",
-                "method_id": "source.project_part_images",
-                "parameters": {},
-            },
-            {
-                "id": "gray",
-                "method_id": "preprocess.minmax_normalization",
-                "parameters": {},
-            },
-        ],
-        "edges": [{"source_node": "input", "target_node": "gray"}],
-    }
-
-
-LEGACY_VOLUME_IDS = [
-    "npy",
-    "npz-upper",
-    "inspiro",
-    "tiff-stack-labeled",
-    "tiff-stack-unlabeled",
-    "png-labeled-volume",
-]
-LEGACY_VOLUME_RECORDS = [
-    ("legacy.npy", {"load_mode": "volume"}, _npy_bytes()),
-    ("LEGACY.NPZ", {}, _npz_bytes()),
-    ("legacy.inspiro", {"load_mode": "volume"}, _inspiro_bytes()),
-    ("legacy-stack.tif", {"load_mode": "volume"}, _tiff_bytes(frame_count=3)),
-    # A legacy multi-frame TIFF row whose metadata lost its volume label.
-    ("unlabeled-stack.tif", {}, _tiff_bytes(frame_count=3)),
-    # A 2D-named row whose metadata still says volume.
-    ("labeled.png", {"load_mode": "volume"}, _png_bytes()),
-]
-
-
-@pytest.mark.parametrize(
-    ("filename", "metadata", "payload"), LEGACY_VOLUME_RECORDS, ids=LEGACY_VOLUME_IDS
-)
-def test_analyze_input_source_hides_legacy_volume_records(
-    client, filename, metadata, payload
-):
-    pid, image_id = _analyze_project_with_part(client, filename, metadata, payload)
-
-    response = client.get(f"/api/projects/{pid}/analyze/input-source")
-
-    assert response.status_code == 200, response.text
-    listed = [image["image_id"] for image in response.json()["images"]]
-    if filename == "unlabeled-stack.tif":
-        # Only its bytes reveal it is a stack; execution rejects it below.
-        assert listed == [image_id]
-    else:
-        assert listed == []
-
-
-@pytest.mark.parametrize(
-    ("filename", "metadata", "payload"), LEGACY_VOLUME_RECORDS, ids=LEGACY_VOLUME_IDS
-)
-def test_analyze_execute_on_legacy_volume_record_is_clean_400(
-    client, filename, metadata, payload
-):
-    pid, image_id = _analyze_project_with_part(client, filename, metadata, payload)
-
-    response = client.post(
-        f"/api/projects/{pid}/analyze/workflows/execute",
-        json=_analyze_workflow(pid, image_id),
-    )
-
-    assert response.status_code == 400, response.text
-    detail = response.json()["detail"]
-    if filename == "unlabeled-stack.tif":
-        # Only the bytes reveal a stack; decoding rejects it.
-        assert "multi-frame TIFF stack" in detail
-    else:
-        assert "3D volume sources are no longer supported" in detail
-
-
-def test_analyze_start_on_legacy_volume_record_does_not_500(client):
-    pid, image_id = _analyze_project_with_part(
-        client, "legacy.npy", {"load_mode": "volume"}, _npy_bytes()
-    )
-
-    validate = client.post(
-        f"/api/projects/{pid}/analyze/workflows/validate",
-        json=_analyze_workflow(pid, image_id),
-    )
-
-    assert validate.status_code < 500, validate.text
 
 
 # --------------------------------------------------------------------------
@@ -635,39 +442,59 @@ def test_padded_volume_filenames_are_rejected(client, filename):
     _assert_no_images(client, pid)
 
 
-def test_volume_filename_helpers_normalize_trailing_noise():
-    from analyze_toolbox.image_decode import is_retired_volume_source
-    from core.retired_ct import image_record_is_retired_volume, is_volume_filename
-    from services.images.metadata import is_unsupported_volume_filename
-
+def test_filename_rules_normalize_trailing_noise():
     for name in PADDED_VOLUME_NAMES + ["a.npy\t", "dir/VOL.NPY", "x.inspiro"]:
-        assert is_volume_filename(name), name
-        assert is_unsupported_volume_filename(name), name
-        assert is_retired_volume_source(name), name
+        assert upload_rules.is_volume_filename(name), name
+        assert upload_rules.unsupported_filename_detail(name) == VOLUME_DETAIL
     for name in ["a.png", "a.npy.png", "npy", "", None, "a.tif."]:
-        assert not is_volume_filename(name), name
-    assert image_record_is_retired_volume("a.png", {"load_mode": "volume"})
-    assert image_record_is_retired_volume(
-        "a.png", {"analysis_output_kind": "volume_overlay"}
-    )
-    assert is_retired_volume_source("a.png", {"analysis_output_kind": "volume_overlay"})
-    assert not image_record_is_retired_volume("a.png", {"load_mode": "image"})
+        assert not upload_rules.is_volume_filename(name), name
+        assert upload_rules.unsupported_filename_detail(name) is None
+    for name in ["x.nsipro", "X.NSIPRO.", "x.nsipro "]:
+        assert upload_rules.unsupported_filename_detail(name) == NSIPRO_DETAIL
 
 
-def test_s3_import_rejects_padded_volume_keys(client, fake_s3):
+# --------------------------------------------------------------------------
+# .nsipro uploads
+# --------------------------------------------------------------------------
+
+NSIPRO_FILENAMES = ["scan.nsipro", "SCAN.NSIPRO", "Plastic Part 6-5-2024.NsiPro"]
+
+
+@pytest.mark.parametrize("filename", NSIPRO_FILENAMES)
+def test_single_upload_of_nsipro_file_is_rejected(client, monkeypatch, filename):
     pid = _create_project(client)
-    keys = ["incoming/a.png", "incoming/b.npy.", "incoming/c.npz "]
+    stored = []
 
-    response = client.post(
-        f"/api/projects/{pid}/s3/import",
-        json={"s3_url": "s3://bucket/incoming", "keys": keys},
+    async def track_upload(*, object_name, **_kwargs):
+        stored.append(object_name)
+        return True
+
+    monkeypatch.setattr(image_upload_service, "upload_file_to_s3", track_upload)
+    response = _upload(client, pid, filename, b"[Section]\nkey = value\n")
+
+    _assert_rejected(response, NSIPRO_DETAIL)
+    assert stored == []
+    _assert_no_images(client, pid)
+
+
+def test_batch_upload_rejects_nsipro_file_per_item(client):
+    pid = _create_project(client)
+
+    response = _batch(
+        client, pid, [("keep.png", _png_bytes()), ("scan.nsipro", b"[A]\nb = 1\n")]
     )
 
     assert response.status_code == 201, response.text
     body = response.json()
-    assert [item["filename"] for item in body["imported"]] == ["a.png"]
-    assert body["failed"] == [{"key": key, "error": VOLUME_DETAIL} for key in keys[1:]]
-    assert fake_s3.copy_calls == ["incoming/a.png"]
+    assert [item["image"]["filename"] for item in body["uploaded"]] == ["keep.png"]
+    assert body["failed"] == [
+        {
+            "client_index": 1,
+            "filename": "scan.nsipro",
+            "code": "validation_failed",
+            "detail": NSIPRO_DETAIL,
+        }
+    ]
 
 
 # --------------------------------------------------------------------------
@@ -723,8 +550,6 @@ def test_tiff_with_many_ifds_is_rejected_quickly(client):
 def test_frame_detection_does_not_use_n_frames(monkeypatch):
     from PIL import TiffImagePlugin
 
-    from analyze_toolbox.contracts import WorkflowImageInput
-    from analyze_toolbox.image_decode import decode_workflow_image
     from services.images import metadata as image_metadata_service
 
     original = TiffImagePlugin.TiffImageFile.n_frames
@@ -748,12 +573,6 @@ def test_frame_detection_does_not_use_n_frames(monkeypatch):
             single
         )
     assert intensity["pixel_value_range"]["max"] > intensity["pixel_value_range"]["min"]
-    with pytest.raises(ValueError, match="multi-frame TIFF stack"):
-        decode_workflow_image(
-            WorkflowImageInput(
-                image_id=uuid.uuid4(), filename="s.tif", data=_tiff_bytes(frame_count=2)
-            )
-        )
 
 
 def test_single_frame_uint16_tiff_upload_records_intensity_range(client):
@@ -766,36 +585,21 @@ def test_single_frame_uint16_tiff_upload_records_intensity_range(client):
     assert value_range["max"] > value_range["min"]
 
 
-# --------------------------------------------------------------------------
-# Legacy volume thumbnails: clean 415, no traceback
-# --------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("filename", "metadata", "payload"),
-    [
-        ("legacy.npy", {}, _npy_bytes()),
-        ("legacy-stack.tif", {"load_mode": "volume"}, b"not a tiff"),
-    ],
-    ids=["npy", "undecodable-volume-labeled"],
-)
-def test_legacy_volume_thumbnail_is_415_without_traceback(
-    client, caplog, filename, metadata, payload
-):
+@pytest.mark.parametrize("filename", ["s.tif ", "s.tif.", "s.bin", "stack", "s.dat"])
+def test_multi_frame_tiff_bytes_rejected_under_any_name(client, filename):
     pid = _create_project(client)
-    image_id = insert_legacy_image_row(
-        project_id=pid,
-        filename=filename,
-        raw=payload,
-        metadata={
-            **metadata,
-            "analysis_inline_image_base64": base64.b64encode(payload).decode(),
-        },
+
+    response = _upload(
+        client, pid, filename, _tiff_bytes(frame_count=2), "application/octet-stream"
     )
 
-    with caplog.at_level("ERROR"):
-        response = client.get(f"/api/images/{image_id}/thumbnail")
+    _assert_rejected(response, STACK_DETAIL)
+    _assert_no_images(client, pid)
 
-    assert response.status_code == 415, response.text
-    assert "no longer supported" in response.json()["detail"]
-    assert not [record for record in caplog.records if record.exc_info]
+
+def test_single_frame_tiff_bytes_under_other_name_still_upload(client):
+    pid = _create_project(client)
+    response = _upload(
+        client, pid, "scan.bin", _tiff_bytes(frame_count=1), "application/octet-stream"
+    )
+    assert response.status_code in (200, 201), response.text

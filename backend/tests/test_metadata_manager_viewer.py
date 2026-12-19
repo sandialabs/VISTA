@@ -41,7 +41,7 @@ def test_viewer_on_pt1_builtin_test_data(client):
     for key in ("lot_number", "serial_number", "modality", "side"):
         assert categories[key] == "user", key
     assert categories["source"] == "internal"
-    assert categories["project_type"] == "internal"
+    assert "project_type" not in categories
     # The loader runs the upload's file inspection: the 16 JPEGs get derived
     # values; the 4 segmentation text files are read as text, not by Pillow.
     for key in ("pixel_dtype", "bit_depth", "color_mode", "width", "height"):

@@ -73,10 +73,9 @@ describe('annotationDraftReducer', () => {
     });
   });
 
-  test('rejects the retired mpr surface without changing state', () => {
+  test('ignores an unknown surface without changing state', () => {
     const state = createInitialAnnotationDraftState();
-    expect(state).not.toHaveProperty('mpr');
-    expect(annotationDraftReducer(state, { type: 'start', surface: 'mpr', slot: 'drag', point: point(1, 1) })).toBe(state);
+    expect(annotationDraftReducer(state, { type: 'start', surface: 'unknown', slot: 'drag', point: point(1, 1) })).toBe(state);
   });
 
   test('accepts every line without a minimum length', () => {

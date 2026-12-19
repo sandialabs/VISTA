@@ -20,7 +20,6 @@ async def _create_project(db: AsyncSession, *, name: str) -> models.Project:
         description="bulk ingest transaction test",
         meta_group_id=f"{name}-group",
         created_by="transaction-test@example.com",
-        project_type="PT1",
     )
     db.add(project)
     await db.commit()
@@ -201,7 +200,6 @@ async def test_bulk_ingest_commits_two_thousand_parts_once(db_session: AsyncSess
             payload=payload,
             db=db_session,
             user_email=_test_user().email,
-            project_type=project.project_type,
         )
 
     assert commit_spy.await_count == 1
@@ -282,7 +280,6 @@ async def test_bulk_ingest_many_distinct_batches_has_bounded_database_work(
             payload=payload,
             db=db_session,
             user_email=_test_user().email,
-            project_type=project.project_type,
         )
 
     # Existing batches and existing parts are each loaded once. Counts do not
@@ -380,7 +377,6 @@ async def test_bulk_ingest_existing_part_metadata_merge_is_preserved(
             payload=payload,
             db=db_session,
             user_email=_test_user().email,
-            project_type=project.project_type,
         )
 
     assert commit_spy.await_count == 1
@@ -467,7 +463,6 @@ async def test_bulk_ingest_existing_part_merges_ordinary_new_views(
             payload=payload,
             db=db_session,
             user_email=_test_user().email,
-            project_type=project.project_type,
         )
 
     assert commit_spy.await_count == 1
@@ -539,7 +534,6 @@ async def test_bulk_ingest_rolls_back_all_parts_and_batches_on_late_failure(
             payload=payload,
             db=db_session,
             user_email=_test_user().email,
-            project_type=project.project_type,
         )
 
     assert commit_spy.await_count == 0

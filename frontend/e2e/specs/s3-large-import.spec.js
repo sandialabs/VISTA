@@ -41,7 +41,6 @@ test.describe('large S3 project import', () => {
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'basic',
     });
 

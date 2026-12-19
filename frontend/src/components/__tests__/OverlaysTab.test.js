@@ -267,7 +267,7 @@ describe('OverlaysTab', () => {
 
     render(
       <OverlaysTab
-        projectId="proj-pt3"
+        projectId="proj-1"
         parts={[{
           id: 'part-1',
           display_name: 'Image Part',
@@ -281,7 +281,7 @@ describe('OverlaysTab', () => {
     fireEvent.drop(screen.getByTestId('overlay-target-stack-base-id'));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-pt3/parts/overlay-assignments', expect.objectContaining({
+      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/overlay-assignments', expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ overlay_filename: 'scan.png', overlay_image_id: 'stack-overlay-id', base_filename: 'scan.png', base_image_id: 'stack-base-id' }),
       }));

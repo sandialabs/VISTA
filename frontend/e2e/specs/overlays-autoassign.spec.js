@@ -6,7 +6,6 @@ const screenshotPath = path.resolve(__dirname, '../../artifacts/overlays-autoass
 
 test('shows Autoassign on the Overlays tab and assigns filename matches', async ({ page }) => {
   const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images: [
       { id: 'scan-base-id', filename: 'scan.png' },

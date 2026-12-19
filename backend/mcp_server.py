@@ -21,7 +21,6 @@ from core import group_snapshot, locks, models
 from core.config import settings
 from core.database import AsyncSessionLocal
 from core.group_auth_helper import is_user_in_group
-from core.project_types import project_type_for_read
 from core.roles import Capability
 from repositories import comments as comment_repository
 from repositories import image_classes as image_class_repository
@@ -141,7 +140,6 @@ def _project_summary(project, index) -> dict[str, Any]:
         "name": project.name,
         "description": project.description,
         "meta_group_id": project.meta_group_id,
-        "project_type": project_type_for_read(project.project_type),
         "is_archived": bool(project.is_archived),
         "effective_archived": bool(project.is_archived)
         or (project.folder_id is not None and project.folder_id in locked),

@@ -122,7 +122,6 @@ def test_project_without_ncrs_reports_empty_sections(client):
             "name": "No NCRs",
             "description": "x",
             "meta_group_id": "e",
-            "project_type": "PT1",
         },
         headers=headers,
     ).json()["id"]

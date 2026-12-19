@@ -15,7 +15,6 @@ def _setup(client, name):
             "name": name,
             "description": None,
             "meta_group_id": "part-sources",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -87,7 +86,6 @@ def test_metadata_sources_json_value_is_combined(client):
         "parser_id": None,
     }
     assert metadata["project_metadata_combined"] == {"a": 1}
-    assert not any(key.startswith("nsipro") for key in metadata)
 
     cleared = _put_sources(client, project_id, part_id, headers, [])
     assert cleared.status_code == 200, cleared.text

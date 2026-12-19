@@ -302,8 +302,8 @@ alembic upgrade head 2>&1 | tee migration.log
    ```
 
 4. **`Cannot retire CT (PT3), 3D volume and .nsipro support`:** migration
-   `20261217_0019` found CT projects, 3D volume images or `.nsipro` metadata and
-   changed nothing. Do not stamp past it. Clean up the listed projects with the
+   `20261217_0019` found CT projects, 3D volume images, 3D (segment, slice or
+   cube) annotations or `.nsipro` metadata and changed nothing. Do not stamp past it. Clean up the listed projects with the
    previous VISTA version, then rerun the upgrade; see
    [Upgrading: retired CT, 3D volume and .nsipro data](database.md#upgrading-retired-ct-3d-volume-and-nsipro-data).
 

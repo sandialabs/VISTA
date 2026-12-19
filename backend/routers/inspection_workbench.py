@@ -1,11 +1,9 @@
-import json
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.project_types import project_type_for_read
 from core.roles import Capability as C
 from repositories import inspection as inspection_repository
 from schemas import inspection_annotations as inspection_annotation_schemas
@@ -34,6 +32,7 @@ from utils.capabilities import require_capability
 from utils.dependencies import (
     ReadableProject,
     WritableProject,
+    get_accessible_group_ids,
     get_current_user,
     get_project_or_403,
     get_project_or_403_writable,
@@ -44,14 +43,11 @@ router = APIRouter(tags=["Inspection Workbench"])
 
 WORKSPACE_STATE_KEY_PREFIX = "inspection_workbench.workspace_state"
 PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
-PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX = (
-    "inspection_workbench.project_type_interface_layout_default"
-)
 ANNOTATIONS_METADATA_KEY = inspection_annotation_service.ANNOTATIONS_METADATA_KEY
 REJECT_PART_DISPOSITION = inspection_annotation_service.REJECT_PART_DISPOSITION
 PROJECT_CONFIGURATION_KEY = inspection_workspace_service.PROJECT_CONFIGURATION_KEY
-PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX = (
-    inspection_workspace_service.PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX
+ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY = (
+    inspection_workspace_service.ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
 )
 WORKSPACE_PANEL_LAYOUT_DEFAULTS = (
     inspection_workspace_service.WORKSPACE_PANEL_LAYOUT_DEFAULTS
@@ -254,7 +250,6 @@ async def update_inspection_part_metadata_sources(
 ):
     return await part_metadata_sources.update_inspection_part_metadata_sources(
         db=db,
-        project=project,
         project_id=project_id,
         part_id=part_id,
         payload=payload,
@@ -469,7 +464,7 @@ async def list_part_annotations(
             status_code=status.HTTP_404_NOT_FOUND, detail="Inspection part not found"
         )
 
-    annotations = inspection_annotation_service.listable_part_annotations(part)
+    annotations = inspection_annotation_service.part_annotations(part)
     if not include_hidden:
         annotations = [
             annotation
@@ -630,7 +625,6 @@ async def get_project_configuration(
     return await inspection_workspace_service.get_project_configuration(
         db=db,
         project_id=project_id,
-        project=project,
     )
 
 
@@ -650,7 +644,6 @@ async def update_project_configuration(
     return await inspection_workspace_service.update_project_configuration(
         db=db,
         project_id=project_id,
-        project=project,
         config=payload.config,
         user_email=current_user.email,
     )
@@ -672,51 +665,42 @@ async def save_project_default_interface_layout(
     return await inspection_workspace_service.save_project_default_interface_layout(
         db=db,
         project_id=project_id,
-        project=project,
         layout_model=payload.layout_model,
         user_email=current_user.email,
     )
 
 
 @router.post(
-    "/projects/{project_id}/configuration/interface-layout/project-type-default",
+    "/projects/{project_id}/configuration/interface-layout/all-projects-default",
     response_model=inspection_workspace_schemas.InspectionProjectConfigurationResponse,
     dependencies=[require_capability(C.CONFIG_EDIT)],
 )
-async def save_project_type_default_interface_layout(
+async def save_all_projects_default_interface_layout(
     project_id: uuid.UUID,
     project: WritableProject,
     payload: inspection_workspace_schemas.InspectionInterfaceLayoutDefaultPayload,
-    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
-    raw_groups_header = request.headers.get("X-User-Groups", "[]")
-    try:
-        parsed_groups = (
-            json.loads(raw_groups_header) if isinstance(raw_groups_header, str) else []
-        )
-    except json.JSONDecodeError:
-        parsed_groups = []
-    normalized_groups = {
-        str(group).strip().lower() for group in parsed_groups if isinstance(group, str)
-    }
-    if not ({"admin", "admins"} & normalized_groups):
+    # The default applies to every project, so require a real Administrator
+    # role (not a client-supplied group name), as for other global settings.
+    accessible_groups = await get_accessible_group_ids(db, current_user)
+    if not await role_service.is_administrator_anywhere(
+        db, current_user, accessible_groups
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required to save project type defaults",
+            detail="Admin access required to save all-projects defaults",
         )
-    await inspection_workspace_service.save_project_type_default_interface_layout(
+    await inspection_workspace_service.save_all_projects_default_interface_layout(
         db=db,
         project_id=project_id,
-        project=project,
         layout_model=payload.layout_model,
         user_email=current_user.email,
     )
     return await inspection_workspace_service.get_project_configuration(
         db=db,
         project_id=project_id,
-        project=project,
     )
 
 
@@ -736,27 +720,10 @@ async def clone_project_configuration(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="source_project_id must be different from project_id",
         )
-    source_project = await get_project_or_403(
-        payload.source_project_id, db, current_user
-    )
-    # Compare the types as displayed: retired PT2 reads as PT1, while a stored
-    # retired CT (PT3) row stays distinct and cannot exchange configuration.
-    if project_type_for_read(
-        source_project.project_type or "PT1"
-    ) != project_type_for_read(target_project.project_type or "PT1"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "source_project_id must belong to a project with the same project_type "
-                "as the target project"
-            ),
-        )
-
+    await get_project_or_403(payload.source_project_id, db, current_user)
     return await inspection_workspace_service.clone_project_configuration(
         db=db,
         project_id=project_id,
-        target_project=target_project,
-        source_project=source_project,
         source_project_id=payload.source_project_id,
         user_email=current_user.email,
     )
@@ -775,7 +742,6 @@ async def load_project_test_data(
 ):
     return await test_fixtures.load_project_test_data(
         db=db,
-        project=project,
         project_id=project_id,
         fixture=fixture,
         user_email=current_user.email,
@@ -799,5 +765,4 @@ async def bulk_ingest_project_parts(
         project_id=project_id,
         payload=payload,
         user_email=current_user.email,
-        project_type=project.project_type,
     )

@@ -202,16 +202,12 @@ async def bulk_ingest_project_parts(
     project_id: uuid.UUID,
     payload: inspection_part_schemas.InspectionBulkIngestPayload,
     user_email: str,
-    project_type: str | None = None,
 ) -> dict:
     """Create missing batches/parts and merge metadata into existing parts.
 
     The whole ingest commits once; any failure rolls back every staged batch
-    and part. Payloads carrying retired ``.nsipro`` or CT metadata are refused with
-    422 before anything is staged. ``project_type`` is accepted for callers.
+    and part.
     """
-    del project_type
-    ingest_metadata.reject_retired_part_metadata(payload)
     started = time.perf_counter()
     run = await _run_ingest_transaction(
         db=db,

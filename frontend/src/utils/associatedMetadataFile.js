@@ -2,9 +2,6 @@
 
 export const ASSOCIATED_METADATA_EXTENSIONS = ['.json'];
 export const UNSUPPORTED_METADATA_FILE_MESSAGE = 'Unsupported metadata file type. Choose a .json file.';
-// Metadata formats VISTA no longer reads. Such files dropped among images are
-// neither uploaded as images nor parsed as metadata.
-const RETIRED_METADATA_EXTENSIONS = ['.nsipro'];
 
 export function getFileExtension(filename = '') {
   const normalized = String(filename).toLowerCase();
@@ -51,10 +48,6 @@ export function parseAssociatedMetadataText(text, filename = '') {
 
 export function isAssociatedMetadataFile(file) {
   return ASSOCIATED_METADATA_EXTENSIONS.includes(getFileExtension(file?.name));
-}
-
-export function isRetiredMetadataFile(file) {
-  return RETIRED_METADATA_EXTENSIONS.includes(getFileExtension(file?.name));
 }
 
 export function readAssociatedMetadataFileText(file) {

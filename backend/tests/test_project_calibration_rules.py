@@ -17,7 +17,7 @@ def _headers(suffix):
     }
 
 
-def _create_project(client, suffix, project_type="PT1"):
+def _create_project(client, suffix):
     headers = _headers(suffix)
     response = client.post(
         "/api/projects/",
@@ -25,7 +25,6 @@ def _create_project(client, suffix, project_type="PT1"):
             "name": f"Calibration rules {suffix}",
             "description": None,
             "meta_group_id": json.loads(headers["X-User-Groups"])[0],
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -217,15 +216,7 @@ def test_resolver_matches_scalar_values_only(metadata_value, rule_value, matches
     assert (resolution.source == "rule") is matches
 
 
-def test_recalibrated_measurements_skip_3d_and_manual_annotations():
-    assert (
-        calibration_service.recalibrated_measurements(
-            _line_annotation("img", axis="axial"), 10.0
-        )
-        is None
-    )
-    cube = {"image_id": None, "geometry": {"cube": {}}, "measurements": {}}
-    assert calibration_service.recalibrated_measurements(cube, 10.0) is None
+def test_recalibrated_measurements_skip_manual_annotations():
     manual = {"image_id": "img", "measurements": {"depth": 3.0}}
     assert calibration_service.recalibrated_measurements(manual, 10.0) is None
     line = _line_annotation("img", length_px=100.0)
@@ -391,13 +382,6 @@ def test_calibration_changes_recompute_stored_measurements(client):
     other_id = _post_annotation(
         client, project_id, part_id, headers, _line_annotation(other, 50.0, 99.0)
     )
-    mpr_id = _post_annotation(
-        client,
-        project_id,
-        part_id,
-        headers,
-        _line_annotation(optical, 100.0, 77.0, axis="axial", slice_index=3),
-    )
     manual_id = _post_annotation(
         client,
         project_id,
@@ -432,7 +416,6 @@ def test_calibration_changes_recompute_stored_measurements(client):
     assert annotations[box_id]["measurements"]["width_mm"] == 10.0
     assert annotations[box_id]["measurements"]["height_mm"] == 5.0
     assert annotations[other_id]["measurements"]["length_mm"] == 5.0
-    assert annotations[mpr_id]["measurements"]["length_mm"] == 77.0
     assert annotations[manual_id]["measurements"] == {"depth_mm": 1.5}
 
     # Removing every calibration removes mm values but keeps px values.
@@ -452,7 +435,6 @@ def test_calibration_changes_recompute_stored_measurements(client):
         "width_px": 40.0,
         "height_px": 20.0,
     }
-    assert annotations[mpr_id]["measurements"]["length_mm"] == 77.0
 
 
 def test_unchanged_calibration_does_not_touch_annotations(client):
@@ -485,7 +467,6 @@ def test_clone_recomputes_target_measurements(client):
             "name": "Calibration clone target",
             "description": None,
             "meta_group_id": json.loads(headers["X-User-Groups"])[0],
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -519,7 +500,6 @@ def test_clone_rejects_rules_that_conflict_on_target_images(client):
             "name": "Calibration clone conflict target",
             "description": None,
             "meta_group_id": json.loads(headers["X-User-Groups"])[0],
-            "project_type": "PT1",
         },
         headers=headers,
     ).json()["id"]

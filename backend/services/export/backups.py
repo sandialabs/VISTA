@@ -7,27 +7,11 @@ import zipfile
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
-from core.project_types import (
-    UNSUPPORTED_PROJECT_TYPE_DETAIL,
-    is_unsupported_project_type,
-    project_type_for_read,
-)
-from core.retired_ct import (
-    image_record_is_retired_volume,
-    is_pt3_layout_default_key,
-    retired_ct_metadata_reasons,
-)
-from core.retired_nsipro import (
-    NSIPRO_RETIRED_DETAIL,
-    is_nsipro_filename,
-    is_nsipro_metadata_bundle,
-    is_nsipro_project_metadata_key,
-    metadata_carries_nsipro,
-)
 from services.errors import ValidationFailedError
 from services.export import bundles as export_bundle_service
 from services.export import project_backups as export_project_backup_service
 from services.export import storage as export_storage_service
+from services.images.upload_rules import unsupported_filename_detail
 from services.inspection.workspace import PROJECT_CONFIGURATION_KEY
 from utils.streaming_zip import StreamingZipEntry
 
@@ -82,79 +66,34 @@ def load_project_backup_payload(archive: zipfile.ZipFile, path: str) -> dict:
         raise ValidationFailedError(f"Invalid project backup payload: {path}") from exc
     if not isinstance(payload.get("project"), dict):
         raise ValidationFailedError(f"Project backup payload missing project: {path}")
-    if is_unsupported_project_type(payload["project"].get("project_type")):
-        raise ValidationFailedError(UNSUPPORTED_PROJECT_TYPE_DETAIL)
-    reject_retired_payload_data(payload)
+    reject_unsupported_image_files(payload)
     return payload
 
 
-RETIRED_CT_BUNDLE_DETAIL = "Bundle contains retired CT/3D volume data"
-MAX_REPORTED_RETIRED_RECORDS = 10
+MAX_REPORTED_UNSUPPORTED_IMAGES = 10
 
 
-def _as_dict(value: object) -> dict:
-    return value if isinstance(value, dict) else {}
+def reject_unsupported_image_files(payload: dict) -> None:
+    """Raise 400 when a payload has image files an upload would reject.
 
-
-def _as_list(value: object) -> list:
-    return value if isinstance(value, list) else []
-
-
-def retired_payload_reasons(payload: dict) -> tuple[list[str], list[str]]:
-    """Return ``(ct_reasons, nsipro_reasons)`` for one project backup payload.
-
-    Mirrors what the retirement migration blocks on: 3D volume images, parts
-    with segment annotations or CT keys, ``.nsipro`` files/metadata and the
-    PT3 interface-layout default.
+    Mirrors the upload filename check: 3D volume and ``.nsipro`` files.
     """
-    ct: list[str] = []
-    nsipro: list[str] = []
-    for image in _as_list(payload.get("images")):
-        image = _as_dict(image)
-        filename = image.get("filename")
-        metadata = image.get("metadata_json")
-        if image_record_is_retired_volume(filename, metadata):
-            ct.append(f"image {filename!r} (3D volume)")
-        if is_nsipro_filename(filename):
-            nsipro.append(f"image {filename!r} (.nsipro file)")
-        elif metadata_carries_nsipro(metadata):
-            nsipro.append(f"image {filename!r} (.nsipro metadata)")
-    for part in _as_list(payload.get("parts")):
-        part = _as_dict(part)
-        serial = part.get("serial_number")
-        metadata = part.get("metadata_json")
-        for reason in retired_ct_metadata_reasons(metadata):
-            ct.append(f"part {serial!r} ({reason})")
-        if metadata_carries_nsipro(metadata):
-            nsipro.append(f"part {serial!r} (.nsipro part metadata)")
-    for row in _as_list(payload.get("project_metadata")):
-        row = _as_dict(row)
-        key = row.get("key")
-        if is_pt3_layout_default_key(key):
-            ct.append(f"project metadata {key!r} (CT (PT3) layout default)")
-        elif is_nsipro_project_metadata_key(key) or is_nsipro_metadata_bundle(
-            row.get("value_json")
-        ):
-            nsipro.append(f"project metadata {key!r}")
-    return ct, nsipro
-
-
-def _summarize(reasons: list[str]) -> str:
-    shown = reasons[:MAX_REPORTED_RETIRED_RECORDS]
-    extra = len(reasons) - len(shown)
-    return "; ".join(shown) + (f"; and {extra} more" if extra > 0 else "")
-
-
-def reject_retired_payload_data(payload: dict) -> None:
-    """Raise 400 when a project backup payload carries retired data."""
-    ct, nsipro = retired_payload_reasons(payload)
+    images = payload.get("images")
+    rejected: dict[str, list[str]] = {}
+    for image in images if isinstance(images, list) else []:
+        filename = image.get("filename") if isinstance(image, dict) else None
+        detail = unsupported_filename_detail(filename)
+        if detail is not None:
+            rejected.setdefault(detail, []).append(repr(filename))
+    if not rejected:
+        return
     messages = []
-    if ct:
-        messages.append(f"{RETIRED_CT_BUNDLE_DETAIL}: {_summarize(ct)}")
-    if nsipro:
-        messages.append(f"{NSIPRO_RETIRED_DETAIL}: {_summarize(nsipro)}")
-    if messages:
-        raise ValidationFailedError(". ".join(messages))
+    for detail, filenames in rejected.items():
+        shown = filenames[:MAX_REPORTED_UNSUPPORTED_IMAGES]
+        extra = len(filenames) - len(shown)
+        summary = ", ".join(shown) + (f", and {extra} more" if extra > 0 else "")
+        messages.append(f"{detail} (images {summary})")
+    raise ValidationFailedError(". ".join(messages))
 
 
 def preview_project_backup_import_payload(archive: zipfile.ZipFile) -> dict:
@@ -183,7 +122,6 @@ def preview_project_backup_import_payload(archive: zipfile.ZipFile) -> dict:
             {
                 "source_project_id": project.get("id"),
                 "name": project.get("name"),
-                "project_type": project_type_for_read(project.get("project_type")),
                 "meta_group_id": project.get("meta_group_id"),
                 "images": len(images),
                 "parts": len(payload.get("parts", [])),

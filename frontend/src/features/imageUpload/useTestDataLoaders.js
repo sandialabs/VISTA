@@ -3,11 +3,9 @@
 import { useCallback, useState } from 'react';
 import { loadProjectTestData } from '../../api/projects';
 import { rethrowPlainApiErrorDetail } from './errorFormatting';
-import { getProjectTypeLabel } from '../../projectTypes';
 
 export function useTestDataLoaders({
   projectId,
-  projectType,
   onUploadComplete,
   setError,
   acquireDataOperation,
@@ -53,7 +51,7 @@ export function useTestDataLoaders({
     } catch (err) {
       if (!isDataOperationCurrent(operation) || err?.name === 'AbortError') return;
       const detail = err?.message ? ` ${err.message}` : '';
-      setError(`Failed to load ${getProjectTypeLabel(projectType)} test data.${detail}`);
+      setError(`Failed to load test data.${detail}`);
     } finally {
       if (ownsDataOperation(operation)) setLoadingTestData(false);
       releaseDataOperation(operation);
@@ -64,7 +62,6 @@ export function useTestDataLoaders({
     onUploadComplete,
     ownsDataOperation,
     projectId,
-    projectType,
     releaseDataOperation,
     setError,
   ]);

@@ -557,19 +557,10 @@ describe('ImagesToPartsTab', () => {
 
 
   test('switches autoassign dropdown between filename keys and mapped metadata labels', async () => {
-    const projectConfiguration = {
-      file_naming_scheme: {
-        hierarchy_levels: [
-          { id: 'serial_number', label: 'Serial', abbreviation: 'SN' },
-        ],
-      },
-    };
-
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
-        projectConfiguration={projectConfiguration}
         images={[
           { id: 'img-1', filename: 'SN100_front.png', metadata: { serial_number: '100' } },
           { id: 'img-2', filename: 'SN200_front.png', metadata: { serial_number: '200' } },
@@ -774,33 +765,3 @@ test('opens a single-image viewer for a one-frame TIFF instead of a stack previe
   expect(within(dialog).queryByText('Multi-image volume preview')).not.toBeInTheDocument();
   expect(fetchSpy).not.toHaveBeenCalled();
 });
-
-// Red team: legacy volume records (and multi-frame TIFFs from before volume
-// uploads were rejected) must open the plain single-image viewer. No volume
-// metadata or slice requests are made and no slice controls are shown.
-test.each([
-  ['legacy.npy', { load_mode: 'volume', volume_shape: [4, 8, 8] }],
-  ['legacy.npz', {}],
-  ['legacy.inspiro', {}],
-  ['stack.tif', { tiff_dimensionality: '3d', load_mode: 'volume', frame_count: 12 }],
-])('opens the single-image viewer for legacy volume image %s', async (filename, metadata) => {
-  const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
-
-  render(
-    <ImagesToPartsTab
-      projectId="proj-1"
-      parts={[{ id: 'part-1', serial_number: 'SN-001', display_name: 'Part 1', metadata: { source_images: [{ filename, image_id: 'img-legacy' }] } }]}
-      images={[{ id: 'img-legacy', filename, metadata }]}
-    />
-  );
-
-  fireEvent.click(screen.getByRole('button', { name: filename }));
-
-  const dialog = await screen.findByRole('dialog', { name: filename });
-  expect(within(dialog).getByRole('img', { name: filename })).toHaveAttribute('src', '/api/images/img-legacy/content');
-  expect(within(dialog).queryByText('Multi-image volume preview')).not.toBeInTheDocument();
-  expect(within(dialog).queryByLabelText('Slice axis')).not.toBeInTheDocument();
-  expect(screen.queryByTestId('volume-slice-stage')).not.toBeInTheDocument();
-  expect(fetchSpy).not.toHaveBeenCalled();
-});
-

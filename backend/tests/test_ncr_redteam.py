@@ -607,7 +607,6 @@ def test_clone_from_project_with_malformed_ncr_config_is_not_500(client, ncr_pro
             "name": "Clone target",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT1",
         },
         headers=ncr_project["inspector"],
     ).json()["id"]
@@ -675,7 +674,6 @@ def test_part_from_other_project_cannot_be_used(client, ncr_project):
             "name": "O",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT1",
         },
         headers=ncr_project["inspector"],
     ).json()["id"]

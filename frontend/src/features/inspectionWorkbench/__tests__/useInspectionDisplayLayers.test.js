@@ -20,14 +20,6 @@ describe('inspection display layer helpers', () => {
       renderCategories: ['annotation'],
     })).toBe(false);
   });
-
-  test('a legacy PT3 project type no longer forces the annotation layer on', () => {
-    expect(getAnnotationLayerVisible({
-      annotationsVisible: true,
-      projectType: 'PT3',
-      renderCategories: ['source'],
-    })).toBe(false);
-  });
 });
 
 describe('useInspectionDisplayLayers', () => {
@@ -38,7 +30,6 @@ describe('useInspectionDisplayLayers', () => {
     expect(result.current.imageEnabled).toBe(true);
     expect(result.current.annotationsVisible).toBe(true);
     expect(result.current.annotationLayerVisible).toBe(true);
-    expect(result.current).not.toHaveProperty('volumeOverlayLayersVisible');
   });
 
   test('updates image and annotation visibility controls', () => {

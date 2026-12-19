@@ -386,24 +386,16 @@ def _finite_number(value: Any) -> float | None:
 def is_recalibratable_annotation(annotation: Any) -> bool:
     """Return whether an annotation is a 2D line/box measured on one image.
 
-    Legacy 3D entries (slice annotations with an ``axis``, cubes, segments)
-    and manual measurements without drawn geometry are excluded.
+    Manual measurements without drawn geometry are excluded.
     """
     if not isinstance(annotation, dict) or not annotation.get("image_id"):
         return False
     geometry = annotation.get("geometry")
     if not isinstance(geometry, dict):
         return False
-    if "segment" in geometry or "cube" in geometry:
-        return False
-    shape = geometry.get("line") if isinstance(geometry.get("line"), dict) else None
-    if shape is None and isinstance(geometry.get("box"), dict):
-        shape = geometry["box"]
-    if shape is None:
-        return False
-    if geometry.get("axis") or shape.get("axis"):
-        return False
-    return True
+    return isinstance(geometry.get("line"), dict) or isinstance(
+        geometry.get("box"), dict
+    )
 
 
 def _line_length_px(annotation: dict) -> float | None:

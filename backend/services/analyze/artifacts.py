@@ -110,8 +110,6 @@ async def attach_analysis_outputs_to_parts(
 
     for node_result in result.node_results:
         for artifact in node_result.artifacts:
-            # Only 2D overlay images are persisted; retired 3D volume overlay
-            # artifacts (``volume_overlay``) are ignored.
             if artifact.get("kind") != "overlay_image":
                 continue
             summary = (
@@ -167,8 +165,6 @@ async def attach_analysis_outputs_to_parts(
                     else {}
                 ),
                 "modality": "analyze-overlay",
-                "slice_axis": source_record.slice_axis,
-                "slice_index": source_record.slice_index,
                 "content_type": image.content_type,
                 "metadata": artifact_metadata,
                 **artifact_metadata,

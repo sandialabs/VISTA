@@ -1,27 +1,17 @@
 import React, { memo, useEffect, useState } from 'react';
-import { PROJECT_TYPE_OPTIONS, isSupportedProjectTypeValue, normalizeProjectTypeValue } from '../../../projectTypes';
 
 const EditProjectModal = memo(function EditProjectModal({ project, onClose, onSubmit }) {
   const [name, setName] = useState(project?.name || '');
   const [description, setDescription] = useState(project?.description || '');
-  const [projectType, setProjectType] = useState(normalizeProjectTypeValue(project?.project_type));
 
   useEffect(() => {
     setName(project?.name || '');
     setDescription(project?.description || '');
-    setProjectType(normalizeProjectTypeValue(project?.project_type));
   }, [project]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // A legacy record with a retired type (PT3) is shown as Image but its
-    // stored type is not rewritten by an unrelated name/description edit.
-    const storedTypeSupported = isSupportedProjectTypeValue(project?.project_type);
-    onSubmit({
-      name,
-      description,
-      ...(storedTypeSupported ? { project_type: projectType } : {}),
-    });
+    onSubmit({ name, description });
   };
 
   if (!project) return null;
@@ -55,19 +45,6 @@ const EditProjectModal = memo(function EditProjectModal({ project, onClose, onSu
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               ></textarea>
-            </div>
-            <div className="form-group">
-              <label htmlFor="edit_project_type">Project Type *</label>
-              <select
-                id="edit_project_type"
-                className="form-control"
-                value={projectType}
-                onChange={(e) => setProjectType(e.target.value)}
-              >
-                {PROJECT_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
             </div>
           </form>
         </div>

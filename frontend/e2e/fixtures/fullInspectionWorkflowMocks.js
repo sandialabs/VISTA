@@ -7,7 +7,6 @@ const initialProject = {
   name: 'E2E Inspection Workflow Project',
   description: 'Synthetic project for end-to-end inspection workflow coverage',
   meta_group_id: 'qa-team',
-  project_type: 'PT1',
   is_archived: false,
 };
 
@@ -178,7 +177,6 @@ async function mockFullInspectionWorkflowRoutes(page) {
         name: payload.name || initialProject.name,
         description: payload.description || initialProject.description,
         meta_group_id: payload.meta_group_id || initialProject.meta_group_id,
-        project_type: payload.project_type || initialProject.project_type,
       };
       projects.splice(0, projects.length, created);
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(created) });

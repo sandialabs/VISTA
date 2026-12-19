@@ -41,27 +41,25 @@ function renderPane(part, { selected = false, annotations = [] } = {}) {
   return render(<PartSummaryPane chipFilters={{}} partRows={partRows} />);
 }
 
-const legacyOnlyPart = {
-  id: 'legacy-part',
-  display_name: 'Legacy Part',
+const unreviewedPart = {
+  id: 'part-1',
+  display_name: 'Part 1',
   review_state: 'unreviewed',
-  metadata: {
-    annotations: [{ id: 'seg-1', annotation_kind: 'vista_segment', disposition: 'reject_part' }],
-  },
+  metadata: { annotations: [] },
 };
 
-describe('PartSummaryPane with legacy vista_segment annotations', () => {
-  test.each([false, true])('shows no reject state or annotation layer (selected=%s)', (selected) => {
-    renderPane(legacyOnlyPart, { selected });
+describe('PartSummaryPane review state and annotation layer', () => {
+  test.each([false, true])('a part without annotations shows no reject state or annotation layer (selected=%s)', (selected) => {
+    renderPane(unreviewedPart, { selected });
     expect(screen.queryByRole('button', { name: 'View Reject Annotation' })).toBeNull();
     expect(screen.getByTestId('part-review-state')).toHaveTextContent('Unreviewed');
     expect(capturedRows).not.toHaveLength(0);
     expect(capturedRows[capturedRows.length - 1].layerAvailability.annotation).toBe(false);
   });
 
-  test('a supported reject annotation still shows reject state and annotation layer', () => {
+  test('a reject annotation shows reject state and annotation layer', () => {
     const part = {
-      ...legacyOnlyPart,
+      ...unreviewedPart,
       metadata: { annotations: [{ id: 'box-1', annotation_kind: 'annotation', disposition: 'reject_part' }] },
     };
     renderPane(part);

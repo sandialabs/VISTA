@@ -17,7 +17,7 @@ const SCOPES = [
  * changes, preview, confirm, and review or revert earlier changes.
  */
 export default function MetadataManagerTab({
-  projectId, projectConfiguration, metadata, parts, onAssociationsChanged, setError,
+  projectId, metadata, parts, onAssociationsChanged, setError,
 }) {
   const [scope, setScope] = useState('image');
   const can = useProjectCan();
@@ -39,7 +39,7 @@ export default function MetadataManagerTab({
           </div>
         </header>
         {scope === 'image' ? (
-          <ImageScope projectId={projectId} projectConfiguration={projectConfiguration} canEdit={canEdit} />
+          <ImageScope projectId={projectId} canEdit={canEdit} />
         ) : (
           <ProjectScope
             projectId={projectId}

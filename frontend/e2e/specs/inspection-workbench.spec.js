@@ -33,7 +33,7 @@ function readMultipartJsonFilePart(bodyBuffer, fieldName) {
 
 test.describe('Project Data load images layout', () => {
   test('places Images to Parts before Batches and keeps upload left of compact export', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
 
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Data' }).click();
@@ -72,7 +72,7 @@ test.describe('Project Data load images layout', () => {
   });
 
   test('batches a large local selection with bounded concurrency and refreshes from successes once', async ({ page }) => {
-    const { projectId, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+    const { projectId, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
     const batchRequests = [];
     const imageListUrls = [];
     const summaryUrls = [];
@@ -207,107 +207,105 @@ test.describe('Project Data load images layout', () => {
   });
 });
 
-for (const projectType of ['PT1']) {
-  for (const simulatedUser of simulatedUsers) {
-    test.describe(`Inspection Workbench E2E (${projectType}) ${simulatedUser}`, () => {
-      test(`renders project data workflow for ${projectType} ${simulatedUser}`, async ({ page }) => {
-        const { projectId, getWorkspaceStates, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { type: projectType, scenario: simulatedUser });
+for (const simulatedUser of simulatedUsers) {
+  test.describe(`Inspection Workbench E2E ${simulatedUser}`, () => {
+    test(`renders project data workflow for ${simulatedUser}`, async ({ page }) => {
+      const { projectId, getWorkspaceStates, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { scenario: simulatedUser });
 
-        await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-        await page.getByRole('tab', { name: 'Project Data' }).click();
+      await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Project Data' }).click();
 
-        await expect(page.getByTestId('project-data-summary')).toBeVisible();
-        await expect(page.getByRole('tab', { name: 'Load Images', exact: true })).toHaveAttribute('aria-selected', 'true');
-        await expect(page.getByRole('tab', { name: 'Batches' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
-        await page.getByRole('tab', { name: 'Project Data' }).click();
-        await page.getByRole('tab', { name: 'Metadata' }).click();
-        await expect(page.getByRole('heading', { name: 'Project metadata sources' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'inspection_profile' })).toBeVisible();
-        await page.getByRole('tab', { name: 'Load Images', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
-        const summaryBox = await page.getByTestId('project-data-summary').boundingBox();
-        const tabsBox = await page.getByRole('tab', { name: 'Load Images', exact: true }).boundingBox();
-        expect(summaryBox && tabsBox && summaryBox.y < tabsBox.y).toBeTruthy();
-        await page.getByTestId('request-ingest-validation').click();
-        await expect(page.getByTestId('ingest-validation-result')).toContainText('Ingest validation complete');
+      await expect(page.getByTestId('project-data-summary')).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Load Images', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Batches' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Project Data' }).click();
+      await page.getByRole('tab', { name: 'Metadata' }).click();
+      await expect(page.getByRole('heading', { name: 'Project metadata sources' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'inspection_profile' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Load Images', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
+      const summaryBox = await page.getByTestId('project-data-summary').boundingBox();
+      const tabsBox = await page.getByRole('tab', { name: 'Load Images', exact: true }).boundingBox();
+      expect(summaryBox && tabsBox && summaryBox.y < tabsBox.y).toBeTruthy();
+      await page.getByTestId('request-ingest-validation').click();
+      await expect(page.getByTestId('ingest-validation-result')).toContainText('Ingest validation complete');
 
-        await page.getByRole('tab', { name: 'Inspection' }).click();
-        const inspectionPanel = page.locator('section[aria-label="Inspection Workbench"]');
-        await expect(inspectionPanel).toBeVisible();
-        await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Part Summary' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'View Parts' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Image Metadata' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Annotations' }).first()).toBeVisible();
-        await expect(page.getByLabel('Batch', { exact: true })).toBeVisible();
-        await expect(page.getByLabel('Status')).toBeVisible();
-        await expect(page.getByLabel('Filter', { exact: true })).toBeVisible();
-        await expect(page.getByLabel('Sort')).toBeVisible();
+      await page.getByRole('tab', { name: 'Inspection' }).click();
+      const inspectionPanel = page.locator('section[aria-label="Inspection Workbench"]');
+      await expect(inspectionPanel).toBeVisible();
+      await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Part Summary' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'View Parts' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Image Metadata' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Annotations' }).first()).toBeVisible();
+      await expect(page.getByLabel('Batch', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Status')).toBeVisible();
+      await expect(page.getByLabel('Filter', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Sort')).toBeVisible();
 
-        if (simulatedUser === 'basic') {
-          await expect(page.getByText('Batches: 1')).toBeVisible();
-          await expect(page.getByText('Parts: 1')).toBeVisible();
-        } else if (simulatedUser === 'intermediate') {
-          await expect(page.getByText('Batches: 2')).toBeVisible();
-          await expect(page.getByText('Parts: 2')).toBeVisible();
-        } else {
-          await expect(page.getByText('Batches: 2')).toBeVisible();
-          await expect(page.getByText('Parts: 3')).toBeVisible();
-        }
+      if (simulatedUser === 'basic') {
+        await expect(page.getByText('Batches: 1')).toBeVisible();
+        await expect(page.getByText('Parts: 1')).toBeVisible();
+      } else if (simulatedUser === 'intermediate') {
+        await expect(page.getByText('Batches: 2')).toBeVisible();
+        await expect(page.getByText('Parts: 2')).toBeVisible();
+      } else {
+        await expect(page.getByText('Batches: 2')).toBeVisible();
+        await expect(page.getByText('Parts: 3')).toBeVisible();
+      }
 
-        if (simulatedUser !== 'basic') {
-          const primaryBatch = simulatedUser === 'intermediate' ? 'batch-mid-a' : 'batch-adv-a';
-          const primaryPart = simulatedUser === 'intermediate' ? 'Housing Mid 1' : 'Housing Adv 1';
-          await page.getByLabel('Batch', { exact: true }).selectOption(primaryBatch);
-          await expect(page.getByRole('heading', { name: primaryPart })).toBeVisible();
-        }
+      if (simulatedUser !== 'basic') {
+        const primaryBatch = simulatedUser === 'intermediate' ? 'batch-mid-a' : 'batch-adv-a';
+        const primaryPart = simulatedUser === 'intermediate' ? 'Housing Mid 1' : 'Housing Adv 1';
+        await page.getByLabel('Batch', { exact: true }).selectOption(primaryBatch);
+        await expect(page.getByRole('heading', { name: primaryPart })).toBeVisible();
+      }
 
-        await page.getByRole('button', { name: 'Pass', exact: true }).click();
-        const expectedPassedCount = simulatedUser === 'advanced' ? 'Passed: 2' : 'Passed: 1';
-        await expect(page.getByText(expectedPassedCount)).toBeVisible();
+      await page.getByRole('button', { name: 'Pass', exact: true }).click();
+      const expectedPassedCount = simulatedUser === 'advanced' ? 'Passed: 2' : 'Passed: 1';
+      await expect(page.getByText(expectedPassedCount)).toBeVisible();
 
-        await expect(page.getByTestId('selected-image-panel')).toBeVisible();
-        if (simulatedUser === 'advanced') {
-          const closeFullscreenIfOpen = async () => {
-            const closeButton = page.getByRole('button', { name: 'Close fullscreen image' });
-            if (await closeButton.isVisible().catch(() => false)) {
-              await closeButton.click();
-              await expect(page.locator('.inspection-fullscreen-modal')).toHaveCount(0);
-            }
-          };
-          const topViewButton = inspectionPanel.getByRole('button', { name: 'top', exact: true }).first();
-          await topViewButton.click();
-          // View toggles mark selection with the Bootstrap 'active' class; 'selected' is the
-          // part-row convention and never appears on these buttons.
-          await expect(topViewButton).toHaveClass(/\bactive\b/);
-          await closeFullscreenIfOpen();
-          const frontViewButton = inspectionPanel.getByRole('button', { name: 'front', exact: true }).first();
-          await frontViewButton.click();
-          await expect(frontViewButton).toHaveClass(/\bactive\b/);
-          await closeFullscreenIfOpen();
-        }
-        await expect(page.getByTestId('annotation-controls')).toBeVisible();
-        await page.getByRole('button', { name: 'Other', exact: true }).click();
-        await page.getByLabel('Annotation defect type').selectOption('Other');
-        await page.getByPlaceholder('annotation modality').fill('visual');
-        await page.getByPlaceholder('annotation comment').fill(`${simulatedUser}-surface-note`);
-        await page.getByRole('button', { name: 'Save annotation' }).click();
-        await expect(page.getByTestId('annotation-list')).toContainText(`${simulatedUser}-surface-note`);
+      await expect(page.getByTestId('selected-image-panel')).toBeVisible();
+      if (simulatedUser === 'advanced') {
+        const closeFullscreenIfOpen = async () => {
+          const closeButton = page.getByRole('button', { name: 'Close fullscreen image' });
+          if (await closeButton.isVisible().catch(() => false)) {
+            await closeButton.click();
+            await expect(page.locator('.inspection-fullscreen-modal')).toHaveCount(0);
+          }
+        };
+        const topViewButton = inspectionPanel.getByRole('button', { name: 'top', exact: true }).first();
+        await topViewButton.click();
+        // View toggles mark selection with the Bootstrap 'active' class; 'selected' is the
+        // part-row convention and never appears on these buttons.
+        await expect(topViewButton).toHaveClass(/\bactive\b/);
+        await closeFullscreenIfOpen();
+        const frontViewButton = inspectionPanel.getByRole('button', { name: 'front', exact: true }).first();
+        await frontViewButton.click();
+        await expect(frontViewButton).toHaveClass(/\bactive\b/);
+        await closeFullscreenIfOpen();
+      }
+      await expect(page.getByTestId('annotation-controls')).toBeVisible();
+      await page.getByRole('button', { name: 'Other', exact: true }).click();
+      await page.getByLabel('Annotation defect type').selectOption('Other');
+      await page.getByPlaceholder('annotation modality').fill('visual');
+      await page.getByPlaceholder('annotation comment').fill(`${simulatedUser}-surface-note`);
+      await page.getByRole('button', { name: 'Save annotation' }).click();
+      await expect(page.getByTestId('annotation-list')).toContainText(`${simulatedUser}-surface-note`);
 
-        await expect.poll(() => getWorkspaceStates().length).toBeGreaterThan(0);
-        // Multi-image tiles have no zoom or pan (zoom lives in the fullscreen view),
-        // so the saved inspector workspace no longer carries a viewport transform.
-        await expect.poll(() => {
-          const states = getWorkspaceStates();
-          const inspector = states[states.length - 1]?.state?.inspector;
-          return inspector ? Object.prototype.hasOwnProperty.call(inspector, 'viewport_transform') : null;
-        }).toBe(false);
-        await expect.poll(() => getIngestValidationRequests().length).toBeGreaterThan(0);
-      });
+      await expect.poll(() => getWorkspaceStates().length).toBeGreaterThan(0);
+      // Multi-image tiles have no zoom or pan (zoom lives in the fullscreen view),
+      // so the saved inspector workspace no longer carries a viewport transform.
+      await expect.poll(() => {
+        const states = getWorkspaceStates();
+        const inspector = states[states.length - 1]?.state?.inspector;
+        return inspector ? Object.prototype.hasOwnProperty.call(inspector, 'viewport_transform') : null;
+      }).toBe(false);
+      await expect.poll(() => getIngestValidationRequests().length).toBeGreaterThan(0);
     });
-  }
+  });
 }
 
 test('image sort dropdown persists a full ordered sequence across an inspection rerender', async ({ page }) => {
@@ -354,7 +352,6 @@ test('image sort dropdown persists a full ordered sequence across an inspection 
     projectId: mockedProjectId,
     getImageDisplayOrderRequests,
   } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     mockParts: [orderedPart],
     mockBatches: [{ id: 'batch-basic', name: 'Batch Basic' }],
@@ -463,7 +460,6 @@ test('All inspection row aggregates views and modalities across visible parts', 
     metadata: {},
   })));
   const { projectId, getWorkspaceStates, getImageDisplayOrderRequests } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     mockParts: allParts,
     mockBatches: [{ id: 'batch-all-e2e', name: 'Batch All E2E' }],
@@ -557,7 +553,6 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
       created_at: '2026-07-27T12:00:00Z',
     }));
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'advanced',
       seededAnnotations: toolAnnotations,
     });
@@ -597,8 +592,8 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
     await dialog.screenshot({ path: annotationDefectTypeScreenshotPath });
   });
 
-  test('captures PT1 annotation controls screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'advanced' });
+  test('captures annotation controls screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Inspection' }).click();
     await expect(page.getByTestId('annotation-controls')).toBeVisible();
@@ -625,7 +620,6 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
       created_at: '2026-07-27T12:00:00Z',
     };
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'advanced',
       seededAnnotations: [transparencyAnnotation],
     });
@@ -672,54 +666,51 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
   });
 });
 
-for (const projectType of ['PT1']) {
-  for (const simulatedUser of simulatedUsers) {
-    test.describe(`PR-11 project configuration E2E (${projectType}) ${simulatedUser}`, () => {
-      test(`saves, edits, and copies configuration for ${projectType} ${simulatedUser}`, async ({ page }) => {
-        const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-          type: projectType,
-          scenario: simulatedUser,
-        });
-        const defectLabel = `Escalated ${projectType} ${simulatedUser}`;
-
-        await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-        await page.getByRole('tab', { name: 'Project Configuration' }).click();
-
-        await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
-        await expect(page.getByRole('tablist', { name: 'Configuration sections' })).toBeVisible();
-
-        await page.getByRole('button', { name: 'Add Defect Type' }).click();
-        const newDefectIndex = 2;
-        await page.getByLabel(`Defect type name ${newDefectIndex}`).fill(defectLabel);
-        await page.getByLabel(`Defect type color ${newDefectIndex}`).fill('#0ea5e9');
-        await page.getByLabel(`Defect type definition ${newDefectIndex}`).fill('Synthetic E2E defect type update');
-
-        const tileColumns = simulatedUser === 'basic' ? '4' : '6';
-        await page.getByLabel('Maximum inspection images per row').fill(tileColumns);
-        await page.getByRole('button', { name: 'Save Configuration' }).click();
-        await expect(page.getByText('Configuration saved.')).toBeVisible();
-
-        await page.getByLabel('Source project').selectOption('proj-copy');
-        await page.getByRole('button', { name: 'Copy from Project' }).click();
-        await expect(page.getByText(/Configuration copied from/)).toBeVisible();
-        await expect(page.getByLabel('Defect type name 1')).toHaveValue(`${simulatedUser}-copied-defect`);
-
-        await expect.poll(() => getSavedConfigurations().length).toBeGreaterThanOrEqual(2);
-        await expect.poll(() => getSavedConfigurations().some(
-          ({ payload }) => JSON.stringify(payload).includes(defectLabel),
-        )).toBeTruthy();
-        const savedWithDefect = getSavedConfigurations().find(
-          ({ payload }) => JSON.stringify(payload).includes(defectLabel),
-        );
-        expect(savedWithDefect.payload.config.display_settings.inspection_tile_max_columns).toBe(Number(tileColumns));
-        // Retired configuration sections are never persisted.
-        for (const retiredKey of ['process_settings', 'phase_settings', 'project_owner', 'current_user', 'ui_sections', 'serial_number_scheme']) {
-          expect(savedWithDefect.payload.config).not.toHaveProperty(retiredKey);
-        }
-        expect(savedWithDefect.payload.config.display_settings).not.toHaveProperty('default_colormap');
+for (const simulatedUser of simulatedUsers) {
+  test.describe(`PR-11 project configuration E2E ${simulatedUser}`, () => {
+    test(`saves, edits, and copies configuration for ${simulatedUser}`, async ({ page }) => {
+      const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
+        scenario: simulatedUser,
       });
+      const defectLabel = `Escalated ${simulatedUser}`;
+
+      await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Project Configuration' }).click();
+
+      await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
+      await expect(page.getByRole('tablist', { name: 'Configuration sections' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'Add Defect Type' }).click();
+      const newDefectIndex = 2;
+      await page.getByLabel(`Defect type name ${newDefectIndex}`).fill(defectLabel);
+      await page.getByLabel(`Defect type color ${newDefectIndex}`).fill('#0ea5e9');
+      await page.getByLabel(`Defect type definition ${newDefectIndex}`).fill('Synthetic E2E defect type update');
+
+      const tileColumns = simulatedUser === 'basic' ? '4' : '6';
+      await page.getByLabel('Maximum inspection images per row').fill(tileColumns);
+      await page.getByRole('button', { name: 'Save Configuration' }).click();
+      await expect(page.getByText('Configuration saved.')).toBeVisible();
+
+      await page.getByLabel('Source project').selectOption('proj-copy');
+      await page.getByRole('button', { name: 'Copy from Project' }).click();
+      await expect(page.getByText(/Configuration copied from/)).toBeVisible();
+      await expect(page.getByLabel('Defect type name 1')).toHaveValue(`${simulatedUser}-copied-defect`);
+
+      await expect.poll(() => getSavedConfigurations().length).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => getSavedConfigurations().some(
+        ({ payload }) => JSON.stringify(payload).includes(defectLabel),
+      )).toBeTruthy();
+      const savedWithDefect = getSavedConfigurations().find(
+        ({ payload }) => JSON.stringify(payload).includes(defectLabel),
+      );
+      expect(savedWithDefect.payload.config.display_settings.inspection_tile_max_columns).toBe(Number(tileColumns));
+      // Retired configuration sections are never persisted.
+      for (const retiredKey of ['process_settings', 'phase_settings', 'project_owner', 'current_user', 'ui_sections', 'serial_number_scheme']) {
+        expect(savedWithDefect.payload.config).not.toHaveProperty(retiredKey);
+      }
+      expect(savedWithDefect.payload.config.display_settings).not.toHaveProperty('default_colormap');
     });
-  }
+  });
 }
 
 test.describe('Project Configuration Access Group', () => {
@@ -730,7 +721,6 @@ test.describe('Project Configuration Access Group', () => {
       getProjectUpdateRequests,
       getSavedConfigurations,
     } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'intermediate',
     });
 
@@ -763,8 +753,8 @@ test.describe('Project Configuration Access Group', () => {
 });
 
 test.describe('PR-11 project configuration screenshot artifact', () => {
-  test('captures PT1 advanced project configuration screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'advanced' });
+  test('captures advanced project configuration screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Configuration' }).click();
     await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
@@ -777,8 +767,8 @@ test.describe('PR-11 project configuration screenshot artifact', () => {
 });
 
 test.describe('Project Data metadata hierarchy screenshot artifact', () => {
-  test('captures PT1 advanced project metadata hierarchy screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'advanced' });
+  test('captures advanced project metadata hierarchy screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Data' }).click();
     await page.getByRole('tab', { name: 'Metadata' }).click();

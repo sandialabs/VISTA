@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 
-def _create_project(client, name, project_type="PT1"):
+def _create_project(client, name):
     headers = {
         "X-User-Id": "part-ingest@example.com",
         "X-User-Groups": '["part-ingest"]',
@@ -14,7 +14,6 @@ def _create_project(client, name, project_type="PT1"):
             "name": name,
             "description": None,
             "meta_group_id": "part-ingest",
-            "project_type": project_type,
         },
         headers=headers,
     )

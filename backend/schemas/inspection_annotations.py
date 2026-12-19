@@ -12,29 +12,9 @@ from schemas.inspection_annotation_limits import validate_annotation_json_comple
 
 AnnotationKind = Literal["annotation", "measurement"]
 
-# VISTA segment annotations (3D CT volumes) were removed. New writes that use
-# the retired kind or ``geometry.segment`` are rejected; stored legacy entries
-# stay readable and deletable but can no longer be edited.
-RETIRED_ANNOTATION_KINDS = frozenset({"vista_segment"})
-RETIRED_SEGMENT_DETAIL = "VISTA segment annotations are no longer supported"
-
 
 def _explicit_kind(values: dict) -> str:
     return str(values.get("annotation_kind") or "").strip().lower()
-
-
-def _has_segment_geometry(values: dict) -> bool:
-    geometry = values.get("geometry")
-    return isinstance(geometry, dict) and "segment" in geometry
-
-
-def _reject_retired_segment(values: Any) -> None:
-    if not isinstance(values, dict):
-        return
-    if _explicit_kind(values) in RETIRED_ANNOTATION_KINDS or _has_segment_geometry(
-        values
-    ):
-        raise ValueError(RETIRED_SEGMENT_DETAIL)
 
 
 def _has_line_geometry(values: dict) -> bool:
@@ -50,9 +30,6 @@ def _infer_annotation_kind(values: Any, *, partial: bool = False) -> Any:
     if partial:
         if _has_line_geometry(normalized):
             normalized["annotation_kind"] = "measurement"
-        return normalized
-    if _has_segment_geometry(normalized):
-        normalized["annotation_kind"] = "vista_segment"
         return normalized
     defect_class = str(normalized.get("defect_class") or "").strip().lower()
     normalized["annotation_kind"] = (
@@ -74,7 +51,8 @@ def _validate_payload_complexity(model) -> None:
     )
 
 
-class _InspectionAnnotationFields(BaseModel):
+class InspectionAnnotationBase(BaseModel):
+    annotation_kind: AnnotationKind = "annotation"
     image_id: str | None = Field(default=None, max_length=128)
     defect_class: str = Field(..., min_length=1, max_length=128)
     modality: str = Field(..., min_length=1, max_length=64)
@@ -88,14 +66,9 @@ class _InspectionAnnotationFields(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     hidden: bool = False
 
-
-class InspectionAnnotationBase(_InspectionAnnotationFields):
-    annotation_kind: AnnotationKind = "annotation"
-
     @model_validator(mode="before")
     @classmethod
-    def reject_retired_kinds_and_infer_kind(cls, values):
-        _reject_retired_segment(values)
+    def infer_missing_kind(cls, values):
         return _infer_annotation_kind(values)
 
     @model_validator(mode="after")
@@ -125,8 +98,7 @@ class InspectionAnnotationUpdate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def reject_retired_kinds_and_infer_kind(cls, values):
-        _reject_retired_segment(values)
+    def infer_missing_kind(cls, values):
         return _infer_annotation_kind(values, partial=True)
 
     @model_validator(mode="after")
@@ -135,32 +107,12 @@ class InspectionAnnotationUpdate(BaseModel):
         return self
 
 
-class _AnnotationRecordFields(BaseModel):
+class InspectionAnnotation(InspectionAnnotationBase):
     id: uuid.UUID
     created_at: datetime
     created_by: str
     updated_at: datetime
     updated_by: str
-
-
-class InspectionAnnotationRecord(InspectionAnnotationBase, _AnnotationRecordFields):
-    """A stored annotation as written now; used to validate edits."""
-
-
-class InspectionAnnotation(_InspectionAnnotationFields, _AnnotationRecordFields):
-    """A stored annotation as returned by the API.
-
-    Reads stay tolerant: stored legacy entries (for example retired
-    ``vista_segment`` annotations) are returned with their stored kind rather
-    than failing response validation.
-    """
-
-    annotation_kind: str = "annotation"
-
-    @model_validator(mode="before")
-    @classmethod
-    def infer_legacy_kind(cls, values):
-        return _infer_annotation_kind(values)
 
 
 class InspectionAnnotationListResponse(BaseModel):

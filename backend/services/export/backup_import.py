@@ -87,7 +87,7 @@ async def import_project_backup_archive(
             project_paths = export_backup_service.project_backup_paths(
                 manifest, archive
             )
-            # Validate every payload (project type, retired CT/.nsipro data)
+            # Validate every payload (unsupported volume/.nsipro image files)
             # before anything is written: each project import commits, so a
             # late rejection would otherwise leave earlier projects behind.
             payloads = [

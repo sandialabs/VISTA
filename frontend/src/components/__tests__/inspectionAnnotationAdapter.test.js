@@ -1,17 +1,15 @@
 import {
   buildInspectionAnnotationItems,
-  filterSupportedInspectionAnnotations,
   getInspectionAnnotationDisplayName,
   getInspectionAnnotationKind,
   getInspectionAnnotationTypeLabel,
-  isRetiredInspectionAnnotation,
 } from '../inspectionAnnotationAdapter';
 
 describe('inspectionAnnotationAdapter', () => {
   test('infers legacy annotation kinds without rewriting them', () => {
     expect(getInspectionAnnotationKind({ geometry: { line: {} } })).toBe('measurement');
     expect(getInspectionAnnotationKind({ geometry: { box: {} } })).toBe('annotation');
-    expect(getInspectionAnnotationKind({ annotation_kind: 'vista_segment' })).toBe('annotation');
+    expect(getInspectionAnnotationKind({ annotation_kind: 'unknown_kind' })).toBe('annotation');
   });
 
   test('combines annotations and deduplicated assigned overlays', () => {
@@ -178,56 +176,4 @@ describe('inspectionAnnotationAdapter', () => {
       .toEqual(['duplicate', 'duplicate', '', '', 'duplicate']);
   });
 
-  // Red team: part data saved by the retired 3D workbench may still carry
-  // VISTA segment annotations. The 2D UI must ignore them without crashing.
-  describe('legacy vista_segment annotations', () => {
-    const legacySegment = {
-      id: 'seg-1',
-      annotation_kind: 'vista_segment',
-      image_id: null,
-      defect_class: 'Pore',
-      modality: 'volume',
-      geometry: {
-        segment: {
-          version: 2,
-          axis: 'axial',
-          min_slice: 3,
-          max_slice: 9,
-          image_width: 64,
-          image_height: 64,
-          volume_dimensions: [64, 64, 16],
-          areas: [{ tool: 'brush', points: [{ x: 1, y: 1 }], volumeRuns: [[1, 1, 0, 4]] }],
-        },
-      },
-    };
-    const box = {
-      id: 'box-1',
-      image_id: 'img-1',
-      defect_class: 'Crack',
-      bbox: { x: 1, y: 1, width: 4, height: 4 },
-      geometry: { box: { x: 1, y: 1, width: 4, height: 4, imageWidth: 10, imageHeight: 10 } },
-    };
-
-    test('are recognized by explicit kind or by a stored segment geometry', () => {
-      expect(isRetiredInspectionAnnotation(legacySegment)).toBe(true);
-      expect(isRetiredInspectionAnnotation({ id: 'x', annotation_kind: ' VISTA_SEGMENT ' })).toBe(true);
-      expect(isRetiredInspectionAnnotation({ id: 'y', geometry: { segment: {} } })).toBe(true);
-      expect(isRetiredInspectionAnnotation(box)).toBe(false);
-      expect(isRetiredInspectionAnnotation({ id: 'z', annotation_kind: 'measurement', geometry: { line: {} } })).toBe(false);
-    });
-
-    test('are dropped from the annotation items while 2D annotations are kept', () => {
-      const items = buildInspectionAnnotationItems([legacySegment, box]);
-      expect(items.map((item) => item.id)).toEqual(['box-1']);
-      expect(items.some((item) => item.kind === 'vista_segment')).toBe(false);
-    });
-
-    test('filtering tolerates malformed entries and non-array input', () => {
-      expect(filterSupportedInspectionAnnotations(null)).toEqual([]);
-      expect(filterSupportedInspectionAnnotations('nope')).toEqual([]);
-      expect(filterSupportedInspectionAnnotations([null, 7, 'x', legacySegment, box])).toEqual([box]);
-      expect(filterSupportedInspectionAnnotations([{ id: 'odd', geometry: 'segment' }]))
-        .toEqual([{ id: 'odd', geometry: 'segment' }]);
-    });
-  });
 });

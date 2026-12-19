@@ -4,7 +4,6 @@ import {
   buildMetadataWithAssociatedReference,
   getFileExtension,
   isAssociatedMetadataFile,
-  isRetiredMetadataFile,
   parseAssociatedMetadataText,
 } from '../associatedMetadataFile';
 
@@ -12,16 +11,8 @@ describe('associatedMetadataFile', () => {
   test('recognizes only .json metadata files, case-insensitively', () => {
     expect(getFileExtension('Run.JSON')).toBe('.json');
     expect(isAssociatedMetadataFile({ name: 'Run.JSON' })).toBe(true);
-    expect(isAssociatedMetadataFile({ name: 'scan.nsipro' })).toBe(false);
+    expect(isAssociatedMetadataFile({ name: 'notes.txt' })).toBe(false);
     expect(isAssociatedMetadataFile({ name: 'image.png' })).toBe(false);
-  });
-
-  test('flags retired .nsipro metadata files and rejects parsing them', () => {
-    expect(isRetiredMetadataFile({ name: 'Scan.NSIPRO' })).toBe(true);
-    expect(isRetiredMetadataFile({ name: 'meta.json' })).toBe(false);
-    expect(isRetiredMetadataFile({ name: 'image.png' })).toBe(false);
-    expect(() => parseAssociatedMetadataText('operator=alice', 'scan.nsipro'))
-      .toThrow('Unsupported metadata file type. Choose a .json file.');
   });
 
   test('parses JSON metadata and rejects empty, invalid, or unsupported files', () => {

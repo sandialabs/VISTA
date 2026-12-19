@@ -80,50 +80,21 @@ describe('annotation image ownership', () => {
   });
 });
 
-describe('legacy .nsipro fields on part source records', () => {
-  test('a part whose stored records carry nsipro metadata still yields image refs, with nsipro fields hidden', () => {
-    const legacyPart = {
-      id: 'part-legacy',
-      metadata: {
-        nsipro_metadata: { capture: { scanner: 'CT-9' } },
-        nsipro_payload: { extracted_fields: { operator: 'alice' } },
-        associated_metadata: { file_type: 'nsipro', nsipro_metadata: { a: 1 } },
-        source_images: [{
-          image_id: 'source-1',
-          filename: 'source.png',
-          side: 'front',
-          nsipro_metadata: 'flattened-legacy-string',
-          nsipro_payload: 'raw-legacy-string',
-          associated_metadata_ref: 'associated_upload_metadata:scan.nsipro:abcd1234',
-          associated_metadata: { file_type: 'nsipro', parser: 'nsipro-key-value' },
-        }],
-      },
-    };
-    const refs = getPartImageRefs(legacyPart, lookup);
-    expect(refs).toHaveLength(1);
-    expect(refs[0].sourceMetadata).toEqual({ side: 'front' });
-  });
-});
-
-describe('layer availability ignores legacy vista_segment annotations', () => {
-  const legacyOnlyPart = {
-    id: 'legacy-part',
-    metadata: {
-      annotations: [{ id: 'seg-1', annotation_kind: 'vista_segment', disposition: 'reject_part' }],
-    },
-  };
-  const supportedPart = {
-    id: 'supported-part',
+describe('layer availability', () => {
+  const emptyPart = { id: 'empty-part', metadata: { annotations: [] } };
+  const annotatedPart = {
+    id: 'annotated-part',
     metadata: { annotations: [{ id: 'box-1', annotation_kind: 'annotation' }] },
   };
 
   test('per-part flag', () => {
-    expect(getPartLayerAvailability(legacyOnlyPart, []).annotation).toBe(false);
-    expect(getPartLayerAvailability(supportedPart, []).annotation).toBe(true);
+    expect(getPartLayerAvailability(emptyPart, []).annotation).toBe(false);
+    expect(getPartLayerAvailability({ id: 'no-metadata' }, []).annotation).toBe(false);
+    expect(getPartLayerAvailability(annotatedPart, []).annotation).toBe(true);
   });
 
   test('aggregate flag', () => {
-    expect(getAggregateLayerAvailability([], [legacyOnlyPart]).annotation).toBe(false);
-    expect(getAggregateLayerAvailability([], [legacyOnlyPart, supportedPart]).annotation).toBe(true);
+    expect(getAggregateLayerAvailability([], [emptyPart]).annotation).toBe(false);
+    expect(getAggregateLayerAvailability([], [emptyPart, annotatedPart]).annotation).toBe(true);
   });
 });

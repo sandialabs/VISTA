@@ -1,7 +1,6 @@
 import base64
 import io
 import uuid
-import zipfile
 
 import numpy as np
 import pytest
@@ -117,79 +116,31 @@ def test_loaded_image_placeholder_analysis_produces_inspection_overlay_artifact(
     _assert_overlay_alpha(output, (3, 4, 8, 10), 30)
 
 
-def _numpy_bytes(array) -> bytes:
+def test_decode_workflow_image_reports_numpy_bytes_as_undecodable():
     payload = io.BytesIO()
-    np.save(payload, array)
-    return payload.getvalue()
-
-
-def _inspiro_bytes(array) -> bytes:
-    archive_payload = io.BytesIO()
-    with zipfile.ZipFile(archive_payload, mode="w") as archive:
-        archive.writestr("nested/volume.npy", _numpy_bytes(array))
-    return archive_payload.getvalue()
-
-
-@pytest.mark.parametrize(
-    ("filename", "builder"),
-    [
-        ("loaded.npy", _numpy_bytes),
-        ("LOADED.NPY", _numpy_bytes),
-        ("loaded.npz", _inspiro_bytes),
-        ("loaded.inspiro", _inspiro_bytes),
-    ],
-)
-def test_decode_workflow_image_rejects_retired_volume_sources(filename, builder):
-    data = builder(np.zeros((3, 16, 20), dtype=np.uint16))
-    with pytest.raises(ValueError, match="3D volume sources are no longer supported"):
-        decode_workflow_image(
-            WorkflowImageInput(
-                image_id=uuid.uuid4(),
-                filename=filename,
-                content_type="application/octet-stream",
-                data=data,
-            )
-        )
-
-
-def test_decode_workflow_image_rejects_numpy_bytes_under_image_name():
-    with pytest.raises(ValueError, match="3D volume sources are no longer supported"):
+    np.save(payload, np.zeros((2, 4, 4), dtype=np.uint8))
+    with pytest.raises(ValueError, match="could not be decoded"):
         decode_workflow_image(
             WorkflowImageInput(
                 image_id=uuid.uuid4(),
                 filename="disguised.png",
                 content_type="image/png",
-                data=_numpy_bytes(np.zeros((2, 4, 4), dtype=np.uint8)),
-            )
-        )
-
-
-def test_decode_workflow_image_rejects_legacy_volume_metadata():
-    image = Image.new("RGB", (4, 4))
-    payload = io.BytesIO()
-    image.save(payload, format="PNG")
-    with pytest.raises(ValueError, match="3D volume sources are no longer supported"):
-        decode_workflow_image(
-            WorkflowImageInput(
-                image_id=uuid.uuid4(),
-                filename="slice.png",
-                content_type="image/png",
                 data=payload.getvalue(),
-                metadata={"load_mode": "volume"},
             )
         )
 
 
-def test_decode_workflow_image_rejects_multi_frame_tiff():
+def test_decode_workflow_image_uses_first_frame_of_multi_frame_tiff():
     frames = [Image.new("L", (4, 4), color=value) for value in (10, 20, 30)]
     payload = io.BytesIO()
     frames[0].save(payload, format="TIFF", save_all=True, append_images=frames[1:])
-    with pytest.raises(ValueError, match="multi-frame TIFF stack"):
-        decode_workflow_image(
-            WorkflowImageInput(
-                image_id=uuid.uuid4(),
-                filename="stack.tif",
-                content_type="image/tiff",
-                data=payload.getvalue(),
-            )
+    decoded = decode_workflow_image(
+        WorkflowImageInput(
+            image_id=uuid.uuid4(),
+            filename="stack.tif",
+            content_type="image/tiff",
+            data=payload.getvalue(),
         )
+    )
+    assert decoded.mode == "RGB"
+    assert decoded.getpixel((0, 0)) == (10, 10, 10)

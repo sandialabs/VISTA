@@ -56,7 +56,6 @@ INTERNAL_KEYS = frozenset(
         "builtin_fixture_filename",
         "fixture_id",
         "fixture_role",
-        "project_type",
         # Part and project metadata source links
         "associated_metadata",
         "associated_metadata_ref",

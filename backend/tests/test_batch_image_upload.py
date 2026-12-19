@@ -19,14 +19,13 @@ from utils import cache_manager
 from utils import dependencies as dependencies_module
 
 
-def _create_project(client, *, name="Batch images", project_type="PT1"):
+def _create_project(client, *, name="Batch images"):
     response = client.post(
         "/api/projects/",
         json={
             "name": name,
             "description": None,
             "meta_group_id": "g",
-            "project_type": project_type,
         },
     )
     assert response.status_code == 201, response.text
@@ -855,7 +854,6 @@ def test_concurrent_group_resolution_uses_one_unique_group(tmp_path):
                     id=project_id,
                     name="Concurrent group project",
                     meta_group_id="g",
-                    project_type="PT1",
                 )
             )
             await session.commit()

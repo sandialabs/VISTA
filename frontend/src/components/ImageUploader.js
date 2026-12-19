@@ -5,12 +5,9 @@ import UploadActionsPanel from './UploadActionsPanel';
 import {
   buildMetadataWithAssociatedReference,
   isAssociatedMetadataFile,
-  isRetiredMetadataFile,
-  UNSUPPORTED_METADATA_FILE_MESSAGE,
 } from '../utils/associatedMetadataFile';
 import S3ImportPanel from './S3ImportPanel';
 import ImageUploadDropArea from './ImageUploadDropArea';
-import { buildSavedFilenameExtractorConfig } from '../features/imageUpload/filenameExtractorConfig';
 import { normalizeHierarchyMetadata } from '../features/imageUpload/inspectionPartIngest';
 import { formatUploadSize, getTotalUploadSizeBytes } from '../features/imageUpload/uploadFormatting';
 import { useDataOperationGuard } from '../features/imageUpload/useDataOperationGuard';
@@ -32,17 +29,18 @@ import {
 
 const S3_PICKER_PAGE_SIZE = 100;
 const DEFAULT_EXTRACTOR_INITIAL_CONFIG = { mode: 'simple', pattern: '_', keys: [] };
+// Until the decoder UI reports a config, uploads carry no filename metadata.
+const DEFAULT_EXTRACTOR_CONFIG = Object.freeze({
+  isValid: true,
+  hasPattern: false,
+  keys: [],
+  extractMetadata: () => null,
+});
 
-function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onProjectMetadataLoaded, setError }) {
+function ImageUploader({ projectId, onUploadComplete, onProjectMetadataLoaded, setError }) {
   const [isDragOver, setIsDragOver] = useState(false);
-  // Image projects have no saved filename convention, so the decoder starts
-  // from the session defaults.
-  const savedExtractorConfig = useMemo(
-    () => buildSavedFilenameExtractorConfig({ file_naming_scheme: null }),
-    [],
-  );
-  const [legacyExtractorConfig, setLegacyExtractorConfig] = useState(null);
-  const extractorConfig = legacyExtractorConfig || savedExtractorConfig;
+  const [decoderExtractorConfig, setDecoderExtractorConfig] = useState(null);
+  const extractorConfig = decoderExtractorConfig || DEFAULT_EXTRACTOR_CONFIG;
   const [uploadQueue, dispatchUploadQueue] = useReducer(uploadQueueReducer, initialUploadQueueState);
   const selectedFiles = uploadQueue.localFiles;
   const uploading = isQueueUploading(uploadQueue, UPLOAD_SOURCES.LOCAL);
@@ -81,7 +79,6 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
     handleLoadTestData,
   } = useTestDataLoaders({
     projectId,
-    projectType,
     onUploadComplete,
     setError,
     acquireDataOperation,
@@ -196,24 +193,18 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
   }, [onUploadComplete]);
 
   const handleExtractorChange = useCallback((config) => {
-    setLegacyExtractorConfig(config);
+    setDecoderExtractorConfig(config);
   }, []);
 
   const applySelectedUploadFiles = useCallback(async (files) => {
-    const allFiles = Array.from(files || []);
-    const rejectedFiles = allFiles.filter(isRetiredMetadataFile);
-    const fileList = allFiles.filter((file) => !rejectedFiles.includes(file));
+    const fileList = Array.from(files || []);
     const metadataFile = fileList.find(isAssociatedMetadataFile) || null;
     const uploadFiles = fileList.filter((file) => file !== metadataFile);
     dispatchUploadQueue({ type: 'local_files_selected', files: uploadFiles });
-    if (rejectedFiles.length > 0) {
-      const names = rejectedFiles.map((file) => file.name).join(', ');
-      setError(`${names} ${rejectedFiles.length === 1 ? 'was' : 'were'} not added. ${UNSUPPORTED_METADATA_FILE_MESSAGE}`);
-    }
     if (metadataFile) {
       await applyAssociatedMetadataFile(metadataFile);
     }
-  }, [applyAssociatedMetadataFile, setError]);
+  }, [applyAssociatedMetadataFile]);
 
   // Handle file input change
   const handleFileChange = async (e) => {
@@ -415,7 +406,6 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
             }}
             uploadProgress={uploadProgress}
             testDataResult={testDataResult}
-            projectType={projectType}
           />
         </form>
       </div>

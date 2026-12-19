@@ -63,10 +63,13 @@ describe('inspectionAnnotationPayloads', () => {
     });
     expect(applyCalibratedMeasurementLine([{ id: 1, kind: 'k' }, { id: 2 }], '1', calibratedLine, 'red')[0])
       .toMatchObject({ id: 1, kind: 'k', color: 'red', distancePx: 5, x2: 3 });
-    const nextBox = { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9, axis: 'coronal', sliceIndex: 4, color: 'blue' };
-    expect(buildBoxGeometryUpdatePayload({ existingAnnotation, annotationImageId: 3, nextBox, pixelsPerMm: 0 })).toMatchObject({
+    const nextBox = { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9, color: 'blue' };
+    const boxPayload = buildBoxGeometryUpdatePayload({ existingAnnotation, annotationImageId: 3, nextBox, pixelsPerMm: 0 });
+    expect(boxPayload.geometry).not.toHaveProperty('slice_index');
+    expect(boxPayload.geometry.box).not.toHaveProperty('slice_index');
+    expect(boxPayload).toMatchObject({
       image_id: '3',
-      geometry: { keep: 1, axis: 'coronal', slice_index: 4, box: { x: 1, axis: 'coronal', slice_index: 4 } },
+      geometry: { keep: 1, box: { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9 } },
       measurements: { width_px: 2, height_px: 3 },
       metadata: { keepMeta: 2, annotation_color: 'blue' },
     });

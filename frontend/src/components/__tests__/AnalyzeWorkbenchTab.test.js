@@ -140,8 +140,8 @@ const inputPayload = {
   },
   parts: [{ part_id: 'part-1', serial_number: 'SN-1', display_name: 'Part 1', image_count: 2 }],
   images: [
-    { image_id: 'img-1', filename: 'slice-001.png', part_id: 'part-1', part_serial_number: 'SN-1', slice_index: 1 },
-    { image_id: 'img-2', filename: 'slice-002.png', part_id: 'part-1', part_serial_number: 'SN-1', slice_index: 2 },
+    { image_id: 'img-1', filename: 'slice-001.png', part_id: 'part-1', part_serial_number: 'SN-1' },
+    { image_id: 'img-2', filename: 'slice-002.png', part_id: 'part-1', part_serial_number: 'SN-1' },
   ],
 };
 
@@ -258,7 +258,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('loads toolbox methods and renders the default graph', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     expect(await screen.findByRole('heading', { name: 'Pipeline Studio' })).toBeInTheDocument();
     expect(await screen.findByTestId('analyze-source-summary')).toHaveTextContent('1 parts');
@@ -272,7 +272,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('shows output artifact options without exposing internal policy fields', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i }));
@@ -285,7 +285,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('edits window level and runs workflow', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -342,7 +342,7 @@ describe('AnalyzeWorkbenchTab', () => {
       }
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block YOLO/i }));
@@ -383,7 +383,7 @@ describe('AnalyzeWorkbenchTab', () => {
       }
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Anomalib/i, 'segmentation.anomalib.placeholder', { clientX: 1040, clientY: 120 });
@@ -444,7 +444,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('tab', { name: 'Checkpoints' }));
@@ -508,7 +508,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('tab', { name: 'Checkpoints' }));
@@ -522,7 +522,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('steps float parameters by arrows and adaptive wheel increments', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -550,7 +550,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('shows FastAPI URL only for remote segmentation execution', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block YOLO/i }));
@@ -567,7 +567,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('clicking a toolbox method previews its configuration without adding a workflow block', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const toolboxMethod = await screen.findByRole('button', { name: /^Min-Max Normalization/i });
     fireEvent.click(toolboxMethod);
@@ -582,7 +582,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('adds demo FastAPI segmentation block to workflow', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^FastAPI Segmentation/i, 'segmentation.fastapi.remote', { clientX: 1040, clientY: 120 });
@@ -610,7 +610,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('uses streamlined FastAPI demo defaults when running an example', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^FastAPI Segmentation/i, 'segmentation.fastapi.remote', { clientX: 1040, clientY: 120 });
@@ -682,7 +682,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return Promise.resolve({ ok: false, status: 404, json: async () => ({ detail: 'not found' }) });
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
@@ -739,7 +739,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
@@ -751,7 +751,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('clears the Analyze status panel after a run', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
@@ -768,7 +768,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('drops a toolbox block into the middle of an existing chain from the drop position', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 430, clientY: 120 });
@@ -791,7 +791,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('only appends a toolbox block when it is dropped near the end of a chain', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 1040, clientY: 120 });
@@ -813,7 +813,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('snaps a toolbox block dropped below existing chains to the next empty row', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 320, clientY: 500 });
@@ -823,7 +823,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('chooses an example image and runs only the example through the pipeline', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('heading', { name: 'Pipeline Studio' });
     await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('2 images'));
@@ -860,7 +860,7 @@ describe('AnalyzeWorkbenchTab', () => {
       if (url === '/api/projects/proj-1/analyze/input-source') return Promise.resolve({ ok: true, json: async () => queryInput });
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
     await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('4 images'));
 
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images/i }));
@@ -925,7 +925,7 @@ describe('AnalyzeWorkbenchTab', () => {
       }
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={setError} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
 
     // Legacy label is migrated on load.
     fireEvent.click(await screen.findByRole('button', { name: /Workflow block Input Images/i }));
@@ -951,7 +951,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('removes images from the process set through the input block modal', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('heading', { name: 'Pipeline Studio' });
     await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('2 images'));
@@ -973,7 +973,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('removes multiple selected workflow blocks from the configuration column', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -1004,7 +1004,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={setError} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
@@ -1029,7 +1029,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={setError} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Checkpoints' }));
     const fileInput = document.querySelector('input[type="file"]');
@@ -1043,7 +1043,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('drags workflow blocks to reposition them on the graph canvas', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const windowNode = await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     expect(windowNode).toHaveStyle({ left: '296px', top: '84px' });
@@ -1057,7 +1057,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('rewires workflow order when a block is dragged between two blocks', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const outputNode = await screen.findByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i });
 
@@ -1087,7 +1087,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('adds an additional input block as a separate processing chain', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
 
@@ -1115,7 +1115,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('persists edited workflow graph as project metadata', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Input Images/i, 'source.project_part_images');
@@ -1177,7 +1177,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return Promise.resolve({ ok: false, status: 404, json: async () => ({ detail: 'not found' }) });
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     expect(await screen.findByRole('button', { name: /Workflow block Input Images 2/i })).toHaveStyle({ left: '72px', top: '236px' });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
@@ -1191,7 +1191,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('snaps a dragged processing block into a nearby chain after the eighty percent threshold', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT1" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Input Images/i, 'source.project_part_images');

@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { buildConfiguredFilenameFields, isFilenameConventionEnabled } from './FilenameMetadataExtractor';
 import { buildActiveImageCatalog, resolveImageReference } from '../utils/imageIdentity';
 import { appendHttpCallToErrorMessage } from '../utils/httpErrorMessages';
 import {
@@ -8,6 +7,9 @@ import {
   deleteProjectPart,
 } from '../api/parts';
 
+
+// Autoassign splits filenames on any non-alphanumeric character.
+const AUTO_ASSIGN_DELIMITER = '';
 
 function getFilenameStem(filename = '') {
   const base = String(filename || '').split(/[\\/]/).pop() || '';
@@ -19,14 +21,6 @@ function tokenizeFilename(filename = '', delimiter = '') {
   const stem = getFilenameStem(filename);
   if (delimiter) return stem.split(delimiter).map((token) => token.trim()).filter(Boolean);
   return stem.split(/[^A-Za-z0-9]+/).map((token) => token.trim()).filter(Boolean);
-}
-
-function getAutoAssignDelimiter(projectConfiguration = null) {
-  const scheme = projectConfiguration?.file_naming_scheme || {};
-  const extractor = scheme.metadata_extractor || {};
-  if (extractor.mode === 'advanced') return '';
-  if (!isFilenameConventionEnabled(scheme) && !extractor.pattern && !extractor.delimiter) return '';
-  return String(extractor.pattern || extractor.delimiter || (isFilenameConventionEnabled(scheme) ? scheme.delimiter : '') || '');
 }
 
 function escapeRegExp(value = '') {
@@ -69,20 +63,11 @@ function compareImageRefs(left, right) {
     || String(left?.displayName || '').localeCompare(String(right?.displayName || ''));
 }
 
-function buildAutoAssignFieldOptions(images, projectConfiguration = null, delimiter = '') {
-  const conventionEnabled = isFilenameConventionEnabled(projectConfiguration?.file_naming_scheme || null);
-  const configuredFields = buildConfiguredFilenameFields(projectConfiguration?.file_naming_scheme || null);
-  const configuredOptions = configuredFields
-    .map((field) => ({
-      filenameKey: String(field.abbreviation || field.id || '').trim(),
-      metadataKey: String(field.key || '').trim(),
-    }))
-    .filter((option) => option.filenameKey && option.metadataKey);
-
-  const inferredFilenameOptions = conventionEnabled ? buildFilenameKeyOptions(images, delimiter).map((key) => ({
+function buildAutoAssignFieldOptions(images, delimiter = '') {
+  const inferredFilenameOptions = buildFilenameKeyOptions(images, delimiter).map((key) => ({
     filenameKey: key,
     metadataKey: '',
-  })) : [];
+  }));
 
   const metadataKeys = new Set();
   (Array.isArray(images) ? images : []).forEach((image) => {
@@ -96,7 +81,7 @@ function buildAutoAssignFieldOptions(images, projectConfiguration = null, delimi
   }));
 
   const bySignature = new Map();
-  [...configuredOptions, ...inferredFilenameOptions, ...inferredMetadataOptions].forEach((option) => {
+  [...inferredFilenameOptions, ...inferredMetadataOptions].forEach((option) => {
     const signature = option.metadataKey || option.filenameKey;
     if (!bySignature.has(signature)) bySignature.set(signature, option);
     else {
@@ -231,7 +216,7 @@ function buildBuckets({ parts, images }) {
 }
 
 
-function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfiguration = null, onAssignmentsChanged, setError }) {
+function ImagesToPartsTab({ projectId, parts = [], images = [], onAssignmentsChanged, setError }) {
   const initialBuckets = useMemo(() => buildBuckets({ parts, images }), [parts, images]);
   const [localBuckets, setLocalBuckets] = useState(initialBuckets);
   const [movingImages, setMovingImages] = useState([]);
@@ -453,10 +438,9 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
     </button>
   );
 
-  const autoAssignDelimiter = useMemo(() => getAutoAssignDelimiter(projectConfiguration), [projectConfiguration]);
   const autoAssignFieldOptions = useMemo(
-    () => buildAutoAssignFieldOptions(images, projectConfiguration, autoAssignDelimiter),
-    [images, projectConfiguration, autoAssignDelimiter]
+    () => buildAutoAssignFieldOptions(images, AUTO_ASSIGN_DELIMITER),
+    [images]
   );
   const selectedAutoAssignOption = useMemo(
     () => autoAssignFieldOptions.find((option) => (autoAssignKeySource === 'metadata' ? option.metadataKey === selectedFilenameKey : option.filenameKey === selectedFilenameKey)) || null,
@@ -481,18 +465,18 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
   }, [autoAssignLevelMode, autoAssignLevels, autoAssignFieldOptions, autoAssignKeySource, selectedAutoAssignOption, selectedFilenameKey]);
 
   const autoAssignPreview = useMemo(
-    () => buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, autoAssignDelimiter, {
+    () => buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, AUTO_ASSIGN_DELIMITER, {
       source: autoAssignKeySource,
       selectedMetadataKey: selectedAutoAssignOption?.metadataKey || selectedFilenameKey,
       levels: normalizedAutoAssignLevels,
     }),
-    [localBuckets.unassigned, selectedFilenameKey, autoAssignDelimiter, autoAssignKeySource, selectedAutoAssignOption, normalizedAutoAssignLevels]
+    [localBuckets.unassigned, selectedFilenameKey, autoAssignKeySource, selectedAutoAssignOption, normalizedAutoAssignLevels]
   );
 
   const findPartByKey = (partKey, buckets = localBuckets.partBuckets) => buckets.find((part) => normalizePartKey(part.serialNumber || part.displayName) === partKey);
 
   const handleAutoAssignParts = async () => {
-    const preview = buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, autoAssignDelimiter, {
+    const preview = buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, AUTO_ASSIGN_DELIMITER, {
       source: autoAssignKeySource,
       selectedMetadataKey: selectedAutoAssignOption?.metadataKey || selectedFilenameKey,
       levels: normalizedAutoAssignLevels,
@@ -603,7 +587,7 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
           <div className="auto-assign-token-list">
             {autoAssignLevelMode === 'single' ? (
               <label className="auto-assign-token-option" htmlFor="auto-assign-filename-key">
-                <span><strong>{autoAssignKeySource === 'metadata' ? 'Metadata label' : 'Filename key'}</strong><small>Delimiter: {autoAssignDelimiter || 'automatic non-alphanumeric split'}</small></span>
+                <span><strong>{autoAssignKeySource === 'metadata' ? 'Metadata label' : 'Filename key'}</strong><small>Delimiter: {AUTO_ASSIGN_DELIMITER || 'automatic non-alphanumeric split'}</small></span>
                 <select
                   id="auto-assign-filename-key"
                   value={selectedFilenameKey}

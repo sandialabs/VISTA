@@ -42,25 +42,6 @@ function isAnalysisOverlayRef(entry = {}) {
   );
 }
 
-// Retired 3D segmentation annotations ('vista_segment' kind or a
-// geometry.segment payload) may still exist in stored part data. The 2D
-// workbench has no surface for them, so they are left out of every list and
-// overlay instead of being shown as plain annotations.
-const RETIRED_ANNOTATION_KINDS = new Set(['vista_segment']);
-
-export function isRetiredInspectionAnnotation(annotation) {
-  if (!annotation || typeof annotation !== 'object') return true;
-  const explicit = String(annotation.annotation_kind || '').trim().toLowerCase();
-  if (RETIRED_ANNOTATION_KINDS.has(explicit)) return true;
-  const geometry = annotation.geometry;
-  return Boolean(geometry && typeof geometry === 'object' && geometry.segment);
-}
-
-export function filterSupportedInspectionAnnotations(annotations) {
-  if (!Array.isArray(annotations)) return [];
-  return annotations.filter((annotation) => !isRetiredInspectionAnnotation(annotation));
-}
-
 export function getInspectionAnnotationKind(annotation) {
   const explicit = String(annotation?.annotation_kind || '').trim().toLowerCase();
   if (VALID_ANNOTATION_KINDS.has(explicit)) return explicit;
@@ -173,7 +154,7 @@ export function overlayRefToInspectionItem(entry) {
 export function buildInspectionAnnotationItems(annotations = [], imageRefs = [], { getUnitForAnnotation } = {}) {
   const annotationKeyOccurrences = new Map();
   const usedAnnotationKeys = new Set();
-  const items = filterSupportedInspectionAnnotations(annotations).map((annotation) => {
+  const items = (Array.isArray(annotations) ? annotations : []).map((annotation) => {
     const unit = typeof getUnitForAnnotation === 'function' ? getUnitForAnnotation(annotation) : 'mm';
     const item = annotationToInspectionItem(annotation, { unit });
     const baseKey = item.id ? item.key : 'annotation:<missing>';

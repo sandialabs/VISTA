@@ -366,7 +366,6 @@ def test_legacy_upload_precommit_failures_roll_back_and_remove_object(
             "name": f"legacy-{failure_point}-failure",
             "description": None,
             "meta_group_id": "g",
-            "project_type": "PT1",
         },
     )
     assert project.status_code == 201

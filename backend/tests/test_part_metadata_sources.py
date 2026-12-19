@@ -21,7 +21,6 @@ def test_part_metadata_sources_association_combines_json_metadata(client):
             "name": "Metadata sources project",
             "description": "Regression coverage for project-level metadata association",
             "meta_group_id": "metadata-sources-group",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -91,7 +90,6 @@ def test_part_metadata_sources_association_combines_json_metadata(client):
         first_key,
         second_key,
     ]
-    assert not any(key.startswith("nsipro") for key in metadata)
     assert metadata["source_images"][0]["filename"] == "view-001.png"
 
 
@@ -108,7 +106,6 @@ async def test_part_metadata_source_association_adds_and_clears_json_source(
         description="manual association coverage",
         meta_group_id="metadata-sources-group",
         created_by=user.email,
-        project_type="PT1",
     )
     db_session.add(project)
     await db_session.commit()
@@ -163,69 +160,3 @@ async def test_part_metadata_source_association_adds_and_clears_json_source(
     assert cleared["metadata"]["associated_metadata_ref"] is None
     assert cleared["metadata"]["project_metadata_combined"] == {}
     assert cleared["metadata"]["source_images"] == [{"filename": "view.png"}]
-
-
-@pytest.mark.asyncio
-async def test_manual_metadata_source_update_leaves_legacy_nsipro_keys_untouched(
-    db_session,
-):
-    """Stored legacy .nsipro part keys are neither converted nor removed."""
-    user = User(
-        email="metadata-sources@example.com",
-        username="metadata-sources",
-    )
-    project = models.Project(
-        name="Legacy nsipro part metadata",
-        description="legacy rows stay readable",
-        meta_group_id="metadata-sources-group",
-        created_by=user.email,
-        project_type="PT1",
-    )
-    db_session.add(project)
-    await db_session.commit()
-    await db_session.refresh(project)
-
-    legacy_metadata = {
-        "nsipro_payload_ref": "associated_upload_metadata:bulk.nsipro",
-        "nsipro_payload": {
-            "source_filename": "bulk.nsipro",
-            "metadata": {"capture": {"operator": "bulk"}},
-        },
-        "nsipro_metadata": {"capture": {"operator": "bulk"}},
-    }
-    part = models.InspectionPart(
-        project_id=project.id,
-        serial_number="SN-LEGACY-NSIPRO",
-        metadata_json=dict(legacy_metadata),
-    )
-    json_key = "associated_upload_metadata:manual.json"
-    db_session.add_all(
-        [
-            part,
-            models.ProjectMetadata(
-                project_id=project.id,
-                key=json_key,
-                value={
-                    "filename": "manual.json",
-                    "file_type": "json",
-                    "metadata": {"scanner": "manual"},
-                },
-            ),
-        ]
-    )
-    await db_session.commit()
-    await db_session.refresh(part)
-
-    updated = await inspection_workbench.update_inspection_part_metadata_sources(
-        project_id=project.id,
-        project=project,
-        part_id=part.id,
-        payload=InspectionPartMetadataSourcesUpdateRequest(
-            metadata_source_keys=[json_key]
-        ),
-        db=db_session,
-        current_user=user,
-    )
-    for key, value in legacy_metadata.items():
-        assert updated["metadata"][key] == value
-    assert updated["metadata"]["project_metadata_combined"] == {"scanner": "manual"}

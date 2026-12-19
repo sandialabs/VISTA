@@ -87,14 +87,4 @@ describe('buildFullscreenModalModel', () => {
       inspectionAnnotationItems: items,
     })))).toEqual(['own', 'base']);
   });
-
-  test('treats a legacy MPR modal like a plain image keyed by its backing image', () => {
-    const model = buildFullscreenModalModel(baseInput({
-      fullscreenImageModal: { label: 'XY', sourceKind: 'mpr', axis: 'axial', sliceIndex: 2 },
-      measurementLinesByImageId: { 'img-1': [line] },
-    }));
-
-    expect(model.fullscreenAnnotationLookupKey).toBe('img-1');
-    expect(model.renderedFullscreenMeasurementLines).toEqual([line]);
-  });
 });

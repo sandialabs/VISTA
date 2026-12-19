@@ -168,8 +168,6 @@ export function useFullscreenAnnotationTools({
           ...nextBox,
           id: fullscreenEditingBoxCorner.boxId,
           color: fullscreenEditingBoxCorner.box.color,
-          axis: fullscreenEditingBoxCorner.box.axis,
-          sliceIndex: fullscreenEditingBoxCorner.box.sliceIndex,
         });
       }
       setFullscreenEditingBoxCorner(null);

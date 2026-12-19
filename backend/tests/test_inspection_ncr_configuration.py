@@ -7,14 +7,13 @@ def _headers(slug: str) -> dict:
     return {"X-User-Id": f"{slug}@example.com", "X-User-Groups": f'["{slug}"]'}
 
 
-def _create_project(client, headers, group, project_type="PT1", name=None):
+def _create_project(client, headers, group, name=None):
     resp = client.post(
         "/api/projects/",
         json={
             "name": name or f"NCR config {group}",
             "description": "NCR configuration test project",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )

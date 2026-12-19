@@ -1,6 +1,6 @@
 const { API_REQUEST } = require('./apiRoutes');
 
-const projectId = 'proj-pt1';
+const projectId = 'proj-inspection';
 
 function parseMetadataBoolean(value) {
   if (typeof value === 'boolean') return value;
@@ -50,7 +50,6 @@ const scenarioByUser = {
           defects: [],
           configured_views: ['front', 'back'],
           modalities: ['visual'],
-          volume_shape: { axial: 24, coronal: 20, sagittal: 18 },
           overlay_layers: [{ id: 'voids', label: 'Voids', color: '#f59e0b' }],
         },
       },
@@ -62,13 +61,6 @@ const scenarioByUser = {
       defect_filter: 'critical_only',
       sort_mode: 'serial_asc',
       selected_part_id: 'part-mid-001',
-      mpr: {
-        slice_position: { axial: 12, coronal: 9, sagittal: 7 },
-        viewport_transform: { zoom: 1.25, panX: 15, panY: -10 },
-        contrast_percent: 114,
-        active_overlay_ids: ['segmentation'],
-        cursor_probe: { x: 61, y: 46 },
-      },
     },
     batches: [
       { id: 'batch-mid-a', name: 'Batch Mid A' },
@@ -89,20 +81,9 @@ const scenarioByUser = {
             { filename: 'housing-mid-front.png', side: 'front', modality: 'visual' },
             { filename: 'housing-mid-right.png', side: 'right', modality: 'visual' },
           ],
-          volume_shape: { axial: 64, coronal: 56, sagittal: 40 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'porosity', label: 'Porosity', color: '#8b5cf6' },
-          ],
-          segmentation_runs: [
-            'legacy-seg-entry',
-            {
-              run_id: 'seeded-seg-mid',
-              axis: 'axial',
-              slice_index: 12,
-              status: 'completed',
-              overlay_id: 'segmentation-axial-12',
-            },
           ],
           measurement_runs: [
             {
@@ -123,7 +104,6 @@ const scenarioByUser = {
         metadata: {
           defects: [],
           configured_views: ['top', 'bottom'],
-          volume_shape: { axial: 48, coronal: 42, sagittal: 38 },
         },
       },
     ],
@@ -134,13 +114,6 @@ const scenarioByUser = {
       defect_filter: 'has_defects',
       sort_mode: 'defect_desc',
       selected_part_id: 'part-adv-001',
-      mpr: {
-        slice_position: { axial: 20, coronal: 16, sagittal: 10 },
-        viewport_transform: { zoom: 1.3, panX: 20, panY: -14 },
-        contrast_percent: 109,
-        active_overlay_ids: ['segmentation', 'porosity'],
-        cursor_probe: { x: 58, y: 52 },
-      },
     },
     batches: [
       { id: 'batch-adv-a', name: 'Batch Adv A' },
@@ -161,21 +134,10 @@ const scenarioByUser = {
             { filename: 'housing-adv-front.png', side: 'front', modality: 'visual' },
             { filename: 'housing-adv-top.png', side: 'top', modality: 'visual' },
           ],
-          volume_shape: { axial: 128, coronal: 96, sagittal: 80 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'heatmap', label: 'Heatmap', color: '#10b981' },
             { id: 'porosity', label: 'Porosity', color: '#8b5cf6' },
-          ],
-          segmentation_runs: [
-            'legacy-seg-entry',
-            {
-              run_id: 'seeded-seg-adv',
-              axis: 'coronal',
-              slice_index: 22,
-              status: 'completed',
-              overlay_id: 'segmentation-coronal-22',
-            },
           ],
           measurement_runs: [
             'legacy-measurement-entry',
@@ -196,7 +158,6 @@ const scenarioByUser = {
         review_state: 'in_review',
         metadata: {
           defects: [{ severity: 'major' }],
-          volume_shape: { axial: 180, coronal: 140, sagittal: 120 },
         },
       },
       {
@@ -207,15 +168,12 @@ const scenarioByUser = {
         review_state: 'pass',
         metadata: {
           defects: [],
-          volume_shape: { axial: 220, coronal: 170, sagittal: 130 },
         },
       },
     ],
   },
 };
 
-// The scenario workspace states still carry the retired `mpr` section and the
-// parts still carry `volume_shape`: the 2D workbench must ignore both.
 function createMockData(scenario = 'advanced') {
   return scenarioByUser[scenario] || scenarioByUser.advanced;
 }
@@ -253,7 +211,6 @@ function collectMockImageRecords(parts = []) {
 }
 
 async function mockInspectionWorkbenchRoutes(page, {
-  type = 'PT1',
   scenario = 'advanced',
   images = [],
   mockParts = null,
@@ -271,16 +228,15 @@ async function mockInspectionWorkbenchRoutes(page, {
     : collectMockImageRecords(Array.isArray(mockParts) ? mockParts : parts);
   let mutableProject = {
     id: projectId,
-    name: `Inspection Workbench ${type}`,
+    name: 'Inspection Workbench',
     description: 'Playwright synthetic project',
     meta_group_id: 'qa-team',
-    project_type: type,
     is_archived: false,
   };
   const configurationByProjectId = {
     [projectId]: {
       image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
-      part_views: [{ id: `${type.toLowerCase()}-${scenario}-front`, label: 'Front', required_modalities: ['visual'], source: 'manual' }],
+      part_views: [{ id: `${scenario}-front`, label: 'Front', required_modalities: ['visual'], source: 'manual' }],
       defect_types: [{ name: `${scenario}-surface`, color: '#ef4444', definition: 'Synthetic defect taxonomy baseline' }],
       display_settings: {
         inspection_tile_max_columns: 8,
@@ -288,7 +244,7 @@ async function mockInspectionWorkbenchRoutes(page, {
     },
     'proj-copy': {
       image_modalities: [{ id: 'visual', label: 'Copied Visual', calibration_required: true }],
-      part_views: [{ id: `${type.toLowerCase()}-${scenario}-copied-top`, label: 'Top', required_modalities: ['visual'], source: 'auto' }],
+      part_views: [{ id: `${scenario}-copied-top`, label: 'Top', required_modalities: ['visual'], source: 'auto' }],
       defect_types: [{ name: `${scenario}-copied-defect`, color: '#22c55e', definition: 'Copied synthetic defect definition' }],
       display_settings: {
         inspection_tile_max_columns: 8,
@@ -349,7 +305,6 @@ async function mockInspectionWorkbenchRoutes(page, {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          project_type: type,
           inspection_profile: {
             scenario,
             required_views: scenario === 'basic' ? ['front', 'back'] : ['front', 'back', 'left', 'right'],
@@ -371,8 +326,8 @@ async function mockInspectionWorkbenchRoutes(page, {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify([
-          { id: projectId, name: `Inspection Workbench ${type}`, project_type: type, is_archived: false },
-          { id: 'proj-copy', name: `Template ${type} ${scenario}`, project_type: type, is_archived: false },
+          { id: projectId, name: 'Inspection Workbench', is_archived: false },
+          { id: 'proj-copy', name: `Template ${scenario}`, is_archived: false },
         ]),
       });
       return;
@@ -471,7 +426,7 @@ async function mockInspectionWorkbenchRoutes(page, {
       return;
     }
     if (url.endsWith(`/api/projects/${projectId}/export-bundle`) && method === 'GET') {
-      exportBundleArchiveRequests.push({ scenario, type });
+      exportBundleArchiveRequests.push({ scenario });
       await route.fulfill({
         status: 200,
         headers: { 'content-type': 'application/zip' },

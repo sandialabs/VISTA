@@ -1,24 +1,13 @@
-"""Validate ingest part metadata and merge it into already-existing parts."""
+"""Merge ingest part metadata into already-existing parts."""
 
 from __future__ import annotations
 
 from services.inspection.ingest_source_images import merge_source_image_records
-from services.inspection.parts import reject_retired_part_metadata as _reject_part
 
 PASSTHROUGH_ASSOCIATION_KEYS = (
     "associated_metadata_ref",
     "associated_metadata",
 )
-
-
-def reject_retired_part_metadata(payload) -> None:
-    """Raise 422 when any ingested part carries retired ``.nsipro`` or CT data."""
-    ingest_parts = [part for batch in payload.batches for part in batch.parts]
-    ingest_parts.extend(payload.unassigned_parts)
-    for ingest_part in ingest_parts:
-        _reject_part(
-            ingest_part.metadata_json, label=f"part {ingest_part.serial_number!r}"
-        )
 
 
 def merge_existing_part_ingest_metadata(

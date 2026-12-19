@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import ImageUploader from '../ImageUploader';
 import { buildDuplicateFilenameMap, tagDuplicateFilename } from '../../features/imageUpload/filenameAliasing';
 import { formatUploadSize } from '../../features/imageUpload/uploadFormatting';
-import { parseAssociatedMetadataText } from '../../utils/associatedMetadataFile';
 import { BATCH_UPLOAD_MAX_BYTES } from '../imageUploadBatches';
 
 jest.setTimeout(30000);
@@ -1002,7 +1001,7 @@ describe('ImageUploader', () => {
       expect(screen.getByLabelText(/c\.png/i)).toBeChecked();
     });
 
-    test('keeps PT1 S3 hierarchy imports unassigned until Images to Parts assignment', async () => {
+    test('keeps S3 hierarchy imports unassigned until Images to Parts assignment', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch')
         .mockResolvedValueOnce({
           ok: true,
@@ -1247,13 +1246,10 @@ describe('ImageUploader', () => {
   });
 
   describe('Load Test Data', () => {
-    test.each([
-      ['PT1', 'Image', 16, 0],
-      // A legacy PT3 project loads the Image test data label.
-      ['PT3', 'Image', 16, 0],
-    ])('loads %s project test data and reports ingest counters', async (projectType, typeLabel, imagesCreated, partsCreated) => {
+    test('loads project test data and reports ingest counters', async () => {
+      const imagesCreated = 16;
+      const partsCreated = 0;
       const payload = {
-        project_type: projectType,
         images_created: imagesCreated,
         ingest: { counters: { parts_created: partsCreated } },
       };
@@ -1261,7 +1257,7 @@ describe('ImageUploader', () => {
         ok: true,
         json: async () => payload,
       });
-      const { props } = renderUploader({ projectType });
+      const { props } = renderUploader();
 
       fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
       expect(screen.getByRole('button', { name: /loading test data/i })).toBeDisabled();
@@ -1273,7 +1269,7 @@ describe('ImageUploader', () => {
         );
       });
       expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent(
-        `Loaded ${imagesCreated} new ${typeLabel} test images`
+        `Loaded ${imagesCreated} new test images`
       );
       expect(props.onUploadComplete).toHaveBeenCalledWith(
         payload,
@@ -1284,7 +1280,6 @@ describe('ImageUploader', () => {
 
     test('keeps loading state until test data refresh completes', async () => {
       const payload = {
-        project_type: 'PT1',
         images_created: 16,
         ingest: { counters: { parts_created: 0 } },
       };
@@ -1297,7 +1292,7 @@ describe('ImageUploader', () => {
         resolveRefresh = resolve;
       }));
 
-      renderUploader({ projectType: 'PT1', onUploadComplete });
+      renderUploader({ onUploadComplete });
       fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
 
       await waitFor(() => expect(onUploadComplete).toHaveBeenCalledWith(
@@ -1311,7 +1306,7 @@ describe('ImageUploader', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: /load test data/i })).not.toBeDisabled());
     });
 
-    test('surfaces backend detail when project-type test data loading fails', async () => {
+    test('surfaces backend detail when test data loading fails', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: false,
         status: 404,
@@ -1327,7 +1322,7 @@ describe('ImageUploader', () => {
           expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
         );
       });
-      expect(props.setError).toHaveBeenCalledWith('Failed to load Image test data. Image test data not found');
+      expect(props.setError).toHaveBeenCalledWith('Failed to load test data. Image test data not found');
     });
 
   });
@@ -1429,7 +1424,7 @@ describe('ImageUploader', () => {
       expect(entry).not.toHaveProperty('group_identifier');
     });
 
-    test('keeps PT1 hierarchy uploads unassigned until Images to Parts assignment', async () => {
+    test('keeps hierarchy uploads unassigned until Images to Parts assignment', async () => {
       const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
         ok: true,
         status: 201,
@@ -1893,66 +1888,14 @@ describe('ImageUploader', () => {
       expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/ingest'))).toBe(false);
     });
 
-    test('refuses a .nsipro chosen as associated metadata with a clear message', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
-      const { props } = renderUploader();
-      selectFiles([makeFile('photo.png')]);
-      const metadataFile = new File(['operator=alice'], 'scan.nsipro', { type: 'text/plain' });
-      const metadataInput = screen.getByLabelText('Metadata File (Optional)');
-      expect(metadataInput).toHaveAttribute('accept', '.json,application/json');
-      Object.defineProperty(metadataInput, 'files', { value: [metadataFile], configurable: true });
-      fireEvent.change(metadataInput);
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('Unsupported metadata file type. Choose a .json file.');
-      expect(screen.queryByText(/Parsed scan\.nsipro/i)).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Load Metadata' })).toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-      expect(fetchSpy).not.toHaveBeenCalled();
-      expect(props.setError).not.toHaveBeenCalledWith(null);
-    });
-
-    test('does not treat a .nsipro dropped among images as metadata or as an image', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch')
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 201,
-          json: async () => batchPayload([{ id: 'img-1', filename: 'photo.png' }]),
-        });
-      const { props } = renderUploader();
-      const dropArea = document.querySelector('.upload-area');
-      const nsiproFile = new File(['operator=alice'], 'scan.nsipro', { type: 'text/plain' });
-      await act(async () => {
-        fireEvent.drop(dropArea, { dataTransfer: { files: [makeFile('photo.png'), nsiproFile] } });
-      });
-
-      await waitFor(() => expect(props.setError).toHaveBeenCalledWith(
-        'scan.nsipro was not added. Unsupported metadata file type. Choose a .json file.',
-      ));
-      expect(screen.getByText(/1 file selected/i)).toBeInTheDocument();
-      expect(screen.queryByText(/Parsed scan\.nsipro/i)).not.toBeInTheDocument();
-      expect(screen.getByText('No metadata file chosen')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
-
-      await waitForSuccessfulUpload(props);
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(screen.getByText('No files selected')).toBeInTheDocument();
-      const uploadBody = fetchSpy.mock.calls[0][1].body;
-      expect(uploadBody.getAll('files').map((file) => file.name)).toEqual(['photo.png']);
-      const imageMetadata = (await batchManifest(uploadBody))[0].metadata || {};
-      expect(imageMetadata.associated_metadata_ref).toBeUndefined();
-    });
-
-    test('drop area advertises image files and .json metadata only', () => {
+    test('accepts only .json associated metadata files', () => {
       renderUploader();
       expect(screen.getByText('Supports image files and one associated .json metadata file')).toBeInTheDocument();
-      expect(document.getElementById('file-input').getAttribute('accept')).not.toMatch(/nsipro/i);
-      expect(document.body.textContent).not.toMatch(/nsipro/i);
-    });
-
-    test('rejects .nsipro text through the associated metadata parser', () => {
-      expect(() => parseAssociatedMetadataText('[capture]\noperator=alice', 'scan.nsipro'))
-        .toThrow('Unsupported metadata file type. Choose a .json file.');
+      expect(screen.getByLabelText('Metadata File (Optional)')).toHaveAttribute('accept', '.json,application/json');
+      expect(document.getElementById('file-input')).toHaveAttribute(
+        'accept',
+        'image/*,image/tiff,.tiff,.tif,.json,application/json',
+      );
     });
 
     test('blocks upload when associated metadata has an unsupported type', async () => {

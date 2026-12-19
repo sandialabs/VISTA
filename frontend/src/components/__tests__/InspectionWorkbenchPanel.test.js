@@ -11,10 +11,6 @@ import ImagesToPartsTab from '../ImagesToPartsTab';
 
 jest.setTimeout(90000);
 
-// PT3 (the removed CT type) can still arrive from legacy project records; it
-// must render the same 2D workbench as PT1.
-const projectTypes = ['PT1', 'PT3'];
-
 const scenarioByUser = [
   {
     user: 'basic',
@@ -25,7 +21,6 @@ const scenarioByUser = [
       panel_layout: {
         part_list: { is_open: true, width_px: 300, height_px: 410, orientation: 'vertical' },
         inspector: { is_open: true, width_px: 340, height_px: 400, orientation: 'vertical' },
-        mpr_controls: { is_open: false, width_px: 330, height_px: 350, orientation: 'horizontal' },
       },
       inspector: {
         normalization_triage_field: '',
@@ -48,7 +43,6 @@ const scenarioByUser = [
           configured_views: ['front', 'back'],
           modalities: ['visual'],
           view_images: { front: 'front-basic.png' },
-          volume_shape: { axial: 20, coronal: 18, sagittal: 16 },
           overlay_layers: [{ id: 'voids', label: 'Voids', color: '#f59e0b' }],
           annotations: [
             {
@@ -72,20 +66,12 @@ const scenarioByUser = [
       defect_filter: 'critical_only',
       sort_mode: 'serial_asc',
       selected_part_id: 'part-mid-1',
-      mpr: {
-        slice_position: { axial: 5, coronal: 4, sagittal: 3 },
-        viewport_transform: { zoom: 1.2, panX: 10, panY: -5 },
-        contrast_percent: 115,
-        active_overlay_ids: ['porosity'],
-        cursor_probe: { x: 60, y: 45 },
-      },
       panel_layout: {
         part_list: { is_open: true, width_px: 360, height_px: 520, orientation: 'vertical' },
         inspector: { is_open: false, width_px: 410, height_px: 500, orientation: 'horizontal' },
-        mpr_controls: { is_open: true, width_px: 390, height_px: 380, orientation: 'horizontal' },
       },
       inspector: {
-        normalization_triage_field: 'segmentation_runs',
+        normalization_triage_field: 'review_runs',
         image_enabled: false,
         modalities: ['infrared'],
         view_name: 'left',
@@ -111,20 +97,13 @@ const scenarioByUser = [
           configured_views: ['left', 'right', 'top'],
           modalities: ['visual', 'infrared'],
           view_images: { left: 'left-mid.png' },
-          volume_shape: { axial: 32, coronal: 28, sagittal: 24 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'porosity', label: 'Porosity', color: '#8b5cf6' },
           ],
-          segmentation_runs: [
-            'legacy-seg-entry',
-            {
-              run_id: 'seeded-seg-mid',
-              axis: 'axial',
-              slice_index: 3,
-              status: 'completed',
-              overlay_id: 'segmentation-axial-3',
-            },
+          review_runs: [
+            'dropped-review-entry',
+            { run_id: 'seeded-review-mid', status: 'completed' },
           ],
           measurement_runs: [
             {
@@ -156,7 +135,6 @@ const scenarioByUser = [
         metadata: {
           defects: [],
           configured_views: ['front', 'back'],
-          volume_shape: { axial: 40, coronal: 36, sagittal: 34 },
         },
       },
     ],
@@ -168,17 +146,9 @@ const scenarioByUser = [
       defect_filter: 'has_defects',
       sort_mode: 'defect_desc',
       selected_part_id: 'part-adv-1',
-      mpr: {
-        slice_position: { axial: 11, coronal: 8, sagittal: 6 },
-        viewport_transform: { zoom: 1.3, panX: 16, panY: -12 },
-        contrast_percent: 110,
-        active_overlay_ids: ['segmentation', 'porosity'],
-        cursor_probe: { x: 55, y: 48 },
-      },
       panel_layout: {
         part_list: { is_open: 'yes', width_px: -25, height_px: 9999, orientation: 'diagonal' },
         inspector: { is_open: true, width_px: 260, height_px: 460, orientation: 'vertical' },
-        mpr_controls: { is_open: true, width_px: '400', height_px: '420', orientation: 'horizontal' },
       },
       inspector: {
         normalization_triage_field: 73,
@@ -206,20 +176,18 @@ const scenarioByUser = [
         metadata: {
           defects: [{ severity: 'critical' }, { severity: 'critical' }, { severity: 'major' }],
           modalities: ['visual', 'infrared', 'uv'],
-          voxel_dtype: 'uint16',
           view_images: { front: 'adv-front.png', top: 'adv-top.png' },
-          volume_shape: { axial: 128, coronal: 96, sagittal: 80 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'heatmap', label: 'Heatmap', color: '#8b5cf6' },
             { id: 'porosity', label: 'Porosity', color: '#f59e0b' },
           ],
           source_images: [
-            { filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z000.png', image_id: 'pt3-z-000', metadata: { slice_index: 0 } },
-            { filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z016.png', image_id: 'pt3-z-016', metadata: { slice_index: 16 } },
-            { filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z032.png', image_id: 'pt3-z-032', metadata: { slice_index: 32 } },
-            { filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z048.png', image_id: 'pt3-z-048', metadata: { slice_index: 48 } },
-            { filename: 'PT3_GEOMETRIC_DUAL_LABEL_Z063.png', image_id: 'pt3-z-063', metadata: { slice_index: 63 } },
+            { filename: 'ADV_GEOMETRIC_DUAL_LABEL_000.png', image_id: 'adv-geo-000', metadata: { sequence: 0 } },
+            { filename: 'ADV_GEOMETRIC_DUAL_LABEL_016.png', image_id: 'adv-geo-016', metadata: { sequence: 16 } },
+            { filename: 'ADV_GEOMETRIC_DUAL_LABEL_032.png', image_id: 'adv-geo-032', metadata: { sequence: 32 } },
+            { filename: 'ADV_GEOMETRIC_DUAL_LABEL_048.png', image_id: 'adv-geo-048', metadata: { sequence: 48 } },
+            { filename: 'ADV_GEOMETRIC_DUAL_LABEL_063.png', image_id: 'adv-geo-063', metadata: { sequence: 63 } },
           ],
           annotations: [
             {
@@ -242,7 +210,6 @@ const scenarioByUser = [
         review_state: 'in_review',
         metadata: {
           defects: [{ severity: 'major' }],
-          volume_shape: { axial: 256, coronal: 192, sagittal: 144 },
         },
       },
       {
@@ -253,7 +220,6 @@ const scenarioByUser = [
         review_state: 'pass',
         metadata: {
           defects: [],
-          volume_shape: { axial: 300, coronal: 240, sagittal: 180 },
         },
       },
     ],
@@ -353,13 +319,6 @@ function dragFullscreenMouse(target, from, to) {
 
 const defaultCalibration = { pixels_per_mm: 20, pixels_per_inch: 508, unit: 'mm' };
 
-const RETIRED_3D_ENDPOINT_PATTERN = /\/(volume-metadata|volume-render-summary|volume-connected-selection|volume-slices?|slice-segmentation|segmentation-runs|measurement-runs|volume-splat-assets|real-gaussian-splat-assets)\b/;
-const retired3dEndpointRequests = [];
-afterEach(() => {
-  const requested = retired3dEndpointRequests.splice(0);
-  expect(requested).toEqual([]);
-});
-
 function mockWorkbenchFetch({
   user,
   batches,
@@ -391,17 +350,11 @@ function mockWorkbenchFetch({
       return Promise.resolve({
         ok: true,
         json: async () => ({
-          project: { id: 'proj-1', project_type: 'PT1' },
+          project: { id: 'proj-1' },
           summary: {
             images: { total: mutableParts.length, total_bytes: mutableParts.length * 2048 },
             annotations: {
               total: Object.values(annotationsByPart).reduce((acc, entries) => acc + entries.length, 0),
-            },
-            overlays: {
-              segmentation_runs: mutableParts.reduce(
-                (acc, part) => acc + (Array.isArray(part.metadata?.segmentation_runs) ? part.metadata.segmentation_runs.length : 0),
-                0,
-              ),
             },
           },
         }),
@@ -443,11 +396,6 @@ function mockWorkbenchFetch({
             : [],
         }),
       });
-    }
-    // The 2D workbench must never call the retired 3D endpoints.
-    if (RETIRED_3D_ENDPOINT_PATTERN.test(url)) {
-      retired3dEndpointRequests.push(url);
-      return Promise.resolve({ ok: false, status: 404, json: async () => ({ detail: 'retired' }) });
     }
     if (url.includes('/workspace-state') && (!options.method || options.method === 'GET')) {
       return Promise.resolve({ ok: true, json: async () => ({ state: workspaceState }) });
@@ -809,7 +757,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('saves a selected sort order for the full mapped image list', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { sortButton, menu } = await openSortMenu();
     expect(sortButton).toHaveAttribute('aria-expanded', 'true');
@@ -858,7 +806,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       })),
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     const viewAllImagesTab = await screen.findByRole('tab', { name: 'View All Images' });
     fireEvent.click(viewAllImagesTab);
     await waitFor(() => expect(viewAllImagesTab).toHaveAttribute('aria-selected', 'true'));
@@ -875,7 +823,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('adds and removes hierarchical metadata sort layers from the sort selector', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { menu } = await openSortMenu();
     const primarySort = within(menu).getByRole('combobox', { name: 'Primary image sort' });
@@ -905,7 +853,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('closes the sort menu without saving when dismissed', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { sortButton } = await openSortMenu();
     expect(screen.getByRole('dialog', { name: 'Image sorting options' })).toBeInTheDocument();
@@ -920,7 +868,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('does not expose image sorting in read-only inspection', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly />);
 
     await screen.findByAltText('order-front.png view');
     expect(screen.queryByRole('button', { name: 'Sort images' })).not.toBeInTheDocument();
@@ -936,7 +884,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { menu } = await openSortMenu();
     fireEvent.click(within(menu).getByRole('button', { name: 'Primary image sort direction: ascending' }));
@@ -951,7 +899,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('excludes a deleted overlay from the next sort save', async () => {
     mockWorkbenchFetch(makeImageOrderScenario());
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     fireEvent.click(await screen.findByRole('button', {
       name: 'Delete overlay Porosity overlay',
@@ -1003,7 +951,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByRole('button', { name: 'Sort images' });
     fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
@@ -1052,7 +1000,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await openSortMenu();
     expect(screen.getByRole('dialog', { name: 'Image sorting options' })).toBeInTheDocument();
@@ -1115,7 +1063,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { menu } = await openSortMenu();
     fireEvent.click(within(menu).getByRole('button', { name: 'Primary image sort direction: ascending' }));
@@ -1189,7 +1137,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { menu } = await openSortMenu();
     fireEvent.click(within(menu).getByRole('button', { name: 'Primary image sort direction: ascending' }));
@@ -1268,7 +1216,7 @@ describe('InspectionWorkbenchPanel', () => {
       }
       return defaultFetch(url, options);
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const { menu } = await openSortMenu();
     fireEvent.change(within(menu).getByRole('combobox', { name: 'Primary image sort' }), {
@@ -1346,7 +1294,7 @@ describe('InspectionWorkbenchPanel', () => {
       { id: 'view-only-legacy-id', filename: 'view-only-legacy.png', metadata: {} },
     ];
     mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByRole('button', { name: 'Sort images' });
     expect(getViewTileLabels()).toEqual(['alive-back.png', 'alive-side.png', 'view-only-legacy.png']);
@@ -1396,7 +1344,7 @@ describe('InspectionWorkbenchPanel', () => {
       { id: 'alive-side-id', filename: 'alive-side.png', metadata: {} },
     ];
     mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByRole('button', { name: 'Sort images' });
     expect(getViewTileLabels()).toEqual(['shared.png', 'alive-side.png']);
@@ -1444,7 +1392,7 @@ describe('InspectionWorkbenchPanel', () => {
       { id: 'alive-side-id', filename: 'alive-side.png', metadata: {} },
     ];
     mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByRole('button', { name: 'Sort images' });
     expect(getViewTileLabels()).toEqual(['shared.png', 'alive-side.png']);
@@ -1498,7 +1446,7 @@ describe('InspectionWorkbenchPanel', () => {
       { id: 'alive-side-id', filename: 'alive-side.png', metadata: {} },
     ];
     mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByRole('button', { name: 'Sort images' });
     expect(getViewTileLabels()).toEqual([collidingDeletedId, 'alive-side.png']);
@@ -1546,7 +1494,7 @@ describe('InspectionWorkbenchPanel', () => {
       }],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     expect(await screen.findByRole('heading', { name: 'Paginated Part' })).toBeInTheDocument();
     const pageCalls = global.fetch.mock.calls.filter(([url]) => String(url).includes('/images-page?'));
@@ -1597,7 +1545,7 @@ describe('InspectionWorkbenchPanel', () => {
     });
 
     const { rerender } = render(
-      <InspectionWorkbenchPanel projectId="project-a" projectType="PT1" />,
+      <InspectionWorkbenchPanel projectId="project-a" />,
     );
     await waitFor(() => {
       expect(global.fetch.mock.calls.filter(([url]) => String(url).includes('/project-a/'))).toHaveLength(5);
@@ -1612,7 +1560,7 @@ describe('InspectionWorkbenchPanel', () => {
     expect(projectASignal).toBeTruthy();
     expect(projectASignal.aborted).toBe(false);
 
-    rerender(<InspectionWorkbenchPanel projectId="project-b" projectType="PT1" />);
+    rerender(<InspectionWorkbenchPanel projectId="project-b" />);
     expect(projectASignal.aborted).toBe(true);
     expect(await screen.findByRole('heading', { name: 'Part PROJECT-B' })).toBeInTheDocument();
 
@@ -1662,7 +1610,7 @@ describe('InspectionWorkbenchPanel', () => {
       parts,
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" launchFilters={launchFilters} />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" launchFilters={launchFilters} />);
 
     expect(await screen.findByRole('heading', { name: 'Overlay Part 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByText('Overlay Part 2').closest('article'));
@@ -1703,7 +1651,7 @@ describe('InspectionWorkbenchPanel', () => {
     render(
       <InspectionWorkbenchPanel
         projectId="proj-1"
-        projectType="PT1"
+       
         launchFilters={{ selected_part_id: 'part-launch-1', selected_image_ref: 'launch-back.png' }}
       />,
     );
@@ -1744,7 +1692,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const modalityToggles = await screen.findByLabelText('Loaded Modalities Part modality toggles');
     expect(within(modalityToggles).getByRole('button', { name: 'visual' })).toBeInTheDocument();
@@ -1769,8 +1717,8 @@ describe('InspectionWorkbenchPanel', () => {
             modalities: ['visual', 'thermal'],
             view_images: { front: 'filter-front.png', back: 'filter-back.png' },
             source_images: [
-              { filename: 'filter-front.png', image_id: 'img-filter-front', side: 'front', modality: 'visual', overlay: false, metadata: { project_type: 'PT1', station: 'alpha' } },
-              { filename: 'filter-back.png', image_id: 'img-filter-back', side: 'back', modality: 'thermal', overlay: false, metadata: { project_type: 'PT1', station: 'beta' } },
+              { filename: 'filter-front.png', image_id: 'img-filter-front', side: 'front', modality: 'visual', overlay: false, metadata: { lab: 'L1', station: 'alpha' } },
+              { filename: 'filter-back.png', image_id: 'img-filter-back', side: 'back', modality: 'thermal', overlay: false, metadata: { lab: 'L1', station: 'beta' } },
             ],
             annotations: [],
           },
@@ -1778,7 +1726,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const primarySelect = await screen.findByLabelText('Filter Key Part primary image filter key');
     const modalitySelect = screen.getByLabelText('Filter Key Part modality image filter key');
@@ -1791,7 +1739,7 @@ describe('InspectionWorkbenchPanel', () => {
     const primaryOptions = within(primarySelect).getAllByRole('option').map((option) => option.value);
     expect(primaryOptions).toEqual(expect.arrayContaining(['side', 'modality', 'station']));
     expect(primaryOptions).not.toContain('view');
-    expect(primaryOptions).not.toContain('project_type');
+    expect(primaryOptions).not.toContain('lab');
     expect(primaryOptions).not.toContain('missing_key');
   });
 
@@ -1831,7 +1779,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByAltText('new-project-front.png view')).toBeInTheDocument());
     expect(screen.queryByText('No mapped images match the current filters.')).not.toBeInTheDocument();
@@ -1871,7 +1819,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const modalityToggles = await screen.findByLabelText('Configured Modalities Part modality toggles');
     expect(within(modalityToggles).getByRole('button', { name: 'optical' })).toBeInTheDocument();
@@ -1956,7 +1904,7 @@ describe('InspectionWorkbenchPanel', () => {
     await waitFor(() => expect(parts[0].metadata.source_images).toHaveLength(0));
     unmount();
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     expect(await screen.findByText('No mapped images for this part.')).toBeInTheDocument();
     expect(screen.queryByAltText('assigned-a.png view')).not.toBeInTheDocument();
@@ -1993,7 +1941,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     expect(await screen.findAllByText('Remaining Part')).toHaveLength(2);
     expect(screen.getByText('Parts: 1')).toBeInTheDocument();
@@ -2027,7 +1975,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     expect(await screen.findAllByText('Part With Unload')).toHaveLength(2);
     expect(screen.getByAltText('remaining-image.png view')).toHaveAttribute('src', '/api/images/img-remaining-image/content');
@@ -2035,58 +1983,6 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByText('unloaded-image.png')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Part With Unload view toggles')).toHaveTextContent('front');
     expect(screen.getByLabelText('Part With Unload view toggles')).not.toHaveTextContent('back');
-  });
-
-  test('renders a legacy part and image whose stored metadata still carries .nsipro fields', async () => {
-    const legacyNsipro = { capture: { scanner: 'CT-9', operator: 'alice' } };
-    const part = {
-      ...buildRegressionPart('part-legacy-nsipro', 'Legacy Nsipro Part', 'legacy.png', 'img-legacy'),
-      metadata: {
-        configured_views: ['front'],
-        modalities: ['visual'],
-        view_images: { front: 'legacy.png' },
-        nsipro_metadata: legacyNsipro,
-        nsipro_payload: { extracted_fields: { operator: 'alice' }, raw: 'operator=alice' },
-        nsipro_metadata_sources: [{ key: 'associated_upload_metadata:scan.nsipro:abcd1234', file_type: 'nsipro' }],
-        associated_metadata_ref: 'associated_upload_metadata:scan.nsipro:abcd1234',
-        associated_metadata: { file_type: 'nsipro', parser: 'nsipro-key-value', nsipro_metadata: legacyNsipro },
-        source_images: [{
-          filename: 'legacy.png',
-          image_id: 'img-legacy',
-          side: 'front',
-          modality: 'visual',
-          overlay: false,
-          nsipro_metadata: legacyNsipro,
-          nsipro_payload: 'operator=alice',
-        }],
-        annotations: [],
-      },
-    };
-    mockWorkbenchFetch({
-      user: 'legacy-nsipro',
-      batches: [{ id: 'batch-1', name: 'Batch 1' }],
-      workspaceState: { selected_batch_id: 'batch-1', selected_part_id: 'part-legacy-nsipro' },
-      parts: [part],
-      projectImages: [{
-        id: 'img-legacy',
-        filename: 'legacy.png',
-        metadata: {
-          part_id: 'part-legacy-nsipro',
-          view_name: 'front',
-          nsipro_metadata: legacyNsipro,
-          associated_metadata: { file_type: 'nsipro', parser: 'nsipro-key-value' },
-        },
-      }],
-    });
-
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
-
-    expect(await screen.findAllByText('Legacy Nsipro Part')).toHaveLength(2);
-    expect(screen.getByAltText('legacy.png view')).toHaveAttribute('src', '/api/images/img-legacy/content');
-    fireEvent.click(screen.getByRole('tab', { name: 'Image Metadata' }));
-    await waitFor(() => {
-      expect(screen.getByLabelText('Metadata for legacy.png')).toHaveTextContent('view_name');
-    });
   });
 
   test('keeps remaining parts and loaded images visible after part deletion and image unload happen together', async () => {
@@ -2117,7 +2013,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     expect(await screen.findAllByText('Survivor Part')).toHaveLength(2);
     expect(screen.getByText('Second Survivor Part')).toBeInTheDocument();
@@ -2133,19 +2029,16 @@ describe('InspectionWorkbenchPanel', () => {
     delete global.fetch;
   });
 
-  test.each(projectTypes)('supports progressive PT workflows for %s', async (projectType) => {
+  test('supports progressive workflows', async () => {
     for (const scenario of scenarioByUser) {
       const workspaceTracker = mockWorkbenchFetch(scenario);
-      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
+      const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
       await waitFor(() => {
         expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
       });
       expect(screen.queryByTestId('request-ingest-validation')).not.toBeInTheDocument();
       expect(screen.getByText(`Parts: ${scenario.parts.length}`)).toBeInTheDocument();
-      expect(screen.queryByTestId('mpr-panel')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('pt3-inspection-layout')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Draw 3D box on MPR slices' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Part Selection' })).not.toBeInTheDocument();
       expect(screen.getByLabelText('Batch')).toBeInTheDocument();
       expect(screen.getByLabelText('Status')).toBeInTheDocument();
@@ -2266,7 +2159,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Unbatched Part').length).toBeGreaterThan(0));
     expect(screen.getByLabelText('Batch')).toHaveValue('');
@@ -2308,7 +2201,7 @@ describe('InspectionWorkbenchPanel', () => {
     };
 
     mockWorkbenchFetch(decodedScenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => {
       expect(screen.getAllByText('100 22 7 9').length).toBeGreaterThan(0);
@@ -2318,10 +2211,10 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByTestId('selected-image-panel')).toBeInTheDocument();
   });
 
-  test.each(projectTypes)('does not apply inspector hotkeys for %s', async (projectType) => {
+  test('does not apply inspector hotkeys', async () => {
     const scenario = scenarioByUser[1];
     const workspaceTracker = mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => {
       expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
@@ -2404,7 +2297,7 @@ describe('InspectionWorkbenchPanel', () => {
     };
 
     const { unmount } = render(
-      <InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" hierarchy={hierarchy} />,
+      <InspectionWorkbenchPanel projectId="proj-1" hierarchy={hierarchy} />,
     );
 
     await waitFor(() => {
@@ -2437,7 +2330,7 @@ describe('InspectionWorkbenchPanel', () => {
     window.innerWidth = 1800;
     window.dispatchEvent(new Event('resize'));
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => {
       expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument();
@@ -2466,7 +2359,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: {},
     });
 
-    const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-empty" projectType="PT1" />);
+    const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-empty" />);
 
     await waitFor(() => {
       expect(screen.getByText('Batches: 0')).toBeInTheDocument();
@@ -2495,7 +2388,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('switches center pane between inspector images and selected image metadata', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => {
       expect(screen.getAllByText('Basic Part').length).toBeGreaterThan(0);
@@ -2546,7 +2439,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     };
     mockWorkbenchFetch(scenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const viewAllImagesTab = await screen.findByRole('tab', { name: 'View All Images' });
     fireEvent.click(viewAllImagesTab);
@@ -2565,124 +2458,9 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.getByText('all-b-front.png')).toBeInTheDocument();
   });
 
-  // Red team: data saved by the retired 3D (CT) workbench.
-  describe('legacy 3D data', () => {
-    const legacySegment = {
-      id: 'legacy-segment-1',
-      annotation_kind: 'vista_segment',
-      image_id: null,
-      defect_class: 'Legacy CT Pore',
-      comment: 'Created with VISTA Segmentation Helpers.',
-      modality: 'volume',
-      disposition: 'open',
-      hidden: false,
-      geometry: {
-        segment: {
-          version: 2,
-          axis: 'axial',
-          min_slice: 1,
-          max_slice: 3,
-          image_width: 400,
-          image_height: 200,
-          volume_dimensions: [400, 200, 8],
-          areas: [{ tool: 'rectangle', start: { x: 10, y: 10 }, end: { x: 60, y: 40 }, volumeRuns: [[1, 10, 10, 60]] }],
-        },
-      },
-      bbox: { x: 10, y: 10, width: 50, height: 30 },
-    };
-    const legacyCube = {
-      id: 'legacy-cube-1',
-      defect_class: '3D Box',
-      image_id: null,
-      modality: 'volume',
-      geometry: { cube: { axis: 'axial', startSlice: 1, endSlice: 4, x: 1, y: 1, width: 5, height: 5, imageWidth: 10, imageHeight: 10 } },
-      bbox: { x: 1, y: 1, width: 5, height: 5 },
-    };
-    const withLegacyAnnotations = () => {
-      const scenario = scenarioByUser[0];
-      return {
-        ...scenario,
-        parts: scenario.parts.map((part, index) => (index === 0
-          ? { ...part, metadata: { ...part.metadata, annotations: [...part.metadata.annotations, legacySegment, legacyCube] } }
-          : part)),
-      };
-    };
-
-    test.each(projectTypes)('ignores stored vista_segment annotations in the %s annotation list and overlays', async (projectType) => {
-      mockWorkbenchFetch(withLegacyAnnotations());
-      render(<InspectionWorkbenchPanel projectId="proj-1" projectType={projectType} />);
-
-      await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('seed-basic'));
-      const list = screen.getByTestId('annotation-list');
-      expect(list).not.toHaveTextContent('Legacy CT Pore');
-      expect(list).not.toHaveTextContent('VISTA segment');
-      expect(screen.queryByText(/slices 1-3/)).not.toBeInTheDocument();
-
-      fireEvent.click(screen.getByAltText('front-basic.png view'));
-      const fullscreenList = await screen.findByTestId('fullscreen-annotation-list');
-      expect(fullscreenList).not.toHaveTextContent('Legacy CT Pore');
-      expect(screen.queryByTestId('fullscreen-mpr-slice')).not.toBeInTheDocument();
-    });
-
-    test('hydrates a workspace state that still carries legacy mpr settings', async () => {
-      const scenario = scenarioByUser[2];
-      expect(scenario.workspaceState.mpr).toBeTruthy();
-      const tracker = mockWorkbenchFetch({
-        ...scenario,
-        workspaceState: {
-          ...scenario.workspaceState,
-          mpr: {
-            ...scenario.workspaceState.mpr,
-            reconstruction_mode: 'splat',
-            ray_march_settings: { style: 'not-a-style' },
-            display_window: 'garbage',
-            slice_position: { axial: -5, coronal: 'x' },
-          },
-          panel_layout: { ...scenario.workspaceState.panel_layout, mpr_controls: 'bad' },
-        },
-      });
-      render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
-
-      await waitFor(() => expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument());
-      expect(screen.getByTestId('selected-image-panel')).toBeInTheDocument();
-      expect(screen.queryByTestId('mpr-panel')).not.toBeInTheDocument();
-      expect(screen.queryByLabelText('3D view')).not.toBeInTheDocument();
-
-      fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'pass' } });
-      await waitFor(() => expect(tracker.getWorkspaceSaves().length).toBeGreaterThan(0));
-      tracker.getWorkspaceSaves().forEach(({ state }) => {
-        expect(state).not.toHaveProperty('mpr');
-        expect(state.panel_layout).not.toHaveProperty('mpr_controls');
-      });
-    });
-
-    test('ignores a launch filter that targets a retired MPR pane or volume overlays', async () => {
-      const scenario = scenarioByUser[1];
-      const onInspectionShareStateChange = jest.fn();
-      mockWorkbenchFetch(scenario);
-      render(
-        <InspectionWorkbenchPanel
-          projectId="proj-1"
-          projectType="PT3"
-          launchFilters={{ active_mpr_pane: 'volume', active_overlay_ids: ['segmentation'], active_metadata_tab: 'other' }}
-          onInspectionShareStateChange={onInspectionShareStateChange}
-        />,
-      );
-
-      await waitFor(() => expect(screen.getByText(`Batches: ${scenario.batches.length}`)).toBeInTheDocument());
-      await waitFor(() => expect(onInspectionShareStateChange).toHaveBeenCalled());
-      onInspectionShareStateChange.mock.calls.forEach(([state]) => {
-        expect(state).not.toHaveProperty('activeMprPane');
-        expect(state).not.toHaveProperty('activeOverlayIds');
-        expect(state).not.toHaveProperty('activeMetadataTab');
-      });
-      expect(screen.queryByTestId('mpr-panel')).not.toBeInTheDocument();
-    });
-  });
-
   test('deletes annotations from the main annotations list', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('seed-basic'));
     fireEvent.click(screen.getByRole('button', { name: 'Delete annotation seed-basic' }));
@@ -2741,7 +2519,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: {},
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Analyze Output Part').length).toBeGreaterThan(0));
     const viewBoard = document.querySelector('.view-board');
@@ -2809,7 +2587,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual'], view_name: 'front' } },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByText('external-mask.png')).toBeInTheDocument());
     expect(screen.getByText('Overlay: external-mask.png')).toBeInTheDocument();
@@ -2838,7 +2616,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByLabelText('Inspection tile columns')).toHaveAttribute('max', '4'));
     const viewBoard = document.querySelector('.view-board');
@@ -2904,7 +2682,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: { selected_batch_id: 'batch-blackhat', selected_part_id: 'part-blackhat-1' },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Black Hat Overlay Part').length).toBeGreaterThan(0));
     const viewBoard = document.querySelector('.view-board');
@@ -2941,7 +2719,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('shows measurement instructions and persists geometry calibration payload when creating a line', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
     fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
@@ -2951,7 +2729,6 @@ describe('InspectionWorkbenchPanel', () => {
     const fullscreenImage = screen.getByAltText(/fullscreen$/i);
     expect(fullscreenImage.tagName).toBe('IMG');
     expect(fullscreenImage).toHaveAttribute('src', '/api/images/part-basic-1-image-1/content');
-    expect(screen.queryByTestId('fullscreen-mpr-slice')).not.toBeInTheDocument();
     Object.defineProperty(fullscreenImage, 'width', { configurable: true, value: 1000 });
     Object.defineProperty(fullscreenImage, 'height', { configurable: true, value: 500 });
     fullscreenImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 });
@@ -2985,7 +2762,7 @@ describe('InspectionWorkbenchPanel', () => {
       return Boolean(JSON.parse(call[1].body).geometry?.line);
     });
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     const tileImage = await screen.findByAltText('front-basic.png view');
     Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
     Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
@@ -3017,7 +2794,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('draws measurement lines and bounding boxes directly on image tiles', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
     const tileImage = screen.getByAltText('front-basic.png view');
@@ -3085,7 +2862,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('anchors source tile annotations to the rendered image bounds', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
     const tileImage = screen.getByAltText('front-basic.png view');
@@ -3157,7 +2934,7 @@ describe('InspectionWorkbenchPanel', () => {
       return baseFetch(url, options);
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
     const rightTabset = screen.getByTestId('inspection-right-tabset');
     const rightTabBar = within(rightTabset).getAllByRole('tablist')[0];
@@ -3238,7 +3015,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('order-front.png view')).toBeInTheDocument());
     const rightTabBar = within(screen.getByTestId('inspection-right-tabset')).getAllByRole('tablist')[0];
     await waitFor(() => {
@@ -3254,7 +3031,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('resets fullscreen zoom and closes the fullscreen image from the backdrop only', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -3277,7 +3054,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('measures in pixels in fullscreen without calibration and shows the banner', async () => {
     mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     expect(screen.getByRole('status', { name: 'No calibration for front-basic.png' }))
       .toHaveTextContent('No calibration — measurements shown in px');
@@ -3310,7 +3087,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('draws tile boxes in pixels without calibration', async () => {
     mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
     const tileImage = screen.getByAltText('front-basic.png view');
@@ -3341,7 +3118,7 @@ describe('InspectionWorkbenchPanel', () => {
       calibration: null,
       projectConfiguration: { calibration_settings: { suppress_missing_calibration_warning: true } },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
     fireEvent.click(screen.getByAltText('front-basic.png view'));
@@ -3356,7 +3133,7 @@ describe('InspectionWorkbenchPanel', () => {
       ...scenarioByUser[0],
       calibration: { rules: [rule('front-rule', ' FRONT ', 40), rule('back-rule', 'back', 4)] },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
 
@@ -3394,7 +3171,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     expect(screen.getByRole('status', { name: 'Calibration conflict for front-basic.png' }))
       .toHaveTextContent('Calibration conflict — measurements shown in px');
@@ -3429,7 +3206,7 @@ describe('InspectionWorkbenchPanel', () => {
         calibration: { rules: [rule('a', 'view_name', 'front'), rule('b', 'serial_number', 'SN-BASIC-0001')] },
       },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     expect(screen.queryByTestId('calibration-notice-banner')).not.toBeInTheDocument();
     fireEvent.click(screen.getByAltText('front-basic.png view'));
@@ -3440,7 +3217,7 @@ describe('InspectionWorkbenchPanel', () => {
   test('removes annotation mutation tools for archived projects', async () => {
     mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
     const tileView = render(
-      <InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />,
+      <InspectionWorkbenchPanel projectId="proj-1" readOnly />,
     );
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
 
@@ -3451,7 +3228,7 @@ describe('InspectionWorkbenchPanel', () => {
 
     tileView.unmount();
     mockWorkbenchFetch({ ...scenarioByUser[0], calibration: null });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly />);
     const fullscreenTileImage = await screen.findByAltText('front-basic.png view');
     fireEvent.click(fullscreenTileImage);
 
@@ -3464,7 +3241,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('keeps archived inspection viewing controls local and sends no mutation requests', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly />);
 
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText('Loading annotations…')).not.toBeInTheDocument());
@@ -3515,7 +3292,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByLabelText('tile measurement overlay')).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText('Loading annotations…')).not.toBeInTheDocument());
     expect(screen.getByTestId('annotation-list')).toHaveTextContent('inspector@example.com');
@@ -3612,7 +3389,7 @@ describe('InspectionWorkbenchPanel', () => {
         rejectPart,
       ],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'View Reject Annotation' })).toHaveLength(1));
     expect(screen.getAllByText('Other Rejected Part').length).toBeGreaterThan(0);
@@ -3639,7 +3416,7 @@ describe('InspectionWorkbenchPanel', () => {
         defect_types: [{ name: 'Surface Crack' }],
       },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Other' }));
     fireEvent.change(screen.getByLabelText('Annotation defect type'), { target: { value: 'Surface Crack' } });
@@ -3685,7 +3462,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const tileImage = await screen.findByAltText('front-basic.png view');
     fireEvent.click(tileImage);
@@ -3772,7 +3549,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const tileImage = await screen.findByAltText('front-basic.png view');
     Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
@@ -3857,7 +3634,7 @@ describe('InspectionWorkbenchPanel', () => {
         ? patchGate.then(() => defaultFetch(url, options))
         : defaultFetch(url, options)
     ));
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const tileImage = await screen.findByAltText('front-basic.png view');
     Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
@@ -3891,7 +3668,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('ignores middle-mouse drags on tiles: no pan transform and no annotations', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const tileImage = await screen.findByAltText('front-basic.png view');
     const surface = tileImage.closest('.inspection-image-annotation-surface');
@@ -3931,7 +3708,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     fireEvent.click(await screen.findByAltText('front-basic.png view'));
     const fullscreenImage = screen.getByAltText(/fullscreen$/i);
@@ -4016,7 +3793,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     fireEvent.click(await screen.findByAltText('front-basic.png view'));
     const fullscreenImage = screen.getByAltText(/fullscreen$/i);
@@ -4112,7 +3889,7 @@ describe('InspectionWorkbenchPanel', () => {
       }],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const displayToggle = await screen.findByLabelText('Show annotations');
     await waitFor(() => expect(screen.getByLabelText('tile measurement overlay')).toHaveTextContent('4.20 mm'));
@@ -4146,7 +3923,7 @@ describe('InspectionWorkbenchPanel', () => {
       }],
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await screen.findByLabelText('Show annotations');
     expect(screen.queryByLabelText('Annotation transparency percent')).not.toBeInTheDocument();
@@ -4168,7 +3945,7 @@ describe('InspectionWorkbenchPanel', () => {
         inspector: { ...base.workspaceState.inspector, viewport_transform: { zoom: 2, panX: 40, panY: 20 } },
       },
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const frontImage = await screen.findByAltText('front-basic.png view');
     const frontSurface = frontImage.closest('.inspection-image-annotation-surface');
@@ -4259,7 +4036,7 @@ describe('InspectionWorkbenchPanel', () => {
     });
 
     try {
-      render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+      render(<InspectionWorkbenchPanel projectId="proj-1" />);
       await waitFor(() => expect(screen.getByRole('button', { name: 'Crop annotation Scratch box' })).toBeInTheDocument());
       fireEvent.click(screen.getByRole('button', { name: 'Crop annotation Scratch box' }));
 
@@ -4298,7 +4075,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('preserves fullscreen zoom while drawing repeated bounding boxes', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4378,7 +4155,7 @@ describe('InspectionWorkbenchPanel', () => {
 
   test('maps fullscreen zoomed-and-panned pointer tip pixels to bounding box geometry', async () => {
     mockWorkbenchFetch(scenarioByUser[0]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4486,7 +4263,7 @@ describe('InspectionWorkbenchPanel', () => {
       }],
       workspaceState: {},
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getAllByText('5.00 mm').length).toBeGreaterThan(0));
     // The measurement belongs to the source image only; the overlay tile that
     // shares its view must not render a duplicate.
@@ -4573,7 +4350,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4632,7 +4409,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4707,7 +4484,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4741,7 +4518,7 @@ describe('InspectionWorkbenchPanel', () => {
         },
       }],
     });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
     fireEvent.click(screen.getByAltText('front-basic.png view'));
 
@@ -4819,7 +4596,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Overlay Part 1').length).toBeGreaterThan(0));
     expect(screen.getByText('Overlay Part 2')).toBeInTheDocument();
@@ -4875,7 +4652,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Modal Part').length).toBeGreaterThan(0));
     expect(screen.getAllByAltText(/^(?:modal-front-visual\.png|modal-front-thermal\.png) view$/)).toHaveLength(1);
@@ -4956,7 +4733,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     const viewAllImagesTab = await screen.findByRole('tab', { name: 'View All Images' });
     fireEvent.click(viewAllImagesTab);
@@ -5079,7 +4856,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByTestId('inspection-overlay-composite')).toHaveLength(2));
 
@@ -5144,7 +4921,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByAltText('stale-a-top-optical (1).png view')).toHaveLength(1));
     expect(screen.getAllByAltText('stale-b-side-thermal (1).png view')).toHaveLength(1);
@@ -5202,7 +4979,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByAltText('unconfigured-a-top-optical (1).png view')).toHaveLength(1));
     expect(screen.getAllByAltText('unconfigured-b-side-thermal (1).png view')).toHaveLength(1);
@@ -5254,7 +5031,7 @@ describe('InspectionWorkbenchPanel', () => {
       },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Overlay Modality Part').length).toBeGreaterThan(0));
     const modalityToggles = screen.getByLabelText('Overlay Modality Part modality toggles');
@@ -5303,7 +5080,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: { inspector: { image_enabled: true, modalities: ['visual', 'thermal'], view_name: 'front' } },
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Mixed Modality Part').length).toBeGreaterThan(0));
     const modalityToggles = screen.getByLabelText('Mixed Modality Part modality toggles');
@@ -5343,7 +5120,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: {},
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Red Team Mixed Part').length).toBeGreaterThan(0));
     const modalityToggles = screen.getByLabelText('Red Team Mixed Part modality toggles');
@@ -5380,7 +5157,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: {},
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Dedupe Part').length).toBeGreaterThan(0));
     expect(screen.getAllByAltText('front.png view')).toHaveLength(1);
@@ -5412,7 +5189,7 @@ describe('InspectionWorkbenchPanel', () => {
       workspaceState: {},
     });
 
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getAllByText('Shared Filename Part').length).toBeGreaterThan(0));
     // Both images stay inspectable; duplicate filenames get display ordinals.
@@ -5451,7 +5228,7 @@ describe('InspectionWorkbenchPanel', () => {
       ],
     };
     mockWorkbenchFetch(tileScenario);
-    const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    const { unmount } = render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getByAltText('tile-front.png view')).toBeInTheDocument());
     const subtitle = screen.getByDisplayValue('Feature 1');
     expect(subtitle).toHaveClass('view-cell-subtitle-input');
@@ -5466,14 +5243,14 @@ describe('InspectionWorkbenchPanel', () => {
     unmount();
 
     mockWorkbenchFetch(tileScenario);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly />);
     await waitFor(() => expect(screen.getByAltText('tile-front.png view')).toBeInTheDocument());
     expect(screen.getByDisplayValue('Feature 1')).toBeDisabled();
   });
 
   test('shows hidden image placeholders when the saved inspector disables images', async () => {
     mockWorkbenchFetch(scenarioByUser[1]);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" />);
     await waitFor(() => expect(screen.getAllByText('Image hidden').length).toBeGreaterThan(0));
     expect(document.querySelector('.view-board img.inspection-view-image')).toBeNull();
   });
@@ -5486,7 +5263,7 @@ describe('InspectionWorkbenchPanel', () => {
 
     const setupTile = async () => {
       mockWorkbenchFetch(scenarioByUser[0]);
-      render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+      render(<InspectionWorkbenchPanel projectId="proj-1" />);
       const tileImage = await screen.findByAltText('front-basic.png view');
       Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
       Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
@@ -5682,7 +5459,7 @@ describe('InspectionWorkbenchPanel', () => {
           },
         }],
       });
-      render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+      render(<InspectionWorkbenchPanel projectId="proj-1" />);
       await waitFor(() => expect(screen.getByAltText('front-basic.png view')).toBeInTheDocument());
       fireEvent.click(screen.getByAltText('front-basic.png view'));
       fireEvent.click(screen.getByText('Anchor check'));

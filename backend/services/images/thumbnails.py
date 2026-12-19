@@ -12,10 +12,8 @@ from PIL import Image
 
 from core import models
 from core.config import settings
-from core.retired_ct import image_record_is_retired_volume, is_volume_filename
 from services.errors import (
     ServiceError,
-    UnsupportedMediaTypeError,
     UpstreamError,
     UpstreamTimeoutError,
     ValidationFailedError,
@@ -133,9 +131,6 @@ def _render_thumbnail(
 
 
 ThumbnailPayload = tuple[bytes, str, str]
-RETIRED_VOLUME_THUMBNAIL_DETAIL = (
-    "3D volume images are no longer supported; no thumbnail is available"
-)
 
 
 async def get_image_thumbnail(
@@ -149,11 +144,6 @@ async def get_image_thumbnail(
     """Generate and cache a thumbnail as ``(data, content_type, filename)``."""
     if width <= 0 or height <= 0:
         raise ValidationFailedError("Width and height must be positive integers")
-
-    if is_volume_filename(db_image.filename):
-        # Legacy 3D volume files are never decoded (and must not log a
-        # traceback on every gallery render).
-        raise UnsupportedMediaTypeError(RETIRED_VOLUME_THUMBNAIL_DETAIL)
 
     cache = cache_manager.get_cache()
     cache_key = cache_manager.thumbnail_key(db_image.id, width, height)
@@ -173,9 +163,6 @@ async def get_image_thumbnail(
             height=height,
         )
     except Exception as exc:
-        if image_record_is_retired_volume(db_image.filename, db_image.metadata_json):
-            # A legacy volume record that cannot be rendered is expected.
-            raise UnsupportedMediaTypeError(RETIRED_VOLUME_THUMBNAIL_DETAIL) from exc
         logger.exception("Thumbnail generation failed for image %s", db_image.id)
         raise ServiceError("Error generating thumbnail") from exc
     cache.set(cache_key, thumbnail, expire=24 * 3600)

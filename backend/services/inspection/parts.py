@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from sqlalchemy.exc import IntegrityError
 
-from core.retired_ct import RETIRED_CT_DETAIL, retired_ct_metadata_reasons
-from core.retired_nsipro import NSIPRO_RETIRED_DETAIL, metadata_carries_nsipro
 from repositories import inspection as inspection_repository
 from services.errors import (
     ConflictError,
     NotFoundError,
-    UnprocessableError,
     ValidationFailedError,
 )
 
@@ -46,19 +43,8 @@ def serialize_inspection_part(part) -> dict:
     }
 
 
-def reject_retired_part_metadata(metadata: object, *, label: str = "") -> None:
-    """Raise 422 when part metadata carries retired ``.nsipro`` or CT data."""
-    suffix = f" ({label})" if label else ""
-    if metadata_carries_nsipro(metadata):
-        raise UnprocessableError(f"{NSIPRO_RETIRED_DETAIL}{suffix}")
-    reasons = retired_ct_metadata_reasons(metadata)
-    if reasons:
-        raise UnprocessableError(f"{RETIRED_CT_DETAIL}: {'; '.join(reasons)}{suffix}")
-
-
 async def create_inspection_part(*, db, project_id, part, created_by: str) -> dict:
     """Create an inspection part and serialize it for API responses."""
-    reject_retired_part_metadata(part.metadata_json)
     if part.batch_id:
         batch = await inspection_repository.get_inspection_batch(
             db=db,

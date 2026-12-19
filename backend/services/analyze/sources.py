@@ -10,10 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analyze_toolbox import WorkflowGraph, WorkflowInputSource
-from analyze_toolbox.image_decode import (
-    is_retired_volume_source,
-    is_supported_analyze_source_filename,
-)
+from analyze_toolbox.image_decode import is_supported_analyze_source_filename
 from core import models
 from repositories import inspection as inspection_repository
 from schemas.analyze import (
@@ -131,12 +128,10 @@ async def load_default_part_images(
                 continue
             if not is_supported_analyze_source_filename(image.filename):
                 continue
+            image_count += 1
             image_metadata = (
                 image.metadata_json if isinstance(image.metadata_json, dict) else {}
             )
-            if is_retired_volume_source(image.filename, image_metadata):
-                continue
-            image_count += 1
             source_key = str(image.id)
             deduped_images[source_key] = AnalyzeImageSourceRecord(
                 image_id=image.id,
@@ -147,10 +142,6 @@ async def load_default_part_images(
                 modality=record.get("modality") or image_metadata.get("modality"),
                 side=record.get("side") or image_metadata.get("side"),
                 overlay=bool(record.get("overlay") or image_metadata.get("overlay")),
-                slice_axis=record.get("slice_axis") or image_metadata.get("slice_axis"),
-                slice_index=record.get("slice_index")
-                if record.get("slice_index") is not None
-                else image_metadata.get("slice_index"),
                 content_type=image.content_type,
                 size_bytes=image.size_bytes,
                 metadata=record,
@@ -169,8 +160,6 @@ async def load_default_part_images(
         deduped_images.values(),
         key=lambda item: (
             item.part_serial_number,
-            item.slice_index is None,
-            item.slice_index if item.slice_index is not None else 0,
             item.filename,
         ),
     )

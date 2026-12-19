@@ -158,7 +158,7 @@ function mockFetch({ projectConfiguration = { ncr_configuration: NCR_CONFIG }, n
     if (url.includes('/configuration') && options.method === 'PUT') {
       return json({ config: JSON.parse(options.body).config });
     }
-    if (url.includes('/configuration')) return json({ config: projectConfiguration, project_type: 'PT1' });
+    if (url.includes('/configuration')) return json({ config: projectConfiguration });
     if (url.includes('/workspace-state')) return json({ state: {} });
     if (url.includes('/metadata-dict')) return json({});
     if (url.endsWith('/batches')) return json([]);
@@ -172,7 +172,7 @@ function mockFetch({ projectConfiguration = { ncr_configuration: NCR_CONFIG }, n
 }
 
 async function renderWorkbench(props = {}) {
-  render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly={false} {...props} />);
+  render(<InspectionWorkbenchPanel projectId="proj-1" readOnly={false} {...props} />);
   const ncrTab = await screen.findByRole('tab', { name: 'NCR' });
   return ncrTab;
 }
@@ -218,7 +218,7 @@ describe('Inspection NCR tab', () => {
 
   test('stays visible when a legacy config tries to hide inspection.ncrs through ui_sections', async () => {
     mockFetch({ projectConfiguration: { ncr_configuration: NCR_CONFIG, ui_sections: { 'inspection.ncrs': false } } });
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly={false} />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly={false} />);
     const rightTabset = await screen.findByTestId('inspection-right-tabset');
     await waitFor(() => expect(rightColumnTabLabels(rightTabset)).toEqual(['Annotations', 'NCR', 'Classes']));
   });
@@ -481,16 +481,6 @@ describe('Inspection NCR tab', () => {
     expect(within(detail).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(within(detail).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(within(detail).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
-  });
-
-  test('a legacy PT3 project renders the 2D workbench with the NCR tab beside Annotations', async () => {
-    mockFetch();
-    const ncrTab = await renderWorkbench({ projectType: 'PT3' });
-    expect(screen.queryByRole('complementary', { name: 'CT annotations' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('inspection-layout-grid')).toBeInTheDocument();
-    fireEvent.click(ncrTab);
-    const pane = await screen.findByRole('region', { name: 'Nonconformance reports' });
-    expect(within(pane).getByRole('button', { name: 'Add NCR' })).toBeInTheDocument();
   });
 
   describe('View deleted', () => {

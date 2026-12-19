@@ -107,6 +107,10 @@ CT (PT3) and 3D volume support. The migration refuses to run while any such
 data remains; see docs/admin/database.md, "Upgrading: retired CT, 3D volume
 and .nsipro data".
 
+The projects.project_type column (not drawn above) remains for compatibility
+with the stored schema. Migration 20261217_0019 sets it to 'PT1' on every row;
+the application no longer reads or exposes it.
+
 
 MACHINE LEARNING SUBSYSTEM
 ================================================================================
