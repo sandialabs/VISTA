@@ -1,6 +1,20 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ImagesToPartsTab, { buildBuckets } from '../ImagesToPartsTab';
+
+// Autoassign preview helpers: one part is shown at a time, so the full list of
+// previewed parts is read from the "Preview part" dropdown.
+const previewPartOptions = () => {
+  const select = screen.queryByRole('combobox', { name: 'Preview part' });
+  return select ? within(select).getAllByRole('option').map((option) => option.textContent) : [];
+};
+const previewFiles = () => {
+  const list = screen.queryByRole('list', { name: /^Files for part / });
+  return list ? within(list).getAllByRole('button').map((button) => button.textContent) : [];
+};
+const showPreviewPart = (partKey) => {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Preview part' }), { target: { value: partKey } });
+};
 
 describe('ImagesToPartsTab', () => {
   beforeEach(() => {
@@ -392,7 +406,7 @@ describe('ImagesToPartsTab', () => {
     });
   });
 
-  test('toggles inline image thumbnails on and off', () => {
+  test('always shows image chip thumbnails and has no Thumbnails switch', () => {
     const { container } = render(
       <ImagesToPartsTab
         projectId="proj-1"
@@ -405,10 +419,8 @@ describe('ImagesToPartsTab', () => {
     );
 
     expect(container.querySelectorAll('.image-part-chip-thumbnail')).toHaveLength(2);
-
-    fireEvent.click(screen.getByLabelText('Show image thumbnails'));
-
-    expect(container.querySelectorAll('.image-part-chip-thumbnail')).toHaveLength(0);
+    expect(screen.queryByLabelText('Show image thumbnails')).not.toBeInTheDocument();
+    expect(screen.queryByText('Thumbnails')).not.toBeInTheDocument();
   });
 
   test('keeps same-name images distinct and moves only the dragged duplicate to a part', async () => {
@@ -534,11 +546,11 @@ describe('ImagesToPartsTab', () => {
     expect(within(filenameKeySelect).getByRole('option', { name: 'SN' })).toBeInTheDocument();
     fireEvent.change(filenameKeySelect, { target: { value: 'SN' } });
 
-    expect(screen.getByText('Part 1')).toBeInTheDocument();
-    expect(screen.getAllByText('4 images')).toHaveLength(2);
-    expect(screen.getAllByText('L2_SN1_back.png').length).toBeGreaterThan(0);
-    expect(screen.getByText('Part 2')).toBeInTheDocument();
-    expect(screen.getAllByText('L2_SN2_back.png').length).toBeGreaterThan(0);
+    expect(previewPartOptions()).toEqual(['Part 1 (4 images)', 'Part 2 (4 images)']);
+    expect(screen.getByRole('heading', { name: 'Part 1' })).toBeInTheDocument();
+    expect(previewFiles()).toContain('L2_SN1_back.png');
+    showPreviewPart('2');
+    expect(previewFiles()).toContain('L2_SN2_back.png');
 
     fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
 
@@ -586,10 +598,10 @@ describe('ImagesToPartsTab', () => {
     expect(within(keySelect).getByRole('option', { name: 'serial_number' })).toBeInTheDocument();
     expect(within(keySelect).queryByRole('option', { name: 'SN' })).not.toBeInTheDocument();
     fireEvent.change(keySelect, { target: { value: 'serial_number' } });
-    expect(screen.getByText('Part 100')).toBeInTheDocument();
-    expect(screen.getAllByText('SN100_front.png').length).toBeGreaterThan(0);
-    expect(screen.getByText('Part 200')).toBeInTheDocument();
-    expect(screen.getAllByText('SN200_front.png').length).toBeGreaterThan(0);
+    expect(previewPartOptions()).toEqual(['Part 100 (1 image)', 'Part 200 (1 image)']);
+    expect(previewFiles()).toEqual(['SN100_front.png']);
+    showPreviewPart('200');
+    expect(previewFiles()).toEqual(['SN200_front.png']);
   });
 
   test('can use a numeric filename segment with no letter identifier as the assignment key', async () => {
@@ -614,10 +626,10 @@ describe('ImagesToPartsTab', () => {
 
     fireEvent.change(screen.getByLabelText('Filename key for autoassign'), { target: { value: '' } });
 
-    expect(screen.getByText('Part 001')).toBeInTheDocument();
-    expect(screen.getAllByText('L1_SN1_001.png').length).toBeGreaterThan(0);
-    expect(screen.getByText('Part 002')).toBeInTheDocument();
-    expect(screen.getAllByText('L1_SN1_002.png').length).toBeGreaterThan(0);
+    expect(previewPartOptions()).toEqual(['Part 001 (1 image)', 'Part 002 (1 image)']);
+    expect(previewFiles()).toEqual(['L1_SN1_001.png']);
+    showPreviewPart('002');
+    expect(previewFiles()).toEqual(['L1_SN1_002.png']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
 
@@ -659,9 +671,7 @@ describe('ImagesToPartsTab', () => {
     const keySelects = screen.getAllByLabelText('Filename key');
     fireEvent.change(keySelects[1], { target: { value: 'SN' } });
 
-    expect(screen.getByText('Part 1-1')).toBeInTheDocument();
-    expect(screen.getByText('Part 1-2')).toBeInTheDocument();
-    expect(screen.getByText('Part 2-1')).toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part 1-1 (1 image)', 'Part 1-2 (1 image)', 'Part 2-1 (1 image)']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
 
@@ -703,8 +713,7 @@ describe('ImagesToPartsTab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
 
-    expect(screen.getByText('Part 001-002')).toBeInTheDocument();
-    expect(screen.queryByText('Part 001-001')).not.toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part 001-002 (1 image)']);
   });
 
   test('multi-level autoassign waits for metadata levels to select a label', () => {
@@ -718,13 +727,14 @@ describe('ImagesToPartsTab', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
     fireEvent.change(screen.getByLabelText('Filename key', { selector: '#auto-assign-level-key-1' }), { target: { value: 'D' } });
-    expect(screen.getByText('Part 1')).toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part 1 (1 image)']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
     fireEvent.change(screen.getByLabelText('Level 2 source'), { target: { value: 'metadata' } });
 
     expect(screen.getByRole('option', { name: 'Select metadata label' })).toBeInTheDocument();
-    expect(screen.queryByText('Part 1')).not.toBeInTheDocument();
+    expect(previewPartOptions()).toEqual([]);
+    expect(screen.queryByRole('region', { name: 'Autoassign part preview' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Assign Parts' })).toBeDisabled();
   });
 
@@ -746,9 +756,8 @@ describe('ImagesToPartsTab', () => {
     fireEvent.change(screen.getByLabelText('Level 2 source'), { target: { value: 'metadata' } });
     fireEvent.change(screen.getByLabelText('Metadata label'), { target: { value: 'serial_number' } });
 
-    expect(screen.getByText('Part 1-SN001')).toBeInTheDocument();
-    expect(screen.getAllByText('D1_front.png').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Part 1-')).not.toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part 1-SN001 (1 image)']);
+    expect(previewFiles()).toEqual(['D1_front.png']);
   });
 
 });
@@ -1035,5 +1044,399 @@ describe('ImagesToPartsTab: Unload All Parts', () => {
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     expect(onPartsUnloaded).not.toHaveBeenCalled();
     expect(screen.getByText('Part 1')).toBeInTheDocument();
+  });
+});
+
+describe('ImagesToPartsTab: background refresh after assignments', () => {
+  const originalFetch = global.fetch;
+  const BASE_IMAGES = [
+    { id: 'img-1', filename: 'SN1_a.png' },
+    { id: 'img-2', filename: 'SN1_b.png' },
+    { id: 'img-3', filename: 'SN2_a.png' },
+  ];
+  const partWith = (id, name, imageIds = []) => ({
+    id,
+    serial_number: name,
+    display_name: name,
+    metadata: { source_images: imageIds.map((imageId) => ({ image_id: imageId, filename: BASE_IMAGES.find((img) => img.id === imageId).filename })) },
+  });
+
+  function deferred() {
+    let resolve;
+    const promise = new Promise((resolvePromise) => { resolve = resolvePromise; });
+    return { promise, resolve };
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+  });
+
+  const dragTo = (filename, targetTestId) => {
+    fireEvent.dragStart(screen.getByRole('button', { name: filename }));
+    const target = screen.getByTestId(targetTestId);
+    const dropEvent = createEvent.drop(target);
+    fireEvent(target, dropEvent);
+    return dropEvent;
+  };
+
+  test('drops call preventDefault so the browser never navigates to the dragged image', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    render(<ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1')]} images={BASE_IMAGES} onAssignmentsChanged={jest.fn().mockResolvedValue('fresh')} />);
+
+    const toPart = dragTo('SN1_a.png', 'images-to-parts-target-part-1');
+    expect(toPart.defaultPrevented).toBe(true);
+    await waitFor(() => expect(within(screen.getByTestId('images-to-parts-target-part-1')).getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument());
+
+    const toUnassigned = dragTo('SN1_a.png', 'images-to-parts-unassigned-target');
+    expect(toUnassigned.defaultPrevented).toBe(true);
+    await waitFor(() => expect(within(screen.getByTestId('images-to-parts-unassigned-target')).getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument());
+  });
+
+  test('keeps autoassign settings and the Unassigned selection when parts reload after an assignment', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    const onAssignmentsChanged = jest.fn().mockResolvedValue('fresh');
+    const parts = [partWith('part-1', 'Part 1')];
+    const { rerender } = render(
+      <ImagesToPartsTab projectId="p" parts={parts} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: 'SN' } });
+    const unassigned = () => within(screen.getByTestId('images-to-parts-unassigned-target'));
+    fireEvent.click(unassigned().getByRole('button', { name: 'SN2_a.png' }));
+    expect(unassigned().getByRole('button', { name: 'SN2_a.png' })).toHaveClass('selected');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Preview part' }), { target: { value: '2' } });
+
+    dragTo('SN1_a.png', 'images-to-parts-target-part-1');
+    await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalledTimes(1));
+
+    // The parent delivers the reloaded parts (new array reference, same project).
+    rerender(
+      <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1', ['img-1'])]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Filename key for autoassign' })).toHaveValue('SN');
+    expect(unassigned().getByRole('button', { name: 'SN2_a.png' })).toHaveClass('selected');
+    // The previewed part is kept too.
+    expect(screen.getByRole('combobox', { name: 'Preview part' })).toHaveValue('2');
+    expect(within(screen.getByTestId('images-to-parts-target-part-1')).getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument();
+  });
+
+  test('a reload that lands between fast successive drags does not snap moved images back', async () => {
+    const assignResponses = [];
+    global.fetch = jest.fn(() => {
+      const next = deferred();
+      assignResponses.push(next);
+      return next.promise;
+    });
+    const refreshes = [];
+    const onAssignmentsChanged = jest.fn(() => {
+      const next = deferred();
+      refreshes.push(next);
+      return next.promise;
+    });
+    const parts = [partWith('part-1', 'Part 1')];
+    const { rerender } = render(
+      <ImagesToPartsTab projectId="p" parts={parts} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+    const partCard = () => within(screen.getByTestId('images-to-parts-target-part-1'));
+
+    dragTo('SN1_a.png', 'images-to-parts-target-part-1');
+    await act(async () => { assignResponses[0].resolve({ ok: true, json: async () => ({}) }); });
+    expect(partCard().getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument();
+    expect(onAssignmentsChanged).toHaveBeenCalledTimes(1);
+
+    // Second drag starts while the first refresh is still loading.
+    dragTo('SN1_b.png', 'images-to-parts-target-part-1');
+
+    // The first refresh lands with server data that predates the second drag.
+    rerender(
+      <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1', ['img-1'])]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+    await act(async () => { refreshes[0].resolve('fresh'); });
+    await act(async () => { assignResponses[1].resolve({ ok: true, json: async () => ({}) }); });
+
+    // Both moved images are still in the part; nothing snapped back to Unassigned.
+    expect(partCard().getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument();
+    expect(partCard().getByRole('button', { name: 'SN1_b.png' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
+
+    // One more refresh is requested after the last save and applies the final server state.
+    await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalledTimes(2));
+    rerender(
+      <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1', ['img-1', 'img-2'])]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+    await act(async () => { refreshes[1].resolve('fresh'); });
+    expect(partCard().getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument();
+    expect(partCard().getByRole('button', { name: 'SN1_b.png' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  test('keeps the local view when the background refresh fails', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    const onAssignmentsChanged = jest.fn().mockResolvedValue('error');
+    const { rerender } = render(
+      <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1')]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+
+    dragTo('SN1_a.png', 'images-to-parts-target-part-1');
+    await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''));
+    expect(within(screen.getByTestId('images-to-parts-target-part-1')).getByRole('button', { name: 'SN1_a.png' })).toBeInTheDocument();
+
+    // A later successful reload from the parent is applied normally.
+    rerender(
+      <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1', ['img-1', 'img-3'])]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
+    );
+    expect(within(screen.getByTestId('images-to-parts-target-part-1')).getByRole('button', { name: 'SN2_a.png' })).toBeInTheDocument();
+  });
+});
+
+describe('ImagesToPartsTab: single-part autoassign preview', () => {
+  // 12 parts (more than the old 8-card limit); SN1 gets 3 images.
+  const PREVIEW_IMAGES = [
+    { id: 'img-1a', filename: 'L1_SN1_front.png' },
+    { id: 'img-1b', filename: 'L1_SN1_back.png' },
+    { id: 'img-1c', filename: 'L1_SN1_side.png' },
+    ...Array.from({ length: 11 }, (_, index) => ({ id: `img-${index + 2}`, filename: `L1_SN${index + 2}_front.png` })),
+  ];
+  const optionKeys = () => within(screen.getByRole('combobox', { name: 'Preview part' }))
+    .getAllByRole('option').map((option) => option.value);
+
+  function renderPreview(props = {}) {
+    const view = render(<ImagesToPartsTab projectId="p" parts={[]} images={PREVIEW_IMAGES} {...props} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: 'SN' } });
+    return view;
+  }
+
+  test('replaces the old preview cards with one part at a time', () => {
+    const { container } = renderPreview();
+
+    expect(container.querySelector('.auto-assign-preview-list')).toBeNull();
+    expect(container.querySelector('.auto-assign-preview-card')).toBeNull();
+    const preview = screen.getByRole('region', { name: 'Autoassign part preview' });
+    expect(within(preview).getAllByRole('heading')).toHaveLength(1);
+    expect(within(preview).getByRole('heading', { name: 'Part 1' })).toBeInTheDocument();
+    expect(within(preview).getByText('3 images')).toBeInTheDocument();
+    expect(previewFiles()).toEqual(['L1_SN1_back.png', 'L1_SN1_front.png', 'L1_SN1_side.png']);
+    // Overall summary next to Assign Parts is kept.
+    expect(screen.getByText('12 parts will be updated from 14 images.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign Parts' })).toBeEnabled();
+  });
+
+  test('every part, including those past the old 8-card limit, is reachable from the dropdown', () => {
+    renderPreview();
+    expect(optionKeys()).toHaveLength(12);
+    expect(previewPartOptions()[0]).toBe('Part 1 (3 images)');
+
+    const last = optionKeys()[11];
+    showPreviewPart(last);
+    expect(screen.getByRole('heading', { name: `Part ${last}` })).toBeInTheDocument();
+    expect(screen.getByText('12 of 12')).toBeInTheDocument();
+  });
+
+  test('previous and next step through parts and are disabled at the ends', () => {
+    renderPreview();
+    const previous = screen.getByRole('button', { name: 'Previous part' });
+    const next = screen.getByRole('button', { name: 'Next part' });
+    const keys = optionKeys();
+
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+    expect(screen.getByText('1 of 12')).toBeInTheDocument();
+
+    fireEvent.click(next);
+    expect(screen.getByRole('combobox', { name: 'Preview part' })).toHaveValue(keys[1]);
+    expect(screen.getByText('2 of 12')).toBeInTheDocument();
+    expect(previous).toBeEnabled();
+
+    fireEvent.click(previous);
+    expect(screen.getByRole('combobox', { name: 'Preview part' })).toHaveValue(keys[0]);
+
+    for (let index = 0; index < 11; index += 1) fireEvent.click(next);
+    expect(screen.getByText('12 of 12')).toBeInTheDocument();
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(screen.getByText('12 of 12')).toBeInTheDocument();
+  });
+
+  test('shows thumbnails for every file and marks parts as New or Existing', () => {
+    const { container } = renderPreview({
+      parts: [{ id: 'part-sn2', serial_number: '2', display_name: '2', metadata: { source_images: [] } }],
+    });
+    const preview = screen.getByRole('region', { name: 'Autoassign part preview' });
+
+    expect(container.querySelectorAll('.auto-assign-part-preview-files img.auto-assign-part-preview-thumb')).toHaveLength(3);
+    expect(within(preview).getByText('New')).toBeInTheDocument();
+
+    showPreviewPart('2');
+    expect(within(preview).getByText('Existing')).toBeInTheDocument();
+  });
+
+  test('keeps the selected part when the preview groups change, and falls back when it disappears', () => {
+    const partWithImage = (imageId, filename) => [{
+      id: 'part-x', serial_number: 'X', display_name: 'X', metadata: { source_images: [{ image_id: imageId, filename }] },
+    }];
+    const { rerender } = renderPreview();
+    showPreviewPart('5');
+    expect(screen.getByRole('heading', { name: 'Part 5' })).toBeInTheDocument();
+
+    // Another part's image is assigned elsewhere: groups change, Part 5 stays selected.
+    rerender(<ImagesToPartsTab projectId="p" parts={partWithImage('img-1a', 'L1_SN1_front.png')} images={PREVIEW_IMAGES} />);
+    expect(screen.getByRole('heading', { name: 'Part 5' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Preview part' })).toHaveValue('5');
+    expect(previewPartOptions()[0]).toBe('Part 1 (2 images)');
+
+    // Part 5's only image gets assigned: it leaves the preview and the first part is shown.
+    rerender(<ImagesToPartsTab projectId="p" parts={partWithImage('img-5', 'L1_SN5_front.png')} images={PREVIEW_IMAGES} />);
+    expect(screen.queryByRole('heading', { name: 'Part 5' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Part 1' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 11')).toBeInTheDocument();
+  });
+
+  test('clicking a filename opens it in the image viewer with previous/next image navigation', () => {
+    renderPreview();
+    fireEvent.click(within(screen.getByRole('list', { name: 'Files for part 1' })).getByRole('button', { name: 'L1_SN1_front.png' }));
+
+    let dialog = screen.getByRole('dialog', { name: 'L1_SN1_front.png' });
+    expect(within(dialog).getByRole('img', { name: 'L1_SN1_front.png' })).toHaveAttribute('src', '/api/images/img-1a/content');
+    expect(within(dialog).getByText('Part 1')).toBeInTheDocument();
+    expect(within(dialog).getByText('2 of 3')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next image' }));
+    dialog = screen.getByRole('dialog', { name: 'L1_SN1_side.png' });
+    expect(within(dialog).getByText('3 of 3')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Next image' })).toBeDisabled();
+
+    fireEvent.keyDown(document, { key: 'ArrowLeft' });
+    fireEvent.keyDown(document, { key: 'ArrowLeft' });
+    dialog = screen.getByRole('dialog', { name: 'L1_SN1_back.png' });
+    expect(within(dialog).getByText('1 of 3')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Previous image' })).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'ArrowLeft' });
+    expect(screen.getByRole('dialog', { name: 'L1_SN1_back.png' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    expect(screen.getByRole('dialog', { name: 'L1_SN1_front.png' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('image chips outside the preview still open a plain single-image viewer', () => {
+    renderPreview();
+    fireEvent.click(within(screen.getByTestId('images-to-parts-unassigned-target')).getByRole('button', { name: 'L1_SN1_front.png' }));
+    // Clicking an Unassigned chip selects it; double-click opens it.
+    fireEvent.doubleClick(within(screen.getByTestId('images-to-parts-unassigned-target')).getByRole('button', { name: 'L1_SN1_front.png' }));
+    const dialog = screen.getByRole('dialog', { name: 'L1_SN1_front.png' });
+    expect(within(dialog).queryByRole('button', { name: 'Next image' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    expect(screen.getByRole('dialog', { name: 'L1_SN1_front.png' })).toBeInTheDocument();
+  });
+
+  test('hides the preview when no images match', () => {
+    render(<ImagesToPartsTab projectId="p" parts={[]} images={[{ id: 'x', filename: 'nomatch.png' }]} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: '' } });
+    expect(screen.queryByRole('region', { name: 'Autoassign part preview' })).not.toBeInTheDocument();
+    expect(screen.getByText('0 parts will be updated from 0 images.')).toBeInTheDocument();
+  });
+});
+
+describe('ImagesToPartsTab: Unassigned thumbnail opens the image viewer', () => {
+  const IMAGES = [
+    { id: 'img-a', filename: 'unassigned-a.png' },
+    { id: 'img-b', filename: 'unassigned-b.png' },
+  ];
+  const unassigned = () => within(screen.getByTestId('images-to-parts-unassigned-target'));
+  const chip = (name) => unassigned().getByRole('button', { name });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test('clicking the thumbnail opens the viewer without changing the selection', () => {
+    render(<ImagesToPartsTab projectId="p" parts={[]} images={IMAGES} />);
+    fireEvent.click(chip('unassigned-b.png'));
+    expect(chip('unassigned-b.png')).toHaveClass('selected');
+
+    fireEvent.click(screen.getByTestId('view-thumbnail-img-a'));
+
+    const dialog = screen.getByRole('dialog', { name: 'unassigned-a.png' });
+    expect(within(dialog).getByRole('img', { name: 'unassigned-a.png' })).toHaveAttribute('src', '/api/images/img-a/content');
+    expect(chip('unassigned-a.png')).not.toHaveClass('selected');
+    expect(chip('unassigned-b.png')).toHaveClass('selected');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('clicking the filename or chip padding still toggles selection and does not open the viewer', () => {
+    render(<ImagesToPartsTab projectId="p" parts={[]} images={IMAGES} />);
+
+    fireEvent.click(within(chip('unassigned-a.png')).getByText('unassigned-a.png'));
+    expect(chip('unassigned-a.png')).toHaveClass('selected');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(chip('unassigned-a.png'));
+    expect(chip('unassigned-a.png')).not.toHaveClass('selected');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('All / None and drag of a selection still work after viewing a thumbnail', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
+    render(
+      <ImagesToPartsTab
+        projectId="p"
+        parts={[{ id: 'part-1', serial_number: 'P1', display_name: 'Part 1', metadata: { source_images: [] } }]}
+        images={IMAGES}
+        onAssignmentsChanged={jest.fn().mockResolvedValue('fresh')}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByTestId('view-thumbnail-img-a'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close image viewer' }));
+    expect(chip('unassigned-a.png')).toHaveClass('selected');
+    expect(chip('unassigned-b.png')).toHaveClass('selected');
+
+    // Dragging a selected chip by its thumbnail moves the whole selection.
+    fireEvent.dragStart(screen.getByTestId('view-thumbnail-img-a'));
+    fireEvent.drop(screen.getByTestId('images-to-parts-target-part-1'));
+    const part = within(screen.getByTestId('images-to-parts-target-part-1'));
+    await waitFor(() => expect(part.getByRole('button', { name: 'unassigned-b.png' })).toBeInTheDocument());
+    expect(part.getByRole('button', { name: 'unassigned-a.png' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('pressing on a thumbnail does not start a rubber-band selection', () => {
+    render(<ImagesToPartsTab projectId="p" parts={[]} images={IMAGES} />);
+    const thumbnail = screen.getByTestId('view-thumbnail-img-a');
+    fireEvent.mouseDown(thumbnail, { clientX: 5, clientY: 5 });
+    fireEvent.mouseMove(window, { clientX: 300, clientY: 300 });
+    expect(document.querySelector('.selection-rect')).toBeNull();
+    fireEvent.mouseUp(window);
+  });
+
+  test('thumbnails in parts keep opening the viewer like the rest of the chip', () => {
+    render(
+      <ImagesToPartsTab
+        projectId="p"
+        parts={[{ id: 'part-1', serial_number: 'P1', display_name: 'Part 1', metadata: { source_images: [{ image_id: 'img-a', filename: 'unassigned-a.png' }] } }]}
+        images={IMAGES}
+      />,
+    );
+    expect(screen.queryByTestId('view-thumbnail-img-a')).not.toBeInTheDocument();
+    const partChip = within(screen.getByTestId('images-to-parts-target-part-1')).getByRole('button', { name: 'unassigned-a.png' });
+    fireEvent.click(partChip.querySelector('img'));
+    expect(screen.getByRole('dialog', { name: 'unassigned-a.png' })).toBeInTheDocument();
+  });
+
+  test('the Some selection modal keeps click-to-select', () => {
+    render(<ImagesToPartsTab projectId="p" parts={[]} images={IMAGES} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Some' }));
+    const someDialog = screen.getByRole('dialog', { name: 'Some selection modal' });
+    fireEvent.click(within(someDialog).getByText('unassigned-b.png'));
+    expect(chip('unassigned-b.png')).toHaveClass('selected');
   });
 });

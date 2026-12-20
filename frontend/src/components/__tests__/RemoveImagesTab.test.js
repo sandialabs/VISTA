@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import RemoveImagesTab, { buildHierarchy } from '../RemoveImagesTab';
 
 const originalFetch = global.fetch;
@@ -144,5 +144,29 @@ describe('RemoveImagesTab', () => {
         method: 'DELETE',
       }));
     });
+  });
+  test('hides unloaded images immediately while project data reloads in the background', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    let finishRefresh;
+    const onImagesRemoved = jest.fn(() => new Promise((resolve) => { finishRefresh = resolve; }));
+
+    render(
+      <RemoveImagesTab
+        projectId="proj-1"
+        parts={[]}
+        images={[{ id: 'img-a', filename: 'a.png' }, { id: 'img-b', filename: 'b.png' }]}
+        onImagesRemoved={onImagesRemoved}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'a.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unload Selected (1)' }));
+
+    await waitForAsyncWork(() => expect(onImagesRemoved).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('checkbox', { name: 'a.png' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'b.png' })).toBeInTheDocument();
+    await act(async () => { finishRefresh('fresh'); });
+    expect(screen.getByRole('button', { name: /Unload Selected/ })).toBeInTheDocument();
   });
 });

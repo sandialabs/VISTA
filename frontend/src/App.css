@@ -7001,6 +7001,19 @@ ul li:hover {
   margin: 0;
 }
 
+.parts-column-sync {
+  flex: 1 1 auto;
+  min-height: 1em;
+  font-size: 0.75rem;
+}
+
+.project-data-refresh-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .parts-column-actions {
   display: flex;
   flex-wrap: wrap;
@@ -7088,57 +7101,15 @@ ul li:hover {
   object-fit: cover;
 }
 
-.thumbnail-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #334155;
-  font-size: 0.85rem;
-  font-weight: 700;
-  white-space: nowrap;
+/* Unassigned chip thumbnails open the image viewer on click. */
+.image-part-chip-thumbnail.is-viewable {
+  cursor: zoom-in;
+  transition: box-shadow 0.12s ease, transform 0.12s ease;
 }
 
-.thumbnail-switch input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  opacity: 0;
-}
-
-.thumbnail-switch-track {
-  position: relative;
-  width: 42px;
-  height: 24px;
-  border: 1px solid #94a3b8;
-  border-radius: 999px;
-  background: #e2e8f0;
-  transition: background var(--transition-fast), border-color var(--transition-fast);
-}
-
-.thumbnail-switch-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
-  transition: transform var(--transition-fast);
-}
-
-.thumbnail-switch input:checked + .thumbnail-switch-track {
-  border-color: #1f6feb;
-  background: #1f6feb;
-}
-
-.thumbnail-switch input:checked + .thumbnail-switch-track .thumbnail-switch-thumb {
-  transform: translateX(18px);
-}
-
-.thumbnail-switch input:focus + .thumbnail-switch-track {
-  box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.18);
+.image-part-chip-thumbnail.is-viewable:hover {
+  box-shadow: 0 0 0 2px #1f6feb;
+  transform: scale(1.08);
 }
 
 .image-part-viewer-content {
@@ -8622,8 +8593,7 @@ ul li:hover {
   box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.18);
 }
 
-.auto-assign-token-list,
-.auto-assign-preview-list {
+.auto-assign-token-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -8684,50 +8654,145 @@ ul li:hover {
   margin-top: 12px;
 }
 
-.auto-assign-preview-card {
-  flex: 1 1 260px;
-  min-width: 0;
+.auto-assign-part-preview {
+  margin-top: 10px;
   border: 1px solid #bae6fd;
   border-radius: 8px;
   background: #f0f9ff;
-  padding: 8px;
+  padding: 8px 10px;
 }
 
-.auto-assign-preview-part {
+.auto-assign-part-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-assign-part-preview-select select {
+  min-width: 220px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.8rem;
+}
+
+.auto-assign-part-preview-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auto-assign-part-preview-position {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+
+.auto-assign-part-preview-header {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 8px;
+  margin: 8px 0 6px;
   color: #075985;
-  font-size: 0.8rem;
+}
+
+.auto-assign-part-preview-header h4 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.auto-assign-part-preview-count {
+  color: #0369a1;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
-.auto-assign-preview-part span {
-  color: #0369a1;
-  font-size: 0.72rem;
+.auto-assign-part-badge {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
-.auto-assign-preview-filenames {
+.auto-assign-part-badge.is-new {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.auto-assign-part-badge.is-existing {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.auto-assign-part-preview-files {
   display: grid;
-  gap: 2px;
-  max-height: 7.5rem;
-  margin: 6px 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 2px 8px;
+  max-height: 300px;
+  margin: 0;
   padding: 0;
   overflow: auto;
   list-style: none;
 }
 
-.auto-assign-preview-filenames li {
+.auto-assign-part-preview-file {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  direction: rtl;
-  overflow: hidden;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+}
+
+.auto-assign-part-preview-file:hover,
+.auto-assign-part-preview-file:focus-visible {
+  background: #e0f2fe;
+}
+
+.auto-assign-part-preview-thumb {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 3px;
+  background: #e2e8f0;
+  object-fit: cover;
+}
+
+/* Show the full filename: wrap long names onto extra lines. Filenames rarely
+   contain spaces, so allow breaks between any characters when needed. */
+.auto-assign-part-preview-filename {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.72rem;
+  line-height: 1.3;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.image-part-viewer-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  margin-right: 12px;
+}
+
+.image-part-viewer-nav button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .batch-selection-marquee {
