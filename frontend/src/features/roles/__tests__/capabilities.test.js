@@ -6,7 +6,7 @@ import { rolesResponse } from '../__fixtures__/rolesResponse';
 const MAIN_TABS = ['project_configuration', 'project_data', 'analyze', 'inspection', 'report'];
 const DATA_TABS = [
   'load_images', 'images_to_parts', 'overlays', 'metadata', 'batches',
-  'unload_parts', 'remove_images', 'recently_deleted',
+  'remove_images', 'recently_deleted',
 ];
 
 function capsFor(role) {

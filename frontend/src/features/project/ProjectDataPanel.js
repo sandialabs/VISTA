@@ -6,7 +6,6 @@ import ProjectDataExportPanel from '../../components/ProjectDataExportPanel';
 import ImagesToPartsTab from '../../components/ImagesToPartsTab';
 import BatchesTab from '../../components/BatchesTab';
 import RemoveImagesTab from '../../components/RemoveImagesTab';
-import UnloadPartsTab from '../../components/UnloadPartsTab';
 import OverlaysTab from '../../components/OverlaysTab';
 import MetadataManagerTab from '../metadataManager/MetadataManagerTab';
 import { IngestValidationPanel, RecentlyDeletedOverlaysPanel } from './ProjectDataActionPanels';
@@ -143,6 +142,8 @@ function ProjectDataPanel({
           images={projectImages}
           projectConfiguration={projectConfiguration}
           onAssignmentsChanged={handleProjectCollectionsChanged}
+          onPartsUnloaded={handlePartsUnloaded}
+          readOnly={isProjectReadOnly(project)}
           setError={setActiveProjectError}
         />
       )}
@@ -181,23 +182,6 @@ function ProjectDataPanel({
           metadata={metadata}
           parts={projectParts}
           onAssociationsChanged={handleMetadataAssociationsChanged}
-          setError={setActiveProjectError}
-        />
-      )}
-
-      {activeProjectDataTab === 'unload_parts' && !projectPartsAvailable && (
-        <LazyProjectDataState
-          label="Unload Parts"
-          error={projectPartsState.error}
-          onRetry={loadProjectParts}
-        />
-      )}
-
-      {activeProjectDataTab === 'unload_parts' && projectPartsAvailable && (
-        <UnloadPartsTab
-          projectId={projectId}
-          parts={projectParts}
-          onPartsUnloaded={handlePartsUnloaded}
           setError={setActiveProjectError}
         />
       )}

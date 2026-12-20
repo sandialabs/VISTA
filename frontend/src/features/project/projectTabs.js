@@ -16,7 +16,6 @@ export const PROJECT_DATA_TABS_REQUIRING_PARTS = new Set([
   'overlays',
   'metadata',
   'remove_images',
-  'unload_parts',
 ]);
 
 export const PROJECT_DATA_TABS_REQUIRING_IMAGES = new Set([
@@ -31,7 +30,6 @@ export const PROJECT_DATA_TABS = {
   overlays: { label: 'Overlays' },
   metadata: { label: 'Metadata Manager' },
   batches: { label: 'Batches' },
-  unload_parts: { label: 'Unload Parts' },
   remove_images: { label: 'Unload Images' },
   recently_deleted: { label: 'Recently Deleted' },
 };

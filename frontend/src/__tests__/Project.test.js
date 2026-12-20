@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import Project from '../Project';
 
 let mockPendingAutosave = false;
@@ -162,9 +162,29 @@ jest.mock('../components/ProjectDataExportPanel', () => function MockProjectData
   );
 });
 jest.mock('../components/ProjectReportTab', () => () => <div>Project report</div>);
-jest.mock('../components/ImagesToPartsTab', () => ({ images = [], parts = [] }) => (
-  <div>Images to parts ({images.length} images, {parts.length} parts)</div>
-));
+jest.mock('../components/ImagesToPartsTab', () => {
+  const React = require('react');
+  return function MockImagesToPartsTab({ images = [], parts = [], onPartsUnloaded, readOnly }) {
+    mockLatestPartsUnloaded = onPartsUnloaded;
+    const [feedback, setFeedback] = React.useState('');
+    return (
+      <div>
+        <div>Images to parts ({images.length} images, {parts.length} parts)</div>
+        <output data-testid="images-to-parts-read-only">{String(readOnly)}</output>
+        <button
+          type="button"
+          onClick={async () => {
+            mockPartsUnloadRefreshResult = await onPartsUnloaded?.();
+            setFeedback(`Mock parts unload refresh ${mockPartsUnloadRefreshResult}`);
+          }}
+        >
+          Complete mocked parts unload
+        </button>
+        {feedback && <div>{feedback}</div>}
+      </div>
+    );
+  };
+});
 jest.mock('../components/OverlaysTab', () => {
   const React = require('react');
   return function MockOverlaysTab({ images = [], parts = [], onAssignmentsChanged }) {
@@ -187,28 +207,6 @@ jest.mock('../components/OverlaysTab', () => {
   };
 });
 jest.mock('../components/BatchesTab', () => () => <div>Batches</div>);
-jest.mock('../components/UnloadPartsTab', () => {
-  const React = require('react');
-  return function MockUnloadPartsTab({ parts = [], onPartsUnloaded }) {
-    mockLatestPartsUnloaded = onPartsUnloaded;
-    const [feedback, setFeedback] = React.useState('');
-    return (
-      <div>
-        <div>Unload parts ({parts.length} parts)</div>
-        <button
-          type="button"
-          onClick={async () => {
-            mockPartsUnloadRefreshResult = await onPartsUnloaded?.();
-            setFeedback(`Mock parts unload refresh ${mockPartsUnloadRefreshResult}`);
-          }}
-        >
-          Complete mocked parts unload
-        </button>
-        {feedback && <div>{feedback}</div>}
-      </div>
-    );
-  };
-});
 jest.mock('../components/RemoveImagesTab', () => () => <div>Remove images</div>);
 jest.mock('../features/metadataManager/MetadataManagerTab', () => () => <div>Project data metadata</div>);
 
@@ -379,7 +377,7 @@ describe('Project image summary loading', () => {
     }));
     expect(screen.getByRole('tab', { name: 'Load Images' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Images to Parts' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Unload Parts' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Unload Parts' })).not.toBeInTheDocument();
 
     const urls = global.fetch.mock.calls.map(([url]) => String(url));
     expect(urls.filter((url) => url === '/api/projects/proj-1/data-summary')).toHaveLength(1);
@@ -388,34 +386,50 @@ describe('Project image summary loading', () => {
     expect(urls.some((url) => url.includes('/images-page?') || url.includes('/images?'))).toBe(false);
   });
 
-  test('loads only parts when the Unload Parts tab is opened', async () => {
+  test('falls back to the default data tab for retired dataTab=unload_parts links', async () => {
+    mockSearch = '?tab=project_data&dataTab=unload_parts';
+    window.history.pushState({}, '', `/project/proj-1${mockSearch}`);
     render(<Project />);
     await screen.findByTestId('project-data-counts');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Unload Parts' }));
-
-    expect(await screen.findByText('Unload parts (2 parts)')).toBeInTheDocument();
-    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/projects/proj-1/parts')).toHaveLength(1);
-    expect(
-      global.fetch.mock.calls.some(([url]) => String(url).includes('/images-page?')),
-    ).toBe(false);
+    expect(screen.queryByRole('tab', { name: 'Unload Parts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Load Images' })).toHaveAttribute('aria-selected', 'true');
+    expect(global.fetch.mock.calls.some(([url]) => url === '/api/projects/proj-1/parts')).toBe(false);
   });
 
-  test('refreshes only parts and summary after all parts are unloaded', async () => {
+  test('passes the project lock state to Images to Parts', async () => {
+    const defaultFetch = global.fetch.getMockImplementation();
+    global.fetch.mockImplementation((url, options) => {
+      if (url === '/api/projects/proj-1') {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Locked', project_type: 'PT1', is_archived: true }) });
+      }
+      return defaultFetch(url, options);
+    });
     render(<Project />);
     await screen.findByTestId('project-data-counts');
-    fireEvent.click(screen.getByRole('tab', { name: 'Unload Parts' }));
-    await screen.findByText('Unload parts (2 parts)');
+    fireEvent.click(screen.getByRole('tab', { name: 'Images to Parts' }));
+
+    expect(await screen.findByTestId('images-to-parts-read-only')).toHaveTextContent('true');
+  });
+
+  test('refreshes only parts and summary after all parts are unloaded from Images to Parts', async () => {
+    render(<Project />);
+    await screen.findByTestId('project-data-counts');
+    fireEvent.click(screen.getByRole('tab', { name: 'Images to Parts' }));
+    await screen.findByText('Images to parts (0 images, 2 parts)');
+    expect(screen.getByTestId('images-to-parts-read-only')).toHaveTextContent('false');
+    const imageCallsBefore = global.fetch.mock.calls.filter(([url]) => String(url).includes('/images-page?')).length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete mocked parts unload' }));
 
-    expect(await screen.findByText('Mock parts unload refresh fresh')).toBeInTheDocument();
-    expect(mockPartsUnloadRefreshResult).toBe('fresh');
+    // Images to Parts remounts with the reconciled collections after the refresh.
+    await waitFor(() => expect(mockPartsUnloadRefreshResult).toBe('fresh'));
+    expect(await screen.findByText('Images to parts (0 images, 2 parts)')).toBeInTheDocument();
     expect(global.fetch.mock.calls.filter(([url]) => url === '/api/projects/proj-1/parts')).toHaveLength(2);
     expect(global.fetch.mock.calls.filter(([url]) => url === '/api/projects/proj-1/data-summary')).toHaveLength(2);
     expect(
-      global.fetch.mock.calls.some(([url]) => String(url).includes('/images-page?')),
-    ).toBe(false);
+      global.fetch.mock.calls.filter(([url]) => String(url).includes('/images-page?')),
+    ).toHaveLength(imageCallsBefore);
   });
 
   test('reports an unload refresh error when the authoritative parts reload fails', async () => {
@@ -433,14 +447,16 @@ describe('Project image summary loading', () => {
 
     render(<Project />);
     await screen.findByTestId('project-data-counts');
-    fireEvent.click(screen.getByRole('tab', { name: 'Unload Parts' }));
-    await screen.findByText('Unload parts (2 parts)');
+    fireEvent.click(screen.getByRole('tab', { name: 'Images to Parts' }));
+    await screen.findByText('Images to parts (0 images, 2 parts)');
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete mocked parts unload' }));
 
     await waitFor(() => expect(mockPartsUnloadRefreshResult).toBe('error'));
-    expect(screen.getByText('Unload parts (2 parts)')).toBeInTheDocument();
-    expect(screen.getByText('Mock parts unload refresh error')).toBeInTheDocument();
+    // The tab cannot render stale parts, so it shows the reload error with Retry.
+    const panel = screen.getByRole('tabpanel', { name: 'Images to Parts' });
+    expect(panel).toHaveTextContent('Request failed (503) | attempted=GET /api/projects/proj-1/parts');
+    expect(within(panel).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
   test('refreshes the authoritative image summary once after upload completion', async () => {
@@ -1212,8 +1228,8 @@ describe('Project route ownership for project data actions', () => {
     await screen.findByTestId('project-data-counts');
     const projectAMetadataLoaded = mockLatestMetadataLoaded;
     expect(projectAMetadataLoaded).toEqual(expect.any(Function));
-    fireEvent.click(screen.getByRole('tab', { name: 'Unload Parts' }));
-    expect(await screen.findByText('Unload parts (0 parts)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Images to Parts' }));
+    expect(await screen.findByText(/^Images to parts \(\d+ images, 0 parts\)$/)).toBeInTheDocument();
     const projectAPartsUnloaded = mockLatestPartsUnloaded;
     expect(projectAPartsUnloaded).toEqual(expect.any(Function));
 

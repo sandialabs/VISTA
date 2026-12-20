@@ -52,7 +52,6 @@ const PROJECT_DATA_TAB_CAPABILITIES = {
   overlays: [CAP.DATA_UPLOAD],
   batches: [CAP.DATA_UPLOAD],
   metadata: [CAP.METADATA_VIEW],
-  unload_parts: [CAP.DATA_UNLOAD],
   remove_images: [CAP.DATA_UNLOAD],
   recently_deleted: [CAP.DATA_UNLOAD],
 };

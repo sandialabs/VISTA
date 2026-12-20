@@ -7001,6 +7001,19 @@ ul li:hover {
   margin: 0;
 }
 
+.parts-column-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.parts-column-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .images-to-parts-part-card {
   border: 1px solid #d9e2ec;
   border-radius: 8px;

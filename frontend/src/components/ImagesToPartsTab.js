@@ -6,6 +6,7 @@ import {
   assignImageToPart,
   createProjectPart,
   deleteProjectPart,
+  unloadProjectParts,
 } from '../api/parts';
 
 
@@ -231,7 +232,16 @@ function buildBuckets({ parts, images }) {
 }
 
 
-function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfiguration = null, onAssignmentsChanged, setError }) {
+function ImagesToPartsTab({
+  projectId,
+  parts = [],
+  images = [],
+  projectConfiguration = null,
+  onAssignmentsChanged,
+  onPartsUnloaded,
+  readOnly = false,
+  setError,
+}) {
   const initialBuckets = useMemo(() => buildBuckets({ parts, images }), [parts, images]);
   const [localBuckets, setLocalBuckets] = useState(initialBuckets);
   const [movingImages, setMovingImages] = useState([]);
@@ -246,8 +256,17 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
   const [autoAssignLevelMode, setAutoAssignLevelMode] = useState('single');
   const [autoAssignLevels, setAutoAssignLevels] = useState([{ id: 1, source: 'filename', value: '' }]);
   const [autoAssigning, setAutoAssigning] = useState(false);
+  const [isUnloadingParts, setIsUnloadingParts] = useState(false);
   const unassignedRef = useRef(null);
   const nextAutoAssignLevelId = useRef(2);
+  const unloadInFlightRef = useRef(false);
+  const activeProjectIdRef = useRef(projectId);
+  activeProjectIdRef.current = projectId;
+
+  React.useEffect(() => {
+    unloadInFlightRef.current = false;
+    setIsUnloadingParts(false);
+  }, [projectId]);
 
   React.useEffect(() => {
     setLocalBuckets(initialBuckets);
@@ -280,6 +299,7 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
   };
 
   const handleCreatePart = async () => {
+    if (readOnly) return;
     const partNameInput = window.prompt('Enter a name for the new part:');
     const partName = typeof partNameInput === 'string' ? partNameInput.trim() : '';
     if (!partName) return;
@@ -380,6 +400,61 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
         method: 'DELETE',
         url: `/api/projects/${projectId}/parts/${encodeURIComponent(String(part.id))}`,
       }));
+    }
+  };
+
+  const unloadablePartCount = localBuckets.partBuckets.length;
+
+  const handleUnloadAllParts = async () => {
+    if (readOnly || unloadablePartCount === 0 || unloadInFlightRef.current) return;
+
+    const partLabel = `${unloadablePartCount} ${unloadablePartCount === 1 ? 'part' : 'parts'}`;
+    const confirmed = window.confirm(
+      `Unload all ${partLabel} from this project?\n\nImages and batches will be preserved. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    const requestProjectId = projectId;
+    const refreshWarning = `Unloaded ${partLabel}, but project data could not be refreshed. Reload the project to verify its current parts before trying again.`;
+    unloadInFlightRef.current = true;
+    setIsUnloadingParts(true);
+    if (setError) setError(null);
+
+    let deleteSucceeded = false;
+    try {
+      await unloadProjectParts(requestProjectId);
+      if (activeProjectIdRef.current !== requestProjectId) return;
+
+      deleteSucceeded = true;
+      // Every part is gone server-side; show all images as unassigned right away.
+      setLocalBuckets((previous) => ({
+        partBuckets: [],
+        unassigned: [...previous.unassigned, ...previous.partBuckets.flatMap((part) => part.images)]
+          .filter((image, index, all) => all.findIndex((candidate) => (candidate.key || candidate.id || candidate.filename) === (image.key || image.id || image.filename)) === index)
+          .sort(compareImageRefs),
+      }));
+      setSelectedUnassigned([]);
+
+      const refreshResult = onPartsUnloaded ? await onPartsUnloaded() : 'fresh';
+      if (activeProjectIdRef.current !== requestProjectId) return;
+      if (refreshResult === false || refreshResult === 'error' || refreshResult === 'stale') {
+        if (setError) setError(refreshWarning);
+        return;
+      }
+      if (setError) setError(null);
+    } catch (err) {
+      if (activeProjectIdRef.current !== requestProjectId) return;
+      if (setError) {
+        setError(deleteSucceeded
+          ? refreshWarning
+          : appendHttpCallToErrorMessage(err?.message || 'Failed to unload all parts', {
+            method: 'DELETE',
+            url: `/api/projects/${requestProjectId}/parts`,
+          }));
+      }
+    } finally {
+      unloadInFlightRef.current = false;
+      if (activeProjectIdRef.current === requestProjectId) setIsUnloadingParts(false);
     }
   };
 
@@ -684,7 +759,29 @@ function ImagesToPartsTab({ projectId, parts = [], images = [], projectConfigura
           </div>
 
           <div className="images-to-parts-column parts-column">
-            <div className="parts-column-header"><h3>Parts</h3><button type="button" className="btn-secondary btn-sm" onClick={handleCreatePart}>Create new part</button></div>
+            <div className="parts-column-header">
+              <h3>Parts</h3>
+              <div className="parts-column-actions">
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={handleCreatePart}
+                  disabled={readOnly}
+                  title={readOnly ? 'This project is read-only.' : undefined}
+                >
+                  Create new part
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={handleUnloadAllParts}
+                  disabled={readOnly || unloadablePartCount === 0 || isUnloadingParts}
+                  title={readOnly ? 'This project is read-only.' : 'Remove every part from this project. Images and batches are preserved.'}
+                >
+                  {isUnloadingParts ? 'Unloading All Parts...' : `Unload All Parts (${unloadablePartCount})`}
+                </button>
+              </div>
+            </div>
             {localBuckets.partBuckets.map((part) => (
               <div key={part.id} className="images-to-parts-part-card" onDragOver={(event) => event.preventDefault()} onDrop={() => handleDropToPart(part.id)} data-testid={`images-to-parts-target-${part.id}`}>
                 <div className="part-card-header-row">

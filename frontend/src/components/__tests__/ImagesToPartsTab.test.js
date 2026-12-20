@@ -803,4 +803,237 @@ test.each([
   expect(screen.queryByTestId('volume-slice-stage')).not.toBeInTheDocument();
   expect(fetchSpy).not.toHaveBeenCalled();
 });
-
+
+describe('ImagesToPartsTab: Unload All Parts', () => {
+  const originalFetch = global.fetch;
+  const UNLOAD_PARTS = [
+    { id: 'part-1', serial_number: 'SN-001', display_name: 'Part 1', metadata: { source_images: [{ filename: 'assigned-a.png', image_id: 'img-a' }] } },
+    { id: 'part-2', serial_number: 'SN-002', display_name: 'Part 2', metadata: { source_images: [] } },
+  ];
+  const UNLOAD_IMAGES = [
+    { id: 'img-a', filename: 'assigned-a.png' },
+    { id: 'img-b', filename: 'unassigned-b.png' },
+  ];
+  const REFRESH_WARNING = 'Unloaded 2 parts, but project data could not be refreshed. Reload the project to verify its current parts before trying again.';
+
+  function deferred() {
+    let resolve;
+    const promise = new Promise((resolvePromise) => { resolve = resolvePromise; });
+    return { promise, resolve };
+  }
+
+  function renderTab(props = {}) {
+    return render(
+      <ImagesToPartsTab projectId="project-1" parts={UNLOAD_PARTS} images={UNLOAD_IMAGES} {...props} />,
+    );
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalFetch) global.fetch = originalFetch;
+    else delete global.fetch;
+  });
+
+  test('renders the button beside Create new part in the parts column header', () => {
+    renderTab();
+    const header = screen.getByRole('heading', { name: 'Parts', level: 3 }).closest('.parts-column-header');
+    expect(within(header).getByRole('button', { name: 'Create new part' })).toBeEnabled();
+    const unloadButton = within(header).getByRole('button', { name: 'Unload All Parts (2)' });
+    expect(unloadButton).toBeEnabled();
+    expect(unloadButton).toHaveClass('btn-danger');
+  });
+
+  test('does nothing when the native confirmation is cancelled', () => {
+    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    global.fetch = jest.fn();
+    const onPartsUnloaded = jest.fn();
+    renderTab({ onPartsUnloaded });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+    expect(confirmSpy).toHaveBeenCalledWith(
+      'Unload all 2 parts from this project?\n\nImages and batches will be preserved. This cannot be undone.',
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(onPartsUnloaded).not.toHaveBeenCalled();
+    expect(screen.getByText('Part 1')).toBeInTheDocument();
+  });
+
+  test('disables unloading when the project has zero parts', () => {
+    const confirmSpy = jest.spyOn(window, 'confirm');
+    global.fetch = jest.fn();
+    renderTab({ parts: [] });
+
+    const unloadButton = screen.getByRole('button', { name: 'Unload All Parts (0)' });
+    expect(unloadButton).toBeDisabled();
+    fireEvent.click(unloadButton);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('locked projects show Create new part and Unload All Parts disabled and inert', () => {
+    const confirmSpy = jest.spyOn(window, 'confirm');
+    const promptSpy = jest.spyOn(window, 'prompt');
+    global.fetch = jest.fn();
+    renderTab({ readOnly: true });
+
+    const createButton = screen.getByRole('button', { name: 'Create new part' });
+    const unloadButton = screen.getByRole('button', { name: 'Unload All Parts (2)' });
+    expect(createButton).toBeDisabled();
+    expect(unloadButton).toBeDisabled();
+    expect(unloadButton).toHaveAttribute('title', 'This project is read-only.');
+    fireEvent.click(createButton);
+    fireEvent.click(unloadButton);
+    expect(promptSpy).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('unloads all parts with one DELETE, moves images to Unassigned, and refreshes', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    const setError = jest.fn();
+    const onPartsUnloaded = jest.fn().mockResolvedValue('fresh');
+    renderTab({ onPartsUnloaded, setError });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+    await waitFor(() => expect(onPartsUnloaded).toHaveBeenCalledTimes(1));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith('/api/projects/project-1/parts', { method: 'DELETE' });
+    expect(setError).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByText('Part 1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Part 2')).not.toBeInTheDocument();
+    const unassigned = screen.getByTestId('images-to-parts-unassigned-target');
+    expect(within(unassigned).getByRole('button', { name: 'assigned-a.png' })).toBeInTheDocument();
+    expect(within(unassigned).getByRole('button', { name: 'unassigned-b.png' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unload All Parts (0)' })).toBeDisabled();
+  });
+
+  test('reports a failed delete through setError and leaves parts and refresh untouched', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+    const setError = jest.fn();
+    const onPartsUnloaded = jest.fn();
+    renderTab({ onPartsUnloaded, setError });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+    await waitFor(() => expect(setError).toHaveBeenLastCalledWith(
+      'Failed to unload all parts (503) | attempted=DELETE /api/projects/project-1/parts',
+    ));
+    expect(onPartsUnloaded).not.toHaveBeenCalled();
+    expect(screen.getByText('Part 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unload All Parts (2)' })).toBeEnabled();
+  });
+
+  test('includes server detail and request id when bulk deletion returns a 500', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+      headers: { get: (name) => (name === 'x-request-id' ? 'bulk-request-123' : null) },
+      clone: () => ({
+        json: async () => ({
+          detail: 'Unexpected server error.',
+          error_context: { method: 'DELETE', path: '/api/projects/project-1/parts', request_id: 'context-bulk-request-123' },
+        }),
+      }),
+    });
+    const setError = jest.fn();
+    renderTab({ onPartsUnloaded: jest.fn(), setError });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+    await waitFor(() => expect(setError).toHaveBeenCalledWith(expect.stringContaining('request_id=bulk-request-123')));
+    const message = setError.mock.calls[setError.mock.calls.length - 1][0];
+    expect(message).toContain('Failed to unload all parts (500 Internal Server Error)');
+    expect(message).toContain('attempted=DELETE /api/projects/project-1/parts');
+    expect(message).toContain('details=Unexpected server error.');
+  });
+
+  test.each([false, 'error', 'stale'])(
+    'reports refresh outcome %p after deletion and blocks a repeat against stale props',
+    async (refreshOutcome) => {
+      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+      global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+      const setError = jest.fn();
+      const onPartsUnloaded = jest.fn().mockResolvedValue(refreshOutcome);
+      const { rerender } = renderTab({ onPartsUnloaded, setError });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+      await waitFor(() => expect(setError).toHaveBeenLastCalledWith(REFRESH_WARNING));
+      const unloadButton = screen.getByRole('button', { name: 'Unload All Parts (0)' });
+      expect(unloadButton).toBeDisabled();
+      fireEvent.click(unloadButton);
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <ImagesToPartsTab
+          projectId="project-1"
+          parts={[{ id: 'part-3', serial_number: 'SN-003', display_name: 'Part 3', metadata: { source_images: [] } }]}
+          images={UNLOAD_IMAGES}
+          onPartsUnloaded={onPartsUnloaded}
+          setError={setError}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Unload All Parts (1)' })).toBeEnabled();
+    },
+  );
+
+  test('reports a refresh exception as a post-delete warning, not a delete failure', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    const setError = jest.fn();
+    renderTab({ onPartsUnloaded: jest.fn().mockRejectedValue(new Error('refresh unavailable')), setError });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+
+    await waitFor(() => expect(setError).toHaveBeenLastCalledWith(REFRESH_WARNING));
+    expect(setError).not.toHaveBeenCalledWith(expect.stringContaining('Failed to unload all parts'));
+    expect(screen.getByRole('button', { name: 'Unload All Parts (0)' })).toBeDisabled();
+  });
+
+  test('blocks repeat submissions while the first deletion is in flight', async () => {
+    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const pendingDelete = deferred();
+    global.fetch = jest.fn().mockReturnValue(pendingDelete.promise);
+    const onPartsUnloaded = jest.fn().mockResolvedValue('fresh');
+    renderTab({ onPartsUnloaded });
+
+    const unloadButton = screen.getByRole('button', { name: 'Unload All Parts (2)' });
+    fireEvent.click(unloadButton);
+    fireEvent.click(unloadButton);
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Unloading All Parts...' })).toBeDisabled();
+
+    pendingDelete.resolve({ ok: true, status: 204 });
+    await waitFor(() => expect(onPartsUnloaded).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Unload All Parts (0)' })).toBeDisabled();
+  });
+
+  test('ignores a delete that resolves after the user switched projects', async () => {
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const pendingDelete = deferred();
+    global.fetch = jest.fn().mockReturnValue(pendingDelete.promise);
+    const setError = jest.fn();
+    const onPartsUnloaded = jest.fn();
+    const { rerender } = renderTab({ onPartsUnloaded, setError });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unload All Parts (2)' }));
+    rerender(
+      <ImagesToPartsTab projectId="project-2" parts={UNLOAD_PARTS} images={UNLOAD_IMAGES} onPartsUnloaded={onPartsUnloaded} setError={setError} />,
+    );
+    expect(screen.getByRole('button', { name: 'Unload All Parts (2)' })).toBeEnabled();
+
+    pendingDelete.resolve({ ok: true, status: 204 });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(onPartsUnloaded).not.toHaveBeenCalled();
+    expect(screen.getByText('Part 1')).toBeInTheDocument();
+  });
+});
