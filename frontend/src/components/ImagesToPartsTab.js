@@ -902,7 +902,18 @@ function ImagesToPartsTab({
           </div>
           <div className="auto-assign-preview-row">
             <span>{autoAssignPreview.length} part{autoAssignPreview.length === 1 ? '' : 's'} will be updated from {autoAssignPreview.reduce((sum, group) => sum + group.images.length, 0)} image{autoAssignPreview.reduce((sum, group) => sum + group.images.length, 0) === 1 ? '' : 's'}.</span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleAutoAssignParts} disabled={autoAssigning || autoAssignPreview.length === 0}>{autoAssigning ? 'Assigning…' : 'Assign Parts'}</button>
+            <div className="auto-assign-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleAutoAssignParts} disabled={autoAssigning || autoAssignPreview.length === 0}>{autoAssigning ? 'Assigning…' : 'Assign Parts'}</button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={handleUnloadAllParts}
+                disabled={readOnly || unloadablePartCount === 0 || isUnloadingParts}
+                title={readOnly ? 'This project is read-only.' : 'Remove every part from this project. Images and batches are preserved.'}
+              >
+                {isUnloadingParts ? 'Unloading All Parts...' : `Unload All Parts (${unloadablePartCount})`}
+              </button>
+            </div>
           </div>
           <AutoAssignPartPreview
             groups={autoAssignPreview}
@@ -934,15 +945,6 @@ function ImagesToPartsTab({
                   title={readOnly ? 'This project is read-only.' : undefined}
                 >
                   Create new part
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={handleUnloadAllParts}
-                  disabled={readOnly || unloadablePartCount === 0 || isUnloadingParts}
-                  title={readOnly ? 'This project is read-only.' : 'Remove every part from this project. Images and batches are preserved.'}
-                >
-                  {isUnloadingParts ? 'Unloading All Parts...' : `Unload All Parts (${unloadablePartCount})`}
                 </button>
               </div>
             </div>

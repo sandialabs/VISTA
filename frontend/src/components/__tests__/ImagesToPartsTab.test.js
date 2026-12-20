@@ -843,13 +843,19 @@ describe('ImagesToPartsTab: Unload All Parts', () => {
     else delete global.fetch;
   });
 
-  test('renders the button beside Create new part in the parts column header', () => {
+  test('renders the button directly to the right of Assign Parts, not in the parts column header', () => {
     renderTab();
-    const header = screen.getByRole('heading', { name: 'Parts', level: 3 }).closest('.parts-column-header');
-    expect(within(header).getByRole('button', { name: 'Create new part' })).toBeEnabled();
-    const unloadButton = within(header).getByRole('button', { name: 'Unload All Parts (2)' });
+    const assignButton = screen.getByRole('button', { name: 'Assign Parts' });
+    const unloadButton = screen.getByRole('button', { name: 'Unload All Parts (2)' });
     expect(unloadButton).toBeEnabled();
     expect(unloadButton).toHaveClass('btn-danger');
+    expect(assignButton.parentElement).toBe(unloadButton.parentElement);
+    expect(assignButton.nextElementSibling).toBe(unloadButton);
+    expect(within(screen.getByRole('region', { name: 'Automatically assign images to parts' })).getByRole('button', { name: 'Unload All Parts (2)' })).toBe(unloadButton);
+
+    const header = screen.getByRole('heading', { name: 'Parts', level: 3 }).closest('.parts-column-header');
+    expect(within(header).getByRole('button', { name: 'Create new part' })).toBeEnabled();
+    expect(within(header).queryByRole('button', { name: /Unload All Parts/ })).not.toBeInTheDocument();
   });
 
   test('does nothing when the native confirmation is cancelled', () => {

@@ -14,8 +14,10 @@ Coverage: `frontend/e2e/specs/unload-parts.spec.js` (Playwright) and the
 Generated QA artifact (git-ignored): `frontend/artifacts/unload-parts-before.png`
 
 - The **Images to Parts** subtab is selected. No **Unload Parts** subtab exists.
-- The **Parts** column header holds **Create new part** and a red
-  **Unload All Parts (3)** button side by side. The count is in the label.
+- In the **Automatically Assign Images to Parts** panel, a red
+  **Unload All Parts (3)** button sits immediately to the right of
+  **Assign Parts**. The count is in the label. The **Parts** column header
+  keeps only **Create new part**.
 - Three part cards are listed. Images assigned to them do not appear under
   **Unassigned**; only the loose image does.
 - The **Parts Loaded** summary card reads **3**.

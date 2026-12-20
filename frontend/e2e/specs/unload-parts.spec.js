@@ -108,13 +108,20 @@ test.describe('Unload All Parts from the Images to Parts tab', () => {
 
     const panel = page.getByRole('tabpanel', { name: 'Images to Parts' });
     const partsHeader = panel.locator('.parts-column-header');
+    const autoAssignActions = panel.locator('.auto-assign-actions');
     const unassigned = panel.getByTestId('images-to-parts-unassigned-target');
-    const unloadButton = partsHeader.getByRole('button', { name: 'Unload All Parts (3)' });
+    const unloadButton = autoAssignActions.getByRole('button', { name: 'Unload All Parts (3)' });
 
     await expect(page.getByRole('tab', { name: 'Images to Parts' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: 'Unload Parts' })).toHaveCount(0);
     await expect(partsHeader.getByRole('button', { name: 'Create new part' })).toBeEnabled();
     await expect(unloadButton).toBeEnabled();
+    await expect(partsHeader.getByRole('button', { name: /Unload All Parts/ })).toHaveCount(0);
+    // Sits immediately to the right of Assign Parts, on the same row.
+    const assignBox = await autoAssignActions.getByRole('button', { name: 'Assign Parts' }).boundingBox();
+    const unloadBox = await unloadButton.boundingBox();
+    expect(unloadBox.x).toBeGreaterThan(assignBox.x + assignBox.width - 1);
+    expect(Math.abs((unloadBox.y + unloadBox.height / 2) - (assignBox.y + assignBox.height / 2))).toBeLessThan(4);
     await expect(panel.getByRole('button', { name: 'Housing E2E A' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Housing E2E C' })).toBeVisible();
     await expect(unassigned.getByRole('button', { name: 'loose-image.png' })).toBeVisible();
@@ -158,7 +165,7 @@ test.describe('Unload All Parts from the Images to Parts tab', () => {
     for (const image of PROJECT_IMAGES) {
       await expect(unassigned.getByRole('button', { name: image.filename })).toBeVisible();
     }
-    await expect(panel.locator('.parts-column-header').getByRole('button', { name: 'Unload All Parts (0)' })).toBeDisabled();
+    await expect(autoAssignActions.getByRole('button', { name: 'Unload All Parts (0)' })).toBeDisabled();
     await expect(page.getByRole('tab', { name: 'Images to Parts' })).toHaveAttribute('aria-selected', 'true');
     expect(state.imageRequests).toHaveLength(imageRequestsBeforeUnload);
     expect(state.bulkDeleteCount).toBe(1);
@@ -183,9 +190,9 @@ test.describe('Unload All Parts from the Images to Parts tab', () => {
 
     await page.goto(`/project/${projectId}?tab=project_data&dataTab=images_to_parts`, { waitUntil: 'networkidle' });
 
-    const partsHeader = page.getByRole('tabpanel', { name: 'Images to Parts' }).locator('.parts-column-header');
-    const createButton = partsHeader.getByRole('button', { name: 'Create new part' });
-    const unloadButton = partsHeader.getByRole('button', { name: 'Unload All Parts (3)' });
+    const lockedPanel = page.getByRole('tabpanel', { name: 'Images to Parts' });
+    const createButton = lockedPanel.locator('.parts-column-header').getByRole('button', { name: 'Create new part' });
+    const unloadButton = lockedPanel.locator('.auto-assign-actions').getByRole('button', { name: 'Unload All Parts (3)' });
     await expect(createButton).toBeVisible();
     await expect(unloadButton).toBeVisible();
     await expect(createButton).toBeDisabled();

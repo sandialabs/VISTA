@@ -8654,6 +8654,19 @@ ul li:hover {
   margin-top: 12px;
 }
 
+.auto-assign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.auto-assign-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .auto-assign-part-preview {
   margin-top: 10px;
   border: 1px solid #bae6fd;
