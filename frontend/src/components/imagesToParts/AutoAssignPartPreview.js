@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 const imageKey = (image) => image?.key || image?.id || image?.filename;
 const imageLabel = (image) => image?.displayName || image?.filename || '';
 const countLabel = (count) => `${count} image${count === 1 ? '' : 's'}`;
+// Groups carry a normalized `partKey` (identity) and a readable `partName`.
+const nameOf = (group) => group.partName ?? group.partKey;
 
 // Previews one autoassign part at a time: choose a part from the dropdown or
 // step with Previous/Next, then review every file it will receive in a compact
@@ -50,7 +52,7 @@ function AutoAssignPartPreview({ groups = [], existingPartKeys, onOpenImage }) {
           >
             {groups.map((entry) => (
               <option key={entry.partKey} value={entry.partKey}>
-                {`Part ${entry.partKey} (${countLabel(entry.images.length)})`}
+                {`Part ${nameOf(entry)} (${countLabel(entry.images.length)})`}
               </option>
             ))}
           </select>
@@ -70,7 +72,7 @@ function AutoAssignPartPreview({ groups = [], existingPartKeys, onOpenImage }) {
       </div>
 
       <header className="auto-assign-part-preview-header">
-        <h4>{`Part ${group.partKey}`}</h4>
+        <h4>{`Part ${nameOf(group)}`}</h4>
         <span className="auto-assign-part-preview-count">{countLabel(group.images.length)}</span>
         <span
           className={`auto-assign-part-badge ${isExisting ? 'is-existing' : 'is-new'}`}
@@ -82,13 +84,13 @@ function AutoAssignPartPreview({ groups = [], existingPartKeys, onOpenImage }) {
         </span>
       </header>
 
-      <ul className="auto-assign-part-preview-files" aria-label={`Files for part ${group.partKey}`}>
+      <ul className="auto-assign-part-preview-files" aria-label={`Files for part ${nameOf(group)}`}>
         {group.images.map((image, index) => (
           <li key={imageKey(image)}>
             <button
               type="button"
               className="auto-assign-part-preview-file"
-              onClick={() => onOpenImage?.(group.images, index, `Part ${group.partKey}`)}
+              onClick={() => onOpenImage?.(group.images, index, `Part ${nameOf(group)}`)}
               title={image.id ? `Open ${imageLabel(image)}` : `${imageLabel(image)} has no image record`}
             >
               {image.thumbnailUrl

@@ -1,8 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { buildConfiguredFilenameFields, isFilenameConventionEnabled } from './FilenameMetadataExtractor';
 import { buildActiveImageCatalog, resolveImageReference } from '../utils/imageIdentity';
 import { appendHttpCallToErrorMessage } from '../utils/httpErrorMessages';
 import AutoAssignPartPreview from './imagesToParts/AutoAssignPartPreview';
+import FilenameGroupingControls from './imagesToParts/FilenameGroupingControls';
+import {
+  activeGroupBy,
+  buildGroupingPreview,
+  compileGroupingConfig,
+  isCaseSensitiveGrouping,
+  loadGroupingConfig,
+  normalizePartKey,
+  saveGroupingConfig,
+} from './imagesToParts/filenameGrouping';
 import {
   assignImageToPart,
   createProjectPart,
@@ -10,54 +19,6 @@ import {
   unloadProjectParts,
 } from '../api/parts';
 
-
-function getFilenameStem(filename = '') {
-  const base = String(filename || '').split(/[\\/]/).pop() || '';
-  const dotIndex = base.lastIndexOf('.');
-  return dotIndex > 0 ? base.slice(0, dotIndex) : base;
-}
-
-function tokenizeFilename(filename = '', delimiter = '') {
-  const stem = getFilenameStem(filename);
-  if (delimiter) return stem.split(delimiter).map((token) => token.trim()).filter(Boolean);
-  return stem.split(/[^A-Za-z0-9]+/).map((token) => token.trim()).filter(Boolean);
-}
-
-function getAutoAssignDelimiter(projectConfiguration = null) {
-  const scheme = projectConfiguration?.file_naming_scheme || {};
-  const extractor = scheme.metadata_extractor || {};
-  if (extractor.mode === 'advanced') return '';
-  if (!isFilenameConventionEnabled(scheme) && !extractor.pattern && !extractor.delimiter) return '';
-  return String(extractor.pattern || extractor.delimiter || (isFilenameConventionEnabled(scheme) ? scheme.delimiter : '') || '');
-}
-
-function escapeRegExp(value = '') {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function extractPartKeyFromFilenameSegment(segment = '', filenameKey = '') {
-  const value = String(segment || '').trim();
-  const key = String(filenameKey ?? '').trim();
-  const pattern = key ? `^${escapeRegExp(key)}(\\d+)$` : '^(\\d+)$';
-  const match = value.match(new RegExp(pattern));
-  return match ? match[1] : '';
-}
-
-function extractFilenameKeyFromSegment(segment = '') {
-  const match = String(segment || '').trim().match(/^([A-Za-z]+)\d+$/);
-  return match ? match[1] : '';
-}
-
-function buildFilenameKeyOptions(images, delimiter = '') {
-  const keys = new Set();
-  (Array.isArray(images) ? images : []).forEach((image) => {
-    tokenizeFilename(image.filename, delimiter).forEach((token) => {
-      const key = extractFilenameKeyFromSegment(token);
-      if (key) keys.add(key);
-    });
-  });
-  return Array.from(keys).sort((left, right) => left.localeCompare(right));
-}
 
 function getImageMetadata(image) {
   if (image?.metadata && typeof image.metadata === 'object') return image.metadata;
@@ -69,107 +30,6 @@ function compareImageRefs(left, right) {
   return String(left?.filename || '').localeCompare(String(right?.filename || ''))
     || (Number(left?.displayOrdinal) || 0) - (Number(right?.displayOrdinal) || 0)
     || String(left?.displayName || '').localeCompare(String(right?.displayName || ''));
-}
-
-function buildAutoAssignFieldOptions(images, projectConfiguration = null, delimiter = '') {
-  const conventionEnabled = isFilenameConventionEnabled(projectConfiguration?.file_naming_scheme || null);
-  const configuredFields = buildConfiguredFilenameFields(projectConfiguration?.file_naming_scheme || null);
-  const configuredOptions = configuredFields
-    .map((field) => ({
-      filenameKey: String(field.abbreviation || field.id || '').trim(),
-      metadataKey: String(field.key || '').trim(),
-    }))
-    .filter((option) => option.filenameKey && option.metadataKey);
-
-  const inferredFilenameOptions = conventionEnabled ? buildFilenameKeyOptions(images, delimiter).map((key) => ({
-    filenameKey: key,
-    metadataKey: '',
-  })) : [];
-
-  const metadataKeys = new Set();
-  (Array.isArray(images) ? images : []).forEach((image) => {
-    Object.keys(getImageMetadata(image)).forEach((key) => {
-      if (key) metadataKeys.add(key);
-    });
-  });
-  const inferredMetadataOptions = Array.from(metadataKeys).map((key) => ({
-    filenameKey: '',
-    metadataKey: key,
-  }));
-
-  const bySignature = new Map();
-  [...configuredOptions, ...inferredFilenameOptions, ...inferredMetadataOptions].forEach((option) => {
-    const signature = option.metadataKey || option.filenameKey;
-    if (!bySignature.has(signature)) bySignature.set(signature, option);
-    else {
-      const existing = bySignature.get(signature);
-      bySignature.set(signature, {
-        filenameKey: existing.filenameKey || option.filenameKey,
-        metadataKey: existing.metadataKey || option.metadataKey,
-      });
-    }
-  });
-
-  return Array.from(bySignature.values()).sort((left, right) => {
-    const leftLabel = left.metadataKey || left.filenameKey;
-    const rightLabel = right.metadataKey || right.filenameKey;
-    return leftLabel.localeCompare(rightLabel);
-  });
-}
-
-function normalizePartKey(value = '') {
-  return String(value || '').replace(/[^A-Za-z0-9]+/g, '').trim();
-}
-
-function extractAutoAssignValueFromTokens(tokens, level, usedTokenIndexes = new Set()) {
-  const filenameKey = String(level?.filenameKey ?? '').trim();
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (usedTokenIndexes.has(index)) continue;
-    const partKey = normalizePartKey(extractPartKeyFromFilenameSegment(tokens[index], filenameKey));
-    if (!partKey) continue;
-    usedTokenIndexes.add(index);
-    return partKey;
-  }
-  return '';
-}
-
-function extractAutoAssignValues(image, levels, delimiter = '') {
-  const tokens = tokenizeFilename(image.filename, delimiter);
-  const usedTokenIndexes = new Set();
-  return levels.map((level) => {
-    const source = level?.source === 'metadata' ? 'metadata' : 'filename';
-    const metadataKey = String(level?.metadataKey ?? '').trim();
-    if (source === 'metadata') return normalizePartKey(getImageMetadata(image)[metadataKey]);
-    return extractAutoAssignValueFromTokens(tokens, level, usedTokenIndexes);
-  });
-}
-
-function buildAutoAssignPreview(images, selectedFilenameKey, delimiter = '', options = {}) {
-  const groups = new Map();
-  const levels = Array.isArray(options.levels) && options.levels.length > 0
-    ? options.levels
-    : [{
-      source: options.source === 'metadata' ? 'metadata' : 'filename',
-      filenameKey: selectedFilenameKey,
-      metadataKey: options.selectedMetadataKey || selectedFilenameKey,
-    }];
-  const hasIncompleteLevel = levels.some((level) => (
-    level?.source === 'metadata' && !String(level?.metadataKey || '').trim()
-  ));
-  if (hasIncompleteLevel) return [];
-  const activeLevels = levels.filter((level) => (level?.source === 'metadata' ? String(level?.metadataKey || '').trim() : true));
-  if (activeLevels.length === 0) return [];
-
-  (Array.isArray(images) ? images : []).forEach((image) => {
-    const levelValues = extractAutoAssignValues(image, activeLevels, delimiter);
-    if (levelValues.some((value) => !value)) return;
-    const partKey = levelValues.join('-');
-    if (!groups.has(partKey)) groups.set(partKey, []);
-    groups.get(partKey).push(image);
-  });
-  return Array.from(groups.entries())
-    .map(([partKey, groupedImages]) => ({ partKey, images: groupedImages }))
-    .sort((left, right) => left.partKey.localeCompare(right.partKey));
 }
 
 function buildAssignmentCatalog(images) {
@@ -251,15 +111,13 @@ function ImagesToPartsTab({
   const [selectionDrag, setSelectionDrag] = useState(null);
   const [showSomeModal, setShowSomeModal] = useState(false);
   const [someFilter, setSomeFilter] = useState('');
-  const [selectedFilenameKey, setSelectedFilenameKey] = useState('');
-  const [autoAssignKeySource, setAutoAssignKeySource] = useState('filename');
-  const [autoAssignLevelMode, setAutoAssignLevelMode] = useState('single');
-  const [autoAssignLevels, setAutoAssignLevels] = useState([{ id: 1, source: 'filename', value: '' }]);
+  // Grouping settings are remembered per project in this browser.
+  const [groupingConfig, setGroupingConfig] = useState(() => loadGroupingConfig(projectId));
+  const [sampleFilename, setSampleFilename] = useState('');
   const [autoAssigning, setAutoAssigning] = useState(false);
   const [isUnloadingParts, setIsUnloadingParts] = useState(false);
   const [pendingSaveCount, setPendingSaveCount] = useState(0);
   const unassignedRef = useRef(null);
-  const nextAutoAssignLevelId = useRef(2);
   const unloadInFlightRef = useRef(false);
   const movingImagesRef = useRef([]);
   const activeProjectIdRef = useRef(projectId);
@@ -695,80 +553,72 @@ function ImagesToPartsTab({
     </button>
   );
 
-  const autoAssignDelimiter = useMemo(() => getAutoAssignDelimiter(projectConfiguration), [projectConfiguration]);
-  const autoAssignFieldOptions = useMemo(
-    () => buildAutoAssignFieldOptions(images, projectConfiguration, autoAssignDelimiter),
-    [images, projectConfiguration, autoAssignDelimiter]
-  );
-  const selectedAutoAssignOption = useMemo(
-    () => autoAssignFieldOptions.find((option) => (autoAssignKeySource === 'metadata' ? option.metadataKey === selectedFilenameKey : option.filenameKey === selectedFilenameKey)) || null,
-    [autoAssignFieldOptions, autoAssignKeySource, selectedFilenameKey]
-  );
-  const normalizedAutoAssignLevels = useMemo(() => {
-    if (autoAssignLevelMode !== 'multi') {
-      return [{
-        source: autoAssignKeySource,
-        filenameKey: selectedAutoAssignOption?.filenameKey || selectedFilenameKey,
-        metadataKey: selectedAutoAssignOption?.metadataKey || selectedFilenameKey,
-      }];
-    }
-    return autoAssignLevels.map((level) => {
-      const selected = autoAssignFieldOptions.find((option) => (level.source === 'metadata' ? option.metadataKey === level.value : option.filenameKey === level.value)) || null;
-      return {
-        source: level.source === 'metadata' ? 'metadata' : 'filename',
-        filenameKey: selected?.filenameKey || level.value,
-        metadataKey: selected?.metadataKey || level.value,
-      };
-    });
-  }, [autoAssignLevelMode, autoAssignLevels, autoAssignFieldOptions, autoAssignKeySource, selectedAutoAssignOption, selectedFilenameKey]);
+  const groupingLoadedForRef = useRef(projectId);
+  React.useEffect(() => {
+    if (groupingLoadedForRef.current === projectId) return;
+    groupingLoadedForRef.current = projectId;
+    setGroupingConfig(loadGroupingConfig(projectId));
+  }, [projectId]);
+  React.useEffect(() => {
+    if (groupingLoadedForRef.current === projectId) saveGroupingConfig(projectId, groupingConfig);
+  }, [projectId, groupingConfig]);
 
-  const autoAssignPreview = useMemo(
-    () => buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, autoAssignDelimiter, {
-      source: autoAssignKeySource,
-      selectedMetadataKey: selectedAutoAssignOption?.metadataKey || selectedFilenameKey,
-      levels: normalizedAutoAssignLevels,
-    }),
-    [localBuckets.unassigned, selectedFilenameKey, autoAssignDelimiter, autoAssignKeySource, selectedAutoAssignOption, normalizedAutoAssignLevels]
+  const groupingParser = useMemo(
+    () => compileGroupingConfig(groupingConfig, { images: localBuckets.unassigned }),
+    [groupingConfig, localBuckets.unassigned],
   );
+  const groupingFields = useMemo(() => activeGroupBy(groupingConfig, groupingParser), [groupingConfig, groupingParser]);
+  // Metadata with Ignore case unchecked keeps values that differ only in case apart.
+  const caseSensitive = isCaseSensitiveGrouping(groupingConfig);
+  const groupingPreview = useMemo(
+    () => buildGroupingPreview(localBuckets.unassigned, groupingParser, groupingFields, { caseSensitive }),
+    [localBuckets.unassigned, groupingParser, groupingFields, caseSensitive],
+  );
+  const autoAssignPreview = groupingPreview.groups;
+
+  // The sample is the chosen unassigned image, or the first one.
+  const effectiveSampleFilename = localBuckets.unassigned.some((image) => image.filename === sampleFilename)
+    ? sampleFilename
+    : (localBuckets.unassigned[0]?.filename || '');
 
   // Same matching as handleAutoAssignParts, so the New/Existing badge is accurate.
   const existingPartKeys = useMemo(
-    () => new Set(localBuckets.partBuckets.map((part) => normalizePartKey(part.serialNumber || part.displayName))),
-    [localBuckets.partBuckets],
+    () => new Set(localBuckets.partBuckets
+      .flatMap((part) => [normalizePartKey(part.serialNumber, { caseSensitive }), normalizePartKey(part.displayName, { caseSensitive })])
+      .filter(Boolean)),
+    [localBuckets.partBuckets, caseSensitive],
   );
 
-  const findPartByKey = (partKey, buckets = localBuckets.partBuckets) => buckets.find((part) => normalizePartKey(part.serialNumber || part.displayName) === partKey);
+  const partMatchesKey = (part, partKey) => (
+    normalizePartKey(part.serialNumber, { caseSensitive }) === partKey
+    || normalizePartKey(part.displayName, { caseSensitive }) === partKey
+  );
 
   const handleAutoAssignParts = async () => {
-    const preview = buildAutoAssignPreview(localBuckets.unassigned, selectedAutoAssignOption?.filenameKey || selectedFilenameKey, autoAssignDelimiter, {
-      source: autoAssignKeySource,
-      selectedMetadataKey: selectedAutoAssignOption?.metadataKey || selectedFilenameKey,
-      levels: normalizedAutoAssignLevels,
-    });
+    const preview = buildGroupingPreview(localBuckets.unassigned, groupingParser, groupingFields, { caseSensitive }).groups;
     if (preview.length === 0) return;
     setAutoAssigning(true);
     await runPartsMutation(async () => {
     try {
       // Copy the buckets so the in-progress work never mutates React state.
       const nextPartBuckets = localBuckets.partBuckets.map((part) => ({ ...part, images: [...part.images] }));
-      const partByKey = new Map(nextPartBuckets.map((part) => [normalizePartKey(part.serialNumber || part.displayName), part]));
       const newlyAssignedKeys = new Set();
 
       for (const group of preview) {
-        let targetPart = partByKey.get(group.partKey) || findPartByKey(group.partKey, nextPartBuckets);
+        // Match existing parts by serial or display name, ignoring case/punctuation.
+        let targetPart = nextPartBuckets.find((part) => partMatchesKey(part, group.partKey));
         if (!targetPart) {
           const createdPart = await createProjectPart(projectId, {
-            serial_number: group.partKey,
-            display_name: group.partKey,
-          }, { errorLabel: `Failed to create part ${group.partKey}` });
+            serial_number: group.partName,
+            display_name: group.partName,
+          }, { errorLabel: `Failed to create part ${group.partName}` });
           targetPart = {
             id: createdPart?.id ? String(createdPart.id) : `new-${group.partKey}-${Date.now()}`,
-            serialNumber: createdPart?.serial_number || group.partKey,
-            displayName: createdPart?.display_name || group.partKey,
+            serialNumber: createdPart?.serial_number || group.partName,
+            displayName: createdPart?.display_name || group.partName,
             images: [],
           };
           nextPartBuckets.push(targetPart);
-          partByKey.set(group.partKey, targetPart);
         }
 
         for (const image of group.images) {
@@ -821,85 +671,19 @@ function ImagesToPartsTab({
           <div className="auto-assign-panel-header">
             <div>
               <h3>Automatically Assign Images to Parts</h3>
-              <p className="muted">Select whether autoassign should use filename elements or their mapped metadata labels. Use Blank key to match delimiter-separated numeric filename segments.</p>
-            </div>
-            <div className="auto-assign-switch-group">
-              <label className="auto-assign-source-switch" htmlFor="auto-assign-key-source">
-                <span className={autoAssignKeySource === 'filename' ? 'active' : ''}>Filename</span>
-                <input
-                  id="auto-assign-key-source"
-                  type="checkbox"
-                  checked={autoAssignKeySource === 'metadata'}
-                  onChange={(event) => { setAutoAssignKeySource(event.target.checked ? 'metadata' : 'filename'); setSelectedFilenameKey(''); }}
-                  aria-label="Use metadata labels for autoassign"
-                />
-                <span className="auto-assign-source-switch-track" aria-hidden="true"><span className="auto-assign-source-switch-thumb" /></span>
-                <span className={autoAssignKeySource === 'metadata' ? 'active' : ''}>Metadata</span>
-              </label>
-              <label className="auto-assign-source-switch" htmlFor="auto-assign-level-mode">
-                <span className={autoAssignLevelMode === 'single' ? 'active' : ''}>Single-level</span>
-                <input
-                  id="auto-assign-level-mode"
-                  type="checkbox"
-                  checked={autoAssignLevelMode === 'multi'}
-                  onChange={(event) => setAutoAssignLevelMode(event.target.checked ? 'multi' : 'single')}
-                  aria-label="Use multi-level autoassign"
-                />
-                <span className="auto-assign-source-switch-track" aria-hidden="true"><span className="auto-assign-source-switch-thumb" /></span>
-                <span className={autoAssignLevelMode === 'multi' ? 'active' : ''}>Multi-level</span>
-              </label>
+              <p className="muted">Group unassigned images into parts using pieces of their filenames or their metadata.</p>
             </div>
           </div>
-          <div className="auto-assign-token-list">
-            {autoAssignLevelMode === 'single' ? (
-              <label className="auto-assign-token-option" htmlFor="auto-assign-filename-key">
-                <span><strong>{autoAssignKeySource === 'metadata' ? 'Metadata label' : 'Filename key'}</strong><small>Delimiter: {autoAssignDelimiter || 'automatic non-alphanumeric split'}</small></span>
-                <select
-                  id="auto-assign-filename-key"
-                  value={selectedFilenameKey}
-                  onChange={(event) => setSelectedFilenameKey(event.target.value)}
-                  aria-label="Filename key for autoassign"
-                >
-                  {autoAssignKeySource === 'filename' ? <option value="">Blank key (numeric segment)</option> : <option value="">Select metadata label</option>}
-                  {Array.from(new Set(autoAssignFieldOptions
-                    .map((option) => (autoAssignKeySource === 'metadata' ? option.metadataKey : option.filenameKey))
-                    .filter(Boolean)))
-                    .map((value) => <option key={`${autoAssignKeySource}:${value}`} value={value}>{value}</option>)}
-                </select>
-              </label>
-            ) : (
-              <div className="auto-assign-multi-level-editor" aria-label="Multi-level autoassign levels">
-                {autoAssignLevels.map((level, index) => (
-                  <div className="auto-assign-level-row" key={level.id}>
-                    <label htmlFor={`auto-assign-level-source-${level.id}`}>Level {index + 1} source</label>
-                    <select
-                      id={`auto-assign-level-source-${level.id}`}
-                      value={level.source}
-                      onChange={(event) => setAutoAssignLevels((prev) => prev.map((item) => (item.id === level.id ? { ...item, source: event.target.value, value: '' } : item)))}
-                    >
-                      <option value="filename">Filename</option>
-                      <option value="metadata">Metadata</option>
-                    </select>
-                    <label htmlFor={`auto-assign-level-key-${level.id}`}>{level.source === 'metadata' ? 'Metadata label' : 'Filename key'}</label>
-                    <select
-                      id={`auto-assign-level-key-${level.id}`}
-                      value={level.value}
-                      onChange={(event) => setAutoAssignLevels((prev) => prev.map((item) => (item.id === level.id ? { ...item, value: event.target.value } : item)))}
-                    >
-                      {level.source === 'filename' ? <option value="">Blank key (numeric segment)</option> : <option value="">Select metadata label</option>}
-                      {Array.from(new Set(autoAssignFieldOptions
-                        .map((option) => (level.source === 'metadata' ? option.metadataKey : option.filenameKey))
-                        .filter(Boolean)))
-                        .map((value) => <option key={`${level.id}:${level.source}:${value}`} value={value}>{value}</option>)}
-                    </select>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAutoAssignLevels((prev) => prev.filter((item) => item.id !== level.id))} disabled={autoAssignLevels.length === 1}>Remove</button>
-                  </div>
-                ))}
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAutoAssignLevels((prev) => [...prev, { id: nextAutoAssignLevelId.current++, source: 'filename', value: '' }])}>Add level</button>
-                <small>Each image must match every configured level; created part names join matched values in level order.</small>
-              </div>
-            )}
-          </div>
+          <FilenameGroupingControls
+            config={groupingConfig}
+            onChange={setGroupingConfig}
+            parser={groupingParser}
+            groupBy={groupingFields}
+            sampleImages={localBuckets.unassigned}
+            sampleFilename={effectiveSampleFilename}
+            onSampleChange={setSampleFilename}
+            preview={groupingPreview}
+          />
           <div className="auto-assign-preview-row">
             <span>{autoAssignPreview.length} part{autoAssignPreview.length === 1 ? '' : 's'} will be updated from {autoAssignPreview.reduce((sum, group) => sum + group.images.length, 0)} image{autoAssignPreview.reduce((sum, group) => sum + group.images.length, 0) === 1 ? '' : 's'}.</span>
             <div className="auto-assign-actions">

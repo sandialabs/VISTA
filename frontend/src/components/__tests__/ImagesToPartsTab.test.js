@@ -1,6 +1,29 @@
 import React from 'react';
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ImagesToPartsTab, { buildBuckets } from '../ImagesToPartsTab';
+import { DEMO_FILENAME_SETS } from '../imagesToParts/demoFilenames';
+
+beforeEach(() => window.localStorage.clear());
+
+// Grouping setup helpers for the Filename/Metadata grouping controls.
+const setMethod = (method) => fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: method } });
+const setDelimiter = (value) => fireEvent.change(screen.getByRole('textbox', { name: 'Delimiter' }), { target: { value } });
+const setPattern = (value) => { setMethod('pattern'); fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value } }); };
+const setRegex = (value) => { setMethod('regex'); fireEvent.change(screen.getByRole('textbox', { name: 'Regex' }), { target: { value } }); };
+// Pattern/Regex: click the extracted piece chip whose field name is `label`.
+const escapeLabel = (label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const clickField = (label) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${escapeLabel(label)}: `) }));
+// Metadata: choose `key` in the trailing empty "Choose a key…" dropdown.
+const addMetadataKey = (key) => {
+  const selects = within(screen.getByRole('group', { name: 'Metadata keys' })).getAllByRole('combobox');
+  fireEvent.change(selects[selects.length - 1], { target: { value: key } });
+};
+const addGroupField = (label) => (screen.queryByRole('group', { name: 'Metadata keys' }) ? addMetadataKey(label) : clickField(label));
+const clickPiece = (index) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Piece ${index}:`) }));
+// Simple delimiter + click pieces (1-based) in order.
+const groupBySimple = (delimiter, ...pieces) => { setDelimiter(delimiter); pieces.forEach(clickPiece); };
+const useMetadata = () => setMethod('metadata');
+const unassignedPanel = () => within(screen.getByTestId('images-to-parts-unassigned-target'));
 
 // Autoassign preview helpers: one part is shown at a time, so the full list of
 // previewed parts is read from the "Preview part" dropdown.
@@ -41,8 +64,8 @@ describe('ImagesToPartsTab', () => {
     );
 
     expect(screen.getByText('Images to Parts')).toBeInTheDocument();
-    expect(screen.getByText('assigned-a.png')).toBeInTheDocument();
-    expect(screen.getByText('unassigned-z.png')).toBeInTheDocument();
+    expect(within(screen.getByTestId('images-to-parts-target-part-1')).getByText('assigned-a.png')).toBeInTheDocument();
+    expect(unassignedPanel().getByText('unassigned-z.png')).toBeInTheDocument();
     expect(screen.queryByText('Serial: SN-001')).not.toBeInTheDocument();
   });
 
@@ -512,7 +535,7 @@ describe('ImagesToPartsTab', () => {
     expect(buckets.unassigned).toEqual([]);
   });
 
-  test('automatically creates parts from selected filename segments and assigns matching images', async () => {
+  test('Simple: groups by a clicked piece and Assign Parts creates parts named with the captured value', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (url, options = {}) => {
       if (url === '/api/projects/proj-1/parts') {
         const payload = JSON.parse(options.body);
@@ -541,223 +564,388 @@ describe('ImagesToPartsTab', () => {
       />
     );
 
-    const filenameKeySelect = screen.getByRole('combobox', { name: 'Filename key for autoassign' });
-    expect(within(filenameKeySelect).getByRole('option', { name: 'Blank key (numeric segment)' })).toBeInTheDocument();
-    expect(within(filenameKeySelect).getByRole('option', { name: 'SN' })).toBeInTheDocument();
-    fireEvent.change(filenameKeySelect, { target: { value: 'SN' } });
+    // Nothing is grouped until a delimiter and a piece are chosen.
+    expect(screen.getByRole('textbox', { name: 'Delimiter' })).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Assign Parts' })).toBeDisabled();
+    groupBySimple('_', 2);
 
-    expect(previewPartOptions()).toEqual(['Part 1 (4 images)', 'Part 2 (4 images)']);
-    expect(screen.getByRole('heading', { name: 'Part 1' })).toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part SN1 (4 images)', 'Part SN2 (4 images)']);
+    expect(screen.getByRole('heading', { name: 'Part SN1' })).toBeInTheDocument();
     expect(previewFiles()).toContain('L2_SN1_back.png');
-    showPreviewPart('2');
+    showPreviewPart('sn2');
     expect(previewFiles()).toContain('L2_SN2_back.png');
 
     fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ serial_number: '1', display_name: '1' }),
+      body: JSON.stringify({ serial_number: 'SN1', display_name: 'SN1' }),
     })));
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/image-assignments', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ filename: 'L2_SN2_back.png', image_id: 'img-8', to_part_id: 'part-2' }),
+      body: JSON.stringify({ filename: 'L2_SN2_back.png', image_id: 'img-8', to_part_id: 'part-SN2' }),
     })));
     await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'SN1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'SN2' })).toBeInTheDocument();
   });
 
-
-  test('switches autoassign dropdown between filename keys and mapped metadata labels', async () => {
-    const projectConfiguration = {
-      file_naming_scheme: {
-        hierarchy_levels: [
-          { id: 'serial_number', label: 'Serial', abbreviation: 'SN' },
-        ],
-      },
-    };
-
-    render(
-      <ImagesToPartsTab
-        projectId="proj-1"
-        parts={[]}
-        projectConfiguration={projectConfiguration}
-        images={[
-          { id: 'img-1', filename: 'SN100_front.png', metadata: { serial_number: '100' } },
-          { id: 'img-2', filename: 'SN200_front.png', metadata: { serial_number: '200' } },
-        ]}
-      />
-    );
-
-    const keySelect = screen.getByRole('combobox', { name: 'Filename key for autoassign' });
-    expect(within(keySelect).getByRole('option', { name: 'SN' })).toBeInTheDocument();
-    expect(within(keySelect).queryByRole('option', { name: 'serial_number' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use metadata labels for autoassign' }));
-
-    expect(within(keySelect).getByRole('option', { name: 'serial_number' })).toBeInTheDocument();
-    expect(within(keySelect).queryByRole('option', { name: 'SN' })).not.toBeInTheDocument();
-    fireEvent.change(keySelect, { target: { value: 'serial_number' } });
-    expect(previewPartOptions()).toEqual(['Part 100 (1 image)', 'Part 200 (1 image)']);
-    expect(previewFiles()).toEqual(['SN100_front.png']);
-    showPreviewPart('200');
-    expect(previewFiles()).toEqual(['SN200_front.png']);
-  });
-
-  test('can use a numeric filename segment with no letter identifier as the assignment key', async () => {
-    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (url, options = {}) => {
-      if (url === '/api/projects/proj-1/parts') {
-        const payload = JSON.parse(options.body);
-        return { ok: true, json: async () => ({ id: `part-${payload.serial_number}`, serial_number: payload.serial_number, display_name: payload.display_name }) };
-      }
-      return { ok: true, json: async () => ({}) };
-    });
-
+  test('Simple: any delimiter text works, including spaces and multi-character delimiters', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
         images={[
-          { id: 'img-001', filename: 'L1_SN1_001.png' },
-          { id: 'img-002', filename: 'L1_SN1_002.png' },
+          { id: 'a', filename: 'Bracket A12 SN 3301 top.png' },
+          { id: 'b', filename: 'Bracket A12 SN 3301 side.png' },
+          { id: 'c', filename: 'Bracket A12 SN 3302 top.png' },
         ]}
       />
     );
+    groupBySimple(' ', 4);
+    expect(previewPartOptions()).toEqual(['Part 3301 (2 images)', 'Part 3302 (1 image)']);
 
-    fireEvent.change(screen.getByLabelText('Filename key for autoassign'), { target: { value: '' } });
-
-    expect(previewPartOptions()).toEqual(['Part 001 (1 image)', 'Part 002 (1 image)']);
-    expect(previewFiles()).toEqual(['L1_SN1_001.png']);
-    showPreviewPart('002');
-    expect(previewFiles()).toEqual(['L1_SN1_002.png']);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
-
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ serial_number: '001', display_name: '001' }),
-    })));
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/image-assignments', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ filename: 'L1_SN1_001.png', image_id: 'img-001', to_part_id: 'part-001' }),
-    })));
+    setDelimiter('A12 ');
+    // The sample is the first unassigned image (sorted): "Bracket A12 SN 3301 side".
+    expect(screen.getByRole('button', { name: /^Piece 2:/ })).toHaveTextContent('SN 3301 side');
   });
 
-
-  test('multi-level autoassign creates compound parts from multiple filename levels', async () => {
-    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (url, options = {}) => {
-      if (url === '/api/projects/proj-1/parts') {
-        const payload = JSON.parse(options.body);
-        return { ok: true, json: async () => ({ id: `part-${payload.serial_number}`, serial_number: payload.serial_number, display_name: payload.display_name }) };
-      }
-      return { ok: true, json: async () => ({}) };
-    });
-
+  test('Pattern: click order of extracted pieces sets grouping and naming order', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
         images={[
-          { id: 'img-1', filename: 'D1_SN1_front.png' },
-          { id: 'img-2', filename: 'D1_SN2_front.png' },
-          { id: 'img-3', filename: 'D2_SN1_front.png' },
+          { id: '1', filename: 'MC5007 LOT-06 SN 06001_V1.jpg' },
+          { id: '2', filename: 'MC5007  lot-06  sn 06001_V2.jpg' },
+          { id: '3', filename: 'MC5007 LOT-06 SN 06002_V1.jpg' },
+          { id: '4', filename: 'notes-overview.png' },
         ]}
       />
     );
+    setPattern('{model} LOT-{lot} SN {serial}_{view}');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
-    fireEvent.change(screen.getByLabelText('Filename key', { selector: '#auto-assign-level-key-1' }), { target: { value: 'D' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
-    const keySelects = screen.getAllByLabelText('Filename key');
-    fireEvent.change(keySelects[1], { target: { value: 'SN' } });
+    const values = within(screen.getByRole('group', { name: 'Sample filename values' }));
+    expect(values.getAllByRole('button').map((chip) => chip.getAttribute('aria-label')))
+      // Sample = first unassigned image in sorted order: "MC5007  lot-06  sn 06001_V2".
+      .toEqual(['model: MC5007', 'lot: 06', 'serial: 06001', 'view: V2']);
+    expect(screen.queryByText('Group parts by')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Add field to group parts by' })).not.toBeInTheDocument();
 
-    expect(previewPartOptions()).toEqual(['Part 1-1 (1 image)', 'Part 1-2 (1 image)', 'Part 2-1 (1 image)']);
+    clickField('lot');
+    clickField('serial');
+    expect(values.getByRole('button', { name: 'lot: 06' })).toHaveTextContent('#1');
+    expect(values.getByRole('button', { name: 'serial: 06001' })).toHaveTextContent('#2');
+    expect(values.getByRole('button', { name: 'lot: 06' })).toHaveAttribute('aria-pressed', 'true');
+    expect(previewPartOptions()).toEqual(['Part 06-06001 (2 images)', 'Part 06-06002 (1 image)']);
+    expect(screen.getByText('06-06001', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('Matched 3 of 4 unassigned images')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
+    // Unclick lot: serial becomes #1. Click lot again: it goes to the end.
+    clickField('lot');
+    expect(values.getByRole('button', { name: 'serial: 06001' })).toHaveTextContent('#1');
+    expect(previewPartOptions()).toEqual(['Part 06001 (2 images)', 'Part 06002 (1 image)']);
+    clickField('lot');
+    expect(values.getByRole('button', { name: 'lot: 06' })).toHaveTextContent('#2');
+    expect(previewPartOptions()).toEqual(['Part 06001-06 (2 images)', 'Part 06002-06 (1 image)']);
 
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ serial_number: '1-1', display_name: '1-1' }),
-    })));
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/image-assignments', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ filename: 'D2_SN1_front.png', image_id: 'img-3', to_part_id: 'part-2-1' }),
-    })));
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 unmatched' }));
+    expect(within(screen.getByRole('list', { name: 'Unmatched images' })).getByText('notes-overview.png')).toBeInTheDocument();
   });
 
-  test('single-level metadata mode requires a metadata label instead of a blank filename key', () => {
-    render(
-      <ImagesToPartsTab
-        projectId="proj-1"
-        parts={[]}
-        images={[{ id: 'img-1', filename: '001_front.png', metadata: { serial_number: 'SN001' } }]}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use metadata labels for autoassign' }));
-    const keySelect = screen.getByRole('combobox', { name: 'Filename key for autoassign' });
-    expect(within(keySelect).getByRole('option', { name: 'Select metadata label' })).toBeInTheDocument();
-    expect(within(keySelect).queryByRole('option', { name: 'Blank key (numeric segment)' })).not.toBeInTheDocument();
+  test('Pattern: shows clear errors and does not group while the pattern is invalid', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a_b.png' }]} />);
+    setPattern('{a}{b}');
+    expect(screen.getByRole('alert')).toHaveTextContent('nothing between them');
+    expect(screen.queryByRole('group', { name: 'Sample filename values' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Assign Parts' })).toBeDisabled();
+
+    // A valid pattern that doesn't fit the sample still offers its pieces, with no value.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: '{a}-{b}' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Pattern does not match filename "a_b"');
+    const values = within(screen.getByRole('group', { name: 'Sample filename values' }));
+    expect(values.getByRole('button', { name: 'a: —' })).toBeInTheDocument();
+    clickField('b');
+    expect(values.getByRole('button', { name: 'b: —' })).toHaveTextContent('#1');
+    expect(screen.queryByText('Part name for sample:')).not.toBeInTheDocument();
   });
 
-  test('multi-level blank filename levels consume numeric filename segments in order', () => {
+  test('Regex: named and numbered groups, ignore case, and upload-style errors', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
-        images={[{ id: 'img-1', filename: '001_002_front.png' }]}
+        images={[
+          { id: '1', filename: 'scan-2026-12-20T101500Z-serialAB12C-cam3.png' },
+          { id: '2', filename: 'scan-2026-12-20T101530Z-SERIALAB12C-cam4.png' },
+        ]}
       />
     );
+    setRegex('(');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Invalid regex: /);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Regex' }), { target: { value: 'serial(?<serial>[A-Z0-9]+)-cam(\\d)' } });
+    addGroupField('serial');
+    expect(previewPartOptions()).toEqual(['Part AB12C (1 image)']);
+    expect(screen.getByText('Matched 1 of 2 unassigned images')).toBeInTheDocument();
 
-    expect(previewPartOptions()).toEqual(['Part 001-002 (1 image)']);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore case' }));
+    expect(previewPartOptions()).toEqual(['Part AB12C (2 images)']);
+    // Numbered groups appear as chips too; click order applies.
+    clickField('Group 2');
+    expect(previewPartOptions()).toEqual(['Part AB12C-3 (1 image)', 'Part AB12C-4 (1 image)']);
   });
 
-  test('multi-level autoassign waits for metadata levels to select a label', () => {
+  test('Regex: a pattern with no capture groups offers a single Whole match piece', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'A_SN12_b.png' }]} />);
+    setRegex('SN\\d+');
+    clickField('Whole match');
+    expect(previewPartOptions()).toEqual(['Part SN12 (1 image)']);
+  });
+
+  test('Metadata is the last parsing method and the Filename/Metadata switch is gone', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a.png', metadata: { lot: '1' } }]} />);
+    const options = within(screen.getByRole('combobox', { name: 'Parsing method' })).getAllByRole('option').map((option) => option.textContent);
+    expect(options).toEqual(['Simple (delimiter)', 'Pattern', 'Regex', 'Metadata']);
+    expect(screen.queryByRole('checkbox', { name: 'Use metadata labels for autoassign' })).not.toBeInTheDocument();
+    expect(document.querySelector('.auto-assign-source-switch')).toBeNull();
+  });
+
+  test('Metadata: groups by several keys in the chosen order', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
-        images={[{ id: 'img-1', filename: 'D1_front.png', metadata: { serial_number: 'SN001' } }]}
+        images={[
+          { id: '1', filename: 'a.png', metadata: { lot_number: '06', serial_number: '001' } },
+          { id: '2', filename: 'b.png', metadata: { lot_number: '06', serial_number: '001' } },
+          { id: '3', filename: 'c.png', metadata: { lot_number: '07' } },
+        ]}
       />
     );
+    useMetadata();
+    expect(screen.getByRole('combobox', { name: 'Parsing method' })).toHaveValue('metadata');
+    addGroupField('serial_number');
+    addGroupField('lot_number');
+    expect(previewPartOptions()).toEqual(['Part 001-06 (2 images)']);
+    expect(screen.getByText('Matched 2 of 3 unassigned images')).toBeInTheDocument();
+    expect(screen.getByText('001-06', { selector: 'strong' })).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
-    fireEvent.change(screen.getByLabelText('Filename key', { selector: '#auto-assign-level-key-1' }), { target: { value: 'D' } });
-    expect(previewPartOptions()).toEqual(['Part 1 (1 image)']);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
-    fireEvent.change(screen.getByLabelText('Level 2 source'), { target: { value: 'metadata' } });
-
-    expect(screen.getByRole('option', { name: 'Select metadata label' })).toBeInTheDocument();
+  test('Metadata: "Metadata key" replaces "Sample filename" and starts empty; the read-only box shows the sample values', () => {
+    render(
+      <ImagesToPartsTab
+        projectId="proj-1"
+        parts={[]}
+        images={[
+          { id: '1', filename: 'a.png', metadata: { lot_number: '06' } },
+          { id: '2', filename: 'b.png', metadata: { lot_number: '07', serial_number: 'SN-06001-A' } },
+        ]}
+      />
+    );
+    useMetadata();
+    expect(screen.queryByRole('combobox', { name: 'Sample filename' })).not.toBeInTheDocument();
+    expect(screen.getByText('Metadata key', { selector: 'label' })).toBeInTheDocument();
+    const first = screen.getByRole('combobox', { name: 'Metadata key 1' });
+    expect(first).toHaveValue('');
+    expect(within(first).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a key…', 'lot_number', 'serial_number']);
+    const sampleValue = screen.getByRole('textbox', { name: 'Sample value' });
+    expect(sampleValue).toHaveAttribute('readonly');
+    expect(sampleValue).toHaveValue('');
     expect(previewPartOptions()).toEqual([]);
-    expect(screen.queryByRole('region', { name: 'Autoassign part preview' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Assign Parts' })).toBeDisabled();
+    expect(screen.queryByText('Group parts by')).not.toBeInTheDocument();
+
+    addMetadataKey('lot_number');
+    expect(sampleValue).toHaveValue('06');
+    expect(screen.getByText('from a.png')).toBeInTheDocument();
+
+    // A second dropdown appeared; adding serial_number uses the first image that has both.
+    expect(screen.getByRole('combobox', { name: 'Metadata key 2' })).toHaveValue('');
+    addMetadataKey('serial_number');
+    expect(sampleValue).toHaveValue('07 · SN-06001-A');
+    expect(screen.getByText('from b.png')).toBeInTheDocument();
+    expect(previewPartOptions()).toEqual(['Part 07-SN-06001-A (1 image)']);
+    // Every key is used, so no empty dropdown is offered.
+    expect(screen.queryByRole('combobox', { name: 'Metadata key 3' })).not.toBeInTheDocument();
   });
 
-  test('multi-level autoassign can combine filename and metadata levels and skips incomplete images', () => {
+  test('Metadata: keys can be removed with ×, including the first, and the rest shift left', () => {
+    const images = [{ id: '1', filename: 'a.png', metadata: { lot: '06', serial: '1', view: 'top' } }];
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={images} />);
+    useMetadata();
+    addMetadataKey('lot');
+    addMetadataKey('serial');
+    addMetadataKey('view');
+    expect(previewPartOptions()).toEqual(['Part 06-1-top (1 image)']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove metadata key lot' }));
+    expect(screen.getByRole('combobox', { name: 'Metadata key 1' })).toHaveValue('serial');
+    expect(screen.getByRole('combobox', { name: 'Metadata key 2' })).toHaveValue('view');
+    expect(previewPartOptions()).toEqual(['Part 1-top (1 image)']);
+
+    // "Choose a key…" also clears a key.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata key 1' }), { target: { value: '' } });
+    expect(screen.getByRole('combobox', { name: 'Metadata key 1' })).toHaveValue('view');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove metadata key view' }));
+    expect(screen.getByRole('combobox', { name: 'Metadata key 1' })).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /^Remove metadata key/ })).not.toBeInTheDocument();
+    expect(previewPartOptions()).toEqual([]);
+  });
+
+  test('Metadata: a chosen key can be replaced, and keys in use are hidden from the other dropdowns', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a.png', metadata: { lot: '06', serial: '1', view: 'top' } }]} />);
+    useMetadata();
+    addMetadataKey('lot');
+    addMetadataKey('serial');
+    const optionsOf = (name) => within(screen.getByRole('combobox', { name })).getAllByRole('option').map((option) => option.value);
+    expect(optionsOf('Metadata key 1')).toEqual(['', 'lot', 'view']);
+    expect(optionsOf('Metadata key 2')).toEqual(['', 'serial', 'view']);
+    expect(optionsOf('Metadata key 3')).toEqual(['', 'view']);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata key 1' }), { target: { value: 'view' } });
+    expect(previewPartOptions()).toEqual(['Part top-1 (1 image)']);
+  });
+
+  test('Metadata: shows a message when no unassigned image has usable values for the keys', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
         images={[
-          { id: 'img-1', filename: 'D1_front.png', metadata: { serial_number: 'SN 001' } },
-          { id: 'img-2', filename: 'D1_back.png', metadata: {} },
+          { id: '1', filename: 'a.png', metadata: { lot: '1', notes: '' } },
+          { id: '2', filename: 'b.png', metadata: { notes: { nested: true }, serial: '9' } },
+        ]}
+      />,
+    );
+    useMetadata();
+    addMetadataKey('notes');
+    expect(screen.getByRole('textbox', { name: 'Sample value' })).toHaveValue('(no images have this key)');
+    expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata key 1' }), { target: { value: 'lot' } });
+    addMetadataKey('serial');
+    expect(screen.getByRole('textbox', { name: 'Sample value' })).toHaveValue('(no images have these keys)');
+  });
+
+  test('Metadata: Ignore case is on by default; turning it off splits values that differ only in case', () => {
+    render(
+      <ImagesToPartsTab
+        projectId="proj-1"
+        parts={[]}
+        images={[
+          { id: '1', filename: 'a.png', metadata: { serial: 'SN06001' } },
+          { id: '2', filename: 'b.png', metadata: { serial: 'sn06001' } },
         ]}
       />
     );
+    useMetadata();
+    addGroupField('serial');
+    const ignoreCase = screen.getByRole('checkbox', { name: 'Ignore case' });
+    expect(ignoreCase).toBeChecked();
+    expect(previewPartOptions()).toEqual(['Part SN06001 (2 images)']);
+    fireEvent.click(ignoreCase);
+    expect(previewPartOptions()).toEqual(['Part sn06001 (1 image)', 'Part SN06001 (1 image)']);
+  });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Use multi-level autoassign' }));
-    fireEvent.change(screen.getByLabelText('Filename key', { selector: '#auto-assign-level-key-1' }), { target: { value: 'D' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add level' }));
-    fireEvent.change(screen.getByLabelText('Level 2 source'), { target: { value: 'metadata' } });
-    fireEvent.change(screen.getByLabelText('Metadata label'), { target: { value: 'serial_number' } });
+  test('Metadata with Ignore case off matches existing parts exactly', () => {
+    render(
+      <ImagesToPartsTab
+        projectId="proj-1"
+        parts={[{ id: 'x', serial_number: 'SN06001', display_name: 'SN06001', metadata: { source_images: [] } }]}
+        images={[{ id: '1', filename: 'a.png', metadata: { serial: 'sn06001' } }]}
+      />
+    );
+    useMetadata();
+    addGroupField('serial');
+    const preview = () => within(screen.getByRole('region', { name: 'Autoassign part preview' }));
+    expect(preview().getByText('Existing')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore case' }));
+    expect(preview().getByText('New')).toBeInTheDocument();
+  });
 
-    expect(previewPartOptions()).toEqual(['Part 1-SN001 (1 image)']);
-    expect(previewFiles()).toEqual(['D1_front.png']);
+  test('the four methods keep the same rows in the same order, so the layout does not jump', () => {
+    const { container } = render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a_b.png', metadata: { lot: '1' } }]} />);
+    const rowLabels = () => Array.from(container.querySelectorAll('.filename-grouping > .filename-grouping-row > label:first-child, .filename-grouping > .filename-grouping-method > .filename-grouping-row > label:first-child'))
+      .map((label) => label.textContent);
+    const expected = {
+      simple: ['Parsing method', 'Sample filename', 'Delimiter'],
+      pattern: ['Parsing method', 'Sample filename', 'Pattern'],
+      regex: ['Parsing method', 'Sample filename', 'Regex'],
+      metadata: ['Parsing method', 'Metadata key', 'Sample value'],
+    };
+    Object.entries(expected).forEach(([method, labels]) => {
+      setMethod(method);
+      expect(rowLabels()).toEqual(labels);
+      expect(screen.getByRole('button', { name: /How does this work\?/ })).toBeInTheDocument();
+    });
+  });
+
+  test('the help toggle is collapsed by default and shows an example for the selected method', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a_b.png' }]} />);
+    const toggle = screen.getByRole('button', { name: /How does this work\?/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(screen.getByRole('note')).toHaveTextContent('D1001_LOT01_SN0001_front.png');
+    expect(screen.getByRole('note')).toHaveTextContent('06-06001');
+
+    setMethod('pattern');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /How does this work\?/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('{model} LOT-{lot} SN {serial}_{view}');
+
+    setMethod('regex');
+    fireEvent.click(screen.getByRole('button', { name: /How does this work\?/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('serial(?<serial>[A-Z0-9]+)-cam');
+
+    setMethod('metadata');
+    fireEvent.click(screen.getByRole('button', { name: /How does this work\?/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('lot_number');
+    expect(screen.getByRole('note')).toHaveTextContent('06-06001');
+  });
+
+  test('the sample filename can be changed and drives the pieces shown', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a_b.png' }, { id: '2', filename: 'x_y_z.png' }]} />);
+    setDelimiter('_');
+    expect(screen.getAllByRole('button', { name: /^Piece \d:/ })).toHaveLength(2);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sample filename' }), { target: { value: 'x_y_z.png' } });
+    expect(screen.getAllByRole('button', { name: /^Piece \d:/ })).toHaveLength(3);
+  });
+
+  test('settings are remembered per project in this browser', () => {
+    const { unmount } = render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'MC5007 LOT-06 SN 06001_V1.jpg' }]} />);
+    setPattern('{model} LOT-{lot} SN {serial}_{view}');
+    addGroupField('serial');
+    unmount();
+
+    const view = render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'MC5007 LOT-06 SN 06001_V1.jpg' }]} />);
+    expect(screen.getByRole('combobox', { name: 'Parsing method' })).toHaveValue('pattern');
+    expect(screen.getByRole('textbox', { name: 'Pattern' })).toHaveValue('{model} LOT-{lot} SN {serial}_{view}');
+    expect(previewPartOptions()).toEqual(['Part 06001 (1 image)']);
+
+    view.rerender(<ImagesToPartsTab projectId="proj-2" parts={[]} images={[{ id: '1', filename: 'MC5007 LOT-06 SN 06001_V1.jpg' }]} />);
+    expect(screen.getByRole('combobox', { name: 'Parsing method' })).toHaveValue('simple');
+    expect(previewPartOptions()).toEqual([]);
+  });
+
+  test('existing parts match regardless of case and punctuation, so no duplicate is created', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
+    render(
+      <ImagesToPartsTab
+        projectId="proj-1"
+        parts={[{ id: 'part-x', serial_number: 'SN-12', display_name: 'SN-12', metadata: { source_images: [] } }]}
+        images={[{ id: '1', filename: 'L1_sn12_front.png' }]}
+        onAssignmentsChanged={jest.fn().mockResolvedValue()}
+      />
+    );
+    groupBySimple('_', 2);
+    expect(within(screen.getByRole('region', { name: 'Autoassign part preview' })).getByText('Existing')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Assign Parts' }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/image-assignments', expect.objectContaining({
+      body: JSON.stringify({ filename: 'L1_sn12_front.png', image_id: '1', to_part_id: 'part-x' }),
+    })));
+    expect(fetchSpy).not.toHaveBeenCalledWith('/api/projects/proj-1/parts', expect.anything());
   });
 
 });
@@ -1108,7 +1296,8 @@ describe('ImagesToPartsTab: background refresh after assignments', () => {
       <ImagesToPartsTab projectId="p" parts={parts} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
     );
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: 'SN' } });
+    setRegex('SN(\\d+)');
+    addGroupField('Group 1');
     const unassigned = () => within(screen.getByTestId('images-to-parts-unassigned-target'));
     fireEvent.click(unassigned().getByRole('button', { name: 'SN2_a.png' }));
     expect(unassigned().getByRole('button', { name: 'SN2_a.png' })).toHaveClass('selected');
@@ -1122,7 +1311,7 @@ describe('ImagesToPartsTab: background refresh after assignments', () => {
       <ImagesToPartsTab projectId="p" parts={[partWith('part-1', 'Part 1', ['img-1'])]} images={BASE_IMAGES} onAssignmentsChanged={onAssignmentsChanged} />,
     );
 
-    expect(screen.getByRole('combobox', { name: 'Filename key for autoassign' })).toHaveValue('SN');
+    expect(screen.getByRole('textbox', { name: 'Regex' })).toHaveValue('SN(\\d+)');
     expect(unassigned().getByRole('button', { name: 'SN2_a.png' })).toHaveClass('selected');
     // The previewed part is kept too.
     expect(screen.getByRole('combobox', { name: 'Preview part' })).toHaveValue('2');
@@ -1212,7 +1401,8 @@ describe('ImagesToPartsTab: single-part autoassign preview', () => {
 
   function renderPreview(props = {}) {
     const view = render(<ImagesToPartsTab projectId="p" parts={[]} images={PREVIEW_IMAGES} {...props} />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: 'SN' } });
+    setRegex('SN(\\d+)');
+    addGroupField('Group 1');
     return view;
   }
 
@@ -1343,7 +1533,10 @@ describe('ImagesToPartsTab: single-part autoassign preview', () => {
 
   test('hides the preview when no images match', () => {
     render(<ImagesToPartsTab projectId="p" parts={[]} images={[{ id: 'x', filename: 'nomatch.png' }]} />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filename key for autoassign' }), { target: { value: '' } });
+    groupBySimple('_', 1);
+    setDelimiter('-');
+    setRegex('SN(\\d+)');
+    addGroupField('Group 1');
     expect(screen.queryByRole('region', { name: 'Autoassign part preview' })).not.toBeInTheDocument();
     expect(screen.getByText('0 parts will be updated from 0 images.')).toBeInTheDocument();
   });
@@ -1444,5 +1637,62 @@ describe('ImagesToPartsTab: Unassigned thumbnail opens the image viewer', () => 
     const someDialog = screen.getByRole('dialog', { name: 'Some selection modal' });
     fireEvent.click(within(someDialog).getByText('unassigned-b.png'));
     expect(chip('unassigned-b.png')).toHaveClass('selected');
+  });
+});
+
+describe('ImagesToPartsTab: grouping controls details', () => {
+  test('pieces show surrounding spaces and their pick order; clicking again unpicks', () => {
+    render(<ImagesToPartsTab projectId="g" parts={[]} images={[{ id: '1', filename: 'A - B - C.png' }]} />);
+    setDelimiter('-');
+    const piece2 = screen.getByRole('button', { name: /^Piece 2:/ });
+    expect(piece2).toHaveTextContent('␣B␣');
+    clickPiece(3);
+    clickPiece(1);
+    expect(screen.getByRole('button', { name: /^Piece 3:/ })).toHaveTextContent('#1');
+    expect(screen.getByRole('button', { name: /^Piece 1:/ })).toHaveTextContent('#2');
+    expect(screen.getByText('C-A', { selector: 'strong' })).toBeInTheDocument();
+    clickPiece(3);
+    expect(screen.getByRole('button', { name: /^Piece 3:/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /^Piece 1:/ })).toHaveTextContent('#1');
+  });
+
+  test('each method keeps its own group-by fields when switching', () => {
+    render(<ImagesToPartsTab projectId="g" parts={[]} images={[{ id: '1', filename: 'MC5007 LOT-06 SN 06001_V1.jpg' }]} />);
+    groupBySimple(' ', 1);
+    expect(previewPartOptions()).toEqual(['Part MC5007 (1 image)']);
+    setPattern('{model} LOT-{lot} SN {serial}_{view}');
+    expect(previewPartOptions()).toEqual([]);
+    addGroupField('serial');
+    expect(previewPartOptions()).toEqual(['Part 06001 (1 image)']);
+    setMethod('simple');
+    expect(previewPartOptions()).toEqual(['Part MC5007 (1 image)']);
+  });
+
+  test('switching to Metadata and back keeps the Simple settings', () => {
+    render(<ImagesToPartsTab projectId="g" parts={[]} images={[{ id: '1', filename: 'a_b.png', metadata: { lot: '1' } }]} />);
+    groupBySimple('_', 2);
+    useMetadata();
+    expect(screen.queryByRole('textbox', { name: 'Delimiter' })).not.toBeInTheDocument();
+    addGroupField('lot');
+    expect(previewPartOptions()).toEqual(['Part 1 (1 image)']);
+    setMethod('simple');
+    expect(screen.getByRole('textbox', { name: 'Delimiter' })).toHaveValue('_');
+    expect(previewPartOptions()).toEqual(['Part b (1 image)']);
+  });
+
+  test('a filename with too few pieces for the chosen position is listed as unmatched', () => {
+    render(<ImagesToPartsTab projectId="g" parts={[]} images={[{ id: '1', filename: 'a_b_c.png' }, { id: '2', filename: 'calibration.png' }]} />);
+    groupBySimple('_', 3);
+    expect(screen.getByText('Matched 1 of 2 unassigned images')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 unmatched' }));
+    expect(within(screen.getByRole('list', { name: 'Unmatched images' })).getByText('calibration.png')).toBeInTheDocument();
+  });
+
+  test('demo filename sets group as documented through the UI', () => {
+    const set = DEMO_FILENAME_SETS.mixedPattern;
+    render(<ImagesToPartsTab projectId="g" parts={[]} images={set.filenames.map((filename, index) => ({ id: `m${index}`, filename }))} />);
+    setPattern(set.pattern);
+    set.groupByFields.forEach(addGroupField);
+    expect(previewPartOptions()).toEqual(Object.entries(set.expectedParts).map(([name, count]) => `Part ${name} (${count} image${count === 1 ? '' : 's'})`));
   });
 });

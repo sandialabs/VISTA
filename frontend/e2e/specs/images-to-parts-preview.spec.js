@@ -56,7 +56,9 @@ test.describe('Images to Parts single-part autoassign preview', () => {
 
     const panel = page.getByRole('tabpanel', { name: 'Images to Parts' });
     await expect(panel.getByText('Thumbnails', { exact: true })).toHaveCount(0);
-    await panel.getByRole('combobox', { name: 'Filename key for autoassign' }).selectOption('SN');
+    await panel.getByRole('combobox', { name: 'Parsing method' }).selectOption('regex');
+    await panel.getByRole('textbox', { name: 'Regex' }).fill('_SN(\\d+)_');
+    await panel.getByRole('group', { name: 'Sample filename values' }).getByRole('button', { name: /^Group 1: / }).click();
 
     const preview = panel.getByRole('region', { name: 'Autoassign part preview' });
     const partSelect = preview.getByRole('combobox', { name: 'Preview part' });

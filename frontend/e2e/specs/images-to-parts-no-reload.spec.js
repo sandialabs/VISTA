@@ -84,7 +84,9 @@ test.describe('Images to Parts keeps its state while assignments save', () => {
     await panel.evaluate((node) => { node.dataset.e2eMountMarker = 'original'; });
 
     // Customise the autoassign settings and select an image.
-    await panel.getByRole('combobox', { name: 'Filename key for autoassign' }).selectOption('SN');
+    await panel.getByRole('combobox', { name: 'Parsing method' }).selectOption('regex');
+    await panel.getByRole('textbox', { name: 'Regex' }).fill('_SN(\\d+)_');
+    await panel.getByRole('group', { name: 'Sample filename values' }).getByRole('button', { name: /^Group 1: / }).click();
     await unassigned.getByRole('button', { name: 'L1_SN3_view03.png' }).click();
     await expect(unassigned.getByRole('button', { name: 'L1_SN3_view03.png' })).toHaveClass(/selected/);
 
@@ -118,7 +120,9 @@ test.describe('Images to Parts keeps its state while assignments save', () => {
     expect(await page.evaluate(() => window.__sawLoadingPlaceholder)).toBe(false);
     expect(await page.evaluate(() => window.__sawCountsLoading)).toBe(false);
     expect(await panel.evaluate((node) => node.dataset.e2eMountMarker)).toBe('original');
-    await expect(panel.getByRole('combobox', { name: 'Filename key for autoassign' })).toHaveValue('SN');
+    await expect(panel.getByRole('combobox', { name: 'Parsing method' })).toHaveValue('regex');
+    await expect(panel.getByRole('textbox', { name: 'Regex' })).toHaveValue('_SN(\\d+)_');
+    await expect(panel.getByRole('group', { name: 'Sample filename values' }).getByRole('button', { name: /^Group 1: / })).toHaveAttribute('aria-pressed', 'true');
     await expect(unassigned.getByRole('button', { name: 'L1_SN3_view03.png' })).toHaveClass(/selected/);
     await expect(partA.getByRole('button', { name: 'L1_SN1_view01.png' })).toBeVisible();
     await expect(partB.getByRole('button', { name: 'L1_SN2_view02.png' })).toBeVisible();
