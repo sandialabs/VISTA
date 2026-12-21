@@ -4,7 +4,6 @@ import {
   PART_NAME_JOINER,
   filenameStem,
   metadataFieldId,
-  metadataSampleForKeys,
   splitByDelimiter,
   simpleFieldId,
 } from './filenameGrouping';
@@ -37,7 +36,7 @@ const HELP = {
   ),
   metadata: (
     <>
-      <p>Choose a metadata key; another dropdown appears so you can add more. Images with the same values go into the same part, in the order of the keys. Use × to remove a key.</p>
+      <p>Choose a metadata key; another dropdown appears so you can add more. Images with the same values go into the same part, in the order of the keys. Use × to remove a key. Pick a <strong>Sample filename</strong> to preview that image&apos;s values and part name.</p>
       <p><em>Example:</em> <code>lot_number</code> then <code>serial_number</code> for lot <code>06</code> and serial <code>06001</code> makes part <code>06-06001</code>.</p>
     </>
   ),
@@ -86,10 +85,12 @@ function FilenameGroupingControls({
 
   const sampleValues = parser.ok && !isMetadata ? parser.extract?.(sampleFilename || '') : null;
 
-  // Metadata: chosen keys (in order) and their sample values.
+  // Metadata: chosen keys (in order) and the selected sample image's values for them.
   const metadataKeys = isMetadata ? parser.fields.map((field) => field.label) : [];
   const chosenKeys = isMetadata ? groupBy.map((fieldId) => fieldId.replace(/^meta:/, '')) : [];
-  const metadataSample = isMetadata ? metadataSampleForKeys(sampleImages, chosenKeys) : null;
+  const sampleImage = sampleImages.find((image) => image.filename === sampleFilename) || null;
+  const sampleMetadataValues = isMetadata && sampleImage ? parser.extractImage(sampleImage).values : {};
+  const missingKeys = chosenKeys.filter((key) => !sampleMetadataValues[metadataFieldId(key)]);
   const setChosenKey = (index, key) => {
     const next = [...chosenKeys];
     if (key) next[index] = key; else next.splice(index, 1);
@@ -99,7 +100,11 @@ function FilenameGroupingControls({
 
   let samplePartName = '';
   if (groupBy.length > 0) {
-    if (isMetadata) samplePartName = metadataSample ? metadataSample.values.join(PART_NAME_JOINER) : '';
+    if (isMetadata) {
+      samplePartName = missingKeys.length === 0 && sampleImage
+        ? groupBy.map((fieldId) => sampleMetadataValues[fieldId]).join(PART_NAME_JOINER)
+        : '';
+    }
     else if (sampleValues?.matched && groupBy.every((fieldId) => sampleValues.values[fieldId])) {
       samplePartName = groupBy.map((fieldId) => sampleValues.values[fieldId]).join(PART_NAME_JOINER);
     }
@@ -192,23 +197,23 @@ function FilenameGroupingControls({
         </div>
       )}
 
-      {/* Row 4: the method's text box (read-only sample value for Metadata). */}
+      {/* Row 4 for Metadata: pick the sample image whose part name is previewed. */}
       {isMetadata && (
         <div className="filename-grouping-method">
           <div className="filename-grouping-row">
-            <label htmlFor={`${id}-metadata-value`}>Sample value</label>
-            <input
-              id={`${id}-metadata-value`}
-              aria-label="Sample value"
-              type="text"
-              className="filename-grouping-text filename-grouping-readonly"
-              readOnly
-              tabIndex={-1}
-              value={metadataSample
-                ? metadataSample.values.join(' · ')
-                : (chosenKeys.length > 0 ? `(no images have ${chosenKeys.length === 1 ? 'this key' : 'these keys'})` : '')}
-              placeholder="Choose a metadata key"
-            />
+            <label htmlFor={`${id}-sample`}>Sample filename</label>
+            <select
+              id={`${id}-sample`}
+              aria-label="Sample filename"
+              value={sampleFilename || ''}
+              onChange={(event) => onSampleChange(event.target.value)}
+              disabled={sampleImages.length === 0}
+            >
+              {sampleImages.length === 0 ? <option value="">No unassigned images</option> : null}
+              {sampleImages.map((image) => (
+                <option key={image.key || image.id || image.filename} value={image.filename}>{image.displayName || image.filename}</option>
+              ))}
+            </select>
             <label className="filename-grouping-checkbox">
               <input
                 type="checkbox"
@@ -218,8 +223,25 @@ function FilenameGroupingControls({
               Ignore case
             </label>
           </div>
-          {metadataSample ? (
-            <small className="filename-grouping-sample-source muted">{`from ${metadataSample.image.displayName || metadataSample.image.filename}`}</small>
+          {chosenKeys.length > 0 && sampleImage ? (
+            <>
+              <ul className="filename-grouping-metadata-values" aria-label="Sample metadata values">
+                {chosenKeys.map((key, index) => (
+                  <li key={key} className={sampleMetadataValues[metadataFieldId(key)] ? '' : 'is-missing'}>
+                    <span className="filename-grouping-piece-index">{`#${index + 1}`}</span>
+                    <span className="filename-grouping-piece-field">
+                      <span className="filename-grouping-piece-name">{key}</span>
+                      <span className="filename-grouping-piece-text">{sampleMetadataValues[metadataFieldId(key)] || '—'}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {missingKeys.length > 0 ? (
+                <div className="filename-extractor-error" role="alert">
+                  {`This image has no value for ${missingKeys.join(', ')}, so it won't be grouped.`}
+                </div>
+              ) : null}
+            </>
           ) : null}
         </div>
       )}

@@ -8571,19 +8571,37 @@ ul li:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
-.filename-grouping-readonly,
-.filename-grouping input.filename-grouping-readonly {
-  border-style: dashed;
-  background: #f1f5f9;
-  color: #334155;
-  cursor: default;
+.filename-grouping-metadata-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.filename-grouping-sample-source {
-  display: block;
-  margin: 2px 0 0 128px;
-  font-size: 0.72rem;
-  overflow-wrap: anywhere;
+.filename-grouping-metadata-values li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.78rem;
+}
+
+.filename-grouping-metadata-values li .filename-grouping-piece-index {
+  background: #2563eb;
+  color: #fff;
+}
+
+.filename-grouping-metadata-values li.is-missing {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
 }
 
 .filename-grouping .input-error {

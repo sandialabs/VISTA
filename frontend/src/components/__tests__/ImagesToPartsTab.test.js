@@ -732,41 +732,50 @@ describe('ImagesToPartsTab', () => {
     expect(screen.getByText('001-06', { selector: 'strong' })).toBeInTheDocument();
   });
 
-  test('Metadata: "Metadata key" replaces "Sample filename" and starts empty; the read-only box shows the sample values', () => {
+  test('Metadata: "Metadata key" starts empty; the Sample filename picker previews that image\'s values and part name', () => {
     render(
       <ImagesToPartsTab
         projectId="proj-1"
         parts={[]}
         images={[
-          { id: '1', filename: 'a.png', metadata: { lot_number: '06' } },
-          { id: '2', filename: 'b.png', metadata: { lot_number: '07', serial_number: 'SN-06001-A' } },
+          { id: '1', filename: 'a.png', metadata: { lot_number: '06', serial_number: 'SN-06001-A' } },
+          { id: '2', filename: 'b.png', metadata: { lot_number: '07', serial_number: 'SN-07001-B' } },
+          { id: '3', filename: 'c.png', metadata: { lot_number: '08' } },
         ]}
       />
     );
     useMetadata();
-    expect(screen.queryByRole('combobox', { name: 'Sample filename' })).not.toBeInTheDocument();
     expect(screen.getByText('Metadata key', { selector: 'label' })).toBeInTheDocument();
     const first = screen.getByRole('combobox', { name: 'Metadata key 1' });
     expect(first).toHaveValue('');
     expect(within(first).getAllByRole('option').map((option) => option.textContent)).toEqual(['Choose a key…', 'lot_number', 'serial_number']);
-    const sampleValue = screen.getByRole('textbox', { name: 'Sample value' });
-    expect(sampleValue).toHaveAttribute('readonly');
-    expect(sampleValue).toHaveValue('');
+    expect(screen.queryByRole('textbox', { name: 'Sample value' })).not.toBeInTheDocument();
+    const sample = screen.getByRole('combobox', { name: 'Sample filename' });
+    expect(within(sample).getAllByRole('option').map((option) => option.textContent)).toEqual(['a.png', 'b.png', 'c.png']);
+    expect(sample).toHaveValue('a.png');
     expect(previewPartOptions()).toEqual([]);
-    expect(screen.queryByText('Group parts by')).not.toBeInTheDocument();
+    expect(screen.queryByText('Part name for sample:')).not.toBeInTheDocument();
 
     addMetadataKey('lot_number');
-    expect(sampleValue).toHaveValue('06');
-    expect(screen.getByText('from a.png')).toBeInTheDocument();
-
-    // A second dropdown appeared; adding serial_number uses the first image that has both.
     expect(screen.getByRole('combobox', { name: 'Metadata key 2' })).toHaveValue('');
     addMetadataKey('serial_number');
-    expect(sampleValue).toHaveValue('07 · SN-06001-A');
-    expect(screen.getByText('from b.png')).toBeInTheDocument();
-    expect(previewPartOptions()).toEqual(['Part 07-SN-06001-A (1 image)']);
+    const values = () => within(screen.getByRole('list', { name: 'Sample metadata values' }));
+    expect(values().getAllByRole('listitem').map((item) => item.textContent)).toEqual(['#1lot_number06', '#2serial_numberSN-06001-A']);
+    expect(screen.getByText('06-SN-06001-A', { selector: 'strong' })).toBeInTheDocument();
     // Every key is used, so no empty dropdown is offered.
     expect(screen.queryByRole('combobox', { name: 'Metadata key 3' })).not.toBeInTheDocument();
+
+    // Choosing another sample previews that image's part name.
+    fireEvent.change(sample, { target: { value: 'b.png' } });
+    expect(values().getAllByRole('listitem').map((item) => item.textContent)).toEqual(['#1lot_number07', '#2serial_numberSN-07001-B']);
+    expect(screen.getByText('07-SN-07001-B', { selector: 'strong' })).toBeInTheDocument();
+
+    // An image missing a key shows "—", a warning, and no part name.
+    fireEvent.change(sample, { target: { value: 'c.png' } });
+    expect(values().getAllByRole('listitem')[1]).toHaveTextContent('serial_number—');
+    expect(screen.getByRole('alert')).toHaveTextContent("This image has no value for serial_number, so it won't be grouped.");
+    expect(screen.queryByText('Part name for sample:')).not.toBeInTheDocument();
+    expect(screen.getByText('Matched 2 of 3 unassigned images')).toBeInTheDocument();
   });
 
   test('Metadata: keys can be removed with ×, including the first, and the rest shift left', () => {
@@ -806,24 +815,13 @@ describe('ImagesToPartsTab', () => {
     expect(previewPartOptions()).toEqual(['Part top-1 (1 image)']);
   });
 
-  test('Metadata: shows a message when no unassigned image has usable values for the keys', () => {
-    render(
-      <ImagesToPartsTab
-        projectId="proj-1"
-        parts={[]}
-        images={[
-          { id: '1', filename: 'a.png', metadata: { lot: '1', notes: '' } },
-          { id: '2', filename: 'b.png', metadata: { notes: { nested: true }, serial: '9' } },
-        ]}
-      />,
-    );
+  test('Metadata: the sample picker is shared with the filename methods', () => {
+    render(<ImagesToPartsTab projectId="proj-1" parts={[]} images={[{ id: '1', filename: 'a_1.png', metadata: { k: 'x' } }, { id: '2', filename: 'b_2.png', metadata: { k: 'y' } }]} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sample filename' }), { target: { value: 'b_2.png' } });
     useMetadata();
-    addMetadataKey('notes');
-    expect(screen.getByRole('textbox', { name: 'Sample value' })).toHaveValue('(no images have this key)');
-    expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata key 1' }), { target: { value: 'lot' } });
-    addMetadataKey('serial');
-    expect(screen.getByRole('textbox', { name: 'Sample value' })).toHaveValue('(no images have these keys)');
+    expect(screen.getByRole('combobox', { name: 'Sample filename' })).toHaveValue('b_2.png');
+    addMetadataKey('k');
+    expect(screen.getByText('y', { selector: 'strong' })).toBeInTheDocument();
   });
 
   test('Metadata: Ignore case is on by default; turning it off splits values that differ only in case', () => {
@@ -870,7 +868,7 @@ describe('ImagesToPartsTab', () => {
       simple: ['Parsing method', 'Sample filename', 'Delimiter'],
       pattern: ['Parsing method', 'Sample filename', 'Pattern'],
       regex: ['Parsing method', 'Sample filename', 'Regex'],
-      metadata: ['Parsing method', 'Metadata key', 'Sample value'],
+      metadata: ['Parsing method', 'Metadata key', 'Sample filename'],
     };
     Object.entries(expected).forEach(([method, labels]) => {
       setMethod(method);

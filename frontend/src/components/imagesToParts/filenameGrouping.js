@@ -248,24 +248,6 @@ export const metadataFieldId = (key) => `meta:${key}`;
 const imageMetadataOf = (image) => (image?.metadata && typeof image.metadata === 'object' ? image.metadata : {});
 const isScalar = (value) => value !== undefined && value !== null && typeof value !== 'object' && String(value).trim() !== '';
 
-// The first image that has usable values for every key, and those values.
-export function metadataSampleForKeys(images = [], keys = []) {
-  if (!keys.length) return null;
-  for (const image of images) {
-    const metadata = imageMetadataOf(image);
-    if (keys.every((key) => isScalar(metadata[key]))) {
-      return { image, values: keys.map((key) => String(metadata[key])) };
-    }
-  }
-  return null;
-}
-
-// Single-key convenience: { image, value } or null.
-export function metadataSampleFor(images = [], key = '') {
-  const sample = key ? metadataSampleForKeys(images, [key]) : null;
-  return sample ? { image: sample.image, value: sample.values[0] } : null;
-}
-
 export function compileMetadata(images = []) {
   const keys = new Set();
   images.forEach((image) => {

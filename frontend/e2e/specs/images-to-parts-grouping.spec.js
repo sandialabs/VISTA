@@ -153,14 +153,22 @@ test.describe('Images to Parts filename grouping methods', () => {
     const keys = panel.getByRole('group', { name: 'Metadata keys' });
     await expect(keys.getByRole('combobox')).toHaveCount(1);
     await expect(keys.getByRole('combobox').first()).toHaveValue('');
-    const sampleValue = panel.getByRole('textbox', { name: 'Sample value' });
-    await expect(sampleValue).toHaveAttribute('readonly', '');
+    const sample = panel.getByRole('combobox', { name: 'Sample filename' });
+    await expect(sample).toHaveValue('m1.png');
+    const sampleValues = panel.getByRole('list', { name: 'Sample metadata values' });
+    const partName = panel.locator('.filename-grouping-partname strong');
 
     await addMetadataKey(panel, 'lot_number');
     await expect(keys.getByRole('combobox')).toHaveCount(2);
     await addMetadataKey(panel, 'serial_number');
-    await expect(sampleValue).toHaveValue('06 · SN06001');
-    await expect(panel.getByText('from m1.png')).toBeVisible();
+    await expect(sampleValues.getByRole('listitem')).toHaveText([/lot_number\s*06/, /serial_number\s*SN06001/]);
+    await expect(partName).toHaveText('06-SN06001');
+    await sample.selectOption('m3.png');
+    await expect(partName).toHaveText('07-SN07001');
+    await sample.selectOption('m4.png');
+    await expect(panel.getByRole('alert')).toContainText('no value for serial_number');
+    await expect(partName).toHaveCount(0);
+    await sample.selectOption('m1.png');
     await expect(previewOptions(panel)).toHaveText(['Part 06-SN06001 (2 images)', 'Part 07-SN07001 (1 image)']);
     await expect(panel.getByText('Matched 3 of 4 unassigned images')).toBeVisible();
 
@@ -174,6 +182,6 @@ test.describe('Images to Parts filename grouping methods', () => {
     // Removing the first key shifts serial_number into first place.
     await keys.getByRole('button', { name: 'Remove metadata key lot_number' }).click();
     await expect(keys.getByRole('combobox').first()).toHaveValue('serial_number');
-    await expect(sampleValue).toHaveValue('SN06001');
+    await expect(partName).toHaveText('SN06001');
   });
 });

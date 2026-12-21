@@ -13,8 +13,6 @@ import {
   listCaptureGroups,
   loadGroupingConfig,
   metadataFieldId,
-  metadataSampleFor,
-  metadataSampleForKeys,
   normalizePartKey,
   parsePattern,
   regexFieldId,
@@ -164,30 +162,6 @@ describe('Metadata', () => {
     expect(GROUPING_METHODS.map((method) => method.label)).toEqual(['Simple (delimiter)', 'Pattern', 'Regex', 'Metadata']);
     expect(compileGroupingConfig({ ...DEFAULT_GROUPING_CONFIG, method: 'metadata' }, { images: [{ metadata: { k: 'v' } }] }).fields)
       .toEqual([{ id: metadataFieldId('k'), label: 'k' }]);
-  });
-
-  test('metadataSampleForKeys returns the first image that has every key, with values in key order', () => {
-    const images = [
-      { id: '1', filename: 'a', metadata: { lot: '06' } },
-      { id: '2', filename: 'b', metadata: { lot: '07', serial: 'SN-1' } },
-      { id: '3', filename: 'c', metadata: { lot: '08', serial: 'SN-2' } },
-    ];
-    expect(metadataSampleForKeys(images, ['serial', 'lot'])).toEqual({ image: images[1], values: ['SN-1', '07'] });
-    expect(metadataSampleForKeys(images, ['lot'])).toEqual({ image: images[0], values: ['06'] });
-    expect(metadataSampleForKeys(images, ['lot', 'missing'])).toBeNull();
-    expect(metadataSampleForKeys(images, [])).toBeNull();
-  });
-
-  test('metadataSampleFor returns the first image that has a usable value', () => {
-    const images = [
-      { id: '1', filename: 'a', metadata: {} },
-      { id: '2', filename: 'b', metadata: { serial: '' } },
-      { id: '3', filename: 'c', metadata: { serial: 'SN-1' } },
-      { id: '4', filename: 'd', metadata: { serial: 'SN-2' } },
-    ];
-    expect(metadataSampleFor(images, 'serial')).toEqual({ image: images[2], value: 'SN-1' });
-    expect(metadataSampleFor(images, 'missing')).toBeNull();
-    expect(metadataSampleFor(images, '')).toBeNull();
   });
 
   test('ignore case on merges values that differ only in case or punctuation; off keeps them apart', () => {
