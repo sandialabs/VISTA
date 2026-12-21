@@ -52,6 +52,8 @@ async function mockDashboard(page, { project = null } = {}) {
       return fulfillJson(route, {
         meta_group_id: GROUP,
         default_role: 'engineer',
+        membership_known: true,
+        known_members: ['operator@example.com', 'seen@example.com'],
         assignments: [{
           meta_group_id: GROUP,
           user_email: 'operator@example.com',
@@ -122,6 +124,11 @@ test.describe('user roles', () => {
     await expect(panel.getByRole('table', { name: 'Assigned roles' })).toContainText('operator@example.com');
     await expect(panel.getByRole('button', { name: 'Remove role for operator@example.com' })).toBeVisible();
     expect(roleRequests).toContain('GET');
+    const emailField = panel.getByLabel('User email');
+    await emailField.fill('typo@example.com');
+    await expect(panel.getByText('has not been seen in this group')).toBeVisible();
+    await emailField.fill('seen@example.com');
+    await expect(panel.getByText('has not been seen in this group')).toHaveCount(0);
     await panel.getByRole('button', { name: 'Close', exact: true }).first().click();
 
     await page.getByRole('button', { name: 'Account menu' }).click();

@@ -27,7 +27,7 @@ function RoleSelect({ id, value, roles, roleLabels, onChange, disabled, label })
   );
 }
 
-function AddAssignmentForm({ roles, roleLabels, busy, onAdd }) {
+function AddAssignmentForm({ roles, roleLabels, busy, onAdd, knownMembers, membershipKnown }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('viewer');
   const submit = async (event) => {
@@ -36,6 +36,8 @@ function AddAssignmentForm({ roles, roleLabels, busy, onAdd }) {
     if (!trimmed) return;
     if (await onAdd(trimmed, role)) setEmail('');
   };
+  const typed = email.trim().toLowerCase();
+  const unknown = membershipKnown && typed && !knownMembers.includes(typed);
   return (
     <form className="roles-add" onSubmit={submit}>
       <label htmlFor="roles-add-email" className="sr-only">User email</label>
@@ -44,9 +46,13 @@ function AddAssignmentForm({ roles, roleLabels, busy, onAdd }) {
         className="form-control"
         type="email"
         placeholder="user@example.com"
+        list="roles-known-members"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
+      <datalist id="roles-known-members">
+        {knownMembers.map((member) => <option key={member} value={member} />)}
+      </datalist>
       <RoleSelect
         id="roles-add-role"
         label="Role for new assignment"
@@ -57,6 +63,12 @@ function AddAssignmentForm({ roles, roleLabels, busy, onAdd }) {
         disabled={busy}
       />
       <button type="submit" className="btn btn-primary" disabled={busy || !email.trim()}>Assign</button>
+      {unknown && (
+        <p className="muted roles-add-warning" role="status">
+          This address has not been seen in this group. Check the spelling; the role
+          applies only once the user is a member.
+        </p>
+      )}
     </form>
   );
 }
@@ -177,6 +189,8 @@ export default function RolesPanel({ groupId, roles, roleLabels, onClose, onChan
                 roles={roles}
                 roleLabels={roleLabels}
                 busy={busy}
+                knownMembers={data.known_members || []}
+                membershipKnown={Boolean(data.membership_known)}
                 onAdd={(email, role) => run(() => assignMetagroupRole(groupId, email, role))}
               />
               <h4 className="roles-subheading">Recent changes</h4>

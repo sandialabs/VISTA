@@ -102,6 +102,12 @@ read at startup and never stored, so removing an address revokes it on the
 next restart; the startup log reports only how many are configured. Supply it
 through the deployment environment, not the repository.
 
+Roles are managed only inside VISTA; the proxy's group header decides which
+groups a user can see, never their role. The last assigned Administrator of a
+group cannot be demoted or removed unless `ROLE_BOOTSTRAP_ADMINS` is set. In
+the Roles panel, addresses the proxy has recently placed in the group are
+offered as suggestions.
+
 The browser sends `X-Simulate-Role` when an Administrator previews the app as
 another role. The proxy should pass it through unchanged; the backend honors it
 only for Administrators, and only to reduce their permissions.

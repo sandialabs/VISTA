@@ -58,6 +58,10 @@ class MetagroupRoles(BaseModel):
     default_role: Role
     assignments: list[RoleAssignment]
     history: list[RoleHistoryEntry] = Field(default_factory=list)
+    # Emails the proxy has recently asserted into this group. Empty, with
+    # membership_known false, when the auth backend cannot list members.
+    known_members: list[str] = Field(default_factory=list)
+    membership_known: bool = False
 
 
 class EffectiveRole(BaseModel):

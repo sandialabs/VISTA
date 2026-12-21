@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core import group_snapshot
 from core.database import get_db
 from core.roles import DEFAULT_ROLE, ROLE_LABELS, ROLE_ORDER, Role, parse_role
 from repositories import roles as role_repository
@@ -60,6 +61,8 @@ async def _group_roles(db: AsyncSession, meta_group_id: str):
     assignments = await role_repository.list_assignments(db, meta_group_id)
     history = await role_repository.list_history(db, meta_group_id)
     return role_schemas.MetagroupRoles(
+        known_members=group_snapshot.known_members(meta_group_id),
+        membership_known=group_snapshot.enabled(),
         meta_group_id=meta_group_id,
         default_role=DEFAULT_ROLE,
         assignments=[
@@ -78,6 +81,7 @@ async def read_metagroup_roles(
     db: AsyncSession = Depends(get_db),
 ):
     """List role assignments and recent changes in a group (Administrators only)."""
+    meta_group_id = meta_group_id.strip()
     await role_service.ensure_group_administrator(db, current_user, meta_group_id)
     return await _group_roles(db, meta_group_id)
 
@@ -92,7 +96,11 @@ async def assign_metagroup_role(
     db: AsyncSession = Depends(get_db),
 ):
     """Assign a user a role in the group (Administrators only)."""
+    meta_group_id = meta_group_id.strip()
     await role_service.ensure_group_administrator(db, current_user, meta_group_id)
+    await role_service.ensure_not_last_administrator(
+        db, meta_group_id, str(body.user_email), Role(body.role)
+    )
     await role_repository.set_assignment(
         db,
         meta_group_id=meta_group_id,
@@ -114,7 +122,11 @@ async def remove_metagroup_role(
     db: AsyncSession = Depends(get_db),
 ):
     """Remove a user's assignment; they return to the default role."""
+    meta_group_id = meta_group_id.strip()
     await role_service.ensure_group_administrator(db, current_user, meta_group_id)
+    await role_service.ensure_not_last_administrator(
+        db, meta_group_id, str(user_email), None
+    )
     removed = await role_repository.remove_assignment(
         db,
         meta_group_id=meta_group_id,

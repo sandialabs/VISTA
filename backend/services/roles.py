@@ -150,6 +150,31 @@ async def ensure_group_administrator(
     return resolved
 
 
+async def ensure_not_last_administrator(
+    db: AsyncSession, meta_group_id: str, user_email: str, new_role: Role | None
+) -> None:
+    """Refuse a change that would leave the group with no way to manage roles.
+
+    Demoting or removing the only assigned Administrator is refused unless
+    ROLE_BOOTSTRAP_ADMINS lists someone who can still recover the group.
+    """
+    if new_role is Role.ADMINISTRATOR or settings.ROLE_BOOTSTRAP_ADMIN_EMAILS:
+        return
+    current = await role_repository.get_assignment(db, meta_group_id, user_email)
+    if current is None or current.role != Role.ADMINISTRATOR.value:
+        return
+    admins = [
+        a
+        for a in await role_repository.list_assignments(db, meta_group_id)
+        if a.role == Role.ADMINISTRATOR.value
+    ]
+    if len(admins) <= 1:
+        raise ForbiddenError(
+            "This is the group's only Administrator. Assign another "
+            "Administrator first."
+        )
+
+
 def declare_capabilities(capabilities: Iterable[Capability | str]) -> None:
     """Add capabilities the current request needs in its target metagroup."""
     wanted = frozenset(Capability(c) for c in capabilities)

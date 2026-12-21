@@ -138,6 +138,17 @@ def current_groups(email: str, now: float | None = None) -> frozenset[str]:
     return entry.groups
 
 
+def known_members(group_id: str, now: float | None = None) -> list[str]:
+    """Emails whose last proxy assertion, still within the TTL, has the group."""
+    now = time.time() if now is None else now
+    ttl = settings.GROUPS_SNAPSHOT_TTL_SECONDS
+    return sorted(
+        email
+        for email, entry in _entries.items()
+        if group_id in entry.groups and now - entry.asserted_at <= ttl
+    )
+
+
 def groups_for_new_key(email: str) -> list[str] | None:
     """The groups a new API key for this user should carry: their groups as just
     asserted by the proxy. None when the backend is not ``custom``."""

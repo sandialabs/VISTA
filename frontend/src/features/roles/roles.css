@@ -100,3 +100,8 @@
   color: var(--gray-800);
   font-size: 0.85rem;
 }
+
+.roles-add-warning {
+  flex: 1 0 100%;
+  margin: 0;
+}
