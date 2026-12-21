@@ -191,8 +191,8 @@ Text files stored with the images, such as segmentation `.txt` files (also `.csv
 
 ### Extracting Metadata from Filenames
 
-When images follow a consistent naming convention, the **Filename Regex &
-Delimiter Decoder** on **Project Data → Load Images** extracts metadata
+When images follow a consistent naming convention, the **Metadata extraction
+(optional)** section on **Project Data → Load Images** extracts metadata
 key-value pairs from each filename at upload time. It is optional: until a
 parsing method is set up, upload behaves exactly as before. It uses the same
 parsing as **Images to Parts**.
@@ -250,7 +250,7 @@ with `camera` typed under the second group gives
 
 **Load Files from S3**, **Associate Metadata**, **Metadata (Optional JSON)**
 and **Import Data** (project bundle import) are in the collapsible **Advanced
-Settings** menu below the decoder. It opens automatically while one of these
+Settings** menu below Metadata extraction. It opens automatically while one of these
 is in use. **Upload Images** and **Load Test Data** are always visible.
 
 Manually entered JSON is merged with extracted metadata; manual values win

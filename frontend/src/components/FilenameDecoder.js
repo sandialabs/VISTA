@@ -35,7 +35,7 @@ function FilenameDecoder({
   sampleName,
   onSampleChange,
   unmatchedCount = 0,
-  title = 'Filename Regex & Delimiter Decoder',
+  title = 'Metadata extraction (optional)',
 }) {
   const id = useId();
   const [helpOpen, setHelpOpen] = useState(false);

@@ -57,7 +57,7 @@ test.describe('Project Data load images layout', () => {
     await expect(subtabs.last()).toHaveText('Export Data');
 
     await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Metadata extraction (optional)' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Parsing method' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Advanced Settings/ })).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('heading', { name: 'Export Data' })).toHaveCount(0);

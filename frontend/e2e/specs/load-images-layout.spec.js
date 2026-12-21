@@ -38,7 +38,7 @@ test.describe('Load Images layout and filename decoder', () => {
     await expect(panel.getByRole('heading', { name: 'Export Data' })).toHaveCount(0);
 
     // Decoder visible; advanced items hidden; buttons always shown.
-    await expect(panel.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'Metadata extraction (optional)' })).toBeVisible();
     const toggle = panel.getByRole('button', { name: /Advanced Settings/ });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     for (const hidden of ['S3 URL (Optional)', 'Metadata (Optional JSON)', 'Choose project bundle to import']) {
@@ -57,7 +57,7 @@ test.describe('Load Images layout and filename decoder', () => {
     await expect(panel.getByLabel('Metadata (Optional JSON)')).toBeVisible();
     await expect(panel.getByRole('heading', { name: 'Import Data' })).toBeVisible();
     // S3 sits below the decoder.
-    const decoderBox = await panel.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' }).boundingBox();
+    const decoderBox = await panel.getByRole('heading', { name: 'Metadata extraction (optional)' }).boundingBox();
     const s3Box = await panel.getByLabel('S3 URL (Optional)').boundingBox();
     expect(s3Box.y).toBeGreaterThan(decoderBox.y);
     await panel.screenshot({ path: artifact('load-images-advanced.png') });

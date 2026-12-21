@@ -2147,7 +2147,7 @@ describe('ImageUploader: layout and filename decoder', () => {
 
   test('decoder is shown; S3, Associate Metadata, JSON and Import are hidden in a collapsed Advanced Settings', () => {
     renderUploader({}, { advanced: false });
-    expect(screen.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Metadata extraction (optional)' })).toBeInTheDocument();
     const toggle = screen.getByRole('button', { name: /Advanced Settings/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('S3 URL (Optional)')).not.toBeInTheDocument();
@@ -2169,7 +2169,7 @@ describe('ImageUploader: layout and filename decoder', () => {
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // The decoder comes before Advanced Settings.
-    const decoder = screen.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' });
+    const decoder = screen.getByRole('heading', { name: 'Metadata extraction (optional)' });
     expect(decoder.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     fireEvent.click(toggle);

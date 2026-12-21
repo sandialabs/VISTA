@@ -17,7 +17,7 @@ export const GROUPING_METHODS = [
 
 export const PART_NAME_JOINER = '-';
 
-// Messages shared with the upload "Filename Regex & Delimiter Decoder".
+// Messages shared with the upload "Metadata extraction (optional)".
 export const REGEX_NO_MATCH_MESSAGE = 'Pattern does not match filename';
 export const invalidRegexMessage = (error) => `Invalid regex: ${error?.message || error}`;
 
