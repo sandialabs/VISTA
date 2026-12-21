@@ -20,8 +20,8 @@ function mockFetch(config, { cloneConfig } = {}) {
       return Promise.resolve({
         ok: true,
         json: async () => [
-          { id: 'proj-1', name: 'Current Project', project_type: 'PT3' },
-          { id: 'proj-src', name: 'Source Project', project_type: 'PT3' },
+          { id: 'proj-1', name: 'Current Project' },
+          { id: 'proj-src', name: 'Source Project' },
         ],
       });
     }
@@ -33,7 +33,7 @@ function mockFetch(config, { cloneConfig } = {}) {
       return Promise.resolve({ ok: true, json: async () => ({ config: body.config }) });
     }
     if (url.includes('/configuration')) {
-      return Promise.resolve({ ok: true, json: async () => ({ config, project_type: 'PT3' }) });
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
     }
     if (url.includes('/users/me')) {
       return Promise.resolve({ ok: true, json: async () => ({ email: 'tester@example.com' }) });
@@ -61,19 +61,20 @@ describe('NCR Configuration subtab', () => {
     jest.useRealTimers();
   });
 
-  test('is listed as the last subtab after General, Calibration, and Filename Convention', async () => {
+  test('is listed as the last subtab after General and Calibration', async () => {
     mockFetch(baseConfig());
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
     const labels = within(tablist).getAllByRole('tab').map((tab) => tab.textContent);
-    expect(labels).toEqual(['General', 'Calibration', 'Filename Convention', 'NCR Configuration']);
+    expect(labels).toEqual(['General', 'Calibration', 'NCR Configuration']);
+    expect(within(tablist).queryByRole('tab', { name: 'Filename Convention' })).not.toBeInTheDocument();
     expect(within(tablist).queryByRole('tab', { name: 'Hotkeys' })).not.toBeInTheDocument();
     expect(within(tablist).queryByRole('tab', { name: 'UI Configuration' })).not.toBeInTheDocument();
   });
 
   test('shows empty failure and disposition code sections by default', async () => {
     mockFetch(baseConfig());
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     const panel = await openNcrTab();
     expect(within(panel).getByRole('region', { name: 'Failure Codes' })).toBeInTheDocument();
     expect(within(panel).getByRole('region', { name: 'Disposition Codes' })).toBeInTheDocument();
@@ -83,7 +84,7 @@ describe('NCR Configuration subtab', () => {
 
   test('adds failure and disposition codes and saves them in the project config', async () => {
     mockFetch(baseConfig());
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Failure code' }));
@@ -110,7 +111,7 @@ describe('NCR Configuration subtab', () => {
         disposition_codes: [{ code: 'SCR', description: 'Scrap' }],
       },
     }));
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
     expect(screen.getByLabelText('Failure Codes code 2')).toHaveValue('FC-02');
 
@@ -126,7 +127,7 @@ describe('NCR Configuration subtab', () => {
     mockFetch(baseConfig({
       ncr_configuration: { failure_codes: [{ code: 'FC-01', description: '' }], disposition_codes: [] },
     }));
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
     fireEvent.change(screen.getByLabelText('Failure Codes description 1'), { target: { value: 'Porosity' } });
     await waitFor(
@@ -141,7 +142,7 @@ describe('NCR Configuration subtab', () => {
     mockFetch(baseConfig({
       ncr_configuration: { failure_codes: [{ code: 'FC-01', description: '' }], disposition_codes: [] },
     }));
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
     const putCount = () => global.fetch.mock.calls.filter(([, o = {}]) => o.method === 'PUT').length;
     const putsBefore = putCount();
@@ -180,7 +181,7 @@ describe('NCR Configuration subtab', () => {
     mockFetch(baseConfig({
       ncr_configuration: { failure_codes: [{ code: 'FC-01', description: '' }], disposition_codes: [] },
     }));
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
     expect(screen.getByLabelText('Failure Codes code 1')).toHaveAttribute('maxLength', '64');
     expect(screen.getByLabelText('Failure Codes description 1')).toHaveAttribute('maxLength', '255');
@@ -193,8 +194,8 @@ describe('NCR Configuration subtab', () => {
     render(
       <ProjectConfigurationPanel
         projectId="proj-1"
-        projectType="PT3"
-        project={{ id: 'proj-1', is_archived: true, project_type: 'PT3' }}
+       
+        project={{ id: 'proj-1', is_archived: true }}
       />,
     );
     await openNcrTab();
@@ -205,7 +206,7 @@ describe('NCR Configuration subtab', () => {
 
   test('stays visible even when a legacy config hides it through ui_sections', async () => {
     mockFetch(baseConfig({ ui_sections: { 'project_configuration.ncr_configuration': false } }));
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     const panel = await openNcrTab();
     expect(within(panel).getByRole('region', { name: 'Failure Codes' })).toBeInTheDocument();
   });
@@ -216,7 +217,7 @@ describe('NCR Configuration subtab', () => {
       disposition_codes: [{ code: 'SRC-DC', description: 'Source disposition' }],
     };
     mockFetch(baseConfig(), { cloneConfig: baseConfig({ ncr_configuration: sourceNcr }) });
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await screen.findByRole('tab', { name: 'General' });
 
     fireEvent.change(await screen.findByLabelText("Source project"), { target: { value: 'proj-src' } });
@@ -234,7 +235,7 @@ describe('NCR Configuration subtab', () => {
         ncr_configuration: { failure_codes: [{ code: '' }], disposition_codes: [] },
       }),
     });
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     await screen.findByRole('tab', { name: 'General' });
     fireEvent.change(await screen.findByLabelText("Source project"), { target: { value: 'proj-src' } });
     fireEvent.click(screen.getByRole('button', { name: 'Copy from Project' }));
@@ -243,7 +244,7 @@ describe('NCR Configuration subtab', () => {
 
   test('adding a blank defect type no longer hides the editor after autosave', async () => {
     mockFetch(baseConfig());
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT3" />);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Add Defect Type' }));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
     expect(screen.getByLabelText('Defect type name 2')).toBeInTheDocument();

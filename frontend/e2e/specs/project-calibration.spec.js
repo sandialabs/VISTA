@@ -37,7 +37,6 @@ async function setupProject(page, { configuration } = {}) {
     },
   };
   const mocks = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images: [
       { id: opticalImageId, filename: opticalFilename, size: 1000, metadata: { modality: 'optical', view: 'front' } },

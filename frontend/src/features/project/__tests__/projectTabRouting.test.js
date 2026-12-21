@@ -22,8 +22,8 @@ describe('parseProjectTabQuery', () => {
   });
 
   test('parses inspection launch filters only for the inspection tab', () => {
-    expect(parseProjectTabQuery('?tab=inspection&batch=b1&review=pass&overlays=a,%20b,,').queryInspectionLaunchFilters)
-      .toEqual({ selected_batch_id: 'b1', review_filter: 'pass', active_overlay_ids: ['a', 'b'] });
+    expect(parseProjectTabQuery('?tab=inspection&batch=b1&review=pass').queryInspectionLaunchFilters)
+      .toEqual({ selected_batch_id: 'b1', review_filter: 'pass' });
     expect(parseProjectTabQuery('?tab=inspection').queryInspectionLaunchFilters).toBeNull();
     expect(parseProjectTabQuery('?tab=analyze&batch=b1').queryInspectionLaunchFilters).toBeNull();
   });

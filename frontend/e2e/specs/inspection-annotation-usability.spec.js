@@ -41,7 +41,6 @@ async function setup(page) {
     },
   };
   const mocks = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images: [{
       id: imageId,

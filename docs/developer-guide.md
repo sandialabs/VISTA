@@ -90,13 +90,9 @@ VISTA is a full-stack application for managing, classifying, and collaborating o
 └── podman-compose.yml      # Development infrastructure
 ```
 
-### Implementation Recipes
-
-- [Replace the default `.nsipro` parser](nsipro-default-parser-replacement-recipe.md) when a deployment uses one custom `.nsipro` data extraction function as the default parser.
-
 ### Analyze Pipeline Studio
 
-Pipeline Studio is implemented by `backend/analyze_toolbox/` and the React `AnalyzeWorkbenchTab` component. The default OpenCV and SAM blocks call local adapters in `backend/utils/segmentation_integrations/`; keep their native toolkit imports behind lazy runtime loaders so test collection and xdist workers do not import OpenCV/SAM extensions until an operational run needs them. The backend test suite forces `VISTA_DISABLE_NATIVE_SEGMENTATION_RUNTIME` on and fakes the OpenCV runtime unless `VISTA_RUN_NATIVE_SEGMENTATION_TESTS=true`, so a bare `pytest` run inside the deployment image (which sets the flag to `false`) cannot load real checkpoints per worker. The executor decodes ordinary image files and representative center slices from `.npy`, `.npz`, `.inspiro`, and multi-frame TIFF inputs before applying workflow nodes. OpenCV defaults include `options.min_peak_distance_px = 1`; SAM can run without prompts or a checkpoint by using a foreground fallback mask.
+Pipeline Studio is implemented by `backend/analyze_toolbox/` and the React `AnalyzeWorkbenchTab` component. The default OpenCV and SAM blocks call local adapters in `backend/utils/segmentation_integrations/`; keep their native toolkit imports behind lazy runtime loaders so test collection and xdist workers do not import OpenCV/SAM extensions until an operational run needs them. The backend test suite forces `VISTA_DISABLE_NATIVE_SEGMENTATION_RUNTIME` on and fakes the OpenCV runtime unless `VISTA_RUN_NATIVE_SEGMENTATION_TESTS=true`, so a bare `pytest` run inside the deployment image (which sets the flag to `false`) cannot load real checkpoints per worker. The executor decodes 2D image files (`backend/analyze_toolbox/image_decode.py`) before applying workflow nodes; only frame 0 of a multi-frame TIFF is used (uploads reject such stacks, so they can only arrive through S3 import). OpenCV defaults include `options.min_peak_distance_px = 1`; SAM can run without prompts or a checkpoint by using a foreground fallback mask.
 
 ### Inspection Part Review History
 
@@ -905,6 +901,34 @@ The API is self-documenting via OpenAPI/Swagger:
 - ReDoc: http://localhost:8000/redoc
 - OpenAPI JSON: http://localhost:8000/openapi.json
 
+### API Changes: Single Project Kind
+
+VISTA no longer has project types. Clients that send or read `project_type`
+must be updated:
+
+- `project_type` is no longer part of project create/update requests
+  (`POST /api/projects/`, `PUT /api/projects/{project_id}`); if sent it is
+  silently ignored. Project responses, dashboard/folder listings
+  (`GET /api/dashboard/items`), export bundles and backups, and MCP server
+  output no longer include it.
+- The `project_type` query parameter of `GET /api/dashboard/items` was removed
+  (ignored if sent).
+- The layout default endpoint
+  `POST /api/projects/{project_id}/configuration/interface-layout/project-type-default`
+  was replaced by
+  `POST /api/projects/{project_id}/configuration/interface-layout/all-projects-default`
+  (same body, administrator permission and response). One default, stored as
+  `inspection_workbench.all_projects_interface_layout_default` on the saving
+  project, applies to every project; the newest one wins, and a project's own
+  default still takes precedence.
+- Configuration clone works between any two projects. Default defect type names
+  are `DefectType1..N`.
+- Uploads reject `.npy`, `.npz`, `.inspiro` and `.nsipro` files and multi-frame
+  TIFF stacks (`backend/services/images/upload_rules.py`).
+
+See [Breaking API changes](admin/database.md#breaking-api-changes) for the
+upgrade notes and migration `20261217_0019`.
+
 ### Authentication
 
 **Development:** No authentication required when `SKIP_HEADER_CHECK=true`
@@ -1190,7 +1214,7 @@ async function loadData() {
 
 ### Linting
 
-**Python:** the project uses Ruff (lint and format) and mypy, not black/isort/flake8. CI enforces both on `backend/services`, `backend/repositories`, `backend/schemas`, `backend/utils/metadata_values.py`, and `backend/metadata`; expand mypy's scope in `pyproject.toml` as more modules stabilize.
+**Python:** the project uses Ruff (lint and format) and mypy, not black/isort/flake8. CI enforces both on `backend/services`, `backend/repositories`, `backend/schemas`, and `backend/utils/metadata_values.py`; expand mypy's scope in `pyproject.toml` as more modules stabilize.
 ```bash
 ruff check <changed files>
 ruff format <changed files>

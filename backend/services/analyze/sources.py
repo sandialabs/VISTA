@@ -142,10 +142,6 @@ async def load_default_part_images(
                 modality=record.get("modality") or image_metadata.get("modality"),
                 side=record.get("side") or image_metadata.get("side"),
                 overlay=bool(record.get("overlay") or image_metadata.get("overlay")),
-                slice_axis=record.get("slice_axis") or image_metadata.get("slice_axis"),
-                slice_index=record.get("slice_index")
-                if record.get("slice_index") is not None
-                else image_metadata.get("slice_index"),
                 content_type=image.content_type,
                 size_bytes=image.size_bytes,
                 metadata=record,
@@ -164,8 +160,6 @@ async def load_default_part_images(
         deduped_images.values(),
         key=lambda item: (
             item.part_serial_number,
-            item.slice_index is None,
-            item.slice_index if item.slice_index is not None else 0,
             item.filename,
         ),
     )

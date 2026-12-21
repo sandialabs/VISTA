@@ -18,7 +18,6 @@ def _create_project(client, name):
             "name": name,
             "description": None,
             "meta_group_id": "overlay-assign",
-            "project_type": "PT1",
         },
         headers=headers,
     )

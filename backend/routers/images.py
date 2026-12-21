@@ -24,7 +24,6 @@ from core.roles import Capability as C
 from repositories import images as image_repository
 from schemas import image_deletion as image_deletion_schemas
 from schemas import images as image_schemas
-from schemas import inspection_volumes as inspection_volume_schemas
 from schemas import project_metadata as project_metadata_schemas
 from schemas import users as user_schemas
 from services import image_deletion as image_deletion_service
@@ -36,8 +35,6 @@ from services.images import s3_imports as image_s3_import_service
 from services.images import storage_limits as image_storage_limit_service
 from services.images import thumbnails as image_thumbnail_service
 from services.images import upload as image_upload_service
-from services.images import volume_serving as image_volume_serving
-from services.images import volume_sources as image_volume_source_service
 from services.inspection import calibration as calibration_service
 from utils import cache_manager
 from utils.boto3_client import (
@@ -328,80 +325,6 @@ async def get_image_download_url(
     )
 
 
-def _volume_source_access() -> image_volume_source_service.VolumeSourceAccess:
-    return image_volume_source_service.VolumeSourceAccess(
-        inline_image_bytes=_inline_image_bytes,
-        get_presigned_download_url=get_presigned_download_url,
-    )
-
-
-@router.get("/images/{image_id}/volume-metadata")
-async def get_image_volume_metadata(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await image_volume_serving.get_volume_metadata(
-        db, db_image, _volume_source_access()
-    )
-
-
-@router.get("/images/{image_id}/volume-render-summary")
-async def get_image_volume_render_summary(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    """Return optional, bounded slice hints for sparse NPY RGBA rendering."""
-    return await image_volume_serving.get_volume_render_summary(
-        db_image, _volume_source_access()
-    )
-
-
-@router.get("/images/{image_id}/volume-slice", response_class=StreamingResponse)
-async def get_image_volume_slice(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    axis: str = Query("axial"),
-    index: int = Query(0, ge=0),
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    png, safe_axis = await image_volume_serving.get_volume_slice_png(
-        db_image, _volume_source_access(), axis=axis, index=index
-    )
-    return StreamingResponse(
-        content=io.BytesIO(png),
-        media_type="image/png",
-        headers={
-            "Content-Disposition": get_content_disposition_header(
-                f"{db_image.filename or 'volume'}-{safe_axis}-{index}.png", "inline"
-            ),
-            "Cache-Control": "private, max-age=3600",
-        },
-    )
-
-
-@router.post(
-    "/images/{image_id}/volume-connected-selection",
-    response_model=inspection_volume_schemas.VolumeConnectedSelectionResponse,
-    dependencies=[require_capability(C.INSPECTION_VIEW)],
-)
-async def select_connected_image_volume(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    payload: inspection_volume_schemas.VolumeConnectedSelectionRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    """Select a guarded 6-connected intensity region from an authorized volume."""
-    return await image_volume_serving.select_connected_volume(
-        db_image, _volume_source_access(), payload
-    )
-
-
 @router.get("/images/{image_id}/content", response_class=StreamingResponse)
 async def get_image_content(
     image_id: uuid.UUID,
@@ -620,9 +543,13 @@ async def _persist_image_metadata_with_recalibration(
         safe_ids = [
             rule_id
             for rule_id in resolution.rule_ids
-            if rule_id and rule_id.isascii() and rule_id.replace("-", "").replace(
-                "_", ""
-            ).replace(".", "").replace(":", "").isalnum()
+            if rule_id
+            and rule_id.isascii()
+            and rule_id.replace("-", "")
+            .replace("_", "")
+            .replace(".", "")
+            .replace(":", "")
+            .isalnum()
         ]
         response.headers[CALIBRATION_CONFLICT_HEADER] = ",".join(safe_ids) or "1"
     return persisted

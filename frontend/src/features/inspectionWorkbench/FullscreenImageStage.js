@@ -1,13 +1,11 @@
 import { stopMiddleMouseDefault } from './inspectionUtils';
-import { MprSliceCanvas } from './MprSliceCanvas';
 import { FullscreenAnnotationOverlay } from './FullscreenAnnotationOverlay';
 import TextFileView from '../../components/TextFileView';
 import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
-// Class name and pointer handlers shared by the fullscreen image and MPR slice canvas.
+// Class name and pointer handlers for the fullscreen image surface.
 function buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers }) {
   const {
-    isMprFullscreen,
     fullscreenShowsExternalOverlay,
   } = model;
   const {
@@ -38,7 +36,7 @@ function buildFullscreenSurface({ model, modal, tools, display, fullscreenHandle
 	    const fullscreenSurfaceProps = {
 	      ref: fullscreenImageRef,
 	      className: fullscreenSurfaceClassName,
-	      style: !isMprFullscreen && fullscreenShowsExternalOverlay
+	      style: fullscreenShowsExternalOverlay
 	        ? { opacity: annotationOpacityMultiplier }
 	        : undefined,
 	      'aria-label': `${fullscreenImageModal.label} fullscreen`,
@@ -67,41 +65,26 @@ function buildFullscreenSurface({ model, modal, tools, display, fullscreenHandle
   return { fullscreenSurfaceClassName, fullscreenSurfaceProps };
 }
 
-export function FullscreenImageStage({ readOnly, model, modal, tools, display, annotations, navigation, volume, fullscreenHandlers }) {
+export function FullscreenImageStage({ readOnly, model, modal, tools, display, annotations, fullscreenHandlers }) {
   const {
-    isMprFullscreen,
     fullscreenImageId,
     fullscreenBaseImageId,
     renderedFullscreenMeasurementLines,
     renderedFullscreenBoxAnnotations,
     fullscreenShowsExternalOverlay,
-    fullscreenMprSlicePosition,
-    fullscreenMprProjectionStyle,
   } = model;
   const {
     fullscreenImageModal,
-    fullscreenMprSliceKey,
     fullscreenImageZoom,
     fullscreenImagePanning,
   } = modal;
-  const {
-    displayWindow,
-    displayValueDomain,
-  } = display;
-  const {
-    mprDimensions,
-  } = navigation;
-  const {
-    volumeCacheState,
-    activeVolumeOverlayCaches,
-  } = volume;
   const {
     handleFullscreenImageWheel,
     handleFullscreenPanMouseDown,
     handleFullscreenImagePointerMove,
     handleFullscreenPanMouseUp,
   } = fullscreenHandlers;
-  const { fullscreenSurfaceClassName, fullscreenSurfaceProps } = buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers });
+  const { fullscreenSurfaceProps } = buildFullscreenSurface({ model, modal, tools, display, fullscreenHandlers });
   const fullscreenFrameWheelRef = useNonPassiveWheel(handleFullscreenImageWheel);
   return (
               <div
@@ -122,33 +105,15 @@ export function FullscreenImageStage({ readOnly, model, modal, tools, display, a
 	                    transformOrigin: `${fullscreenImageZoom.originX}% ${fullscreenImageZoom.originY}%`,
 	                  }}
                 >
-                  {!isMprFullscreen && fullscreenShowsExternalOverlay && (
+                  {fullscreenShowsExternalOverlay && (
                     <img
                       src={`/api/images/${encodeURIComponent(fullscreenBaseImageId)}/content`}
                       alt={`${fullscreenImageModal.label} source fullscreen`}
                       className="inspection-fullscreen-image"
                     />
                   )}
-                  {!isMprFullscreen && fullscreenImageModal.isText ? (
+                  {fullscreenImageModal.isText ? (
                     <TextFileView imageId={fullscreenImageId} className="inspection-fullscreen-text" />
-                  ) : isMprFullscreen ? (
-                    <MprSliceCanvas
-                      {...fullscreenSurfaceProps}
-                      className={`${fullscreenSurfaceClassName} inspection-fullscreen-mpr-slice`}
-                      axis={fullscreenImageModal.axis}
-                      volumeCache={volumeCacheState.cache}
-                      overlayCaches={activeVolumeOverlayCaches}
-                      volumeCacheStatus={volumeCacheState.status}
-                      slicePosition={fullscreenMprSlicePosition}
-                      dimensions={mprDimensions}
-                      displayWindow={displayWindow}
-                      displayDomain={displayValueDomain}
-                        overlayOpacityMultiplier={1}
-                      style={fullscreenMprProjectionStyle}
-                      data-testid="fullscreen-mpr-slice"
-                      data-mpr-slice-key={fullscreenMprSliceKey}
-                      data-mpr-backing-image-id={fullscreenImageId}
-                    />
                   ) : (
                     <img
                       {...fullscreenSurfaceProps}
@@ -165,7 +130,6 @@ export function FullscreenImageStage({ readOnly, model, modal, tools, display, a
                   tools={tools}
                   display={display}
                   annotations={annotations}
-                  navigation={navigation}
                   fullscreenHandlers={fullscreenHandlers}
                 />
 	                </div>

@@ -4,7 +4,6 @@ import {
   RETIRED_CONFIGURATION_KEYS,
   normalizeConfigurationSection,
   normalizeInspectionTileMaxColumns,
-  normalizeOverlayIndicator,
   normalizeProjectConfiguration,
   validateConfiguration,
 } from '../configurationSchema';
@@ -36,15 +35,6 @@ const invalidValuesConfig = () => ({
   display_settings: {
     inspection_tile_max_columns: 'abc',
   },
-  metadata_parsers: { nsipro: { parser_id: '   ', extra: 1 } },
-  file_naming_scheme: {
-    use_filename_convention: false,
-    hierarchy_levels: [{ id: '  ', label: ' Lot ', abbreviation: ' L ' }, {}],
-    image_descriptors: [],
-    delimiter: '-',
-    metadata_extractor: 'not-an-object',
-    overlay_indicator: { enabled: false, field_key: '  ', values: 'a, b,,', remove_from_base_filename: false },
-  },
 });
 
 // Sections written by older VISTA versions that are no longer part of the schema.
@@ -64,7 +54,6 @@ const legacyRetiredDisplaySettings = () => ({
   default_colormap: 'magma',
   anomaly_colormap: 'viridis',
   grayscale_base_image: true,
-  pt3_3d_guides: { crosshair_transparency_percent: 500, crosshair_line_width_px: -1 },
 });
 
 describe('normalizeProjectConfiguration characterization', () => {
@@ -72,43 +61,29 @@ describe('normalizeProjectConfiguration characterization', () => {
     expect(serialize(EMPTY_CONFIG)).toMatchSnapshot();
   });
 
-  it.each([
-    ['PT1'], ['PT3'], [''], [null], [undefined], [' pt1 '], ['pt3'],
-  ])('normalizes a missing configuration for project type %p', (projectType) => {
-    expect(serialize(normalizeProjectConfiguration(undefined, projectType))).toMatchSnapshot();
+  it('normalizes a missing configuration', () => {
+    expect(serialize(normalizeProjectConfiguration(undefined))).toMatchSnapshot();
   });
 
-  it('normalizes the legacy PT2 project type exactly like PT1', () => {
-    expect(normalizeProjectConfiguration(undefined, 'PT2')).toEqual(normalizeProjectConfiguration(undefined, 'PT1'));
-    expect(normalizeProjectConfiguration(validConfig(), 'PT2')).toEqual(normalizeProjectConfiguration(validConfig(), 'PT1'));
-    expect('file_naming_scheme' in normalizeProjectConfiguration(invalidValuesConfig(), 'PT2')).toBe(false);
-  });
-
-  it.each([['PT1'], ['PT3']])('normalizes a valid configuration for %s', (projectType) => {
+  it('normalizes a valid configuration', () => {
     const config = validConfig();
     const before = serialize(config);
-    expect(serialize(normalizeProjectConfiguration(config, projectType))).toMatchSnapshot();
+    expect(serialize(normalizeProjectConfiguration(config))).toMatchSnapshot();
     expect(serialize(config)).toBe(before);
   });
 
-  it.each([['PT1'], ['PT3']])('normalizes invalid values for %s', (projectType) => {
-    expect(serialize(normalizeProjectConfiguration(invalidValuesConfig(), projectType))).toMatchSnapshot();
+  it('normalizes invalid values', () => {
+    expect(serialize(normalizeProjectConfiguration(invalidValuesConfig()))).toMatchSnapshot();
   });
 
   it.each([['string'], [null], [42], [[1, 2]]])('normalizes non-object input %p', (input) => {
-    expect(serialize(normalizeProjectConfiguration(input, 'PT3'))).toMatchSnapshot();
+    expect(serialize(normalizeProjectConfiguration(input))).toMatchSnapshot();
   });
 
-  it('drops file naming for PT1 and keeps it for PT3', () => {
-    const pt1 = normalizeProjectConfiguration(invalidValuesConfig(), 'PT1');
-    expect('file_naming_scheme' in pt1).toBe(false);
-    expect(pt1.defect_types.map((entry) => entry.name)).toEqual([
-      'DefectType1_PT1', 'DefectType2_PT1', 'DefectType3_PT1',
-    ]);
-    const pt3 = normalizeProjectConfiguration(invalidValuesConfig(), 'PT3');
-    expect(pt3.file_naming_scheme.delimiter).toBe('-');
-    expect(pt3.defect_types.map((entry) => entry.name)).toEqual([
-      'DefectType1_PT3', 'DefectType2_PT3', 'DefectType3_PT3',
+  it('uses default defect type names without a project type suffix', () => {
+    const normalized = normalizeProjectConfiguration(invalidValuesConfig());
+    expect(normalized.defect_types.map((entry) => entry.name)).toEqual([
+      'DefectType1', 'DefectType2', 'DefectType3',
     ]);
   });
 
@@ -120,26 +95,26 @@ describe('normalizeProjectConfiguration characterization', () => {
     expect(EMPTY_CONFIG.display_settings).toEqual({ inspection_tile_max_columns: 8 });
   });
 
-  it.each([['PT1'], ['PT3']])('strips retired sections and display settings from legacy %s configurations', (projectType) => {
+  it('strips retired sections and display settings from legacy configurations', () => {
     const legacy = {
       ...validConfig(),
       ...legacyRetiredSections(),
       display_settings: { ...validConfig().display_settings, ...legacyRetiredDisplaySettings() },
     };
     const before = serialize(legacy);
-    const normalized = normalizeProjectConfiguration(legacy, projectType);
+    const normalized = normalizeProjectConfiguration(legacy);
     RETIRED_CONFIGURATION_KEYS.forEach((key) => {
       expect(normalized).not.toHaveProperty(key);
     });
     expect(normalized.display_settings).toEqual({ inspection_tile_max_columns: 12, custom_flag: true });
-    expect(normalized).toEqual(normalizeProjectConfiguration(validConfig(), projectType));
+    expect(normalized).toEqual(normalizeProjectConfiguration(validConfig()));
     expect(serialize(legacy)).toBe(before);
   });
 });
 
 describe('section normalizers characterization', () => {
   it.each([
-    ['display_settings'], ['file_naming_scheme'], ['metadata_parsers'],
+    ['display_settings'],
   ])('normalizes %s from empty, valid, and invalid input', (key) => {
     const outputs = [undefined, {}, validConfig(), invalidValuesConfig()]
       .map((config) => normalizeSection(key, config));
@@ -156,28 +131,12 @@ describe('section normalizers characterization', () => {
     expect([undefined, 'abc', 0, -3, 1, 3.6, '7', 64, 100, Infinity].map(normalizeInspectionTileMaxColumns))
       .toEqual([8, 8, 1, 1, 1, 4, 7, 64, 64, 8]);
   });
-
-  it('normalizes overlay indicators', () => {
-    expect(normalizeOverlayIndicator()).toEqual({
-      enabled: true,
-      field_key: 'overlay',
-      values: ['true', 'overlay', 'ov', 'mask', 'heatmap'],
-      remove_from_base_filename: true,
-    });
-    expect(normalizeOverlayIndicator({ enabled: false, field_key: ' ov ', values: [' x ', '', null] })).toEqual({
-      enabled: false,
-      field_key: 'ov',
-      values: ['x'],
-      remove_from_base_filename: true,
-    });
-  });
 });
 
 describe('validateConfiguration characterization', () => {
   it('accepts default and valid configurations', () => {
     expect(validateConfiguration(EMPTY_CONFIG)).toEqual([]);
-    expect(validateConfiguration(normalizeProjectConfiguration(undefined, 'PT1'))).toEqual([]);
-    expect(validateConfiguration(normalizeProjectConfiguration(undefined, 'PT3'))).toEqual([]);
+    expect(validateConfiguration(normalizeProjectConfiguration(undefined))).toEqual([]);
     expect(validateConfiguration(validConfig())).toEqual([]);
     expect(validateConfiguration({ ...validConfig(), calibration: null })).toEqual([]);
   });
@@ -253,13 +212,13 @@ describe('advanced calibration validation', () => {
   });
 
   it('normalizes calibration settings', () => {
-    expect(normalizeProjectConfiguration({}, 'PT1').calibration_settings)
+    expect(normalizeProjectConfiguration({}).calibration_settings)
       .toEqual({ suppress_missing_calibration_warning: false });
     expect(normalizeProjectConfiguration({
       calibration_settings: { suppress_missing_calibration_warning: true },
-    }, 'PT1').calibration_settings).toEqual({ suppress_missing_calibration_warning: true });
+    }).calibration_settings).toEqual({ suppress_missing_calibration_warning: true });
     expect(normalizeProjectConfiguration({
       calibration_settings: { suppress_missing_calibration_warning: 'yes' },
-    }, 'PT1').calibration_settings).toEqual({ suppress_missing_calibration_warning: false });
+    }).calibration_settings).toEqual({ suppress_missing_calibration_warning: false });
   });
 });

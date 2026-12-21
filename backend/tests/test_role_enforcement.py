@@ -30,7 +30,7 @@ def ctx(client):
         assert response.status_code == 200, response.text
     project = client.post(
         "/api/projects/",
-        json={"name": "Roles", "meta_group_id": GROUP, "project_type": "PT1"},
+        json={"name": "Roles", "meta_group_id": GROUP},
     )
     assert project.status_code == 201, project.text
     project_id = project.json()["id"]

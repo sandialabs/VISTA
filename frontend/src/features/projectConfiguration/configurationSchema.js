@@ -1,4 +1,3 @@
-import { normalizeProjectTypeValue } from '../../projectTypes';
 import {
   DEFAULT_DATA_SENSITIVITY,
   normalizeDataSensitivity,
@@ -21,8 +20,7 @@ import {
 
 // Per-section project configuration schema. Each entry may define:
 // - default: value used for EMPTY_CONFIG (omitted sections are not defaulted);
-// - normalize(value, { projectType }): normalized section value;
-// - includeFor(projectType): false drops the section from normalized output;
+// - normalize(value): normalized section value;
 // - validate(value, config): list of validation error messages.
 // Entry order fixes both EMPTY_CONFIG key order and validation message order.
 
@@ -30,7 +28,6 @@ export const INSPECTION_TILE_MAX_COLUMNS_MIN = 1;
 export const INSPECTION_TILE_MAX_COLUMNS_MAX = 64;
 const DEFAULT_INSPECTION_TILE_MAX_COLUMNS = 8;
 const DEFAULT_DEFECT_TYPE_COLORS = ['#ef4444', '#f59e0b', '#3b82f6'];
-const DEFAULT_OVERLAY_VALUES = ['true', 'overlay', 'ov', 'mask', 'heatmap'];
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 // Sections removed from VISTA. Configurations stored or exported by older
@@ -48,19 +45,10 @@ const RETIRED_DISPLAY_SETTINGS_KEYS = Object.freeze([
   'default_colormap',
   'anomaly_colormap',
   'grayscale_base_image',
-  'pt3_3d_guides',
 ]);
 
 export function normalizeLower(value) {
   return (value || '').trim().toLowerCase();
-}
-
-export function normalizeProjectTypeSuffix(projectType) {
-  return normalizeProjectTypeValue(projectType);
-}
-
-export function isPt1ProjectType(projectType) {
-  return normalizeProjectTypeSuffix(projectType) === 'PT1';
 }
 
 export function normalizeInspectionTileMaxColumns(value) {
@@ -70,19 +58,6 @@ export function normalizeInspectionTileMaxColumns(value) {
     INSPECTION_TILE_MAX_COLUMNS_MAX,
     Math.max(INSPECTION_TILE_MAX_COLUMNS_MIN, Math.round(numeric)),
   );
-}
-
-export function normalizeOverlayIndicator(source = {}) {
-  const values = Array.isArray(source.values) ? source.values : String(source.values || '').split(',');
-  const normalizedValues = values
-    .map((value) => String(value || '').trim())
-    .filter(Boolean);
-  return {
-    enabled: source.enabled !== false,
-    field_key: String(source.field_key || 'overlay').trim() || 'overlay',
-    values: normalizedValues.length > 0 ? normalizedValues : [...DEFAULT_OVERLAY_VALUES],
-    remove_from_base_filename: source.remove_from_base_filename !== false,
-  };
 }
 
 const isOptionalTimestamp = (value) => value === undefined
@@ -185,10 +160,9 @@ function findDuplicates(values) {
   return values.filter((value, index) => values.indexOf(value) !== index);
 }
 
-function getDefaultDefectTypes(projectType) {
-  const projectTypeSuffix = normalizeProjectTypeSuffix(projectType);
+function getDefaultDefectTypes() {
   return DEFAULT_DEFECT_TYPE_COLORS.map((color, index) => ({
-    name: `DefectType${index + 1}_${projectTypeSuffix}`,
+    name: `DefectType${index + 1}`,
     color,
     definition: '',
   }));
@@ -274,83 +248,15 @@ function normalizeDisplaySettings(value) {
   };
 }
 
-const DEFAULT_NSIPRO_PARSER_ID = 'default';
-
-function normalizeMetadataParsers(value) {
-  const nsipro = value?.nsipro || {};
-  const parserId = typeof nsipro.parser_id === 'string' && nsipro.parser_id.trim()
-    ? nsipro.parser_id.trim()
-    : DEFAULT_NSIPRO_PARSER_ID;
-  return {
-    nsipro: {
-      ...nsipro,
-      parser_id: parserId,
-    },
-  };
-}
-
-const DEFAULT_FILE_NAMING_SCHEME = {
-  use_filename_convention: true,
-  hierarchy_levels: [
-    { id: 'drawing_number', label: 'Drawing Number', abbreviation: 'D' },
-    { id: 'part_number', label: 'Part Number', abbreviation: 'P' },
-    { id: 'lot_number', label: 'Lot Number', abbreviation: 'L' },
-    { id: 'serial_number', label: 'Serial Number', abbreviation: 'S' },
-    { id: 'revision', label: 'Revision', abbreviation: 'R' },
-  ],
-  image_descriptors: [
-    { id: 'view', label: 'View', abbreviation: 'V' },
-    { id: 'modality', label: 'Modality', abbreviation: 'M' },
-  ],
-  overlay_indicator: {
-    enabled: true,
-    field_key: 'overlay',
-    values: [...DEFAULT_OVERLAY_VALUES],
-    remove_from_base_filename: true,
-  },
-};
-
-function normalizeFilenameEntry(entry) {
-  return {
-    id: (entry?.id || 'other').trim() || 'other',
-    label: (entry?.label || '').trim(),
-    abbreviation: (entry?.abbreviation || '').trim(),
-  };
-}
-
-function normalizeFilenameEntries(entries, defaults) {
-  return Array.isArray(entries) && entries.length > 0 ? entries.map(normalizeFilenameEntry) : defaults;
-}
-
-function normalizeFileNamingScheme(value) {
-  const source = value || {};
-  return {
-    use_filename_convention: source.use_filename_convention !== false,
-    hierarchy_levels: normalizeFilenameEntries(source.hierarchy_levels, DEFAULT_FILE_NAMING_SCHEME.hierarchy_levels),
-    image_descriptors: normalizeFilenameEntries(source.image_descriptors, DEFAULT_FILE_NAMING_SCHEME.image_descriptors),
-    delimiter: String(source.delimiter || '_'),
-    metadata_extractor: source.metadata_extractor && typeof source.metadata_extractor === 'object'
-      ? source.metadata_extractor
-      : null,
-    overlay_indicator: normalizeOverlayIndicator(source.overlay_indicator || DEFAULT_FILE_NAMING_SCHEME.overlay_indicator),
-  };
-}
-
 export const CONFIGURATION_SECTIONS = Object.freeze({
   image_modalities: { default: [], validate: validateModalities },
   part_views: { default: [], validate: validatePartViews },
   defect_types: {
     default: [],
-    normalize: (value, { projectType }) => (Array.isArray(value) ? value : getDefaultDefectTypes(projectType)),
+    normalize: (value) => (Array.isArray(value) ? value : getDefaultDefectTypes()),
     validate: validateDefectTypes,
   },
   display_settings: { default: DEFAULT_DISPLAY_SETTINGS, normalize: normalizeDisplaySettings },
-  metadata_parsers: { default: normalizeMetadataParsers(), normalize: normalizeMetadataParsers },
-  file_naming_scheme: {
-    default: DEFAULT_FILE_NAMING_SCHEME,
-    normalize: normalizeFileNamingScheme,
-    includeFor: (projectType) => !isPt1ProjectType(projectType),
-  },
   calibration: { validate: validateCalibration },
   calibration_settings: {
     default: DEFAULT_CALIBRATION_SETTINGS,
@@ -376,21 +282,19 @@ export const EMPTY_CONFIG = SECTION_ENTRIES.reduce((defaults, [key, section]) =>
 }, {});
 
 // Normalizes one section read from a whole configuration object.
-export function normalizeConfigurationSection(key, config, projectType) {
-  return CONFIGURATION_SECTIONS[key].normalize(config?.[key], { projectType });
+export function normalizeConfigurationSection(key, config) {
+  return CONFIGURATION_SECTIONS[key].normalize(config?.[key]);
 }
 
-export function normalizeProjectConfiguration(config, projectType) {
+export function normalizeProjectConfiguration(config) {
   const incomingConfig = config && typeof config === 'object' ? config : {};
   const normalizedConfig = { ...EMPTY_CONFIG, ...incomingConfig };
   RETIRED_CONFIGURATION_KEYS.forEach((key) => {
     delete normalizedConfig[key];
   });
   SECTION_ENTRIES.forEach(([key, section]) => {
-    if (section.includeFor && !section.includeFor(projectType)) {
-      delete normalizedConfig[key];
-    } else if (section.normalize) {
-      normalizedConfig[key] = section.normalize(incomingConfig[key], { projectType });
+    if (section.normalize) {
+      normalizedConfig[key] = section.normalize(incomingConfig[key]);
     }
   });
   return normalizedConfig;

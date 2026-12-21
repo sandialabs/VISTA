@@ -9,15 +9,13 @@ import { getPartDisplayLabel } from './partImageRefs';
  * All Images the tiles come from many parts, so an action targets the part
  * that owns the annotation (recorded when annotations load or are created),
  * the tile entry, or the image; "Other" annotations, which have no image,
- * target the selected tile's part. PT3 draws on MPR slices of one part, so its
- * tools stay disabled without a selected part.
+ * target the selected tile's part.
  *
  * `focusedPart` is the part the header, History and NCR tabs show: the
  * selected part on View Parts, the selected image's part on View All Images.
  */
 export default function useAnnotationTargetParts({
   isAllImagesSelection,
-  projectType = '',
   selectedPart,
   parts,
   imageRefs,
@@ -57,7 +55,7 @@ export default function useAnnotationTargetParts({
     ));
   }, []);
 
-  const annotationToolsAvailable = isAllImagesSelection && projectType !== 'PT3'
+  const annotationToolsAvailable = isAllImagesSelection
     ? (Array.isArray(imageRefs) && imageRefs.length > 0)
     : Boolean(selectedPart);
   const otherAnnotationTargetPart = annotationToolsAvailable ? resolveAnnotationPart() : null;

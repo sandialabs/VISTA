@@ -17,7 +17,7 @@ export const findImageRefForAnnotation = (annotation, selectedPartImageRefs, pro
 
 // Applies a pending focus request (from a part-row annotation chip) once the
 // requested part is selected: selects the annotation and its image, switches
-// to the single-column Parts tab, and closes the utility modal.
+// to the single-column Parts tab.
 export default function useInspectionFocusRequest({
   annotations,
   inspectionAnnotationItems,
@@ -27,7 +27,6 @@ export default function useInspectionFocusRequest({
   selectedPart,
   selectedPartImageRefs,
   setActiveInspectionViewTab,
-  setActiveWorkbenchModal,
   setInspectionFocusRequest,
   setSelectedAnnotationId,
   setSelectedImageRef,
@@ -63,7 +62,6 @@ export default function useInspectionFocusRequest({
     } catch (_err) {
       // Selection is still applied even if the current layout cannot switch tabs.
     }
-    setActiveWorkbenchModal(null);
     setInspectionFocusRequest(null);
   }, [
     annotations,
@@ -74,7 +72,6 @@ export default function useInspectionFocusRequest({
     selectedPart,
     selectedPartImageRefs,
     setActiveInspectionViewTab,
-    setActiveWorkbenchModal,
     setInspectionFocusRequest,
     setSelectedAnnotationId,
     setSelectedImageRef,

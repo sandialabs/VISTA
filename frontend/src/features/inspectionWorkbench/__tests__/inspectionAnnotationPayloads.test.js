@@ -3,7 +3,6 @@ import {
   buildAnnotationStylePayload,
   buildBoxAnnotationPayload,
   buildBoxGeometryUpdatePayload,
-  buildCubeAnnotationPayload,
   buildManualAnnotationPayload,
   buildMeasurementAnnotationPayload,
   buildMeasurementLineUpdatePayload,
@@ -55,19 +54,6 @@ describe('inspectionAnnotationPayloads', () => {
     expect(buildBoxAnnotationPayload({ box, pixelsPerMm: 0 }).measurements).toEqual({ width_px: 10, height_px: 20 });
   });
 
-  test('builds cube payloads only across distinct slices', () => {
-    const firstBox = { x: 0, y: 0, width: 4, height: 4, sliceIndex: 2, imageWidth: 10, imageHeight: 10 };
-    const secondBox = { x: 2, y: 1, width: 4, height: 5, sliceIndex: 5 };
-    expect(buildCubeAnnotationPayload({ axis: 'axial', firstBox, secondBox: { ...secondBox, sliceIndex: 2 } })).toBeNull();
-    const payload = buildCubeAnnotationPayload({ axis: 'axial', firstBox, secondBox, color: '#abc' });
-    expect(payload).toMatchObject({
-      defect_class: '3D Box', modality: 'volume', image_id: null,
-      measurements: { width_px: 6, height_px: 6, depth_slices: 3 },
-      geometry: { cube: { axis: 'axial', startSlice: 2, endSlice: 5, imageWidth: 10, imageHeight: 10 } },
-      bbox: { x: 0, y: 0, width: 6, height: 6 },
-    });
-  });
-
   test('builds geometry update payloads that keep existing geometry and metadata', () => {
     const calibratedLine = { x1: 0, y1: 0, x2: 3, y2: 4, distancePx: 5, distanceMm: 1, imageId: 'i' };
     const existingAnnotation = { geometry: { keep: 1 }, metadata: { keepMeta: 2 } };
@@ -77,10 +63,13 @@ describe('inspectionAnnotationPayloads', () => {
     });
     expect(applyCalibratedMeasurementLine([{ id: 1, kind: 'k' }, { id: 2 }], '1', calibratedLine, 'red')[0])
       .toMatchObject({ id: 1, kind: 'k', color: 'red', distancePx: 5, x2: 3 });
-    const nextBox = { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9, axis: 'coronal', sliceIndex: 4, color: 'blue' };
-    expect(buildBoxGeometryUpdatePayload({ existingAnnotation, annotationImageId: 3, nextBox, pixelsPerMm: 0 })).toMatchObject({
+    const nextBox = { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9, color: 'blue' };
+    const boxPayload = buildBoxGeometryUpdatePayload({ existingAnnotation, annotationImageId: 3, nextBox, pixelsPerMm: 0 });
+    expect(boxPayload.geometry).not.toHaveProperty('slice_index');
+    expect(boxPayload.geometry.box).not.toHaveProperty('slice_index');
+    expect(boxPayload).toMatchObject({
       image_id: '3',
-      geometry: { keep: 1, axis: 'coronal', slice_index: 4, box: { x: 1, axis: 'coronal', slice_index: 4 } },
+      geometry: { keep: 1, box: { x: 1, y: 1, width: 2, height: 3, imageWidth: 9, imageHeight: 9 } },
       measurements: { width_px: 2, height_px: 3 },
       metadata: { keepMeta: 2, annotation_color: 'blue' },
     });

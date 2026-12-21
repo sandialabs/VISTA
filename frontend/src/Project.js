@@ -7,8 +7,6 @@ import AnalyzeWorkbenchTab from './components/AnalyzeWorkbenchTab';
 import ProjectConfigurationPanel from './components/ProjectConfigurationPanel';
 import ProjectReportTab from './components/ProjectReportTab';
 import DataSensitivityBanner from './components/DataSensitivityBanner';
-import { useInspectionWorkbenchSessionController } from './components/inspectionWorkbenchSession';
-import { getProjectTypeLabel } from './projectTypes';
 import { MAIN_TAB_DEFINITIONS } from './features/project/projectTabs';
 import ProjectDataPanel from './features/project/ProjectDataPanel';
 import useIngestValidation from './features/project/useIngestValidation';
@@ -65,10 +63,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
     projectConfigurationPanelRef,
     visibleMainTabs,
   } = tabs;
-  const {
-    session: inspectionMprSession,
-    updateSession: handleInspectionMprSessionChange,
-  } = useInspectionWorkbenchSessionController(id);
   const counts = useProjectDataCounts({
     isActiveProject: routeOwnership.isActiveProject,
     projectId: id,
@@ -140,12 +134,9 @@ function Project({ currentUserGroups = [], currentUser = null }) {
       return (
         <InspectionWorkbenchPanel
           projectId={id}
-          projectType={project?.project_type}
           readOnly={project?.is_archived !== false || isProjectReadOnly(project) || !can(CAP.INSPECTION_WORK)}
           hierarchy={interfaceHierarchy.inspection}
           launchFilters={inspectionLaunchFilters}
-          mprSession={inspectionMprSession}
-          onMprSessionChange={handleInspectionMprSessionChange}
           onInspectionShareStateChange={handleInspectionShareStateChange}
         />
       );
@@ -161,6 +152,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           handleMetadataAssociationsChanged={dataHandlers.handleMetadataAssociationsChanged}
           handlePartsUnloaded={dataHandlers.handlePartsUnloaded}
           handleProjectCollectionsChanged={dataHandlers.handleProjectCollectionsChanged}
+          handleProjectPartsChanged={dataHandlers.handleProjectPartsChanged}
           handleProjectDataTabChange={tabs.handleProjectDataTabChange}
           handleProjectMetadataLoaded={record.handleProjectMetadataLoaded}
           handleUploadComplete={dataHandlers.handleUploadComplete}
@@ -189,7 +181,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
       return (
         <AnalyzeWorkbenchTab
           projectId={id}
-          projectType={project?.project_type}
           setError={setActiveProjectError}
         />
       );
@@ -200,7 +191,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           <ProjectConfigurationPanel
             projectId={id}
             project={project}
-            projectType={project?.project_type}
             currentInterfaceLayout={interfaceHierarchy}
             isAdminUser={currentUserGroups.includes('admin') || currentUserGroups.includes('admins')}
             roleReadOnly={!can(CAP.CONFIG_EDIT)}
@@ -268,7 +258,6 @@ function Project({ currentUserGroups = [], currentUser = null }) {
               )}
               <div className="project-title-row">
                 <h1 className="project-title">{project ? project.name : 'Loading project...'}</h1>
-                <span className="project-group">Type: {getProjectTypeLabel(project?.project_type, { short: true })}</span>
               </div>
             </div>
           </div>

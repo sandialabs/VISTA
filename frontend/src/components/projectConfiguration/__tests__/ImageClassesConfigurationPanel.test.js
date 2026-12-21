@@ -316,7 +316,6 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
     addDefectType: jest.fn(),
     updateDefectType: jest.fn(),
     removeDefectType: jest.fn(),
-    currentProjectType: 'PT1',
     hasCompatibleCopySources: false,
     availableProjects: [],
     copySourceProjectId: '',
@@ -351,7 +350,6 @@ describe('GeneralConfigurationPanel > Image Classes section', () => {
           ...baseProps.config,
           ui_sections: { 'project_configuration.image_classes': false },
         }}
-        projectTypeUiSections={{ 'project_configuration.image_classes': false }}
       />,
     );
     expect(await screen.findByRole('region', { name: 'Image classes' })).toBeInTheDocument();

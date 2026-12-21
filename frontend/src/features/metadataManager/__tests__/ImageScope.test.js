@@ -48,7 +48,7 @@ beforeEach(() => {
 
 async function openScope(canEdit = true) {
   const user = userEvent.setup();
-  render(<ImageScope projectId="p-1" projectConfiguration={{}} canEdit={canEdit} />);
+  render(<ImageScope projectId="p-1" canEdit={canEdit} />);
   await screen.findByRole('table', { name: 'User supplied metadata' }, WAIT);
   return user;
 }

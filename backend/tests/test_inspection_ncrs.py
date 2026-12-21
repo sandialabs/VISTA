@@ -45,7 +45,6 @@ def ncr_project(client):
             "name": f"NCR project {group}",
             "description": "NCR tests",
             "meta_group_id": group,
-            "project_type": "PT1",
         },
         headers=inspector,
     )
@@ -500,7 +499,6 @@ def test_ncr_from_other_project_is_not_reachable(client, ncr_project):
             "name": "Other",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT1",
         },
         headers=headers,
     ).json()["id"]
@@ -569,7 +567,6 @@ def test_project_scoped_detail_is_project_isolated(client, ncr_project):
             "name": "Other scoped",
             "description": "x",
             "meta_group_id": ncr_project["group"],
-            "project_type": "PT1",
         },
         headers=headers,
     ).json()["id"]

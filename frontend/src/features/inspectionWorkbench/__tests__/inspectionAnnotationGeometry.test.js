@@ -17,7 +17,6 @@ import {
   isFiniteMeasurementLine,
   makeBoxFromMovedCorner,
   makeBoxFromPoints,
-  makeMprCubeVertices,
   sanitizeCropFilename,
 } from '../inspectionAnnotationGeometry';
 
@@ -105,26 +104,12 @@ describe('inspection annotation geometry helpers', () => {
     expect(label.textAnchor).toBe('end');
   });
 
-  test('derives calibrated line lengths and MPR cube vertices', () => {
+  test('derives calibrated line lengths', () => {
     expect(getMeasurementLineWithDerivedLength(
       { x1: 0, y1: 0, x2: 6, y2: 8, imageWidth: 100, imageHeight: 100 },
       'image-1',
       { pixels_per_mm: 2 },
     )).toMatchObject({ imageId: 'image-1', distancePx: 10, distanceMm: 5 });
-    expect(makeMprCubeVertices(
-      'sagittal',
-      { x: 1.234, y: 2, width: 4, height: 5, sliceIndex: 3 },
-      { x: 2, y: 1, width: 6, height: 3, sliceIndex: 7 },
-    )).toEqual([
-      { x: 3, y: 1.23, z: 1 },
-      { x: 3, y: 8, z: 1 },
-      { x: 3, y: 8, z: 7 },
-      { x: 3, y: 1.23, z: 7 },
-      { x: 7, y: 1.23, z: 1 },
-      { x: 7, y: 8, z: 1 },
-      { x: 7, y: 8, z: 7 },
-      { x: 7, y: 1.23, z: 7 },
-    ]);
   });
 
   describe('measurement label clearance', () => {

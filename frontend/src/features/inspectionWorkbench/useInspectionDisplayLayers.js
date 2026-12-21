@@ -2,32 +2,21 @@ import { useCallback, useMemo, useState } from 'react';
 
 export const DEFAULT_INSPECTION_RENDER_CATEGORIES = ['source', 'overlay', 'annotation', 'crop'];
 
-export function getAnnotationLayerVisible({ annotationsVisible, projectType, renderCategories }) {
+export function getAnnotationLayerVisible({ annotationsVisible, renderCategories }) {
   return Boolean(
     annotationsVisible
-    && (projectType === 'PT3' || (Array.isArray(renderCategories) && renderCategories.includes('annotation'))),
+    && Array.isArray(renderCategories) && renderCategories.includes('annotation'),
   );
 }
 
-export function getVolumeOverlayLayersVisible({ annotationsVisible, projectType, renderCategories }) {
-  return Boolean(
-    annotationsVisible
-    && (projectType === 'PT3' || (Array.isArray(renderCategories) && renderCategories.includes('overlay'))),
-  );
-}
-
-export default function useInspectionDisplayLayers({ projectType }) {
+export default function useInspectionDisplayLayers() {
   const [renderCategories, setRenderCategories] = useState(DEFAULT_INSPECTION_RENDER_CATEGORIES);
   const [imageEnabled, setImageEnabled] = useState(true);
   const [annotationsVisible, setAnnotationsVisible] = useState(true);
 
   const annotationLayerVisible = useMemo(
-    () => getAnnotationLayerVisible({ annotationsVisible, projectType, renderCategories }),
-    [annotationsVisible, projectType, renderCategories],
-  );
-  const volumeOverlayLayersVisible = useMemo(
-    () => getVolumeOverlayLayersVisible({ annotationsVisible, projectType, renderCategories }),
-    [annotationsVisible, projectType, renderCategories],
+    () => getAnnotationLayerVisible({ annotationsVisible, renderCategories }),
+    [annotationsVisible, renderCategories],
   );
 
   const ensureRenderCategoryVisible = useCallback((category) => {
@@ -47,6 +36,5 @@ export default function useInspectionDisplayLayers({ projectType }) {
     setAnnotationsVisible,
     setImageEnabled,
     setRenderCategories,
-    volumeOverlayLayersVisible,
   };
 }

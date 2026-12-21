@@ -1,17 +1,12 @@
-import asyncio
-import base64
 import io
 import json
 import math
 import uuid
 from unittest.mock import patch
 
-import numpy as np
 import pytest
-from PIL import Image, ImageDraw
-from sqlalchemy import text
+from PIL import Image
 
-from tests.conftest import engine
 from utils.dependencies import ARCHIVED_PROJECT_DETAIL
 
 
@@ -20,35 +15,34 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
     client,
 ):
     """
-    Simulate three progressively complex PT1 workflows, while type-specific tests
-    cover PT1/PT3 branching elsewhere in this module.
+    Simulate three progressively complex PT1 workflows.
     """
-    project_type = "PT1"
+    label = "PT1"
     scenarios = [
         {
-            "email": f"basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ops-basic",
-            "project_name": f"{project_type} basic project",
+            "email": f"basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ops-basic",
+            "project_name": f"{label} basic project",
             "batches": [{"name": "batch-basic", "description": "single intake batch"}],
             "parts": [
                 {
-                    "serial_number": f"{project_type}-BASIC-0001",
+                    "serial_number": f"{label}-BASIC-0001",
                     "display_name": "basic-part",
                     "metadata": {"angle": "front", "synthetic_level": 1},
                 }
             ],
         },
         {
-            "email": f"intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ops-intermediate",
-            "project_name": f"{project_type} intermediate project",
+            "email": f"intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ops-intermediate",
+            "project_name": f"{label} intermediate project",
             "batches": [
                 {"name": "batch-incoming", "description": "incoming line"},
                 {"name": "batch-recheck", "description": "follow-up checks"},
             ],
             "parts": [
                 {
-                    "serial_number": f"{project_type}-MID-0101",
+                    "serial_number": f"{label}-MID-0101",
                     "display_name": "mid-front",
                     "metadata": {
                         "angle": "front",
@@ -57,7 +51,7 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
                     },
                 },
                 {
-                    "serial_number": f"{project_type}-MID-0102",
+                    "serial_number": f"{label}-MID-0102",
                     "display_name": "mid-back",
                     "metadata": {
                         "angle": "back",
@@ -68,16 +62,16 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
             ],
         },
         {
-            "email": f"advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ops-advanced",
-            "project_name": f"{project_type} advanced project",
+            "email": f"advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ops-advanced",
+            "project_name": f"{label} advanced project",
             "batches": [
                 {"name": "batch-stress-a", "description": "high-volume synthetic set"},
                 {"name": "batch-stress-b", "description": "adversarial synthetic set"},
             ],
             "parts": [
                 {
-                    "serial_number": f"{project_type}-ADV-9001",
+                    "serial_number": f"{label}-ADV-9001",
                     "display_name": "adv-left",
                     "metadata": {
                         "angle": "left",
@@ -86,7 +80,7 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
                     },
                 },
                 {
-                    "serial_number": f"{project_type}-ADV-9002",
+                    "serial_number": f"{label}-ADV-9002",
                     "display_name": "adv-right",
                     "metadata": {
                         "angle": "right",
@@ -95,7 +89,7 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
                     },
                 },
                 {
-                    "serial_number": f"{project_type}-ADV-9003",
+                    "serial_number": f"{label}-ADV-9003",
                     "display_name": "adv-top",
                     "metadata": {
                         "angle": "top",
@@ -117,7 +111,6 @@ def test_batches_and_parts_support_three_simulated_users_with_progressive_workfl
             "name": scenario["project_name"],
             "description": "inspection workbench synthetic workflow",
             "meta_group_id": scenario["group"],
-            "project_type": project_type,
         }
         project_resp = client.post(
             "/api/projects/", json=project_payload, headers=headers
@@ -181,7 +174,6 @@ def test_create_part_rejects_batch_from_other_project(client):
         "name": "Cross project parent",
         "description": "parent",
         "meta_group_id": "cross-group",
-        "project_type": "PT1",
     }
     project_a = client.post("/api/projects/", json=project_payload, headers=headers)
     assert project_a.status_code == 201
@@ -221,7 +213,6 @@ def test_batches_support_owner_status_and_part_manual_assignment(client):
             "name": "Batch metadata project",
             "description": "batch metadata",
             "meta_group_id": "batch-editor-group",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -290,32 +281,30 @@ def test_batches_support_owner_status_and_part_manual_assignment(client):
 def test_part_review_workflow_supports_three_simulated_users_with_progressive_data(
     client,
 ):
-    project_type = "PT1"
+    label = "PT1"
     scenarios = [
         {
-            "email": f"review-basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-review-basic",
-            "parts": [
-                {"serial_number": f"{project_type}-RB-0001", "display_name": "rb-1"}
-            ],
+            "email": f"review-basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-review-basic",
+            "parts": [{"serial_number": f"{label}-RB-0001", "display_name": "rb-1"}],
             "target_state": "in_review",
         },
         {
-            "email": f"review-intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-review-intermediate",
+            "email": f"review-intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-review-intermediate",
             "parts": [
-                {"serial_number": f"{project_type}-RI-0101", "display_name": "ri-1"},
-                {"serial_number": f"{project_type}-RI-0102", "display_name": "ri-2"},
+                {"serial_number": f"{label}-RI-0101", "display_name": "ri-1"},
+                {"serial_number": f"{label}-RI-0102", "display_name": "ri-2"},
             ],
             "target_state": "reject_pending",
         },
         {
-            "email": f"review-advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-review-advanced",
+            "email": f"review-advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-review-advanced",
             "parts": [
-                {"serial_number": f"{project_type}-RA-9001", "display_name": "ra-1"},
-                {"serial_number": f"{project_type}-RA-9002", "display_name": "ra-2"},
-                {"serial_number": f"{project_type}-RA-9003", "display_name": "ra-3"},
+                {"serial_number": f"{label}-RA-9001", "display_name": "ra-1"},
+                {"serial_number": f"{label}-RA-9002", "display_name": "ra-2"},
+                {"serial_number": f"{label}-RA-9003", "display_name": "ra-3"},
             ],
             "target_state": "pass",
         },
@@ -329,10 +318,9 @@ def test_part_review_workflow_supports_three_simulated_users_with_progressive_da
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} review workflow {scenario['group']}",
+                "name": f"{label} review workflow {scenario['group']}",
                 "description": "workflow project",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -376,22 +364,22 @@ def test_part_review_workflow_supports_three_simulated_users_with_progressive_da
         assert filtered[0]["id"] == target_part["id"]
 
 
-def test_segmentation_and_measurement_invocation_supports_progressive_users(client):
-    project_type = "PT1"
+def test_measurement_invocation_supports_progressive_users(client):
+    label = "PT1"
     scenarios = [
         {
-            "email": f"ml-basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ml-basic",
+            "email": f"ml-basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ml-basic",
             "synthetic_level": 1,
         },
         {
-            "email": f"ml-intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ml-intermediate",
+            "email": f"ml-intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ml-intermediate",
             "synthetic_level": 2,
         },
         {
-            "email": f"ml-advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-ml-advanced",
+            "email": f"ml-advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-ml-advanced",
             "synthetic_level": 3,
         },
     ]
@@ -404,10 +392,9 @@ def test_segmentation_and_measurement_invocation_supports_progressive_users(clie
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} ml workflow {scenario['group']}",
+                "name": f"{label} ml workflow {scenario['group']}",
                 "description": "ml invocation workflow",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -424,7 +411,7 @@ def test_segmentation_and_measurement_invocation_supports_progressive_users(clie
         part_resp = client.post(
             f"/api/projects/{project_id}/parts",
             json={
-                "serial_number": f"{project_type}-ML-{scenario['synthetic_level']}",
+                "serial_number": f"{label}-ML-{scenario['synthetic_level']}",
                 "display_name": f"ml-part-{scenario['synthetic_level']}",
                 "batch_id": batch_resp.json()["id"],
                 "metadata": {"synthetic_level": scenario["synthetic_level"]},
@@ -434,25 +421,11 @@ def test_segmentation_and_measurement_invocation_supports_progressive_users(clie
         assert part_resp.status_code == 201, part_resp.text
         part_id = part_resp.json()["id"]
 
-        segmentation_resp = client.post(
-            f"/api/projects/{project_id}/parts/{part_id}/segmentation-runs",
-            json={"axis": "axial", "slice_index": scenario["synthetic_level"]},
-            headers=headers,
-        )
-        assert segmentation_resp.status_code == 202, segmentation_resp.text
-        segmentation = segmentation_resp.json()
-        assert segmentation["status"] == "completed"
-        assert segmentation["axis"] == "axial"
-        assert (
-            segmentation["overlay_id"]
-            == f"segmentation-axial-{scenario['synthetic_level']}"
-        )
-
         measurement_resp = client.post(
             f"/api/projects/{project_id}/parts/{part_id}/measurement-runs",
             json={
                 "measurement_profile": "workbench-default",
-                "include_overlays": [segmentation["overlay_id"]],
+                "include_overlays": ["overlay-1"],
             },
             headers=headers,
         )
@@ -466,84 +439,15 @@ def test_segmentation_and_measurement_invocation_supports_progressive_users(clie
         listed_parts = client.get(f"/api/projects/{project_id}/parts", headers=headers)
         assert listed_parts.status_code == 200, listed_parts.text
         persisted_part = listed_parts.json()[0]
-        assert len(persisted_part["metadata"]["segmentation_runs"]) == 1
+        assert "segmentation_runs" not in persisted_part["metadata"]
         assert len(persisted_part["metadata"]["measurement_runs"]) == 1
 
 
-def test_slice_segmentation_selects_clicked_toolbox_region(client):
-    headers = {
-        "X-User-Id": "slice-helper@example.com",
-        "X-User-Groups": '["slice-helper-group"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 slice helper",
-            "description": "slice helper toolbox workflow",
-            "meta_group_id": "slice-helper-group",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    batch_resp = client.post(
-        f"/api/projects/{project_id}/batches",
-        json={"name": "slice-batch"},
-        headers=headers,
-    )
-    assert batch_resp.status_code == 201, batch_resp.text
-    part_resp = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={
-            "serial_number": "PT3-SLICE-1",
-            "display_name": "slice-part",
-            "batch_id": batch_resp.json()["id"],
-            "metadata": {"volume_shape": {"axial": 16, "coronal": 64, "sagittal": 64}},
-        },
-        headers=headers,
-    )
-    assert part_resp.status_code == 201, part_resp.text
-    part_id = part_resp.json()["id"]
-
-    image = Image.new("L", (64, 64), 0)
-    draw = ImageDraw.Draw(image)
-    draw.rectangle([8, 8, 24, 24], fill=255)
-    draw.rectangle([38, 38, 55, 55], fill=255)
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-
-    response = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/slice-segmentation",
-        json={
-            "axis": "axial",
-            "slice_index": 4,
-            "method_id": "segmentation.opencv.placeholder",
-            "parameters": {"integration_mode": "placeholder"},
-            "image_data_base64": base64.b64encode(buffer.getvalue()).decode("ascii"),
-            "filename": "slice-z-004.png",
-            "click_x": 44,
-            "click_y": 44,
-        },
-        headers=headers,
-    )
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert payload["status"] == "completed"
-    assert payload["method_id"] == "segmentation.opencv.placeholder"
-    assert payload["summary"]["region_count"] == 2
-    assert len(payload["regions"]) == 2
-    assert payload["selected_region"]["bbox"] == [38.0, 38.0, 56.0, 56.0]
-    assert payload["selected_region"]["area_px"] == 289.0
-    assert payload["selected_region"]["class_name"] == "region_2"
-
-
-def _create_slice_segmentation_project(client, name):
+def _create_measurement_project(client, name):
     project_id, headers = _create_project_for_part_image_tests(client, name)
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
-        json={"serial_number": "SLICE-ERROR-1", "metadata": {"sentinel": True}},
+        json={"serial_number": "MEASURE-ERROR-1", "metadata": {"sentinel": True}},
         headers=headers,
     )
     assert part_resp.status_code == 201, part_resp.text
@@ -553,23 +457,11 @@ def _create_slice_segmentation_project(client, name):
 @pytest.mark.parametrize(
     ("path_suffix", "body"),
     [
-        ("segmentation-runs", {"axis": "axial", "slice_index": 1}),
         ("measurement-runs", {"measurement_profile": "workbench-default"}),
-        (
-            "slice-segmentation",
-            {
-                "method_id": "segmentation.opencv.placeholder",
-                "image_data_base64": "aGVsbG8=",
-                "click_x": 1,
-                "click_y": 1,
-            },
-        ),
     ],
 )
-def test_segmentation_and_measurement_endpoints_reject_missing_part(
-    client, path_suffix, body
-):
-    project_id, _part_id, headers = _create_slice_segmentation_project(
+def test_measurement_endpoint_rejects_missing_part(client, path_suffix, body):
+    project_id, _part_id, headers = _create_measurement_project(
         client, f"Missing part {path_suffix}"
     )
     missing_part_id = str(uuid.uuid4())
@@ -584,192 +476,12 @@ def test_segmentation_and_measurement_endpoints_reject_missing_part(
     assert response.json()["detail"] == "Inspection part not found"
 
 
-def test_slice_segmentation_rejects_unsupported_method_without_mutation(client):
-    project_id, part_id, headers = _create_slice_segmentation_project(
-        client, "Unsupported slice segmentation method"
-    )
-
-    response = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/slice-segmentation",
-        json={
-            "method_id": "segmentation.unknown.method",
-            "image_data_base64": "aGVsbG8=",
-            "click_x": 1,
-            "click_y": 1,
-        },
-        headers=headers,
-    )
-
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"] == "Unsupported slice segmentation method"
-    listed = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert listed.status_code == 200, listed.text
-    assert listed.json()[0]["metadata"] == {"sentinel": True}
-
-
-@pytest.mark.parametrize(
-    ("image_data", "raised", "expected_status", "expected_detail"),
-    [
-        ("not base64!", None, 400, "Invalid slice image payload"),
-        ("aGVsbG8=", ValueError("bad slice"), 400, "bad slice"),
-        (
-            "aGVsbG8=",
-            RuntimeError("boom"),
-            500,
-            "Slice segmentation failed: boom",
-        ),
-    ],
-)
-def test_slice_segmentation_translates_decode_and_workflow_errors(
-    client, monkeypatch, image_data, raised, expected_status, expected_detail
-):
-    from services.inspection import measurements as inspection_measurement_service
-
-    def fake_execute_image_workflow(workflow, images):
-        raise raised
-
-    monkeypatch.setattr(
-        inspection_measurement_service,
-        "execute_image_workflow",
-        fake_execute_image_workflow,
-    )
-    project_id, part_id, headers = _create_slice_segmentation_project(
-        client, f"Slice segmentation error {expected_status}"
-    )
-
-    response = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/slice-segmentation",
-        json={
-            "method_id": "segmentation.opencv.placeholder",
-            "image_data_base64": image_data,
-            "click_x": 1,
-            "click_y": 1,
-        },
-        headers=headers,
-    )
-
-    assert response.status_code == expected_status, response.text
-    assert response.json()["detail"] == expected_detail
-
-
-@pytest.mark.parametrize(
-    ("method_id", "runtime"),
-    [
-        ("segmentation.yolo.placeholder", "analysis_toolkit.yolo"),
-        ("segmentation.anomalib.placeholder", "analysis_toolkit.anomalib"),
-    ],
-)
-def test_slice_segmentation_endpoint_sends_sample_image_to_toolkit_analysis(
-    client, monkeypatch, method_id, runtime
-):
-    from backend.utils.segmentation_integrations import anomalib_backend, yolo_backend
-
-    headers = {
-        "X-User-Id": "slice-toolkit@example.com",
-        "X-User-Groups": '["slice-toolkit-group"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 toolkit slice helper",
-            "description": "slice helper toolkit workflow",
-            "meta_group_id": "slice-toolkit-group",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-    part_resp = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={
-            "serial_number": "PT3-TOOLKIT-1",
-            "display_name": "toolkit-part",
-            "metadata": {},
-        },
-        headers=headers,
-    )
-    assert part_resp.status_code == 201, part_resp.text
-    part_id = part_resp.json()["id"]
-
-    calls = {}
-
-    class FakeInput:
-        def __init__(self, **values):
-            self.__dict__.update(values)
-
-    class FakeRuntime:
-        def __init__(self, **config):
-            calls["config"] = config
-
-        def run(self, data):
-            calls["data"] = data
-            return type(
-                "Output",
-                (),
-                {
-                    "mode": "predict"
-                    if method_id.endswith("yolo.placeholder")
-                    else "inference",
-                    "metadata": {
-                        "masks": [
-                            {
-                                "bbox": [20, 15, 26, 26],
-                                "area": 676,
-                                "score": 0.8,
-                                "label": "toolkit-region",
-                            }
-                        ],
-                    },
-                },
-            )()
-
-    if method_id.endswith("yolo.placeholder"):
-        monkeypatch.setattr(
-            yolo_backend, "_load_yolo_runtime", lambda: (FakeRuntime, FakeInput)
-        )
-    else:
-        monkeypatch.setattr(
-            anomalib_backend, "_load_anomalib_runtime", lambda: (FakeRuntime, FakeInput)
-        )
-
-    image = Image.new("L", (80, 60), 0)
-    draw = ImageDraw.Draw(image)
-    draw.rectangle([20, 15, 45, 40], fill=255)
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-
-    response = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/slice-segmentation",
-        json={
-            "axis": "axial",
-            "slice_index": 2,
-            "method_id": method_id,
-            "parameters": {"integration_mode": "placeholder"},
-            "image_data_base64": base64.b64encode(buffer.getvalue()).decode("ascii"),
-            "filename": "slice-z-002.png",
-            "click_x": 30,
-            "click_y": 30,
-        },
-        headers=headers,
-    )
-
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert payload["status"] == "completed"
-    assert payload["method_id"] == method_id
-    assert payload["summary"]["metrics"]["runtime"] == runtime
-    assert payload["selected_region"]["bbox"] == [20.0, 15.0, 46.0, 41.0]
-    assert payload["selected_region"]["class_name"] == "toolkit-region"
-    assert calls["data"].mode == "default"
-
-
 def test_workspace_state_persistence_supports_progressive_users(client):
-    project_type = "PT1"
+    label = "PT1"
     scenarios = [
         {
-            "email": f"workspace-basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-workspace-basic",
+            "email": f"workspace-basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-workspace-basic",
             "state": {
                 "selected_batch_id": "batch-basic",
                 "defect_filter": "all",
@@ -798,18 +510,12 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                         "height_px": 420,
                         "orientation": "horizontal",
                     },
-                    "mpr_controls": {
-                        "is_open": False,
-                        "width_px": 330,
-                        "height_px": 350,
-                        "orientation": "vertical",
-                    },
                 },
             },
         },
         {
-            "email": f"workspace-intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-workspace-intermediate",
+            "email": f"workspace-intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-workspace-intermediate",
             "state": {
                 "selected_batch_id": "batch-mid-a",
                 "defect_filter": "has_defects",
@@ -840,12 +546,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                         "height_px": 510,
                         "orientation": "horizontal",
                     },
-                    "mpr_controls": {
-                        "is_open": True,
-                        "width_px": 400,
-                        "height_px": 380,
-                        "orientation": "horizontal",
-                    },
                 },
             },
             "expected_measurements": [
@@ -854,20 +554,13 @@ def test_workspace_state_persistence_supports_progressive_users(client):
             ],
         },
         {
-            "email": f"workspace-advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-workspace-advanced",
+            "email": f"workspace-advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-workspace-advanced",
             "state": {
                 "selected_batch_id": "batch-adv-a",
                 "defect_filter": "critical_only",
                 "sort_mode": "defect_desc",
                 "selected_part_id": "part-adv-1",
-                "mpr": {
-                    "slice_position": {"axial": 9, "coronal": 7, "sagittal": 5},
-                    "viewport_transform": {"zoom": 1.3, "panX": 12, "panY": -8},
-                    "contrast_percent": 112,
-                    "active_overlay_ids": ["segmentation", "porosity"],
-                    "cursor_probe": {"x": 67, "y": 42},
-                },
                 "inspector": {
                     "shortcut_help_visible": "yes",
                     "normalization_triage_field": 42,
@@ -894,12 +587,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                         "height_px": 460,
                         "orientation": "vertical",
                     },
-                    "mpr_controls": {
-                        "is_open": True,
-                        "width_px": "400",
-                        "height_px": "420",
-                        "orientation": "horizontal",
-                    },
                 },
             },
             "expected_panel_layout": {
@@ -914,12 +601,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                     "width_px": 260,
                     "height_px": 460,
                     "orientation": "vertical",
-                },
-                "mpr_controls": {
-                    "is_open": True,
-                    "width_px": 400,
-                    "height_px": 420,
-                    "orientation": "horizontal",
                 },
             },
             "expected_normalization_triage_field": "",
@@ -939,10 +620,9 @@ def test_workspace_state_persistence_supports_progressive_users(client):
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} workspace {scenario['group']}",
+                "name": f"{label} workspace {scenario['group']}",
                 "description": "workspace persistence workflow",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -964,12 +644,6 @@ def test_workspace_state_persistence_supports_progressive_users(client):
                 "is_open": True,
                 "width_px": 360,
                 "height_px": 420,
-                "orientation": "vertical",
-            },
-            "mpr_controls": {
-                "is_open": True,
-                "width_px": 360,
-                "height_px": 360,
                 "orientation": "vertical",
             },
         }
@@ -1078,11 +752,11 @@ def test_workspace_state_persistence_supports_progressive_users(client):
 
 
 def test_part_annotations_support_progressive_users_with_audit_trail(client):
-    project_type = "PT1"
+    label = "PT1"
     scenarios = [
         {
-            "email": f"annot-basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-annot-basic",
+            "email": f"annot-basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-annot-basic",
             "part_suffix": "001",
             "annotation": {
                 "defect_class": "scratch",
@@ -1094,8 +768,8 @@ def test_part_annotations_support_progressive_users_with_audit_trail(client):
             },
         },
         {
-            "email": f"annot-intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-annot-intermediate",
+            "email": f"annot-intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-annot-intermediate",
             "part_suffix": "010",
             "annotation": {
                 "defect_class": "void_cluster",
@@ -1107,8 +781,8 @@ def test_part_annotations_support_progressive_users_with_audit_trail(client):
             },
         },
         {
-            "email": f"annot-advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-annot-advanced",
+            "email": f"annot-advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-annot-advanced",
             "part_suffix": "900",
             "annotation": {
                 "defect_class": "delamination",
@@ -1129,10 +803,9 @@ def test_part_annotations_support_progressive_users_with_audit_trail(client):
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} annotation workflow {scenario['group']}",
+                "name": f"{label} annotation workflow {scenario['group']}",
                 "description": "annotation + audit metadata workflow",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -1149,7 +822,7 @@ def test_part_annotations_support_progressive_users_with_audit_trail(client):
         part_resp = client.post(
             f"/api/projects/{project_id}/parts",
             json={
-                "serial_number": f"{project_type}-ANNOT-{scenario['part_suffix']}",
+                "serial_number": f"{label}-ANNOT-{scenario['part_suffix']}",
                 "display_name": f"annot-part-{scenario['part_suffix']}",
                 "batch_id": batch_resp.json()["id"],
             },
@@ -1159,7 +832,7 @@ def test_part_annotations_support_progressive_users_with_audit_trail(client):
         part_id = part_resp.json()["id"]
         annotation_payload = {
             **scenario["annotation"],
-            "image_id": f"{project_type.lower()}-measurement-image-{scenario['part_suffix']}",
+            "image_id": f"{label.lower()}-measurement-image-{scenario['part_suffix']}",
             "geometry": {
                 "line": {
                     "x1": 10.0,
@@ -1266,7 +939,6 @@ def test_reject_part_annotation_sets_part_review_state(client):
             "name": "Reject annotation workflow",
             "description": "reject annotation workflow",
             "meta_group_id": "reject-annotation-group",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -1316,7 +988,7 @@ def test_reject_part_annotation_sets_part_review_state(client):
     assert parts_resp.json()[0]["review_state"] == "reject_confirmed"
 
 
-def test_part_annotations_support_legacy_kind_and_valid_vista_segment_geometry(client):
+def test_part_annotations_infer_legacy_kind_and_reject_unknown_kinds(client):
     headers = {
         "X-User-Id": "segment-author@example.com",
         "X-User-Groups": '["segment-authors"]',
@@ -1324,9 +996,8 @@ def test_part_annotations_support_legacy_kind_and_valid_vista_segment_geometry(c
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": "PT3 segment annotations",
+            "name": "Legacy annotation kinds",
             "meta_group_id": "segment-authors",
-            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -1334,7 +1005,7 @@ def test_part_annotations_support_legacy_kind_and_valid_vista_segment_geometry(c
     project_id = project_resp.json()["id"]
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
-        json={"serial_number": "PT3-SEGMENT-001", "display_name": "Segmented volume"},
+        json={"serial_number": "LEGACY-KIND-001", "display_name": "Legacy kinds"},
         headers=headers,
     )
     assert part_resp.status_code == 201, part_resp.text
@@ -1364,127 +1035,12 @@ def test_part_annotations_support_legacy_kind_and_valid_vista_segment_geometry(c
     assert legacy_list_resp.status_code == 200, legacy_list_resp.text
     assert legacy_list_resp.json()["annotations"][0]["annotation_kind"] == "measurement"
 
-    legacy_segment_annotation = {
-        **stored_legacy_annotation,
-        "id": str(uuid.uuid4()),
-        "defect_class": "legacy helper segment",
-        "geometry": {
-            "segment": {
-                "axis": "coronal",
-                "slice_index": 4,
-                "imageWidth": 64,
-                "imageHeight": 48,
-                "areas": [],
-            },
-        },
-    }
-    with patch(
-        "services.inspection.annotations.part_annotations",
-        return_value=[legacy_segment_annotation],
-    ):
-        legacy_segment_list_resp = client.get(
-            f"/api/projects/{project_id}/parts/{part_id}/annotations",
-            headers=headers,
-        )
-    assert legacy_segment_list_resp.status_code == 200, legacy_segment_list_resp.text
-    normalized_legacy_segment = legacy_segment_list_resp.json()["annotations"][0]
-    assert normalized_legacy_segment["annotation_kind"] == "vista_segment"
-    assert normalized_legacy_segment["geometry"]["segment"] == {
-        "axis": "coronal",
-        "slice_index": 4,
-        "imageWidth": 64,
-        "imageHeight": 48,
-        "areas": [],
-        "version": 1,
-        "min_slice": 4,
-        "max_slice": 4,
-        "image_width": 64,
-        "image_height": 48,
-    }
-
-    segment_geometry = {
-        "segment": {
-            "version": 1,
-            "axis": "axial",
-            "min_slice": 7,
-            "max_slice": 7,
-            "image_width": 512,
-            "image_height": 384,
-            "areas": [
-                {
-                    "id": "polygon-1",
-                    "tool": "polygon",
-                    "operation": "add",
-                    "points": [
-                        {"x": 10.5, "y": 12.25},
-                        {"x": 24, "y": 14},
-                        {"x": 18, "y": 31},
-                    ],
-                },
-                {
-                    "id": "rectangle-1",
-                    "tool": "rectangle",
-                    "operation": "subtract",
-                    "points": [],
-                    "start": {"x": 14, "y": 16},
-                    "end": {"x": 17, "y": 20},
-                },
-            ],
-        }
-    }
-    create_resp = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations",
-        json={
-            "annotation_kind": "vista_segment",
-            "defect_class": "internal pore",
-            "modality": "volume",
-            "geometry": segment_geometry,
-            "metadata": {"annotation_color": "#22d3ee"},
-        },
-        headers=headers,
-    )
-    assert create_resp.status_code == 201, create_resp.text
-    created = create_resp.json()
-    assert created["annotation_kind"] == "vista_segment"
-    assert created["geometry"] == segment_geometry
-    assert (
-        created["geometry"]["segment"]["min_slice"]
-        == created["geometry"]["segment"]["max_slice"]
-    )
-
-    hidden_update_resp = client.patch(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations/{created['id']}",
-        json={"hidden": True},
-        headers=headers,
-    )
-    assert hidden_update_resp.status_code == 200, hidden_update_resp.text
-    assert hidden_update_resp.json()["hidden"] is True
-    assert hidden_update_resp.json()["geometry"] == segment_geometry
-
-    mismatched_segment_kind_resp = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations",
-        json={
-            "annotation_kind": "annotation",
-            "defect_class": "misclassified segment",
-            "modality": "volume",
-            "geometry": segment_geometry,
-        },
-        headers=headers,
-    )
-    assert mismatched_segment_kind_resp.status_code == 422, (
-        mismatched_segment_kind_resp.text
-    )
-    assert (
-        "geometry.segment requires annotation_kind vista_segment"
-        in mismatched_segment_kind_resp.text
-    )
-
     invalid_kind_resp = client.post(
         f"/api/projects/{project_id}/parts/{part_id}/annotations",
         json={
             "annotation_kind": "segment",
             "defect_class": "invalid kind",
-            "modality": "volume",
+            "modality": "visual",
         },
         headers=headers,
     )
@@ -1492,150 +1048,10 @@ def test_part_annotations_support_legacy_kind_and_valid_vista_segment_geometry(c
 
     invalid_kind_update_resp = client.patch(
         f"/api/projects/{project_id}/parts/{part_id}/annotations/{legacy_resp.json()['id']}",
-        json={"annotation_kind": "vista_segment"},
+        json={"annotation_kind": "segment"},
         headers=headers,
     )
     assert invalid_kind_update_resp.status_code == 422, invalid_kind_update_resp.text
-    invalid_kind_detail = invalid_kind_update_resp.json()["detail"]
-    assert isinstance(invalid_kind_detail, list)
-    assert any(
-        "vista_segment annotations require geometry.segment" in entry["msg"]
-        for entry in invalid_kind_detail
-    )
-
-
-def test_part_annotations_reject_invalid_vista_segment_geometry_on_create_and_update(
-    client,
-):
-    headers = {
-        "X-User-Id": "segment-validator@example.com",
-        "X-User-Groups": '["segment-validators"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 segment validation",
-            "meta_group_id": "segment-validators",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-    part_resp = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={
-            "serial_number": "PT3-SEGMENT-INVALID",
-            "display_name": "Invalid segment cases",
-        },
-        headers=headers,
-    )
-    assert part_resp.status_code == 201, part_resp.text
-    part_id = part_resp.json()["id"]
-
-    base_segment = {
-        "version": 1,
-        "axis": "coronal",
-        "min_slice": 2,
-        "max_slice": 5,
-        "image_width": 128,
-        "image_height": 96,
-        "areas": [{"tool": "polygon", "points": [{"x": 1, "y": 2}]}],
-    }
-    invalid_segments = [
-        {**base_segment, "version": 3},
-        {**base_segment, "version": 1.0},
-        {**base_segment, "axis": "oblique"},
-        {**base_segment, "min_slice": -1},
-        {**base_segment, "min_slice": 6, "max_slice": 5},
-        {**base_segment, "min_slice": 1.5},
-        {**base_segment, "image_width": 0},
-        {**base_segment, "areas": [None]},
-        {**base_segment, "areas": [{"points": [{"x": "NaN", "y": 2}]}]},
-        {**base_segment, "areas": [{}] * 513},
-        {
-            **base_segment,
-            "areas": [{"points": [{"x": index, "y": 1} for index in range(10_001)]}],
-        },
-    ]
-    for invalid_segment in invalid_segments:
-        response = client.post(
-            f"/api/projects/{project_id}/parts/{part_id}/annotations",
-            json={
-                "annotation_kind": "vista_segment",
-                "defect_class": "invalid segment",
-                "modality": "volume",
-                "geometry": {"segment": invalid_segment},
-            },
-            headers=headers,
-        )
-        assert response.status_code == 422, response.text
-
-    oversize_dimension_resp = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations",
-        json={
-            "annotation_kind": "vista_segment",
-            "defect_class": "oversize segment dimension",
-            "modality": "volume",
-            "geometry": {
-                "segment": {**base_segment, "image_width": 65_537},
-            },
-        },
-        headers=headers,
-    )
-    assert oversize_dimension_resp.status_code == 422, oversize_dimension_resp.text
-    oversize_detail = oversize_dimension_resp.json()["detail"]
-    assert isinstance(oversize_detail, list)
-    assert oversize_detail[0]["loc"][0] == "body"
-    assert (
-        "geometry.segment.image_width must be at most 65536"
-        in oversize_detail[0]["msg"]
-    )
-
-    from schemas.inspection_annotations import InspectionAnnotationCreate
-
-    with pytest.raises(ValueError, match="finite number"):
-        InspectionAnnotationCreate.model_validate(
-            {
-                "annotation_kind": "vista_segment",
-                "defect_class": "nonfinite segment",
-                "modality": "volume",
-                "geometry": {
-                    "segment": {
-                        **base_segment,
-                        "areas": [{"points": [{"x": float("inf"), "y": 2}]}],
-                    }
-                },
-            }
-        )
-
-    valid_resp = client.post(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations",
-        json={
-            "annotation_kind": "vista_segment",
-            "defect_class": "valid before update",
-            "modality": "volume",
-            "geometry": {"segment": base_segment},
-        },
-        headers=headers,
-    )
-    assert valid_resp.status_code == 201, valid_resp.text
-    invalid_update_resp = client.patch(
-        f"/api/projects/{project_id}/parts/{part_id}/annotations/{valid_resp.json()['id']}",
-        json={
-            "geometry": {
-                "segment": {**base_segment, "min_slice": 9, "max_slice": 4},
-            }
-        },
-        headers=headers,
-    )
-    assert invalid_update_resp.status_code == 422, invalid_update_resp.text
-    invalid_update_detail = invalid_update_resp.json()["detail"]
-    assert isinstance(invalid_update_detail, list)
-    assert (
-        "geometry.segment.min_slice must be less than or equal to max_slice"
-        in invalid_update_detail[0]["msg"]
-    )
 
 
 def test_part_annotation_collection_limits_have_exact_and_legacy_safe_boundaries():
@@ -1651,17 +1067,9 @@ def test_part_annotation_collection_limits_have_exact_and_legacy_safe_boundaries
         check([{}, {}, {}], max_annotations=2)
     assert count_error.value.status_code == 422
 
-    legacy_segment = {"geometry": {"segment": {}}}
-    check([legacy_segment], max_annotations=10, max_vista_segments=1)
-    with pytest.raises(
-        annotation_service.AnnotationLimitError, match="at most 1 VISTA segment"
-    ) as segment_error:
-        check(
-            [legacy_segment, {"annotation_kind": "vista_segment"}],
-            max_annotations=10,
-            max_vista_segments=1,
-        )
-    assert segment_error.value.status_code == 422
+    # Stored legacy segment entries no longer have a separate per-part cap.
+    legacy_segments = [{"geometry": {"segment": {}}}] * 3
+    check(legacy_segments, max_annotations=10)
 
     collection = [{"comment": "exact utf-8 size: µ"}]
     serialized_size = len(
@@ -1679,7 +1087,9 @@ def test_part_annotation_collection_limits_have_exact_and_legacy_safe_boundaries
         check(collection, max_json_bytes=serialized_size - 1)
     assert size_error.value.status_code == 422
 
-    with pytest.raises(annotation_service.AnnotationLimitError, match="only JSON objects"):
+    with pytest.raises(
+        annotation_service.AnnotationLimitError, match="only JSON objects"
+    ):
         check(["invalid"])
 
     with pytest.raises(
@@ -1695,18 +1105,17 @@ def test_part_annotation_collection_limits_have_exact_and_legacy_safe_boundaries
         check([circular_annotation])
 
 
-def _create_pt3_guide_configuration_project(client, suffix, headers=None):
+def _create_configuration_project(client, suffix, headers=None):
     resolved_headers = headers or {
-        "X-User-Id": f"pt3-guide-{suffix}@example.com",
-        "X-User-Groups": f'["pt3-guide-{suffix}"]',
+        "X-User-Id": f"config-{suffix}@example.com",
+        "X-User-Groups": f'["config-{suffix}"]',
     }
     response = client.post(
         "/api/projects/",
         json={
-            "name": f"PT3 guide configuration {suffix}",
-            "description": "PT3 3D guide configuration persistence",
+            "name": f"Configuration {suffix}",
+            "description": "Project configuration persistence",
             "meta_group_id": json.loads(resolved_headers["X-User-Groups"])[0],
-            "project_type": "PT3",
         },
         headers=resolved_headers,
     )
@@ -1714,16 +1123,8 @@ def _create_pt3_guide_configuration_project(client, suffix, headers=None):
     return response.json()["id"], resolved_headers
 
 
-LEGACY_PT3_3D_GUIDES = {
-    "crosshair_transparency_percent": 25,
-    "crosshair_line_width_px": 2,
-    "plane_outline_transparency_percent": 80,
-    "plane_outline_line_width_px": 4.75,
-}
-
-
-def test_project_configuration_default_display_settings_have_no_pt3_3d_guides(client):
-    project_id, headers = _create_pt3_guide_configuration_project(client, "defaults")
+def test_project_configuration_default_display_settings(client):
+    project_id, headers = _create_configuration_project(client, "defaults")
 
     response = client.get(f"/api/projects/{project_id}/configuration", headers=headers)
 
@@ -1733,15 +1134,14 @@ def test_project_configuration_default_display_settings_have_no_pt3_3d_guides(cl
     }
 
 
-def test_project_configuration_display_settings_round_trip_drops_pt3_3d_guides(client):
-    project_id, headers = _create_pt3_guide_configuration_project(client, "round-trip")
+def test_project_configuration_display_settings_round_trip(client):
+    project_id, headers = _create_configuration_project(client, "round-trip")
     initial_response = client.get(
         f"/api/projects/{project_id}/configuration", headers=headers
     )
     assert initial_response.status_code == 200, initial_response.text
     config = initial_response.json()["config"]
     config["display_settings"]["inspection_tile_max_columns"] = 12
-    config["display_settings"]["pt3_3d_guides"] = dict(LEGACY_PT3_3D_GUIDES)
 
     save_response = client.put(
         f"/api/projects/{project_id}/configuration",
@@ -1763,43 +1163,15 @@ def test_project_configuration_display_settings_round_trip_drops_pt3_3d_guides(c
     }
 
 
-def test_project_configuration_accepts_legacy_display_settings_without_pt3_3d_guides(
-    client,
-):
-    project_id, headers = _create_pt3_guide_configuration_project(client, "legacy")
-    initial_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_response.status_code == 200, initial_response.text
-    legacy_config = initial_response.json()["config"]
-    legacy_config["display_settings"].pop("pt3_3d_guides", None)
-
-    save_response = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": legacy_config},
-        headers=headers,
-    )
-
-    assert save_response.status_code == 200, save_response.text
-    assert "pt3_3d_guides" not in save_response.json()["config"]["display_settings"]
-    reload_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_response.status_code == 200, reload_response.text
-    assert "pt3_3d_guides" not in reload_response.json()["config"]["display_settings"]
-
-
-def test_project_configuration_clone_copies_display_settings_without_pt3_3d_guides(
-    client,
-):
+def test_project_configuration_clone_copies_display_settings(client):
     headers = {
-        "X-User-Id": "pt3-guide-clone@example.com",
-        "X-User-Groups": '["pt3-guide-clone"]',
+        "X-User-Id": "display-settings-clone@example.com",
+        "X-User-Groups": '["display-settings-clone"]',
     }
-    source_project_id, _ = _create_pt3_guide_configuration_project(
+    source_project_id, _ = _create_configuration_project(
         client, "clone-source", headers=headers
     )
-    target_project_id, _ = _create_pt3_guide_configuration_project(
+    target_project_id, _ = _create_configuration_project(
         client, "clone-target", headers=headers
     )
     source_response = client.get(
@@ -1808,7 +1180,6 @@ def test_project_configuration_clone_copies_display_settings_without_pt3_3d_guid
     assert source_response.status_code == 200, source_response.text
     source_config = source_response.json()["config"]
     source_config["display_settings"]["inspection_tile_max_columns"] = 5
-    source_config["display_settings"]["pt3_3d_guides"] = dict(LEGACY_PT3_3D_GUIDES)
     save_response = client.put(
         f"/api/projects/{source_project_id}/configuration",
         json={"config": source_config},
@@ -1840,12 +1211,12 @@ def test_project_configuration_calibration_round_trip_and_clone(client):
         "X-User-Id": "project-calibration@example.com",
         "X-User-Groups": '["project-calibration"]',
     }
-    source_project_id, _ = _create_pt3_guide_configuration_project(
+    source_project_id, _ = _create_configuration_project(
         client,
         "calibration-source",
         headers=headers,
     )
-    target_project_id, _ = _create_pt3_guide_configuration_project(
+    target_project_id, _ = _create_configuration_project(
         client,
         "calibration-target",
         headers=headers,
@@ -1897,7 +1268,7 @@ def test_project_configuration_calibration_round_trip_and_clone(client):
 
 
 def test_project_configuration_accepts_absent_and_null_calibration(client):
-    project_id, headers = _create_pt3_guide_configuration_project(
+    project_id, headers = _create_configuration_project(
         client,
         "calibration-optional",
     )
@@ -1927,7 +1298,7 @@ def test_project_configuration_accepts_absent_and_null_calibration(client):
 
 
 def test_archived_project_rejects_configuration_update_without_mutation(client):
-    project_id, headers = _create_pt3_guide_configuration_project(
+    project_id, headers = _create_configuration_project(
         client,
         "archived-configuration",
     )
@@ -1973,12 +1344,12 @@ def test_archived_target_rejects_configuration_clone_without_mutation(client):
         "X-User-Id": "archived-clone@example.com",
         "X-User-Groups": '["archived-clone"]',
     }
-    source_project_id, _ = _create_pt3_guide_configuration_project(
+    source_project_id, _ = _create_configuration_project(
         client,
         "archived-clone-source",
         headers=headers,
     )
-    target_project_id, _ = _create_pt3_guide_configuration_project(
+    target_project_id, _ = _create_configuration_project(
         client,
         "archived-clone-target",
         headers=headers,
@@ -2056,7 +1427,7 @@ def test_project_configuration_rejects_invalid_calibration(
     client,
     invalid_calibration,
 ):
-    project_id, headers = _create_pt3_guide_configuration_project(
+    project_id, headers = _create_configuration_project(
         client,
         f"invalid-calibration-{uuid.uuid4()}",
     )
@@ -2089,116 +1460,19 @@ def test_project_configuration_rejects_invalid_calibration(
     assert response.status_code == 422, response.text
 
 
-@pytest.mark.parametrize(
-    ("field_name", "invalid_value"),
-    [
-        ("crosshair_transparency_percent", True),
-        ("crosshair_transparency_percent", "50"),
-        ("crosshair_transparency_percent", 50.0),
-        ("crosshair_transparency_percent", float("nan")),
-        ("crosshair_transparency_percent", -1),
-        ("plane_outline_transparency_percent", 101),
-        ("plane_outline_transparency_percent", float("inf")),
-        ("crosshair_line_width_px", True),
-        ("crosshair_line_width_px", "1.25"),
-        ("crosshair_line_width_px", float("nan")),
-        ("plane_outline_line_width_px", float("inf")),
-        ("crosshair_line_width_px", 0.49),
-        ("plane_outline_line_width_px", 6.01),
-    ],
-)
-def test_project_configuration_ignores_previously_invalid_pt3_3d_guides(
-    client,
-    field_name,
-    invalid_value,
-):
-    """pt3_3d_guides was retired: values that used to 422 are accepted and dropped."""
-    project_id, headers = _create_pt3_guide_configuration_project(
-        client, f"invalid-{field_name}"
-    )
-    initial_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_response.status_code == 200, initial_response.text
-    config = initial_response.json()["config"]
-    guides = dict(LEGACY_PT3_3D_GUIDES)
-    guides[field_name] = invalid_value
-    config["display_settings"]["pt3_3d_guides"] = guides
-    payload = {"config": config}
-
-    if isinstance(invalid_value, float) and not math.isfinite(invalid_value):
-        response = client.put(
-            f"/api/projects/{project_id}/configuration",
-            content=json.dumps(payload),
-            headers={**headers, "Content-Type": "application/json"},
-        )
-    else:
-        response = client.put(
-            f"/api/projects/{project_id}/configuration",
-            json=payload,
-            headers=headers,
-        )
-
-    assert response.status_code == 200, response.text
-    assert "pt3_3d_guides" not in response.json()["config"]["display_settings"]
-    reload_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_response.status_code == 200, reload_response.text
-    assert reload_response.json()["config"]["display_settings"] == {
-        "inspection_tile_max_columns": 8
-    }
-
-
-@pytest.mark.parametrize("invalid_value", [0, 65, "8", 8.5])
-def test_project_configuration_rejects_invalid_inspection_tile_max_columns(
-    client, invalid_value
-):
-    project_id, headers = _create_pt3_guide_configuration_project(
-        client, "invalid-tile-columns"
-    )
-    initial_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_response.status_code == 200, initial_response.text
-    config = initial_response.json()["config"]
-    config["display_settings"]["inspection_tile_max_columns"] = invalid_value
-
-    response = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": config},
-        headers=headers,
-    )
-
-    assert response.status_code == 422, response.text
-    reload_response = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_response.status_code == 200, reload_response.text
-    assert (
-        reload_response.json()["config"]["display_settings"][
-            "inspection_tile_max_columns"
-        ]
-        == 8
-    )
-
-
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_configuration_defaults_use_project_type_defect_names(
-    client, project_type
-):
-    group = f"{project_type.lower()}-configuration-defaults"
+def test_project_configuration_default_defect_names(client):
+    label = "PT1"
+    group = f"{label.lower()}-configuration-defaults"
     headers = {
-        "X-User-Id": f"{project_type.lower()}-configuration-defaults@example.com",
+        "X-User-Id": f"{label.lower()}-configuration-defaults@example.com",
         "X-User-Groups": f'["{group}"]',
     }
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} configuration defaults",
+            "name": f"{label} configuration defaults",
             "description": "project-type configuration contract",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -2212,18 +1486,18 @@ def test_project_configuration_defaults_use_project_type_defect_names(
     config = config_resp.json()["config"]
     assert config["image_modalities"][0]["id"] == "visual"
     assert [defect["name"] for defect in config["defect_types"]] == [
-        f"DefectType1_{project_type}",
-        f"DefectType2_{project_type}",
-        f"DefectType3_{project_type}",
+        "DefectType1",
+        "DefectType2",
+        "DefectType3",
     ]
 
 
 def test_project_configuration_round_trip_supports_progressive_pt1_users(client):
-    project_type = "PT1"
+    label = "PT1"
     scenarios = [
         {
-            "email": f"config-basic-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-config-basic",
+            "email": f"config-basic-{label.lower()}@example.com",
+            "group": f"{label.lower()}-config-basic",
             "payload": {
                 "image_modalities": [
                     {
@@ -2252,8 +1526,8 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
             },
         },
         {
-            "email": f"config-intermediate-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-config-intermediate",
+            "email": f"config-intermediate-{label.lower()}@example.com",
+            "group": f"{label.lower()}-config-intermediate",
             "payload": {
                 "image_modalities": [
                     {
@@ -2299,8 +1573,8 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
             },
         },
         {
-            "email": f"config-advanced-{project_type.lower()}@example.com",
-            "group": f"{project_type.lower()}-config-advanced",
+            "email": f"config-advanced-{label.lower()}@example.com",
+            "group": f"{label.lower()}-config-advanced",
             "payload": {
                 "image_modalities": [
                     {
@@ -2372,10 +1646,9 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} config workflow {scenario['group']}",
+                "name": f"{label} config workflow {scenario['group']}",
                 "description": "project configuration workflow",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -2392,17 +1665,17 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
         assert "defect_types" in initial_config
         assert initial_config["defect_types"] == [
             {
-                "name": f"DefectType1_{project_type}",
+                "name": "DefectType1",
                 "color": "#ef4444",
                 "definition": "",
             },
             {
-                "name": f"DefectType2_{project_type}",
+                "name": "DefectType2",
                 "color": "#f59e0b",
                 "definition": "",
             },
             {
-                "name": f"DefectType3_{project_type}",
+                "name": "DefectType3",
                 "color": "#3b82f6",
                 "definition": "",
             },
@@ -2429,187 +1702,20 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
         assert "process_settings" not in reloaded_config
 
 
-def test_project_configuration_file_naming_scheme_survives_save_and_reload(client):
-    headers = {
-        "X-User-Id": "config-filename-hierarchy@example.com",
-        "X-User-Groups": '["config-filename-hierarchy"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "Filename hierarchy persistence",
-            "description": "Verify filename decoding config persists",
-            "meta_group_id": "config-filename-hierarchy",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    initial_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_resp.status_code == 200, initial_resp.text
-    initial_config = initial_resp.json()["config"]
-    assert "file_naming_scheme" in initial_config
-
-    payload = {
-        **initial_config,
-        "file_naming_scheme": {
-            "use_filename_convention": False,
-            "hierarchy_levels": [
-                {"id": "drawing_number", "label": "Drawing", "abbreviation": "DWG"},
-                {"id": "lot_number", "label": "Lot", "abbreviation": "LT"},
-                {"id": "part_number", "label": "Part", "abbreviation": "PN"},
-                {"id": "serial_number", "label": "Serial", "abbreviation": "SN"},
-            ],
-            "image_descriptors": [
-                {"id": "view", "label": "View", "abbreviation": "VW"},
-                {"id": "modality", "label": "Modality", "abbreviation": "MD"},
-            ],
-        },
-    }
-
-    save_resp = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": payload},
-        headers=headers,
-    )
-    assert save_resp.status_code == 200, save_resp.text
-    assert (
-        save_resp.json()["config"]["file_naming_scheme"]
-        == payload["file_naming_scheme"]
-    )
-
-    reload_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_resp.status_code == 200, reload_resp.text
-    assert (
-        reload_resp.json()["config"]["file_naming_scheme"]
-        == payload["file_naming_scheme"]
-    )
-
-
-def test_pt1_project_configuration_strips_file_naming_scheme(client):
-    headers = {
-        "X-User-Id": "config-pt1-no-filenames@example.com",
-        "X-User-Groups": '["config-pt1-no-filenames"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT1 no filename configuration",
-            "description": "Verify PT1 hides filename decoding config",
-            "meta_group_id": "config-pt1-no-filenames",
-            "project_type": "PT1",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    initial_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_resp.status_code == 200, initial_resp.text
-    initial_config = initial_resp.json()["config"]
-    assert "file_naming_scheme" not in initial_config
-
-    payload = {
-        **initial_config,
-        "file_naming_scheme": {
-            "use_filename_convention": True,
-            "hierarchy_levels": [
-                {"id": "drawing_number", "label": "Drawing", "abbreviation": "D"},
-            ],
-            "image_descriptors": [
-                {"id": "view", "label": "View", "abbreviation": "V"},
-            ],
-        },
-    }
-    save_resp = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": payload},
-        headers=headers,
-    )
-    assert save_resp.status_code == 200, save_resp.text
-    assert "file_naming_scheme" not in save_resp.json()["config"]
-
-    reload_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_resp.status_code == 200, reload_resp.text
-    assert "file_naming_scheme" not in reload_resp.json()["config"]
-
-
-def test_project_configuration_metadata_parsers_survives_save_and_reload(client):
-    headers = {
-        "X-User-Id": "config-metadata-parsers@example.com",
-        "X-User-Groups": '["config-metadata-parsers"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "Metadata parser persistence",
-            "description": "Verify .nsipro parser config persists",
-            "meta_group_id": "config-metadata-parsers",
-            "project_type": "PT1",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    initial_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert initial_resp.status_code == 200, initial_resp.text
-    initial_config = initial_resp.json()["config"]
-    assert initial_config["metadata_parsers"]["nsipro"]["parser_id"] == "default"
-
-    payload = {
-        **initial_config,
-        "metadata_parsers": {
-            "nsipro": {
-                "parser_id": "deployment_a",
-            },
-        },
-    }
-
-    save_resp = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": payload},
-        headers=headers,
-    )
-    assert save_resp.status_code == 200, save_resp.text
-    assert save_resp.json()["config"]["metadata_parsers"] == payload["metadata_parsers"]
-
-    reload_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert reload_resp.status_code == 200, reload_resp.text
-    assert (
-        reload_resp.json()["config"]["metadata_parsers"] == payload["metadata_parsers"]
-    )
-
-
 def test_project_configuration_accepts_and_drops_legacy_invalid_hotkeys(client):
     """Hotkeys were retired: a legacy payload with invalid hotkeys is accepted
     and the retired sections are not persisted."""
-    project_type = "PT1"
+    label = "PT1"
     headers = {
-        "X-User-Id": f"config-hotkey-invalid-{project_type.lower()}@example.com",
-        "X-User-Groups": f'["{project_type.lower()}-config-hotkey-invalid"]',
+        "X-User-Id": f"config-hotkey-invalid-{label.lower()}@example.com",
+        "X-User-Groups": f'["{label.lower()}-config-hotkey-invalid"]',
     }
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} config hotkey invalid",
+            "name": f"{label} config hotkey invalid",
             "description": "project configuration hotkey validation",
-            "meta_group_id": f"{project_type.lower()}-config-hotkey-invalid",
-            "project_type": project_type,
+            "meta_group_id": f"{label.lower()}-config-hotkey-invalid",
         },
         headers=headers,
     )
@@ -2658,11 +1764,11 @@ def test_project_configuration_accepts_and_drops_legacy_invalid_hotkeys(client):
     assert reloaded_config["display_settings"] == {"inspection_tile_max_columns": 8}
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_configuration_clone_allows_same_project_type(client, project_type):
-    group = f"{project_type.lower()}-clone-same-type"
+def test_project_configuration_clone_between_projects(client):
+    label = "PT1"
+    group = f"{label.lower()}-clone-same-type"
     headers = {
-        "X-User-Id": f"{project_type.lower()}-clone-same-type@example.com",
+        "X-User-Id": f"{label.lower()}-clone-same-type@example.com",
         "X-User-Groups": f'["{group}"]',
     }
     project_ids = []
@@ -2670,10 +1776,9 @@ def test_project_configuration_clone_allows_same_project_type(client, project_ty
         response = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} clone {role}",
+                "name": f"{label} clone {role}",
                 "description": f"{role} for same-type clone contract",
                 "meta_group_id": group,
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -2687,9 +1792,7 @@ def test_project_configuration_clone_allows_same_project_type(client, project_ty
     )
     assert source_config_resp.status_code == 200, source_config_resp.text
     source_config = source_config_resp.json()["config"]
-    source_config["defect_types"][0]["definition"] = (
-        f"{project_type} same-type clone marker"
-    )
+    source_config["defect_types"][0]["definition"] = f"{label} same-type clone marker"
     save_resp = client.put(
         f"/api/projects/{source_project_id}/configuration",
         json={"config": source_config},
@@ -2718,33 +1821,31 @@ def test_project_configuration_clone_allows_same_project_type(client, project_ty
 
 
 def test_project_configuration_clone_requires_access_to_source_project(client):
-    project_type = "PT1"
+    label = "PT1"
     source_headers = {
-        "X-User-Id": f"clone-source-{project_type.lower()}@example.com",
-        "X-User-Groups": f'["{project_type.lower()}-clone-source"]',
+        "X-User-Id": f"clone-source-{label.lower()}@example.com",
+        "X-User-Groups": f'["{label.lower()}-clone-source"]',
     }
     target_headers = {
-        "X-User-Id": f"clone-target-{project_type.lower()}@example.com",
-        "X-User-Groups": f'["{project_type.lower()}-clone-target"]',
+        "X-User-Id": f"clone-target-{label.lower()}@example.com",
+        "X-User-Groups": f'["{label.lower()}-clone-target"]',
     }
 
     source_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} clone access source",
+            "name": f"{label} clone access source",
             "description": "source access control",
-            "meta_group_id": f"{project_type.lower()}-clone-source",
-            "project_type": project_type,
+            "meta_group_id": f"{label.lower()}-clone-source",
         },
         headers=source_headers,
     )
     target_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} clone access target",
+            "name": f"{label} clone access target",
             "description": "target access control",
-            "meta_group_id": f"{project_type.lower()}-clone-target",
-            "project_type": project_type,
+            "meta_group_id": f"{label.lower()}-clone-target",
         },
         headers=target_headers,
     )
@@ -2764,18 +1865,17 @@ def test_project_configuration_clone_requires_access_to_source_project(client):
 
 
 def test_project_configuration_clone_rejects_same_source_and_target_project(client):
-    project_type = "PT1"
+    label = "PT1"
     headers = {
-        "X-User-Id": f"clone-self-{project_type.lower()}@example.com",
-        "X-User-Groups": f'["{project_type.lower()}-clone-self"]',
+        "X-User-Id": f"clone-self-{label.lower()}@example.com",
+        "X-User-Groups": f'["{label.lower()}-clone-self"]',
     }
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} clone self",
+            "name": f"{label} clone self",
             "description": "clone self guard",
-            "meta_group_id": f"{project_type.lower()}-clone-self",
-            "project_type": project_type,
+            "meta_group_id": f"{label.lower()}-clone-self",
         },
         headers=headers,
     )
@@ -2794,67 +1894,19 @@ def test_project_configuration_clone_rejects_same_source_and_target_project(clie
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_configuration_clone_rejects_cross_project_type_source(
-    client, project_type
-):
-    source_type_by_target = {"PT1": "PT3", "PT3": "PT1"}
-    source_project_type = source_type_by_target[project_type]
-
-    group = f"{project_type.lower()}-clone-type-guard"
-    headers = {
-        "X-User-Id": f"{project_type.lower()}-clone-type-guard@example.com",
-        "X-User-Groups": f'["{group}"]',
-    }
-    target_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": f"{project_type} clone target",
-            "description": "target project for type guard",
-            "meta_group_id": group,
-            "project_type": project_type,
-        },
-        headers=headers,
-    )
-    source_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": f"{source_project_type} clone source",
-            "description": "cross-type source project",
-            "meta_group_id": group,
-            "project_type": source_project_type,
-        },
-        headers=headers,
-    )
-    assert target_resp.status_code == 201, target_resp.text
-    assert source_resp.status_code == 201, source_resp.text
-
-    clone_resp = client.post(
-        f"/api/projects/{target_resp.json()['id']}/configuration/clone",
-        json={"source_project_id": source_resp.json()["id"]},
-        headers=headers,
-    )
-    assert clone_resp.status_code == 400, clone_resp.text
-    assert (
-        clone_resp.json()["detail"]
-        == "source_project_id must belong to a project with the same project_type as the target project"
-    )
-
-
 def test_project_configuration_interface_layout_default_save_and_load(client):
-    project_type = "PT1"
-    group = f"{project_type.lower()}-layout-default"
+    label = "PT1"
+    group = f"{label.lower()}-layout-default"
     headers = {
-        "X-User-Id": f"{project_type.lower()}-layout-default@example.com",
+        "X-User-Id": f"{label.lower()}-layout-default@example.com",
         "X-User-Groups": f'["{group}"]',
     }
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} layout default project",
+            "name": f"{label} layout default project",
             "description": "layout default workflow",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -2892,36 +1944,34 @@ def test_project_configuration_interface_layout_default_save_and_load(client):
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_type_interface_layout_default_requires_admin_and_applies_to_matching_projects(
-    client, project_type
+def test_all_projects_interface_layout_default_requires_admin_and_applies_to_others(
+    client,
 ):
-    group = f"{project_type.lower()}-layout-type-default"
+    label = "PT1"
+    group = f"{label.lower()}-layout-type-default"
     admin_headers = {
-        "X-User-Id": f"{project_type.lower()}-layout-type-admin@example.com",
+        "X-User-Id": f"{label.lower()}-layout-type-admin@example.com",
         "X-User-Groups": f'["{group}","admins"]',
     }
+    # A real Engineer (unassigned users are Engineers), not the debug admin.
     non_admin_headers = {
-        "X-User-Id": f"{project_type.lower()}-layout-type-user@example.com",
-        "X-User-Groups": f'["{group}"]',
+        "X-User-Email": f"{label.lower()}-layout-type-user@example.com"
     }
     source_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} layout type source",
+            "name": f"{label} layout type source",
             "description": "layout type source",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=admin_headers,
     )
     target_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} layout type target",
+            "name": f"{label} layout type target",
             "description": "layout type target",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=admin_headers,
     )
@@ -2935,14 +1985,14 @@ def test_project_type_interface_layout_default_requires_admin_and_applies_to_mat
         "layout": {"type": "row", "children": [{"type": "tabset", "children": []}]},
     }
     forbidden_resp = client.post(
-        f"/api/projects/{source_project_id}/configuration/interface-layout/project-type-default",
+        f"/api/projects/{source_project_id}/configuration/interface-layout/all-projects-default",
         json={"layout_model": layout_model},
         headers=non_admin_headers,
     )
     assert forbidden_resp.status_code == 403, forbidden_resp.text
 
     save_resp = client.post(
-        f"/api/projects/{source_project_id}/configuration/interface-layout/project-type-default",
+        f"/api/projects/{source_project_id}/configuration/interface-layout/all-projects-default",
         json={"layout_model": layout_model},
         headers=admin_headers,
     )
@@ -2958,131 +2008,57 @@ def test_project_type_interface_layout_default_requires_admin_and_applies_to_mat
     )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_load_test_data_seeds_project_type_fixtures(client, project_type):
+def test_load_test_data_seeds_pt1_fixture_images(client):
+    label = "PT1"
     headers = {
-        "X-User-Id": f"loader-{project_type.lower()}@example.com",
-        "X-User-Groups": f'["{project_type.lower()}-loader"]',
+        "X-User-Id": f"loader-{label.lower()}@example.com",
+        "X-User-Groups": f'["{label.lower()}-loader"]',
     }
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"{project_type} loader project",
+            "name": f"{label} loader project",
             "description": "test data loader coverage",
-            "meta_group_id": f"{project_type.lower()}-loader",
-            "project_type": project_type,
+            "meta_group_id": f"{label.lower()}-loader",
         },
         headers=headers,
     )
     assert project_resp.status_code == 201, project_resp.text
     project_id = project_resp.json()["id"]
 
-    with patch("services.inspection.test_fixture_images.upload_file_to_s3", return_value=True):
+    with patch(
+        "services.inspection.test_fixture_images.upload_file_to_s3", return_value=True
+    ):
         load_resp = client.post(
             f"/api/projects/{project_id}/load-test-data", headers=headers
         )
 
     assert load_resp.status_code == 200, load_resp.text
     payload = load_resp.json()
-    assert payload["project_type"] == project_type
+    assert "project_type" not in payload
     assert payload["images_received"] > 0
-    if project_type == "PT1":
-        assert payload["ingest"]["counters"]["parts_received"] == 0
-    else:
-        assert payload["ingest"]["counters"]["parts_received"] > 0
+    assert payload["ingest"]["counters"]["parts_received"] == 0
 
     parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)
     assert parts_resp.status_code == 200, parts_resp.text
     parts = parts_resp.json()
-    if project_type == "PT1":
-        assert parts == []
-        assert payload["images_received"] == 20
-        images_resp = client.get(
-            f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
-            headers=headers,
-        )
-        assert images_resp.status_code == 200, images_resp.text
-        images = images_resp.json()
-        filenames = {image["filename"] for image in images}
-        assert "D1001_LOT01_SET01_SN0001_front_visual_false.jpg" in filenames
-        assert "D1002_LOT02_SET01_SN0004_back_heatmap_true.jpg" in filenames
-        assert "D1001_LOT01_SET01_SN0001_front_segmentation_true.txt" in filenames
-        assert "D1002_LOT02_SET01_SN0004_back_segmentation_true.txt" in filenames
-        first_image_metadata = images[0]["metadata"]
-        assert first_image_metadata["source"] == "vista-test-data"
-        assert first_image_metadata["design_number"].startswith("D")
-        assert all("source_images" not in image["metadata"] for image in images)
-        return
-
-    assert parts
-    if project_type == "PT3":
-        assert parts[0]["metadata"]["mpr"]["axis_labels"] == ["XY", "XZ", "YZ"]
-        assert parts[0]["metadata"]["volume_shape"] == {
-            "axial": 64,
-            "coronal": 96,
-            "sagittal": 128,
-        }
-        source_images = parts[0]["metadata"]["source_images"]
-        assert len(source_images) == 128
-        base_images = [
-            source_image
-            for source_image in source_images
-            if not source_image["metadata"].get("overlay")
-        ]
-        overlay_images = [
-            source_image
-            for source_image in source_images
-            if source_image["metadata"].get("overlay")
-        ]
-        assert len(base_images) == 64
-        assert len(overlay_images) == 64
-        slice_16 = next(
-            source_image
-            for source_image in base_images
-            if source_image["filename"] == "PT3_GEOMETRIC_DUAL_LABEL_Z016.png"
-        )
-        assert slice_16["metadata"]["slice_index"] == 16
-        overlay_16 = next(
-            source_image
-            for source_image in overlay_images
-            if source_image["filename"] == "PT3_GEOMETRIC_DUAL_LABEL_Z016_overlay.png"
-        )
-        assert (
-            overlay_16["metadata"]["overlay_base_filename"]
-            == "PT3_GEOMETRIC_DUAL_LABEL_Z016.png"
-        )
-        assert overlay_16["metadata"]["modality"] == "segmentation"
-        nsipro_metadata = parts[0]["metadata"]["nsipro_metadata"]
-        assert nsipro_metadata["source_filename"] == "PT3_GEOMETRIC_DUAL_LABEL.nsipro"
-        assert nsipro_metadata["parser"] == "nsipro-key-value"
-        assert nsipro_metadata["metadata"]["Application"][
-            "application_info"
-        ].startswith("NIS-Elements")
-        assert (
-            nsipro_metadata["metadata"]["Microscope"]["microscope_name"]
-            == "Nikon Ti2-E Inverted Microscope"
-        )
-        assert nsipro_metadata["metadata"]["Camera"]["exposure_ms"] == 12.5
-        assert nsipro_metadata["metadata"]["Volume"]["slices"] == 64
-    else:
-        source_images = [
-            source_image
-            for part in parts
-            for source_image in part["metadata"].get("source_images", [])
-        ]
-        filenames = {source_image["filename"] for source_image in source_images}
-        assert payload["images_received"] == 20
-        assert "D1001_LOT01_SET01_SN0001_front_segmentation_true.txt" in filenames
-        assert "D1002_LOT02_SET01_SN0004_back_segmentation_true.txt" in filenames
-        text_overlay = next(
-            source_image
-            for source_image in source_images
-            if source_image["filename"]
-            == "D1001_LOT01_SET01_SN0001_front_segmentation_true.txt"
-        )
-        assert text_overlay["overlay"] is True
-        assert text_overlay["modality"] == "segmentation"
-        assert parts[0]["metadata"]["design_number"].startswith("D")
+    assert parts == []
+    assert payload["images_received"] == 20
+    images_resp = client.get(
+        f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
+        headers=headers,
+    )
+    assert images_resp.status_code == 200, images_resp.text
+    images = images_resp.json()
+    filenames = {image["filename"] for image in images}
+    assert "D1001_LOT01_SET01_SN0001_front_visual_false.jpg" in filenames
+    assert "D1002_LOT02_SET01_SN0004_back_heatmap_true.jpg" in filenames
+    assert "D1001_LOT01_SET01_SN0001_front_segmentation_true.txt" in filenames
+    assert "D1002_LOT02_SET01_SN0004_back_segmentation_true.txt" in filenames
+    first_image_metadata = images[0]["metadata"]
+    assert first_image_metadata["source"] == "vista-test-data"
+    assert first_image_metadata["design_number"].startswith("D")
+    assert all("source_images" not in image["metadata"] for image in images)
 
 
 def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
@@ -3096,7 +2072,6 @@ def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
             "name": "PT1 loader cache regression",
             "description": "reproduce stale image-list cache after load test data",
             "meta_group_id": "pt1-loader-cache",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -3110,7 +2085,9 @@ def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
     assert empty_images_resp.status_code == 200, empty_images_resp.text
     assert empty_images_resp.json() == []
 
-    with patch("services.inspection.test_fixture_images.upload_file_to_s3", return_value=True):
+    with patch(
+        "services.inspection.test_fixture_images.upload_file_to_s3", return_value=True
+    ):
         load_resp = client.post(
             f"/api/projects/{project_id}/load-test-data", headers=headers
         )
@@ -3133,123 +2110,12 @@ def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
     assert image_ids == {image["id"] for image in images}
 
 
-def test_pt3_load_test_data_survives_fixture_image_upload_failure(client):
-    headers = {
-        "X-User-Id": "loader-pt3-nos3@example.com",
-        "X-User-Groups": '["pt3-loader-nos3"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 loader without object storage",
-            "description": "reproduce load test data button failure",
-            "meta_group_id": "pt3-loader-nos3",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    with patch("services.inspection.test_fixture_images.upload_file_to_s3", return_value=False):
-        load_resp = client.post(
-            f"/api/projects/{project_id}/load-test-data", headers=headers
-        )
-
-    assert load_resp.status_code == 200, load_resp.text
-    payload = load_resp.json()
-    assert payload["project_type"] == "PT3"
-    assert payload["images_created"] == 128
-    assert payload["ingest"]["counters"]["parts_created"] == 1
-
-    images_resp = client.get(
-        f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
-        headers=headers,
-    )
-    assert images_resp.status_code == 200, images_resp.text
-    images = images_resp.json()
-    assert len(images) == 128
-    assert images[0]["metadata"]["storage_status"] == "metadata_only"
-    assert images[0]["metadata"]["builtin_fixture_filename"] == images[0]["filename"]
-    slice_16 = next(
-        image
-        for image in images
-        if image["filename"] == "PT3_GEOMETRIC_DUAL_LABEL_Z016.png"
-    )
-    assert slice_16["metadata"]["slice_index"] == 16
-    overlay_16 = next(
-        image
-        for image in images
-        if image["filename"] == "PT3_GEOMETRIC_DUAL_LABEL_Z016_overlay.png"
-    )
-    assert overlay_16["metadata"]["overlay"] is True
-    assert (
-        overlay_16["metadata"]["overlay_base_filename"]
-        == "PT3_GEOMETRIC_DUAL_LABEL_Z016.png"
-    )
-
-    parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_resp.status_code == 200, parts_resp.text
-    part_metadata = parts_resp.json()[0]["metadata"]
-    assert part_metadata["mpr"]["axis_labels"] == ["XY", "XZ", "YZ"]
-    assert part_metadata["volume_shape"] == {
-        "axial": 64,
-        "coronal": 96,
-        "sagittal": 128,
-    }
-    assert len(part_metadata["source_images"]) == 128
-
-
-def test_pt3_load_test_data_survives_fixture_image_upload_exception(client):
-    headers = {
-        "X-User-Id": "loader-pt3-exception@example.com",
-        "X-User-Groups": '["pt3-loader-exception"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "PT3 loader with object storage exception",
-            "description": "reproduce load test data button runtime upload failure",
-            "meta_group_id": "pt3-loader-exception",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    with patch(
-        "services.inspection.test_fixture_images.upload_file_to_s3",
-        side_effect=RuntimeError("storage unavailable"),
-    ):
-        load_resp = client.post(
-            f"/api/projects/{project_id}/load-test-data", headers=headers
-        )
-
-    assert load_resp.status_code == 200, load_resp.text
-    payload = load_resp.json()
-    assert payload["project_type"] == "PT3"
-    assert payload["images_created"] == 128
-    assert payload["ingest"]["counters"]["parts_created"] == 1
-
-    images_resp = client.get(
-        f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
-        headers=headers,
-    )
-    assert images_resp.status_code == 200, images_resp.text
-    images = images_resp.json()
-    assert len(images) == 128
-    assert images[0]["metadata"]["storage_status"] == "metadata_only"
-
-
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
-    client, project_type
-):
+def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(client):
+    label = "PT1"
     scenarios = [
         {
             "name": "basic",
-            "group": f"{project_type.lower()}-ingest-basic",
+            "group": f"{label.lower()}-ingest-basic",
             "payload": {
                 "batches": [
                     {
@@ -3275,7 +2141,7 @@ def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
         },
         {
             "name": "unassigned",
-            "group": f"{project_type.lower()}-ingest-unassigned",
+            "group": f"{label.lower()}-ingest-unassigned",
             "payload": {
                 "batches": [],
                 "unassigned_parts": [
@@ -3302,7 +2168,7 @@ def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
         },
         {
             "name": "intermediate",
-            "group": f"{project_type.lower()}-ingest-intermediate",
+            "group": f"{label.lower()}-ingest-intermediate",
             "payload": {
                 "batches": [
                     {
@@ -3343,7 +2209,7 @@ def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
         },
         {
             "name": "advanced",
-            "group": f"{project_type.lower()}-ingest-advanced",
+            "group": f"{label.lower()}-ingest-advanced",
             "seed_first": {
                 "batches": [
                     {
@@ -3404,16 +2270,15 @@ def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
 
     for scenario in scenarios:
         headers = {
-            "X-User-Id": f"{scenario['name']}-{project_type.lower()}@example.com",
+            "X-User-Id": f"{scenario['name']}-{label.lower()}@example.com",
             "X-User-Groups": f'["{scenario["group"]}"]',
         }
         project_resp = client.post(
             "/api/projects/",
             json={
-                "name": f"{project_type} ingest workflow {scenario['name']}",
+                "name": f"{label} ingest workflow {scenario['name']}",
                 "description": "bulk ingest discrepancy workflow",
                 "meta_group_id": scenario["group"],
-                "project_type": project_type,
             },
             headers=headers,
         )
@@ -3453,414 +2318,6 @@ def test_bulk_ingest_supports_progressive_users_with_discrepancy_counters(
             assert parts[0]["metadata"]["set_number"] == "SET01"
 
 
-def test_bulk_ingest_dereferences_associated_nsipro_metadata(client):
-    headers = {
-        "X-User-Id": "nsipro-ingest@example.com",
-        "X-User-Groups": '["nsipro-ingest"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "Nsipro ingest project",
-            "description": "backend authoritative associated metadata ingest",
-            "meta_group_id": "nsipro-ingest",
-            "project_type": "PT1",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    metadata_key = "associated_upload_metadata:scan.nsipro:testhash"
-    metadata_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": metadata_key,
-            "value": {
-                "kind": "associated_image_upload_metadata",
-                "filename": "scan.nsipro",
-                "file_type": "nsipro",
-                "parser": "nsipro-key-value",
-                "parser_id": "default",
-                "parser_version": "1.0.0",
-                "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                "source_filename": "scan.nsipro",
-                "content_hash": "testhash",
-                "metadata": {"capture": {"operator": "alice", "exposure": 12}},
-            },
-        },
-        headers=headers,
-    )
-    assert metadata_resp.status_code == 201, metadata_resp.text
-
-    ingest_resp = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "batches": [],
-            "unassigned_parts": [
-                {
-                    "serial_number": "NSIPRO-001",
-                    "display_name": "NSIPRO part",
-                    "metadata": {
-                        "associated_metadata_ref": metadata_key,
-                        "associated_metadata": {
-                            "project_metadata_key": metadata_key,
-                            "file_type": "nsipro",
-                            "parser_id": "default",
-                            "parser_version": "1.0.0",
-                            "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                        },
-                        "source_images": [
-                            {
-                                "filename": "front.png",
-                                "side": "front",
-                                "modality": "visual",
-                                "associated_metadata_ref": metadata_key,
-                                "associated_metadata": {
-                                    "project_metadata_key": metadata_key,
-                                    "file_type": "nsipro",
-                                    "parser_id": "default",
-                                    "parser_version": "1.0.0",
-                                    "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                                },
-                            }
-                        ],
-                    },
-                }
-            ],
-        },
-        headers=headers,
-    )
-    assert ingest_resp.status_code == 200, ingest_resp.text
-
-    parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_resp.status_code == 200, parts_resp.text
-    parts = parts_resp.json()
-    assert len(parts) == 1
-    metadata = parts[0]["metadata"]
-    assert metadata["nsipro_metadata"] == {
-        "capture": {"operator": "alice", "exposure": 12}
-    }
-    assert metadata["nsipro_payload"]["parser_id"] == "default"
-    assert (
-        metadata["nsipro_payload"]["parser_hash"]
-        == "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df"
-    )
-    source_image = metadata["source_images"][0]
-    assert (
-        source_image["nsipro_payload_ref"]
-        == metadata["nsipro_payload_ref"]
-        == metadata_key
-    )
-    assert "nsipro_payload" not in source_image
-    assert metadata["nsipro_payload"]["metadata"] == metadata["nsipro_metadata"]
-
-    replacement_key = "associated_upload_metadata:scan-updated.nsipro:updatedhash"
-    replacement_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": replacement_key,
-            "value": {
-                "kind": "associated_image_upload_metadata",
-                "filename": "scan-updated.nsipro",
-                "file_type": "nsipro",
-                "parser": "nsipro-key-value",
-                "parser_id": "default",
-                "parser_version": "1.0.0",
-                "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                "source_filename": "scan-updated.nsipro",
-                "content_hash": "updatedhash",
-                "metadata": {"capture": {"operator": "bob", "exposure": 18}},
-            },
-        },
-        headers=headers,
-    )
-    assert replacement_resp.status_code == 201, replacement_resp.text
-
-    update_resp = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "batches": [],
-            "unassigned_parts": [
-                {
-                    "serial_number": "NSIPRO-001",
-                    "display_name": "NSIPRO part",
-                    "metadata": {
-                        "source_images": [
-                            {
-                                "filename": "front.png",
-                                "side": "front",
-                                "modality": "visual",
-                                "associated_metadata_ref": replacement_key,
-                                "associated_metadata": {
-                                    "project_metadata_key": replacement_key,
-                                    "file_type": "nsipro",
-                                    "parser_id": "default",
-                                    "parser_version": "1.0.0",
-                                    "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                                },
-                            }
-                        ],
-                    },
-                }
-            ],
-        },
-        headers=headers,
-    )
-    assert update_resp.status_code == 200, update_resp.text
-    assert update_resp.json()["counters"]["parts_skipped_existing"] == 1
-
-    updated_parts_resp = client.get(
-        f"/api/projects/{project_id}/parts", headers=headers
-    )
-    assert updated_parts_resp.status_code == 200, updated_parts_resp.text
-    updated_metadata = updated_parts_resp.json()[0]["metadata"]
-    assert updated_metadata["nsipro_metadata"] == {
-        "capture": {"operator": "bob", "exposure": 18}
-    }
-    updated_source = updated_metadata["source_images"][0]
-    assert (
-        updated_source["nsipro_payload_ref"]
-        == updated_metadata["nsipro_payload_ref"]
-        == replacement_key
-    )
-    assert "nsipro_payload" not in updated_source
-    assert (
-        updated_metadata["nsipro_payload"]["source_filename"] == "scan-updated.nsipro"
-    )
-    assert (
-        updated_metadata["nsipro_payload"]["metadata"]
-        == updated_metadata["nsipro_metadata"]
-    )
-
-
-def test_bulk_ingest_persists_deployment_nsipro_custom_fields_after_dereference(client):
-    headers = {
-        "X-User-Id": "nsipro-deployment@example.com",
-        "X-User-Groups": '["nsipro-deployment"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "Deployment nsipro ingest project",
-            "description": "backend authoritative deployment .nsipro ingest",
-            "meta_group_id": "nsipro-deployment",
-            "project_type": "PT3",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    config_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert config_resp.status_code == 200, config_resp.text
-    config = config_resp.json()["config"]
-    config["metadata_parsers"] = {"nsipro": {"parser_id": "deployment_a"}}
-    save_config_resp = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": config},
-        headers=headers,
-    )
-    assert save_config_resp.status_code == 200, save_config_resp.text
-
-    metadata_key = "associated_upload_metadata:deployment-a.nsipro:deploymenthash"
-    metadata_text = "\n".join(
-        [
-            "[Deployment]",
-            "Deployment ID = DEP-42",
-            "Line ID = LINE-7",
-            "Build Number = 118",
-            "[Custom Fields]",
-            "Inspection Lot = LOT-ALPHA",
-            "Operator Badge = QA-17",
-            "Scan Mode = micro CT",
-        ]
-    )
-    metadata_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": metadata_key,
-            "value": {
-                "kind": "associated_image_upload_metadata",
-                "filename": "deployment-a.nsipro",
-                "file_type": "nsipro",
-                "parser": "nsipro-key-value",
-                "parser_id": "deployment_a",
-                "parser_version": "1.0.0",
-                "parser_hash": "sha256:d1c01fbbf53558bc44e1fcc73a8f537f0feec684ef38b8c919beefb59c1be6bb",
-                "source_filename": "deployment-a.nsipro",
-                "content_hash": "deploymenthash",
-                "raw_text": metadata_text,
-            },
-        },
-        headers=headers,
-    )
-    assert metadata_resp.status_code == 201, metadata_resp.text
-
-    ingest_resp = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "batches": [
-                {
-                    "name": "PT3_DEPLOYMENT_STACK",
-                    "description": "PT3 deployment stack",
-                    "parts": [
-                        {
-                            "serial_number": "DEP-PT3-001",
-                            "display_name": "Deployment PT3 part",
-                            "metadata": {
-                                "project_type": "PT3",
-                                "volume_stack_id": "stack-deployment-a",
-                                "associated_metadata_ref": metadata_key,
-                                "associated_metadata": {
-                                    "project_metadata_key": metadata_key,
-                                    "file_type": "nsipro",
-                                    "parser_id": "deployment_a",
-                                    "parser_version": "1.0.0",
-                                    "parser_hash": "sha256:d1c01fbbf53558bc44e1fcc73a8f537f0feec684ef38b8c919beefb59c1be6bb",
-                                },
-                                "source_images": [
-                                    {
-                                        "filename": "slice-001.png",
-                                        "image_id": "slice-001",
-                                        "slice_axis": "z",
-                                        "slice_index": 1,
-                                        "associated_metadata_ref": metadata_key,
-                                        "associated_metadata": {
-                                            "project_metadata_key": metadata_key,
-                                            "file_type": "nsipro",
-                                            "parser_id": "deployment_a",
-                                            "parser_version": "1.0.0",
-                                            "parser_hash": "sha256:d1c01fbbf53558bc44e1fcc73a8f537f0feec684ef38b8c919beefb59c1be6bb",
-                                        },
-                                    }
-                                ],
-                            },
-                        }
-                    ],
-                }
-            ],
-            "unassigned_parts": [],
-        },
-        headers=headers,
-    )
-    assert ingest_resp.status_code == 200, ingest_resp.text
-
-    parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_resp.status_code == 200, parts_resp.text
-    parts = parts_resp.json()
-    assert len(parts) == 1
-    metadata = parts[0]["metadata"]
-    assert metadata["nsipro_metadata"] == {
-        "deployment": {
-            "deployment_id": "DEP-42",
-            "line_id": "LINE-7",
-            "build_number": 118,
-        },
-        "custom_fields": {
-            "inspection_lot": "LOT-ALPHA",
-            "operator_badge": "QA-17",
-            "scan_mode": "micro CT",
-        },
-    }
-    assert metadata["nsipro_payload"]["parser_id"] == "deployment_a"
-    source_image = metadata["source_images"][0]
-    assert (
-        source_image["nsipro_payload_ref"]
-        == metadata["nsipro_payload_ref"]
-        == metadata_key
-    )
-    assert "nsipro_payload" not in source_image
-    assert metadata["nsipro_payload"]["metadata"] == metadata["nsipro_metadata"]
-    assert (
-        metadata["nsipro_payload"]["parser_hash"]
-        == "sha256:d1c01fbbf53558bc44e1fcc73a8f537f0feec684ef38b8c919beefb59c1be6bb"
-    )
-
-
-def test_bulk_ingest_strict_nsipro_parser_contract_rejects_mismatched_payload(client):
-    headers = {
-        "X-User-Id": "nsipro-strict@example.com",
-        "X-User-Groups": '["nsipro-strict"]',
-    }
-    project_resp = client.post(
-        "/api/projects/",
-        json={
-            "name": "Strict nsipro ingest project",
-            "description": "strict parser contract",
-            "meta_group_id": "nsipro-strict",
-            "project_type": "PT1",
-        },
-        headers=headers,
-    )
-    assert project_resp.status_code == 201, project_resp.text
-    project_id = project_resp.json()["id"]
-
-    config_resp = client.get(
-        f"/api/projects/{project_id}/configuration", headers=headers
-    )
-    assert config_resp.status_code == 200, config_resp.text
-    config = config_resp.json()["config"]
-    config["metadata_parsers"] = {
-        "nsipro": {
-            "parser_id": "default",
-            "parser_version": "1.0.0",
-            "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-            "strict_version_match": True,
-        }
-    }
-    save_resp = client.put(
-        f"/api/projects/{project_id}/configuration",
-        json={"config": config},
-        headers=headers,
-    )
-    assert save_resp.status_code == 200, save_resp.text
-
-    metadata_key = "associated_upload_metadata:strict.nsipro:testhash"
-    metadata_resp = client.post(
-        f"/api/projects/{project_id}/metadata",
-        json={
-            "key": metadata_key,
-            "value": {
-                "filename": "strict.nsipro",
-                "file_type": "nsipro",
-                "parser_id": "default",
-                "parser_version": "1.0.0",
-                "parser_hash": "sha256:3295a8f571b23a6bb2a5ae1ef21e5500d39fdabf209ea122d7352f65d1b217df",
-                "metadata": {"operator": "alice"},
-            },
-        },
-        headers=headers,
-    )
-    assert metadata_resp.status_code == 201, metadata_resp.text
-
-    ingest_resp = client.post(
-        f"/api/projects/{project_id}/ingest",
-        json={
-            "unassigned_parts": [
-                {
-                    "serial_number": "NSIPRO-STRICT-001",
-                    "metadata": {
-                        "associated_metadata_ref": metadata_key,
-                        "associated_metadata": {
-                            "project_metadata_key": metadata_key,
-                            "file_type": "nsipro",
-                            "parser_id": "deployment_b",
-                            "parser_version": "1.0.0",
-                            "parser_hash": "sha256:5992e0724aa1667d6069e6943dac78a43c6a2526b070f7f8d78980cead254ba0",
-                        },
-                    },
-                }
-            ]
-        },
-        headers=headers,
-    )
-    assert ingest_resp.status_code == 422
-    assert ".nsipro parser contract mismatch" in ingest_resp.json()["detail"]
-
-
 def _create_project_for_part_image_tests(client, name="Part Image Project"):
     headers = {
         "X-User-Id": "parts-images@example.com",
@@ -3872,7 +2329,6 @@ def _create_project_for_part_image_tests(client, name="Part Image Project"):
             "name": name,
             "description": None,
             "meta_group_id": "parts-images",
-            "project_type": "PT1",
         },
         headers=headers,
     )
@@ -3891,23 +2347,6 @@ def _upload_part_test_image(
     response = client.post(
         f"/api/projects/{project_id}/images",
         files={"file": (filename, buffer, "image/png")},
-        data=data,
-        headers=headers,
-    )
-    assert response.status_code == 201, response.text
-    return response.json()
-
-
-def _upload_part_test_volume(
-    client, project_id, headers, filename, array, metadata=None
-):
-    buffer = io.BytesIO()
-    np.save(buffer, np.asarray(array), allow_pickle=False)
-    buffer.seek(0)
-    data = {"metadata": json.dumps(metadata)} if metadata is not None else None
-    response = client.post(
-        f"/api/projects/{project_id}/images",
-        files={"file": (filename, buffer, "application/octet-stream")},
         data=data,
         headers=headers,
     )
@@ -4362,150 +2801,6 @@ def test_delete_part_removes_part_without_deleting_images(client):
     ]
 
 
-def _drop_part_metadata_fields_table():
-    async def drop_table():
-        async with engine.begin() as conn:
-            await conn.execute(text("DROP TABLE inspection_part_metadata_fields"))
-
-    asyncio.get_event_loop().run_until_complete(drop_table())
-
-
-def _replace_part_metadata_fields_table_without_project_id(part_id):
-    async def replace_table():
-        async with engine.begin() as conn:
-            await conn.execute(text("DROP TABLE inspection_part_metadata_fields"))
-            await conn.execute(
-                text(
-                    """
-                CREATE TABLE inspection_part_metadata_fields (
-                    id VARCHAR PRIMARY KEY,
-                    part_id VARCHAR NOT NULL,
-                    source_ref VARCHAR NOT NULL,
-                    field_path_hash VARCHAR NOT NULL
-                )
-                """
-                )
-            )
-            await conn.execute(
-                text(
-                    """
-                    INSERT INTO inspection_part_metadata_fields (
-                        id,
-                        part_id,
-                        source_ref,
-                        field_path_hash
-                    ) VALUES (
-                        :id,
-                        :part_id,
-                        'legacy-source',
-                        'legacy-path-hash'
-                    )
-                    """
-                ),
-                {"id": str(uuid.uuid4()), "part_id": str(part_id)},
-            )
-
-    asyncio.get_event_loop().run_until_complete(replace_table())
-
-
-def test_delete_part_succeeds_when_metadata_field_table_is_missing(client):
-    project_id, headers = _create_project_for_part_image_tests(
-        client,
-        "Delete part without metadata fields table project",
-    )
-    part_response = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={"serial_number": "SN-DELETE-MISSING-FIELDS"},
-        headers=headers,
-    )
-    assert part_response.status_code == 201, part_response.text
-    part_id = part_response.json()["id"]
-    _drop_part_metadata_fields_table()
-
-    delete_response = client.delete(
-        f"/api/projects/{project_id}/parts/{part_id}", headers=headers
-    )
-    assert delete_response.status_code == 204, delete_response.text
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    assert parts_response.json() == []
-
-
-def test_delete_part_succeeds_when_metadata_field_table_lacks_project_id(client):
-    project_id, headers = _create_project_for_part_image_tests(
-        client,
-        "Delete part with legacy metadata fields table project",
-    )
-    part_response = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={"serial_number": "SN-DELETE-LEGACY-FIELDS"},
-        headers=headers,
-    )
-    assert part_response.status_code == 201, part_response.text
-    part_id = part_response.json()["id"]
-    _replace_part_metadata_fields_table_without_project_id(part_id)
-
-    delete_response = client.delete(
-        f"/api/projects/{project_id}/parts/{part_id}", headers=headers
-    )
-    assert delete_response.status_code == 204, delete_response.text
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    assert parts_response.json() == []
-
-
-def test_delete_all_parts_succeeds_when_metadata_field_table_lacks_project_id(client):
-    project_id, headers = _create_project_for_part_image_tests(
-        client,
-        "Bulk delete with legacy metadata fields table project",
-    )
-    part_ids = []
-    for serial_number in ("SN-BULK-LEGACY-FIELDS-1", "SN-BULK-LEGACY-FIELDS-2"):
-        part_response = client.post(
-            f"/api/projects/{project_id}/parts",
-            json={"serial_number": serial_number},
-            headers=headers,
-        )
-        assert part_response.status_code == 201, part_response.text
-        part_ids.append(part_response.json()["id"])
-    _replace_part_metadata_fields_table_without_project_id(part_ids[0])
-
-    delete_response = client.delete(
-        f"/api/projects/{project_id}/parts", headers=headers
-    )
-    assert delete_response.status_code == 204, delete_response.text
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    assert parts_response.json() == []
-
-
-def test_delete_all_parts_succeeds_when_metadata_field_table_is_missing(client):
-    project_id, headers = _create_project_for_part_image_tests(
-        client,
-        "Bulk delete without metadata fields table project",
-    )
-    for serial_number in ("SN-BULK-MISSING-FIELDS-1", "SN-BULK-MISSING-FIELDS-2"):
-        part_response = client.post(
-            f"/api/projects/{project_id}/parts",
-            json={"serial_number": serial_number},
-            headers=headers,
-        )
-        assert part_response.status_code == 201, part_response.text
-    _drop_part_metadata_fields_table()
-
-    delete_response = client.delete(
-        f"/api/projects/{project_id}/parts", headers=headers
-    )
-    assert delete_response.status_code == 204, delete_response.text
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    assert parts_response.json() == []
-
-
 def test_delete_all_parts_is_project_scoped_idempotent_and_preserves_images_and_batches(
     client,
 ):
@@ -4679,111 +2974,43 @@ def test_overlay_assignment_maps_overlay_to_base_image(client):
     assert overlay_records[0]["modality"] == "heatmap"
 
 
-def test_volume_assignment_preserves_scalar_source_and_rgba_overlay_layout(client):
+def _upload_part_test_mode_image(client, project_id, headers, filename, mode, metadata):
+    image = Image.new(mode, (4, 3))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    response = client.post(
+        f"/api/projects/{project_id}/images",
+        files={"file": (filename, buffer, "image/png")},
+        data={"metadata": json.dumps(metadata)},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_reassignment_refreshes_stale_layout_and_keeps_assignment_state(client):
     project_id, headers = _create_project_for_part_image_tests(
         client,
-        "Scalar source with RGBA overlay project",
+        "Refresh stale assignment metadata",
     )
-    base = _upload_part_test_volume(
+    base = _upload_part_test_mode_image(
         client,
         project_id,
         headers,
-        "base-volume.npy",
-        np.arange(2 * 3 * 4, dtype=np.uint16).reshape((2, 3, 4)),
-        {"side": "axial", "modality": "volume"},
+        "fresh-scalar.png",
+        "L",
+        {"side": "front", "modality": "visual"},
     )
-    overlay_array = np.zeros((2, 3, 4, 4), dtype=np.uint8)
-    overlay_array[..., 0] = 255
-    overlay_array[..., 3] = 128
-    overlay = _upload_part_test_volume(
+    overlay = _upload_part_test_mode_image(
         client,
         project_id,
         headers,
-        "segments-rgba.npy",
-        overlay_array,
+        "fresh-overlay.png",
+        "RGBA",
         {"modality": "segments", "overlay": True},
     )
-    part_response = client.post(
-        f"/api/projects/{project_id}/parts",
-        json={"serial_number": "PT3-RGBA", "display_name": "RGBA overlay target"},
-        headers=headers,
-    )
-    assert part_response.status_code == 201, part_response.text
-    part_id = part_response.json()["id"]
-
-    assign_base = client.post(
-        f"/api/projects/{project_id}/parts/image-assignments",
-        json={
-            "filename": base["filename"],
-            "image_id": base["id"],
-            "to_part_id": part_id,
-        },
-        headers=headers,
-    )
-    assert assign_base.status_code == 200, assign_base.text
-    assign_overlay = client.post(
-        f"/api/projects/{project_id}/parts/overlay-assignments",
-        json={
-            "overlay_filename": overlay["filename"],
-            "overlay_image_id": overlay["id"],
-            "base_filename": base["filename"],
-            "base_image_id": base["id"],
-        },
-        headers=headers,
-    )
-    assert assign_overlay.status_code == 200, assign_overlay.text
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    source_images = parts_response.json()[0]["metadata"]["source_images"]
-    base_record = next(
-        record for record in source_images if record["image_id"] == base["id"]
-    )
-    overlay_record = next(
-        record for record in source_images if record["image_id"] == overlay["id"]
-    )
-
-    assert base_record["volume_shape"] == {"axial": 2, "coronal": 3, "sagittal": 4}
-    assert base_record["channel_count"] == 1
-    assert base_record["color_mode"] == "scalar"
-    assert base_record["metadata"]["color_mode"] == "scalar"
-    assert overlay_record["volume_shape"] == {"axial": 2, "coronal": 3, "sagittal": 4}
-    assert overlay_record["channel_count"] == 4
-    assert overlay_record["color_mode"] == "rgba"
-    assert overlay_record["metadata"]["channel_count"] == 4
-    assert overlay_record["overlay"] is True
-    assert overlay_record["overlay_base_image_id"] == base["id"]
-
-
-def test_reassignment_refreshes_legacy_volume_layout_and_keeps_assignment_state(client):
-    project_id, headers = _create_project_for_part_image_tests(
-        client,
-        "Refresh legacy volume assignment metadata",
-    )
-    base = _upload_part_test_volume(
-        client,
-        project_id,
-        headers,
-        "fresh-scalar.npy",
-        np.zeros((2, 3, 4), dtype=np.uint16),
-        {"side": "axial", "modality": "volume"},
-    )
-    overlay_array = np.zeros((2, 3, 4, 4), dtype=np.uint8)
-    overlay_array[..., 1] = 255
-    overlay_array[..., 3] = 160
-    overlay = _upload_part_test_volume(
-        client,
-        project_id,
-        headers,
-        "fresh-segments.npy",
-        overlay_array,
-        {
-            "modality": "segments",
-            "overlay": True,
-            "slice_axis": "axial",
-            "slice_index": 1,
-        },
-    )
+    # Legacy CT records carried volume fields; reassignment drops them.
     stale_shape = {"axial": 9, "coronal": 9, "sagittal": 9}
     source_part = client.post(
         f"/api/projects/{project_id}/parts",
@@ -4801,7 +3028,6 @@ def test_reassignment_refreshes_legacy_volume_layout_and_keeps_assignment_state(
                         "channel_count": 4,
                         "color_mode": "rgba",
                         "metadata": {
-                            "volume_shape": stale_shape,
                             "channel_count": 4,
                             "color_mode": "rgba",
                             "assignment_detail": "keep nested base state",
@@ -4813,13 +3039,9 @@ def test_reassignment_refreshes_legacy_volume_layout_and_keeps_assignment_state(
                         "overlay": True,
                         "hidden": True,
                         "assignment_note": "keep overlay state",
-                        "volume_shape": stale_shape,
                         "channel_count": 1,
                         "color_mode": "scalar",
-                        "slice_axis": "coronal",
-                        "slice_index": 9,
                         "metadata": {
-                            "volume_shape": stale_shape,
                             "channel_count": 1,
                             "color_mode": "scalar",
                             "assignment_detail": "keep nested overlay state",
@@ -4872,18 +3094,12 @@ def test_reassignment_refreshes_legacy_volume_layout_and_keeps_assignment_state(
         record for record in target_records if record["image_id"] == overlay["id"]
     )
 
-    assert refreshed_base["volume_shape"] == {"axial": 2, "coronal": 3, "sagittal": 4}
     assert refreshed_base["channel_count"] == 1
     assert refreshed_base["color_mode"] == "scalar"
     assert refreshed_base["hidden"] is True
     assert refreshed_base["assignment_note"] == "keep base state"
     assert refreshed_base["metadata"]["assignment_detail"] == "keep nested base state"
     assert refreshed_base["metadata"]["color_mode"] == "scalar"
-    assert refreshed_overlay["volume_shape"] == {
-        "axial": 2,
-        "coronal": 3,
-        "sagittal": 4,
-    }
     assert refreshed_overlay["channel_count"] == 4
     assert refreshed_overlay["color_mode"] == "rgba"
     assert refreshed_overlay["hidden"] is True
@@ -4893,8 +3109,6 @@ def test_reassignment_refreshes_legacy_volume_layout_and_keeps_assignment_state(
         == "keep nested overlay state"
     )
     assert refreshed_overlay["metadata"]["color_mode"] == "rgba"
-    assert refreshed_overlay["slice_axis"] == "axial"
-    assert refreshed_overlay["slice_index"] == 1
     assert refreshed_overlay["overlay_base_image_id"] == base["id"]
 
 
@@ -4926,7 +3140,7 @@ def test_overlay_hidden_patch_preserves_assigned_source_metadata(client):
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
         json={
-            "serial_number": "PT3-OVERLAY-HIDDEN",
+            "serial_number": "OVERLAY-HIDDEN",
             "display_name": "Overlay visibility",
         },
         headers=headers,
@@ -5020,7 +3234,7 @@ def test_overlay_style_patch_updates_assigned_source_metadata(client):
     )
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
-        json={"serial_number": "PT3-OVERLAY-STYLE", "display_name": "Overlay style"},
+        json={"serial_number": "OVERLAY-STYLE", "display_name": "Overlay style"},
         headers=headers,
     )
     assert part_resp.status_code == 201, part_resp.text
@@ -5702,7 +3916,7 @@ def test_source_image_patch_rejects_missing_filename_without_mutation(client):
 
 def test_duplicate_filename_assignment_and_overlay_use_image_ids(client):
     project_id, headers = _create_project_for_part_image_tests(
-        client, "Duplicate filename PT3 overlay project"
+        client, "Duplicate filename overlay project"
     )
     base = _upload_part_test_image(
         client, project_id, headers, "scan.png", {"side": "axial", "modality": "volume"}
@@ -5712,7 +3926,7 @@ def test_duplicate_filename_assignment_and_overlay_use_image_ids(client):
     )
     part_response = client.post(
         f"/api/projects/{project_id}/parts",
-        json={"serial_number": "PT3-DUP", "display_name": "PT3 duplicate stack"},
+        json={"serial_number": "DUP-1", "display_name": "Duplicate filename part"},
         headers=headers,
     )
     assert part_response.status_code == 201, part_response.text
@@ -5831,10 +4045,10 @@ def test_part_image_assignments_transform_fresh_locked_source_records(
     )
     assert initial_anchor_assignment.status_code == 200, initial_anchor_assignment.text
 
-    original_update = (
-        inspection_repository.update_inspection_part_metadata
+    original_update = inspection_repository.update_inspection_part_metadata
+    original_locked_mutation = (
+        inspection_repository.mutate_inspection_part_metadata_locked
     )
-    original_locked_mutation = inspection_repository.mutate_inspection_part_metadata_locked
     injected_part_ids = set()
 
     before_assignment_resp = client.get(
@@ -6017,7 +4231,6 @@ def test_multi_part_multi_modality_overlay_project_can_be_reset_to_empty(
             "name": "Reset regression project",
             "description": "several parts with repeated views, modalities, overlays, and annotations",
             "meta_group_id": "reset-workflow",
-            "project_type": "PT1",
         },
         headers=headers,
     )

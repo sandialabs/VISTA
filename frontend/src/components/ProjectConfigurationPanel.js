@@ -10,40 +10,28 @@ import { rethrowWithServerDetail } from '../api/client';
 import {
   cloneProjectConfiguration,
   saveProjectInterfaceLayoutDefault,
-  saveProjectTypeInterfaceLayoutDefault,
+  saveAllProjectsInterfaceLayoutDefault,
 } from '../api/projects';
-import {
-  isPt1ProjectType,
-  normalizeConfigurationSection,
-  normalizeProjectConfiguration,
-} from '../features/projectConfiguration/configurationSchema';
+import { normalizeProjectConfiguration } from '../features/projectConfiguration/configurationSchema';
 import { getCloneConfigOrThrow } from '../features/projectConfiguration/cloneConfigValidation';
 import { useConfigEntryMutations } from '../features/projectConfiguration/useConfigEntryMutations';
 import { useProjectConfigurationEditor } from '../features/projectConfiguration/useProjectConfigurationEditor';
-import {
-  buildExpectedFilenameExample,
-  getFilenameConventionSegments,
-} from '../features/projectConfiguration/filenameConventionHelpers';
 import GeneralConfigurationPanel from './projectConfiguration/GeneralConfigurationPanel';
 import CalibrationConfigurationPanel from './projectConfiguration/CalibrationConfigurationPanel';
-import FilenameConventionPanel from './projectConfiguration/FilenameConventionPanel';
 import NcrConfigurationPanel from './projectConfiguration/NcrConfigurationPanel';
 import TransientStatusBanner from './TransientStatusBanner';
 import { isProjectReadOnly } from '../utils/projectLock';
-import { getProjectTypeLabel } from '../projectTypes';
 
-// Image (PT1) projects do not use a filename convention.
 const CONFIGURATION_SUBTABS = [
   { id: 'general', label: 'General', panelId: 'configuration-general-panel' },
   { id: 'calibration', label: 'Calibration', panelId: 'configuration-calibration-panel' },
-  { id: 'filenameConvention', label: 'Filename Convention', panelId: 'configuration-filename-convention-panel', hiddenForPt1: true },
   { id: 'ncrConfiguration', label: 'NCR Configuration', panelId: 'configuration-ncr-panel' },
 ];
+const CONFIGURATION_SUBTAB_IDS = new Set(CONFIGURATION_SUBTABS.map((subtab) => subtab.id));
 
 const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel({
   projectId,
   project = null,
-  projectType,
   currentInterfaceLayout = null,
   isAdminUser = false,
   onConfigurationSaved = null,
@@ -58,7 +46,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     config,
     setConfig,
     availableProjects,
-    currentProjectType,
     loading,
     saving,
     error,
@@ -77,7 +64,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   } = useProjectConfigurationEditor({
     ref,
     projectId,
-    projectType,
     readOnly,
     onConfigurationSaved,
   });
@@ -95,22 +81,12 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   }, [activeConfigurationSubtab, onActiveSubtabChange]);
 
   const [savingInterfaceLayoutDefault, setSavingInterfaceLayoutDefault] = useState(false);
-  const [savingProjectTypeLayoutDefault, setSavingProjectTypeLayoutDefault] = useState(false);
+  const [savingAllProjectsLayoutDefault, setSavingAllProjectsLayoutDefault] = useState(false);
   const hasCompatibleCopySources = availableProjects.length > 0;
   const selectedCopySourceProject = availableProjects.find((project) => project.id === copySourceProjectId) || null;
   const [primaryError, diagnosticError] = typeof error === 'string'
     ? error.split('\n\n', 2)
     : ['', ''];
-  const activeProjectType = projectType || currentProjectType;
-  const isPt1Project = isPt1ProjectType(activeProjectType);
-  const visibleConfigurationSubtabs = useMemo(
-    () => CONFIGURATION_SUBTABS.filter((subtab) => !(subtab.hiddenForPt1 && isPt1Project)),
-    [isPt1Project],
-  );
-  const visibleConfigurationSubtabIds = useMemo(
-    () => new Set(visibleConfigurationSubtabs.map((subtab) => subtab.id)),
-    [visibleConfigurationSubtabs],
-  );
   // The calibration scale input only exists on the Calibration subtab. An
   // unfinished scale there is never applied to the configuration, so it must
   // not keep blocking saves once that subtab is left.
@@ -122,24 +98,11 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
   }, [calibrationInputMounted, updateCalibrationInputValidity]);
 
   useEffect(() => {
-    if (visibleConfigurationSubtabIds.has(activeConfigurationSubtab)) {
+    if (CONFIGURATION_SUBTAB_IDS.has(activeConfigurationSubtab)) {
       return;
     }
-    setActiveConfigurationSubtab(visibleConfigurationSubtabs[0].id);
-  }, [activeConfigurationSubtab, visibleConfigurationSubtabIds, visibleConfigurationSubtabs]);
-
-  const normalizedFileNamingScheme = useMemo(
-    () => (isPt1Project ? null : normalizeConfigurationSection('file_naming_scheme', config)),
-    [config, isPt1Project],
-  );
-  const filenameConvention = useMemo(
-    () => (normalizedFileNamingScheme ? getFilenameConventionSegments(normalizedFileNamingScheme) : { delimiter: '', segments: [] }),
-    [normalizedFileNamingScheme],
-  );
-  const expectedFilenameExample = useMemo(
-    () => (normalizedFileNamingScheme ? buildExpectedFilenameExample(normalizedFileNamingScheme) : ''),
-    [normalizedFileNamingScheme],
-  );
+    setActiveConfigurationSubtab(CONFIGURATION_SUBTABS[0].id);
+  }, [activeConfigurationSubtab]);
 
   useEffect(() => {
     if (!copySourceProjectId) {
@@ -173,7 +136,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
         setConfig((previous) => normalizeProjectConfiguration({
           ...previous,
           ...payload.config,
-        }, activeProjectType));
+        }));
         if (typeof onConfigurationSaved === 'function') {
           onConfigurationSaved(payload.config);
         }
@@ -187,26 +150,26 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     }
   };
 
-  const saveInterfaceLayoutAsProjectTypeDefault = async () => {
-    if (!currentInterfaceLayout || savingProjectTypeLayoutDefault || !isAdminUser) return;
+  const saveInterfaceLayoutAsAllProjectsDefault = async () => {
+    if (!currentInterfaceLayout || savingAllProjectsLayoutDefault || !isAdminUser) return;
     try {
-      setSavingProjectTypeLayoutDefault(true);
+      setSavingAllProjectsLayoutDefault(true);
       setError(null);
       setStatusMessage('');
-      const payload = await saveProjectTypeInterfaceLayoutDefault(
+      const payload = await saveAllProjectsInterfaceLayoutDefault(
         projectId,
         currentInterfaceLayout,
-        { errorLabel: `Failed to save ${getProjectTypeLabel(activeProjectType)} interface default` },
+        { errorLabel: 'Failed to save the interface default for all projects' },
       );
       if (payload?.config && typeof onConfigurationSaved === 'function') {
         onConfigurationSaved(payload.config);
       }
-      setStatusMessage(`Current interface saved as the default for ${getProjectTypeLabel(activeProjectType)} projects.`);
+      setStatusMessage('Current interface saved as the default for all projects.');
     } catch (err) {
-      const message = err.message || 'Failed to save project type interface default';
+      const message = err.message || 'Failed to save the interface default for all projects';
       setError(await buildErrorWithServiceDiagnostics(message, projectId));
     } finally {
-      setSavingProjectTypeLayoutDefault(false);
+      setSavingAllProjectsLayoutDefault(false);
     }
   };
 
@@ -214,16 +177,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
     addDefectType,
     updateDefectType,
     removeDefectType,
-    addImageModality,
-    updateImageModality,
-    removeImageModality,
-    addPartView,
-    updatePartView,
-    removePartView,
-    updateFileNameEntry,
-    addFileNameEntry,
-    removeFileNameEntry,
-    updateOverlayIndicator,
   } = useConfigEntryMutations(setConfig);
 
   const copyConfiguration = async () => {
@@ -247,10 +200,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
         });
 
       const clonedConfig = getCloneConfigOrThrow(cloneData);
-      const nextClonedConfig = normalizeProjectConfiguration(
-        clonedConfig,
-        currentProjectType || projectType,
-      );
+      const nextClonedConfig = normalizeProjectConfiguration(clonedConfig);
       markConfigurationSynced(nextClonedConfig);
       setConfig(nextClonedConfig);
       const copiedFromProject = selectedCopySourceProject?.name || 'existing project';
@@ -293,7 +243,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
       {!loading && !error && (
         <>
           <div className="configuration-subtabs project-tabs" role="tablist" aria-label="Configuration sections">
-            {visibleConfigurationSubtabs.map((subtab) => (
+            {CONFIGURATION_SUBTABS.map((subtab) => (
               <button
                 key={subtab.id}
                 type="button"
@@ -308,7 +258,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             ))}
           </div>
 
-          {visibleConfigurationSubtabIds.has('general') && activeConfigurationSubtab === 'general' && (
+          {activeConfigurationSubtab === 'general' && (
             <GeneralConfigurationPanel
               project={project}
               projectId={projectId}
@@ -320,7 +270,6 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               addDefectType={addDefectType}
               updateDefectType={updateDefectType}
               removeDefectType={removeDefectType}
-              currentProjectType={currentProjectType}
               hasCompatibleCopySources={hasCompatibleCopySources}
               availableProjects={availableProjects}
               copySourceProjectId={copySourceProjectId}
@@ -333,7 +282,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
           )}
 
 
-          {visibleConfigurationSubtabIds.has('calibration') && activeConfigurationSubtab === 'calibration' && (
+          {activeConfigurationSubtab === 'calibration' && (
             <CalibrationConfigurationPanel
               config={config}
               setConfig={setConfig}
@@ -346,29 +295,7 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
             />
           )}
 
-          {visibleConfigurationSubtabIds.has('filenameConvention') && activeConfigurationSubtab === 'filenameConvention' && (
-            <FilenameConventionPanel
-              expectedFilenameExample={expectedFilenameExample}
-              filenameConvention={filenameConvention}
-              normalizedFileNamingScheme={normalizedFileNamingScheme}
-              setConfig={setConfig}
-              updateFileNameEntry={updateFileNameEntry}
-              addFileNameEntry={addFileNameEntry}
-              removeFileNameEntry={removeFileNameEntry}
-              updateOverlayIndicator={updateOverlayIndicator}
-              config={config}
-              saving={saving}
-              addPartView={addPartView}
-              updatePartView={updatePartView}
-              removePartView={removePartView}
-              addImageModality={addImageModality}
-              updateImageModality={updateImageModality}
-              removeImageModality={removeImageModality}
-            />
-          )}
-
-
-          {visibleConfigurationSubtabIds.has('ncrConfiguration') && activeConfigurationSubtab === 'ncrConfiguration' && (
+          {activeConfigurationSubtab === 'ncrConfiguration' && (
             <NcrConfigurationPanel config={config} setConfig={setConfig} readOnly={readOnly} />
           )}
 
@@ -401,12 +328,12 @@ const ProjectConfigurationPanel = forwardRef(function ProjectConfigurationPanel(
               <button
                 className="btn btn-secondary"
                 type="button"
-                disabled={readOnly || !currentInterfaceLayout || savingProjectTypeLayoutDefault}
-                onClick={saveInterfaceLayoutAsProjectTypeDefault}
+                disabled={readOnly || !currentInterfaceLayout || savingAllProjectsLayoutDefault}
+                onClick={saveInterfaceLayoutAsAllProjectsDefault}
               >
-                {savingProjectTypeLayoutDefault
-                  ? 'Saving Type Layout...'
-                  : `Save Current Interface as ${getProjectTypeLabel(activeProjectType)} Default`}
+                {savingAllProjectsLayoutDefault
+                  ? 'Saving Layout...'
+                  : 'Save Current Interface as Default for All Projects'}
               </button>
             )}
             <span className="configuration-action-status" aria-live="polite">

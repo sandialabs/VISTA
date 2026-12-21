@@ -27,12 +27,6 @@ test('View All Images targets the owning part and the selected tile for Other', 
   expect(render({ isAllImagesSelection: true, selectedPart: null, imageRefs: [] }).annotationToolsAvailable).toBe(false);
 });
 
-test('PT3 keeps its tools disabled in all-parts mode', () => {
-  const targets = render({ isAllImagesSelection: true, selectedPart: null, projectType: 'PT3' });
-  expect(targets.annotationToolsAvailable).toBe(false);
-  expect(targets.otherAnnotationTargetPart).toBeNull();
-});
-
 test('replaceAnnotationParts sets the map that labels and resolves annotations', () => {
   const { result } = renderHook(() => useAnnotationTargetParts({
     parts, imageRefs, selectedImageRef: 'b.png', isAllImagesSelection: true, selectedPart: null,
@@ -48,6 +42,5 @@ test('focusedPart is the selected part on View Parts and the selected image\'s p
   expect(render({ isAllImagesSelection: false, selectedPart: parts[0] }).focusedPart).toBe(parts[0]);
   expect(render({ isAllImagesSelection: true, selectedPart: null }).focusedPart).toBe(parts[1]);
   expect(render({ isAllImagesSelection: true, selectedPart: null, selectedImageRef: 'a.png' }).focusedPart).toBe(parts[0]);
-  expect(render({ isAllImagesSelection: true, selectedPart: null, projectType: 'PT3' }).focusedPart).toBe(parts[1]);
   expect(render({ isAllImagesSelection: true, selectedPart: null, imageRefs: [] }).focusedPart).toBeNull();
 });

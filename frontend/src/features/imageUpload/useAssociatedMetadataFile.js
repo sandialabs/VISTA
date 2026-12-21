@@ -10,14 +10,13 @@ import {
   isAssociatedMetadataFile,
   parseAssociatedMetadataText,
   readAssociatedMetadataFileText,
+  UNSUPPORTED_METADATA_FILE_MESSAGE,
 } from '../../utils/associatedMetadataFile';
 import { setProjectMetadata } from '../../api/projects';
 import { rethrowPlainApiErrorDetail } from './errorFormatting';
 
 export function useAssociatedMetadataFile({
   projectId,
-  nsiproParserId,
-  projectConfiguration,
   onProjectMetadataLoaded,
   acquireDataOperation,
   isDataOperationCurrent,
@@ -57,7 +56,7 @@ export function useAssociatedMetadataFile({
     if (!file) return;
 
     if (!isAssociatedMetadataFile(file)) {
-      setAssociatedMetadataError('Unsupported metadata file type. Choose a .json or .nsipro file.');
+      setAssociatedMetadataError(UNSUPPORTED_METADATA_FILE_MESSAGE);
       return;
     }
 
@@ -65,11 +64,7 @@ export function useAssociatedMetadataFile({
     try {
       const text = await readAssociatedMetadataFileText(file);
       if (!isCurrentParse()) return;
-      const parsedResult = parseAssociatedMetadataText(text, file.name, {
-        parserId: nsiproParserId,
-        projectConfiguration,
-        failClosed: true,
-      });
+      const parsedResult = parseAssociatedMetadataText(text, file.name);
       setAssociatedMetadataBundle(buildAssociatedMetadataBundle(file, text, parsedResult));
     } catch (err) {
       if (!isCurrentParse()) return;
@@ -77,7 +72,7 @@ export function useAssociatedMetadataFile({
     } finally {
       if (isCurrentParse()) setAssociatedMetadataParsing(false);
     }
-  }, [nsiproParserId, projectConfiguration, projectId]);
+  }, [projectId]);
 
   const handleAssociatedMetadataFileChange = useCallback(async (e) => {
     await applyAssociatedMetadataFile(e.target.files && e.target.files[0]);

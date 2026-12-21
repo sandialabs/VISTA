@@ -6,7 +6,6 @@ import {
   fetchDashboardVersion,
   previewDashboardDatabaseUrl,
 } from '../../../api/dashboard';
-import { getProjectTypeLabel } from '../../../projectTypes';
 
 const DashboardSettingsModal = memo(function DashboardSettingsModal({ onClose, showToast, onImportComplete, onDatabaseAccepted, debugMode, onDebugModeChange }) {
   const [currentDatabaseUrl, setCurrentDatabaseUrl] = useState('');
@@ -390,7 +389,6 @@ const DashboardSettingsModal = memo(function DashboardSettingsModal({ onClose, s
                         <div className="project-card-meta">
                           <span>ID: {project.id}</span>
                           <span>Group: {project.meta_group_id}</span>
-                          <span>Type: {getProjectTypeLabel(project.project_type, { short: true })}</span>
                         </div>
                         <div className="project-card-meta">
                           <span>Images: {project.image_count ?? 0}</span>

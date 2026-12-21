@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import BatchesTab from '../BatchesTab';
 
 describe('BatchesTab', () => {
@@ -79,6 +79,42 @@ describe('BatchesTab', () => {
       }));
     });
     await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalled());
+  });
+
+  test('shows a moved part in its new batch immediately and keeps the tab state while parts reload', async () => {
+    jest.spyOn(global, 'fetch')
+      .mockResolvedValueOnce({ ok: true, json: async () => [{ id: 'batch-1', name: 'Batch 1', status: 'not_started', owner: '' }] })
+      .mockResolvedValue({ ok: true, json: async () => ({}) });
+    let finishRefresh;
+    const onAssignmentsChanged = jest.fn(() => new Promise((resolve) => { finishRefresh = resolve; }));
+    const parts = [
+      { id: 'part-1', display_name: 'Part A', serial_number: 'SN-1', metadata: {} },
+      { id: 'part-2', display_name: 'Part B', serial_number: 'SN-2', metadata: {} },
+    ];
+    const { rerender } = render(<BatchesTab projectId="proj-1" parts={parts} onAssignmentsChanged={onAssignmentsChanged} />);
+
+    await screen.findByDisplayValue('Batch 1');
+    fireEvent.change(screen.getByLabelText('Batch name Batch 1'), { target: { value: 'Renamed locally' } });
+    fireEvent.click(screen.getByText('Part B').closest('.batch-part-chip'));
+    fireEvent.dragStart(screen.getByText('Part A').closest('.batch-part-chip'));
+    const target = screen.getByTestId('batch-target-batch-1');
+    const dropEvent = createEvent.drop(target);
+    fireEvent(target, dropEvent);
+    expect(dropEvent.defaultPrevented).toBe(true);
+
+    // Before the parent's parts reload finishes, Part A already shows in Batch 1.
+    await waitFor(() => expect(within(screen.getByTestId('batch-target-batch-1')).getByText('Part A')).toBeInTheDocument());
+    expect(within(screen.getByTestId('batch-target-unbatched')).queryByText('Part A')).not.toBeInTheDocument();
+
+    rerender(<BatchesTab
+      projectId="proj-1"
+      parts={[{ ...parts[0], batch_id: 'batch-1' }, parts[1]]}
+      onAssignmentsChanged={onAssignmentsChanged}
+    />);
+    await act(async () => { finishRefresh('fresh'); });
+
+    expect(within(screen.getByTestId('batch-target-batch-1')).getByText('Part A')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Renamed locally')).toBeInTheDocument();
   });
 
   test('uses the synchronous drag payload when a part is dropped immediately', async () => {

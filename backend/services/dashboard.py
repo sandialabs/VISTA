@@ -23,7 +23,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import locks, models
-from core.project_types import LEGACY_PROJECT_TYPE_ALIASES, map_legacy_project_type
 from repositories import projects as project_repository
 from repositories.audit import log_db_operation
 from schemas import folders as folder_schemas
@@ -871,7 +870,6 @@ async def list_items(
     query: str | None,
     recursive: bool,
     include_archived: bool,
-    project_type: str | None,
     created_by: str | None,
     archived_filter: str | None,
     sort: str,
@@ -884,8 +882,7 @@ async def list_items(
 
     A non-empty ``query`` searches every folder and project below
     ``folder_id`` (the whole access group at the root) by keyword.
-    ``project_type`` and ``created_by`` filter projects only; folders are
-    never hidden by them.
+    ``created_by`` filters projects only; folders are never hidden by it.
     """
     index = await locks.load_folder_index(db, [meta_group_id])
     if folder_id is not None and folder_id not in index.folders:
@@ -920,7 +917,7 @@ async def list_items(
             if needle
             in models.search_fold(index.folders[f].name, index.folders[f].description)
         ]
-    # Type and creator filters narrow projects only: folders stay visible so
+    # The creator filter narrows projects only: folders stay visible so
     # they can be opened, and the projects inside them are filtered.
     stats = await _project_stats(db, meta_group_id, include_archived=include_archived)
     folders = _sort_folders(
@@ -963,18 +960,6 @@ async def list_items(
     if searching:
         pattern = _like_pattern(q)
         pq = pq.where(models.Project.search_text.like(pattern, escape="\\"))
-    if project_type:
-        # Match on the normalized type so legacy rows (e.g. PT2, now Image/PT1)
-        # and mis-cased values are filtered the same way they are displayed.
-        # Unknown filter values match nothing rather than defaulting to PT1.
-        wanted = map_legacy_project_type(project_type)
-        stored_type = func.upper(func.trim(models.Project.project_type))
-        aliases = [
-            legacy
-            for legacy, target in LEGACY_PROJECT_TYPE_ALIASES.items()
-            if target == wanted
-        ]
-        pq = pq.where(stored_type.in_([wanted, *aliases]))
     if created_by:
         pq = pq.where(
             func.lower(models.Project.created_by) == created_by.strip().lower()

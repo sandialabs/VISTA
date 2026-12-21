@@ -16,7 +16,7 @@ Vista's tests are organized as a layered, efficient pyramid: deterministic unit 
 
 ## Playwright in CI
 
-Playwright does not run on every push or merge request; it is slow relative to the Jest and build checks, which do run on every push. GitHub Actions (`.github/workflows/docker-image.yml`) runs it only on a nightly schedule, covering `full-inspection-workflow.spec.js`, `inspection-workbench.spec.js`, and `pt3-fullscreen-annotation-parity.spec.js`. Run `cd frontend && npm run test:e2e` locally to get Playwright coverage on a feature branch before it reaches the nightly run.
+Playwright does not run on every push or merge request; it is slow relative to the Jest and build checks, which do run on every push. GitHub Actions (`.github/workflows/docker-image.yml`) runs it only on a nightly schedule, covering `full-inspection-workflow.spec.js` and `inspection-workbench.spec.js`. Run `cd frontend && npm run test:e2e` locally to get Playwright coverage on a feature branch before it reaches the nightly run.
 
 ## Cross-browser deployment checks
 
@@ -79,7 +79,8 @@ general backend suite.
 | Run analysis overlays and segmentation workflows | `backend/tests/test_analyze_router.py`, `backend/tests/test_analyze_toolbox_contract.py`, `backend/tests/test_segmentation_integrations.py`, `frontend/src/components/__tests__/AnalyzeWorkbenchTab.test.js`, `frontend/src/components/__tests__/OverlaysTab.test.js` | `frontend/e2e/specs/overlays-autoassign.spec.js` |
 | Manage metadata, calibration, exports, and reports | `backend/tests/test_project_metadata_crud.py`, `backend/tests/test_images_metadata_endpoints.py`, `backend/tests/test_export.py`, `frontend/src/features/metadataManager/__tests__/PartMetadataSources.test.js`, `frontend/src/components/__tests__/ProjectDataExportPanel.test.js`, `backend/tests/test_project_calibration_rules.py`, `backend/tests/test_calibration_storage_compat.py`, `frontend/src/components/projectConfiguration/__tests__/AdvancedCalibrationControl.test.js`, `frontend/src/utils/__tests__/calibration.test.js` | `frontend/e2e/specs/full-inspection-workflow.spec.js`, `frontend/e2e/specs/project-calibration.spec.js` |
 | Authenticate users, groups, and API keys securely | `backend/tests/test_auth_system.py`, `backend/tests/test_unified_auth.py`, `backend/tests/test_groups_auth.py`, `backend/tests/test_api_keys.py`, `backend/tests/test_security_headers.py` | Covered through mocked authorized workflows in Playwright specs. |
-| Recover from cache, config, and storage edge cases | `backend/tests/test_cache_manager.py`, `backend/tests/test_cache_limits.py`, `backend/tests/test_config.py`, `backend/tests/test_boto3_client_utils.py`, `backend/tests/test_volume_loader.py`, `frontend/src/utils/__tests__/serviceDiagnostics.test.js` | Not E2E by design; these are faster and more deterministic as unit/API tests. |
+| Single project kind and retired CT/3D/`.nsipro` data (no `project_type` in the API, all-projects layout default, clone between any projects, upload and bundle-import rejection of volume/`.nsipro`/multi-frame files, migration `20261217_0019`) | `backend/tests/test_single_project_kind.py`, `backend/tests/test_volume_upload_rejection.py`, `backend/tests/test_retired_ct_migration.py` | Not E2E by design; covered at the API and migration layers. |
+| Recover from cache, config, and storage edge cases | `backend/tests/test_cache_manager.py`, `backend/tests/test_cache_limits.py`, `backend/tests/test_config.py`, `backend/tests/test_boto3_client_utils.py`, `frontend/src/utils/__tests__/serviceDiagnostics.test.js` | Not E2E by design; these are faster and more deterministic as unit/API tests. |
 
 ## Test design principles
 
@@ -118,7 +119,8 @@ Use this checklist when adding or refactoring tests:
 - Malformed image IDs, path traversal attempts, and unsupported file types.
 - API 401/403/404/409/422/500 responses surfaced as actionable UI states.
 - Rapid repeated clicks, interrupted uploads, stale cache entries, and deleted resources reopened from history.
-- Large metadata payloads, unusual Unicode filenames, duplicate names, and mixed project types.
+- Large metadata payloads, unusual Unicode filenames, and duplicate names.
+- Retired inputs: clients that still send `project_type`, old export bundles that contain it, and uploads of `.npy`/`.npz`/`.inspiro`/`.nsipro` files or multi-frame TIFF stacks.
 - Browser viewport changes, splitter resizing, keyboard-only operation, and focus restoration after modals.
 
 ## Done criteria for test refactors

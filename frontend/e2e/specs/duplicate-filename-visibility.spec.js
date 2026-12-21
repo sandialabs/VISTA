@@ -117,7 +117,6 @@ test('keeps exact duplicates and keyword variants visible through assignment and
     getImageAssetRequests,
     getOverlayAssignmentRequests,
   } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images,
     mockParts: [part],

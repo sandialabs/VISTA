@@ -22,7 +22,7 @@ const renderPane = (overrides = {}) => render(
     setAnnotationsVisible={jest.fn()}
     selectedPart={{ serial_number: 'SN-1' }}
     readOnly
-    projectType="PT1"
+   
     projectImageLookup={{}}
     annotationsLoading={false}
     inspectionAnnotationItems={[makeItem('front-line', 'img-front'), makeItem('back-line', 'img-back')]}

@@ -6,8 +6,7 @@
     "flexlayout-react": "^0.8.19",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.18.5",
-    "three": "^0.185.1"
+    "react-router-dom": "^7.18.5"
   },
   "scripts": {
     "start": "vite",

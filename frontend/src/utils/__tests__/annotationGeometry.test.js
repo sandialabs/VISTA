@@ -291,7 +291,7 @@ describe('annotationGeometry box mutation', () => {
 
 describe('annotationGeometry source-dimension scaling', () => {
   test('scales direct line geometry into current source dimensions', () => {
-    const line = { x1: 25, y1: 20, x2: 100, y2: 80, imageWidth: 200, imageHeight: 100, axis: 'axial' };
+    const line = { x1: 25, y1: 20, x2: 100, y2: 80, imageWidth: 200, imageHeight: 100, label: 'gap' };
     expect(scaleGeometryToSourceDimensions(line, 400, 200)).toEqual({
       x1: 50,
       y1: 40,
@@ -299,12 +299,12 @@ describe('annotationGeometry source-dimension scaling', () => {
       y2: 160,
       imageWidth: 400,
       imageHeight: 200,
-      axis: 'axial',
+      label: 'gap',
     });
   });
 
   test('scales direct box geometry non-uniformly and preserves extra fields', () => {
-    const box = { x: 20, y: 10, width: 60, height: 30, imageWidth: 100, imageHeight: 50, sliceIndex: 12 };
+    const box = { x: 20, y: 10, width: 60, height: 30, imageWidth: 100, imageHeight: 50, label: 'pit' };
     expect(normalizeGeometryToSource(box, { width: 400, height: 200 })).toEqual({
       x: 80,
       y: 40,
@@ -312,7 +312,7 @@ describe('annotationGeometry source-dimension scaling', () => {
       height: 120,
       imageWidth: 400,
       imageHeight: 200,
-      sliceIndex: 12,
+      label: 'pit',
     });
   });
 
@@ -320,8 +320,6 @@ describe('annotationGeometry source-dimension scaling', () => {
     const geometry = {
       imageWidth: 200,
       imageHeight: 100,
-      axis: 'coronal',
-      slice_index: 8,
       line: { x1: 10, y1: 20, x2: 50, y2: 60 },
       box: { x: 20, y: 10, width: 80, height: 40, imageWidth: 100, imageHeight: 50 },
       bbox: { x: 5, y: 5, width: 20, height: 10 },
@@ -330,8 +328,6 @@ describe('annotationGeometry source-dimension scaling', () => {
     expect(scaled).toEqual(expect.objectContaining({
       imageWidth: 400,
       imageHeight: 200,
-      axis: 'coronal',
-      slice_index: 8,
       line: expect.objectContaining({ x1: 20, y1: 40, x2: 100, y2: 120, imageWidth: 400, imageHeight: 200 }),
       box: expect.objectContaining({ x: 80, y: 40, width: 320, height: 160, imageWidth: 400, imageHeight: 200 }),
       bbox: expect.objectContaining({ x: 10, y: 10, width: 40, height: 20, imageWidth: 400, imageHeight: 200 }),

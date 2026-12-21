@@ -35,8 +35,7 @@ function renderList({ readOnly = false, openInspectionItemConfigModal = jest.fn(
   render(
     <FullscreenAnnotationList
       readOnly={readOnly}
-      projectType="PT1"
-      model={{ isMprFullscreen: false, fullscreenAnnotationItems: buildRows() }}
+      model={{ fullscreenAnnotationItems: buildRows() }}
       tools={{ croppingAnnotationId: null }}
       annotations={{ selectedAnnotationId: null }}
       fullscreenHandlers={fullscreenHandlers}

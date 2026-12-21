@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { deleteAnalysisOverlay } from '../../api/analyses';
 import { deletePartAnnotation, updatePartSourceImage } from '../../api/parts';
-import { isVistaSegmentAnnotation } from '../../components/inspectionAnnotationAdapter';
 import { CAP } from '../roles/capabilities';
 import { useProjectCan } from '../roles/RoleContext';
 import {
@@ -14,7 +13,6 @@ import {
   buildAnnotationStylePayload,
   buildBoxAnnotationPayload,
   buildBoxGeometryUpdatePayload,
-  buildCubeAnnotationPayload,
   buildManualAnnotationPayload,
   buildMeasurementAnnotationPayload,
   buildMeasurementLineUpdatePayload,
@@ -28,7 +26,7 @@ import { getInspectionItemPartHints } from './annotationTargetParts';
 
 /**
  * Inspection annotation create and update actions for manual, measurement,
- * box, and cube annotations, plus overlay and annotation deletion and the
+ * and box annotations, plus overlay and annotation deletion and the
  * edit modal save. Saves go through `mutateAnnotation` / `runPartMutation`
  * with part hints (image, annotation or tile entry); `useAnnotationMutation`
  * resolves them to the selected part on View Parts and to the owning part on
@@ -55,7 +53,6 @@ export function useInspectionAnnotationActions({
   mutateAnnotation,
   runPartMutation,
   resolveAnnotationPart,
-  deleteSegmentationSegment,
   setParts,
   setError,
   setDeletingOverlayId,
@@ -90,14 +87,12 @@ export function useInspectionAnnotationActions({
     if (readOnly) return;
     setAnnotationToolMode((prev) => (prev === mode ? '' : mode));
     cancelAnnotationDraft('tile');
-    cancelAnnotationDraft('mpr');
   };
 
   // Turns the active tile tool off with the same cleanup as clicking its button again.
   const turnOffTileAnnotationTool = () => {
     setAnnotationToolMode('');
     cancelAnnotationDraft('tile');
-    cancelAnnotationDraft('mpr');
   };
 
   const selectCreatedAnnotation = (created) => {
@@ -174,17 +169,6 @@ export function useInspectionAnnotationActions({
     });
   };
 
-  const createCubeAnnotation = async ({ axis, firstBox, secondBox, color }) => {
-    if (!axis || !isFiniteAnnotationBox(firstBox) || !isFiniteAnnotationBox(secondBox)) return null;
-    const payload = buildCubeAnnotationPayload({ axis, firstBox, secondBox, color });
-    if (!payload) return null;
-    return mutateAnnotation({
-      payload,
-      errorLabel: 'Failed to create 3D annotation',
-      onSuccess: selectCreatedAnnotation,
-    });
-  };
-
   const findAnnotation = (annotationId) => annotations.find((annotation) => String(annotation.id) === String(annotationId));
 
   const updateMeasurementAnnotationLine = async (lineId, nextLine) => {
@@ -236,10 +220,6 @@ export function useInspectionAnnotationActions({
     }
     if (readOnly || !lineId) return;
     const annotation = findAnnotation(lineId);
-    if (annotation && isVistaSegmentAnnotation(annotation)) {
-      await deleteSegmentationSegment(lineId);
-      return;
-    }
     const errorLabel = 'Failed to delete measurement annotation';
     await runPartMutation({
       partHints: { annotationId: lineId, imageId: annotation?.image_id },
@@ -316,7 +296,6 @@ export function useInspectionAnnotationActions({
     createAnnotation,
     createMeasurementAnnotation,
     createBoxAnnotation,
-    createCubeAnnotation,
     updateMeasurementAnnotationLine,
     updateBoxAnnotationGeometry,
     deleteMeasurementAnnotation,

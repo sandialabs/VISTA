@@ -23,14 +23,6 @@ def _sample_png_bytes() -> bytes:
     return buffer.getvalue()
 
 
-def _sample_volume_bytes() -> bytes:
-    volume = np.zeros((3, 60, 80), dtype=np.uint16)
-    volume[1, 15:41, 20:46] = 4000
-    buffer = io.BytesIO()
-    np.save(buffer, volume)
-    return buffer.getvalue()
-
-
 def _sample_image_bytes() -> bytes:
     """Synthetic grayscale image with structured, non-uniform content."""
     size = 256
@@ -56,7 +48,7 @@ def _known_yolo11n_sample_png_bytes() -> bytes:
     return (Path(ASSETS) / "bus.jpg").read_bytes()
 
 
-def _create_project_with_part_image(client, *, volume=False, inline_payload=None):
+def _create_project_with_part_image(client, *, inline_payload=None):
     headers = {
         "X-User-Id": "toolkit-analyze@example.com",
         "X-User-Groups": '["toolkit-analyze"]',
@@ -67,16 +59,15 @@ def _create_project_with_part_image(client, *, volume=False, inline_payload=None
             "name": "Toolkit Analyze Project",
             "description": "Analyze toolkit segmentation regression",
             "meta_group_id": "toolkit-analyze",
-            "project_type": "PT3",
         },
         headers=headers,
     )
     assert project_resp.status_code == 201, project_resp.text
     project_id = project_resp.json()["id"]
 
-    image_bytes = _sample_volume_bytes() if volume else _sample_png_bytes()
-    filename = "toolkit-source.npy" if volume else "toolkit-source.png"
-    content_type = "application/octet-stream" if volume else "image/png"
+    image_bytes = _sample_png_bytes()
+    filename = "toolkit-source.png"
+    content_type = "image/png"
     metadata = {"modality": "visual"}
     if inline_payload is None:
         inline_payload = base64.b64encode(image_bytes).decode("ascii")
@@ -90,12 +81,6 @@ def _create_project_with_part_image(client, *, volume=False, inline_payload=None
     )
     assert image_resp.status_code == 201, image_resp.text
     image = image_resp.json()
-    if volume:
-        parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-        assert parts_resp.status_code == 200, parts_resp.text
-        assert len(parts_resp.json()) == 1
-        return headers, project_id, image
-
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
         json={
@@ -134,7 +119,6 @@ def _create_project_with_custom_image(
             "name": "Toolkit Analyze Functional Project",
             "description": "Analyze toolkit functional regression",
             "meta_group_id": "toolkit-analyze",
-            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -1004,134 +988,6 @@ def test_analyze_executes_opencv_segmentation_from_object_storage(client):
     )
 
 
-def test_analyze_attaches_fastapi_uploaded_volume_prediction_as_overlay(
-    client, monkeypatch
-):
-    """Attach an uploaded FastAPI volume prediction to the run as an overlay."""
-    from analyze_toolbox import segmentation_step, uploaded_predictions
-    from analyze_toolbox.segmentation import SegmentationOutput
-
-    headers, project_id, image = _create_project_with_part_image(client, volume=True)
-    prediction_key = f"{project_id}/analysis/{image['id']}/prediction.npy"
-    workflow = _workflow(
-        project_id,
-        image["id"],
-        method_id="segmentation.fastapi.remote",
-        node_id="fastapi",
-        parameters={"fastapi_url": "http://localhost:8001/run-inference-presigned"},
-    )
-
-    def fake_run(_self, _data):
-        return SegmentationOutput(
-            backend="gpu_inference_api",
-            mode="default",
-            masks=[],
-            metrics={
-                "runtime": "gpu_inference_api.job",
-                "job_id": "job-1",
-                "job_status": "completed",
-                "uploaded_outputs": [
-                    {
-                        "kind": "prediction",
-                        "object_key": prediction_key,
-                        "filename": "prediction.npy",
-                        "size_bytes": 960,
-                    },
-                ],
-            },
-            raw_output={"job_id": "job-1", "status": "completed"},
-        )
-
-    def fake_uploaded_prediction(_result, _target_size):
-        return (
-            None,
-            {
-                "gpu_prediction_overlay": True,
-                "gpu_prediction_overlay_type": "volume",
-                "gpu_prediction_object_key": prediction_key,
-                "gpu_prediction_shape": [3, 60, 80],
-            },
-            [
-                {
-                    "kind": "volume_overlay",
-                    "label": "Segmentation Overlay :: FastAPI Segmentation",
-                    "method_id": "segmentation.fastapi.remote",
-                    "method_name": "FastAPI Segmentation",
-                    "object_key": prediction_key,
-                    "filename": "prediction.npy",
-                    "content_type": "application/octet-stream",
-                    "size_bytes": 960,
-                    "metadata": {
-                        "load_mode": "volume",
-                        "volume_shape": {"axial": 3, "coronal": 60, "sagittal": 80},
-                        "frame_count": 3,
-                        "channel_count": 1,
-                        "color_mode": "scalar",
-                        "pixel_dtype": "uint8",
-                        "voxel_dtype": "uint8",
-                    },
-                }
-            ],
-        )
-
-    monkeypatch.setattr(segmentation_step.SegmentationComponent, "run", fake_run)
-    monkeypatch.setattr(
-        uploaded_predictions,
-        "labels_or_volume_artifact_from_uploaded_prediction",
-        fake_uploaded_prediction,
-    )
-
-    response = client.post(
-        f"/api/projects/{project_id}/analyze/workflows/execute",
-        json=workflow,
-        headers=headers,
-    )
-
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert payload["status"] == "completed"
-    fastapi_node = next(
-        node for node in payload["node_results"] if node["node_id"] == "fastapi"
-    )
-    assert fastapi_node["summary"]["gpu_prediction_overlay"] is True
-    output_node = next(
-        node for node in payload["node_results"] if node["node_id"] == "output"
-    )
-    volume_artifact = next(
-        artifact
-        for artifact in output_node["artifacts"]
-        if artifact["kind"] == "volume_overlay"
-    )
-    assert volume_artifact["object_key"] == prediction_key
-
-    parts_response = client.get(f"/api/projects/{project_id}/parts", headers=headers)
-    assert parts_response.status_code == 200, parts_response.text
-    analysis_outputs = parts_response.json()[0]["metadata"]["analysis_outputs"]
-    overlay_record = next(
-        record
-        for record in analysis_outputs
-        if record["analysis_method_id"] == "segmentation.fastapi.remote"
-    )
-    assert overlay_record["overlay"] is True
-    assert overlay_record["overlay_base_image_id"] == image["id"]
-    assert overlay_record["load_mode"] == "volume"
-    assert overlay_record["volume_shape"] == {"axial": 3, "coronal": 60, "sagittal": 80}
-    assert overlay_record["channel_count"] == 1
-
-    overlay_response = client.get(
-        f"/api/images/{overlay_record['image_id']}", headers=headers
-    )
-    assert overlay_response.status_code == 200, overlay_response.text
-    overlay_image = overlay_response.json()
-    assert overlay_image["object_storage_key"] == prediction_key
-    assert overlay_image["metadata"]["analysis_output_kind"] == "volume_overlay"
-    assert overlay_image["metadata"]["volume_shape"] == {
-        "axial": 3,
-        "coronal": 60,
-        "sagittal": 80,
-    }
-
-
 def test_analyze_opencv_runtime_failure_returns_warning_json(client, monkeypatch):
     """Return a warning, not an error, when the OpenCV runtime fails."""
     from backend.utils.segmentation_integrations import opencv_backend
@@ -1213,47 +1069,3 @@ def test_analyze_run_example_rejects_invalid_inline_image_data_url(client):
         == f"Inline image data for {image['filename']} is invalid"
     )
     assert "cannot identify image file" not in response.text
-
-
-def test_analyze_run_example_executes_default_opencv_on_volume_image(client):
-    """Execute default OpenCV segmentation on a volume image."""
-    headers, project_id, image = _create_project_with_part_image(client, volume=True)
-    workflow = _workflow(
-        project_id,
-        image["id"],
-        method_id="segmentation.opencv.placeholder",
-        node_id="opencv",
-        parameters={"mode": "default"},
-    )
-
-    response = client.post(
-        f"/api/projects/{project_id}/analyze/workflows/execute",
-        json=workflow,
-        headers=headers,
-    )
-
-    assert response.status_code == 200, response.text
-    assert "cannot identify image file" not in response.text
-    payload = response.json()
-    assert payload["status"] == "completed"
-    opencv_node = next(
-        node for node in payload["node_results"] if node["node_id"] == "opencv"
-    )
-    assert opencv_node["summary"]["backend"] == "opencv"
-    assert opencv_node["summary"]["mode"] == "watershed"
-    assert opencv_node["summary"]["metrics"]["runtime"] == "analysis_toolkit.opencv"
-    assert opencv_node["summary"]["detections"][0]["bbox"] == {
-        "x": 20.0,
-        "y": 15.0,
-        "width": 26.0,
-        "height": 26.0,
-    }
-    _assert_persisted_overlay_output(
-        client,
-        headers,
-        project_id,
-        image,
-        payload,
-        "segmentation.opencv.placeholder",
-        require_inline=False,
-    )

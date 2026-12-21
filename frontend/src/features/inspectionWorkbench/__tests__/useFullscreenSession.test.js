@@ -2,29 +2,26 @@ import { act, renderHook } from '@testing-library/react';
 
 import useFullscreenSession from '../useFullscreenSession';
 
-const MPR_MODAL = {
-  sourceKind: 'mpr',
-  axis: 'axial',
-  sliceIndex: 4,
-  sliceKey: 'axial:4',
+const IMAGE_MODAL = {
+  sourceKind: 'image',
   backingImageId: '17',
   imageId: '17',
-  label: 'Axial slice 4',
+  label: 'Image 17',
 };
 
 describe('useFullscreenSession', () => {
-  test('opens a fullscreen tool and derives the backing image and slice key', () => {
+  test('opens a fullscreen tool and derives the backing image', () => {
     const { result } = renderHook(() => useFullscreenSession({ readOnly: false }));
 
     act(() => {
-      result.current.openFullscreenTool(MPR_MODAL, 'measure');
+      result.current.openFullscreenTool(IMAGE_MODAL, 'measure');
     });
 
-    expect(result.current.fullscreenImageModal).toEqual(MPR_MODAL);
+    expect(result.current.fullscreenImageModal).toEqual(IMAGE_MODAL);
     expect(result.current.fullscreenMeasureActive).toBe(true);
     expect(result.current.fullscreenBoxActive).toBe(false);
     expect(result.current.fullscreenBackingImageId).toBe('17');
-    expect(result.current.fullscreenMprSliceKey).toBe('axial:4');
+    expect(result.current).not.toHaveProperty('fullscreenMprSliceKey');
   });
 
   test('never exposes a calibration prompt; calibration is set in Project Configuration', () => {
@@ -34,7 +31,6 @@ describe('useFullscreenSession', () => {
       result.current.openFullscreenTool({ sourceKind: 'image', imageId: '5', label: 'Image' }, 'box');
     });
     expect(result.current.fullscreenBoxActive).toBe(true);
-    expect(result.current.fullscreenMprSliceKey).toBe('');
     expect(result.current.promptFullscreenCalibration).toBeUndefined();
     expect(result.current.fullscreenCalibrationPromptVisible).toBeUndefined();
   });
@@ -62,7 +58,7 @@ describe('useFullscreenSession', () => {
     const { result } = renderHook(() => useFullscreenSession({ readOnly: false }));
 
     act(() => {
-      result.current.openFullscreenTool(MPR_MODAL, 'box');
+      result.current.openFullscreenTool(IMAGE_MODAL, 'box');
       result.current.setFullscreenCropActive(true);
       result.current.setFullscreenBoundsEditAnnotationId('9');
       result.current.setFullscreenDragPreview({ kind: 'box', geometry: { id: '9' } });
@@ -90,13 +86,13 @@ describe('useFullscreenSession', () => {
     );
 
     act(() => {
-      result.current.openFullscreenTool(MPR_MODAL, 'measure');
+      result.current.openFullscreenTool(IMAGE_MODAL, 'measure');
       result.current.setFullscreenEditingEndpoint({ lineId: '3', endpoint: 'end' });
       result.current.setFullscreenDragPreview({ kind: 'line', geometry: { id: '3' } });
     });
     rerender({ readOnly: true });
 
-    expect(result.current.fullscreenImageModal).toEqual(MPR_MODAL);
+    expect(result.current.fullscreenImageModal).toEqual(IMAGE_MODAL);
     expect(result.current.fullscreenMeasureActive).toBe(false);
     expect(result.current.fullscreenEditingEndpoint).toBeNull();
     expect(result.current.fullscreenGeometryDragPreview).toBeNull();

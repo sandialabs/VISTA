@@ -14,7 +14,6 @@ export function AnnotationsPane(props) {
     readOnly,
     annotationToolMode,
     setTileAnnotationMode,
-    projectType,
     openOtherAnnotationModal,
     annotationsLoading,
     inspectionAnnotationItems,
@@ -68,34 +67,21 @@ export function AnnotationsPane(props) {
 	          <button
 	            type="button"
 	            className={`btn btn-secondary ${annotationToolMode === 'box' ? 'active' : ''}`}
-	            aria-label={projectType === 'PT3' ? 'Draw box on MPR slices' : 'Draw box on tiles'}
+	            aria-label="Draw box on tiles"
 	            onClick={() => setTileAnnotationMode('box')}
 	            disabled={!drawToolsAvailable}
 	          >
 	            Draw box
 	          </button>
-          {projectType !== 'PT3' && (
-            <button
-              type="button"
-              className={`btn btn-secondary ${annotationToolMode === 'crop' ? 'active' : ''}`}
-              aria-label="New Crop on tiles"
-              onClick={() => setTileAnnotationMode('crop')}
-              disabled={!drawToolsAvailable}
-            >
-              New Crop
-            </button>
-          )}
-	          {projectType === 'PT3' && (
-	            <button
-	              type="button"
-	              className={`btn btn-secondary ${annotationToolMode === 'cube' ? 'active' : ''}`}
-	              aria-label="Draw 3D box on MPR slices"
-	              onClick={() => setTileAnnotationMode('cube')}
-	              disabled={!drawToolsAvailable}
-	            >
-	              3D Box
-	            </button>
-	          )}
+	          <button
+	            type="button"
+	            className={`btn btn-secondary ${annotationToolMode === 'crop' ? 'active' : ''}`}
+	            aria-label="New Crop on tiles"
+	            onClick={() => setTileAnnotationMode('crop')}
+	            disabled={!drawToolsAvailable}
+	          >
+	            New Crop
+	          </button>
 	          <button
 	            type="button"
 	            className="btn btn-secondary"
@@ -117,14 +103,12 @@ export function AnnotationsPane(props) {
 	        )}
 	        {annotationToolMode === 'measure' && (
 	          <p className="muted annotation-tool-hint">
-	            {projectType === 'PT3'
-	              ? 'Click two points on an MPR slice to place a measurement line.'
-	              : 'Click and drag on a tile to draw a measurement line.'}
+	            Click and drag on a tile to draw a measurement line.
 	          </p>
 	        )}
 	        {annotationToolMode === 'box' && (
 	          <p className="muted annotation-tool-hint">
-	            Drag two corners {projectType === 'PT3' ? 'on the active MPR slice' : 'on a tile'} to draw a bounding box.
+	            Drag two corners on a tile to draw a bounding box.
 	          </p>
         )}
         {annotationToolMode === 'crop' && (
@@ -132,16 +116,11 @@ export function AnnotationsPane(props) {
             Drag around part of a parent image to create a child crop tile.
           </p>
         )}
-        {['measure', 'box', 'crop'].includes(annotationToolMode) && projectType !== 'PT3' && (
+        {['measure', 'box', 'crop'].includes(annotationToolMode) && (
           <p className="muted annotation-tool-hint">
             The tool stays on for the next drawing. Press Esc or click the button again to stop.
           </p>
         )}
-	        {annotationToolMode === 'cube' && (
-	          <p className="muted annotation-tool-hint">
-	            Draw one box, move to another slice on the same axis, then draw the second box.
-	          </p>
-	        )}
         <div className="annotation-list-tabs" role="tablist" aria-label="Annotation list scope">
           <button
             type="button"
@@ -201,11 +180,6 @@ export function AnnotationsPane(props) {
                   <div className="annotation-entry-content">
                     <span className="annotation-entry-type">{typeLabel}</span>
                     <span className="annotation-entry-value">{displayName}</span>
-                    {item.kind === 'vista_segment' && (
-                      <span className="annotation-entry-meta">
-                        {annotation?.geometry?.segment?.axis || 'axial'} slices {annotation?.geometry?.segment?.min_slice ?? 0}-{annotation?.geometry?.segment?.max_slice ?? 0}
-                      </span>
-                    )}
                     {partLabel && (
                       <span className="annotation-entry-meta">Part {partLabel}</span>
                     )}
@@ -215,7 +189,7 @@ export function AnnotationsPane(props) {
                         <span className="annotation-entry-meta">{createdAt}</span>
                       </>
                     ) : (
-                      <span className="annotation-entry-meta">Assigned external image or volume</span>
+                      <span className="annotation-entry-meta">Assigned external image</span>
                     )}
                   </div>
                   <div className="annotation-entry-actions">
@@ -234,7 +208,7 @@ export function AnnotationsPane(props) {
                     >
                       {item.visible ? 'Hide' : 'Show'}
                     </button>
-                    {!readOnly && projectType !== 'PT3' && isAnnotation && isBoundingBoxAnnotation(annotation) && (
+                    {!readOnly && isAnnotation && isBoundingBoxAnnotation(annotation) && (
                       <button
                         type="button"
                         className="annotation-entry-crop"

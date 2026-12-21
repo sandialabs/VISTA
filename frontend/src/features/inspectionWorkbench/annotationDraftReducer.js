@@ -1,13 +1,12 @@
 import { isFiniteAnnotationBox, isFiniteMeasurementLine, makeBoxFromPoints } from './inspectionAnnotationGeometry';
 
 /**
- * Pure state machine for in-progress measure, box, crop, and cube drafts on
- * the tile, MPR, and fullscreen surfaces.
+ * Pure state machine for in-progress measure, box, and crop drafts on the
+ * tile and fullscreen surfaces.
  *
  * Each surface keeps the same slots:
- * - `measure`: first point of an MPR click-click or a tile/fullscreen press-drag-release measurement.
- * - `drag`: anchor point of a box, crop, or cube drag.
- * - `pending`: committed first face of a two-slice MPR cube.
+ * - `measure`: first point of a press-drag-release measurement.
+ * - `drag`: anchor point of a box or crop drag.
  * - `preview`: geometry rendered while the pointer moves.
  *
  * Points are `{ x, y, imageWidth, imageHeight, ...surfaceContext }` in source
@@ -15,8 +14,8 @@ import { isFiniteAnnotationBox, isFiniteMeasurementLine, makeBoxFromPoints } fro
  * with `getDraftLine` / `getDraftBox` and persist it through the annotation
  * mutation helpers.
  */
-export const ANNOTATION_DRAFT_SURFACES = ['tile', 'mpr', 'fullscreen'];
-export const ANNOTATION_DRAFT_SLOTS = ['measure', 'drag', 'pending', 'preview'];
+export const ANNOTATION_DRAFT_SURFACES = ['tile', 'fullscreen'];
+export const ANNOTATION_DRAFT_SLOTS = ['measure', 'drag', 'preview'];
 
 // Fullscreen press-release measurements shorter than this are treated as
 // clicks rather than drags and are discarded.
@@ -25,7 +24,6 @@ export const FULLSCREEN_MIN_MEASURE_LENGTH_PX = 2;
 const EMPTY_SURFACE_DRAFT = Object.freeze({
   measure: null,
   drag: null,
-  pending: null,
   preview: null,
 });
 
@@ -53,29 +51,21 @@ export function annotationDraftReducer(state, action) {
   if (!ANNOTATION_DRAFT_SURFACES.includes(surface)) return state;
   switch (action.type) {
     case 'start': {
-      // A new anchor replaces every other draft on the surface. Only a second
-      // cube drag keeps the pending first face (`keepPending`).
+      // A new anchor replaces every other draft on the surface.
       const slot = action.slot === 'drag' ? 'drag' : 'measure';
-      const current = state[surface] || EMPTY_SURFACE_DRAFT;
       return patchSurface(state, surface, {
         measure: null,
         drag: null,
         preview: null,
-        pending: action.keepPending ? current.pending : null,
         [slot]: action.point ?? null,
       });
     }
     case 'move':
       return patchSurface(state, surface, { preview: action.preview ?? null });
-    case 'finish': {
-      const patch = { measure: null, drag: null, preview: null };
-      if (Object.prototype.hasOwnProperty.call(action, 'pending')) patch.pending = action.pending;
-      return patchSurface(state, surface, patch);
-    }
+    case 'finish':
+      return patchSurface(state, surface, { measure: null, drag: null, preview: null });
     case 'cancel':
       return patchSurface(state, surface, clearedSlots(action.slots || ANNOTATION_DRAFT_SLOTS));
-    case 'setPending':
-      return patchSurface(state, surface, { pending: action.pending ?? null });
     case 'reset':
       return patchSurface(state, surface, clearedSlots(ANNOTATION_DRAFT_SLOTS));
     default:
@@ -99,7 +89,7 @@ export function getDraftLine(anchor, point, extra = {}) {
 
 /**
  * True when a draft line may be saved. Without `minLength` every line is
- * accepted, matching the MPR click-click flow.
+ * accepted.
  */
 export function isCommittableDraftLine(line, { minLength = null } = {}) {
   if (!line) return false;

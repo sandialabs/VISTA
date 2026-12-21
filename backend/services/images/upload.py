@@ -26,7 +26,6 @@ from schemas import users as user_schemas
 from services.errors import PayloadTooLargeError, ServiceError, ValidationFailedError
 from services.images import metadata as image_metadata_service
 from services.images import storage_cleanup, storage_limits
-from services.images import volumes as image_volume_service
 from services.images.metadata import UploadedFile
 from utils import cache_manager
 from utils.boto3_client import (
@@ -36,7 +35,6 @@ from utils.boto3_client import (
 )
 from utils.serialization import data_instance_schema_from_values
 from utils.transactions import commit_database_transaction
-from utils.volume_loader import MAX_VOLUME_LOAD_BYTES, REFERENCE_VOLUME_READ_LIMITS
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +48,8 @@ DEFAULT_BATCH_METADATA_MAX_DEPTH = 32
 DEFAULT_BATCH_METADATA_MAX_ITEMS = 10_000
 DEFAULT_BATCH_METADATA_MAX_STRING_BYTES = 1024 * 1024
 DEFAULT_BATCH_METADATA_MAX_KEY_BYTES = 4096
-MAX_UPLOAD_BYTES = MAX_VOLUME_LOAD_BYTES
+# Fallback when the MAX_UPLOAD_BYTES setting is invalid; mirrors core.config.
+MAX_UPLOAD_BYTES = int(2.5 * 1024 * 1024 * 1024)
 
 
 def _format_byte_limit(byte_count: int) -> str:
@@ -538,7 +537,6 @@ async def upload_images_to_project_batch(
     started_at = time.perf_counter()
 
     project_id = db_project.id
-    project_type = db_project.project_type
 
     if not files:
         raise ValidationFailedError("Select at least one image file to upload")
@@ -599,7 +597,6 @@ async def upload_images_to_project_batch(
                     image_metadata_service.inspect_upload_file,
                     file,
                     validate_ordinary_header=True,
-                    limits=REFERENCE_VOLUME_READ_LIMITS,
                 )
             except ServiceError as exc:
                 failures.append(
@@ -622,20 +619,6 @@ async def upload_images_to_project_batch(
 
         merged_metadata = dict(entry.metadata)
         merged_metadata.update(inspected_metadata)
-        if project_type == "PT3" and image_metadata_service.is_volume_upload_metadata(
-            merged_metadata
-        ):
-            failures.append(
-                _batch_item_failure(
-                    entry,
-                    code="legacy_route_required",
-                    detail=(
-                        "CT volume files must use the single-image upload endpoint "
-                        "so inspection-part assignment remains atomic"
-                    ),
-                )
-            )
-            return None
         return {
             "position": position,
             "file": file,
@@ -865,7 +848,6 @@ async def upload_image_to_project(
     inspected_metadata, file_size = await asyncio.to_thread(
         image_metadata_service.inspect_upload_file,
         file,
-        limits=REFERENCE_VOLUME_READ_LIMITS,
     )
     parsed_metadata.update(inspected_metadata)
     max_size = _upload_size_limit()
@@ -907,14 +889,6 @@ async def upload_image_to_project(
             created_at=uploaded_at,
         )
         db.add(db_data_instance)
-        await db.flush()
-        await image_volume_service.autoassign_pt3_volume_upload_to_part(
-            db=db,
-            project=db_project,
-            image=db_data_instance,
-            current_user=current_user,
-            commit=False,
-        )
         await db.flush()
         response_image = data_instance_schema_from_values(
             id=image_id,

@@ -580,26 +580,21 @@ describe('expanding folders in place', () => {
     expect(collapseBtn('Line 1')).toBeInTheDocument();
   });
 
-  test('type filter keeps folders and filters the projects inside them', async () => {
+  test('has no project type filter or Type column and never sends project_type', async () => {
     const backend = seed();
-    backend.state.projects.push({
-      id: 'p-pt3', meta_group_id: 'group-a', name: 'CT inside', folder_id: 'f-week', project_type: 'PT3',
-      description: '', is_archived: false, created_at: '2026-01-01T00:00:00Z', last_activity_at: '2026-01-01T00:00:00Z',
-    });
     const user = userEvent.setup();
     renderDashboard(backend);
     await screen.findByText('Root Project');
-    const typeFilter = screen.getByRole('combobox', { name: 'Filter by project type' });
-    const typeOptions = within(typeFilter).getAllByRole('option')
-      .filter((option) => option.value)
-      .map((option) => [option.value, option.textContent]);
-    expect(typeOptions).toEqual([['PT1', 'Image'], ['PT3', 'CT']]);
-    await user.selectOptions(typeFilter, 'PT3');
-    await waitFor(() => expect(screen.queryByText('Root Project')).not.toBeInTheDocument());
+    expect(screen.queryByRole('combobox', { name: /project type/i })).not.toBeInTheDocument();
+    expect(within(table()).queryByRole('columnheader', { name: 'Type' })).not.toBeInTheDocument();
     await user.click(expandBtn('Line 1'));
     await user.click(await screen.findByRole('button', { name: 'Expand Week 3' }));
-    expect(await screen.findByText('CT inside')).toBeInTheDocument();
-    expect(screen.queryByText('Blade Scan')).not.toBeInTheDocument();
+    expect(await screen.findByText('Blade Scan')).toBeInTheDocument();
+    const listingUrls = backend.fetch.mock.calls
+      .map(([input]) => (typeof input === 'string' ? input : input.url))
+      .filter((url) => url.includes('/api/dashboard/items'));
+    expect(listingUrls.length).toBeGreaterThan(0);
+    listingUrls.forEach((url) => expect(url).not.toContain('project_type'));
   });
 
   test('a failed folder load shows Retry', async () => {
@@ -754,8 +749,8 @@ describe('row click behaves the same for folders and projects', () => {
     const user = userEvent.setup();
     renderDashboard(seed());
     const row = await screen.findByTestId('project-row-p-root');
-    // Click a non-interactive cell (the Type column).
-    await user.click(within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-type')));
+    // Click a non-interactive cell (a date column).
+    await user.click(within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-date')));
     await waitFor(() => expect(currentLocation.pathname).toBe('/project/p-root'));
   });
 
@@ -763,7 +758,7 @@ describe('row click behaves the same for folders and projects', () => {
     const user = userEvent.setup();
     renderDashboard(seed());
     const row = await screen.findByTestId('folder-row-f-line');
-    await user.click(within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-type')));
+    await user.click(within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-date')));
     await waitFor(() => expect(currentLocation.search).toContain('folder=f-line'));
   });
 
@@ -794,7 +789,7 @@ describe('row click behaves the same for folders and projects', () => {
     const user = userEvent.setup();
     renderDashboard(seed());
     const row = await screen.findByTestId('project-row-p-root');
-    const cell = within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-type'));
+    const cell = within(row).getAllByRole('cell').find((c) => c.classList.contains('dash-col-date'));
     await user.keyboard('{Control>}');
     await user.click(cell);
     await user.keyboard('{/Control}');

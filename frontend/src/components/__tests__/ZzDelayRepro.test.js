@@ -1,7 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import InspectionWorkbenchPanel from '../InspectionWorkbenchPanel';
-import { Pt3FocusedWorkbench } from '../../features/inspectionWorkbench/Pt3FocusedWorkbench';
 
 jest.setTimeout(30000);
 
@@ -85,7 +84,7 @@ describe('Inspection History tab', () => {
   test('sits between Annotations and NCR and logs each Pass, Reject and Reset', async () => {
     const backend = createReviewBackend();
     mockFetch(backend);
-    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" readOnly={false} />);
+    render(<InspectionWorkbenchPanel projectId="proj-1" readOnly={false} />);
     const historyTab = await screen.findByRole('tab', { name: 'History' });
     const rightTabset = screen.getByTestId('inspection-right-tabset');
     const labels = within(rightTabset)
@@ -110,25 +109,5 @@ describe('Inspection History tab', () => {
     expect(rows.map((row) => row.querySelector('.review-history-badge').textContent)).toEqual(['Reset', 'Reject', 'Pass']);
     expect(rows[0]).toHaveTextContent('By Inspector Ida');
     expect(backend.state.events.map((event) => event.part_id)).toEqual(['part-1', 'part-1', 'part-1']);
-  });
-});
-
-describe('PT3 side tabs', () => {
-  test('offer Annotations, History and NCR', () => {
-    render(
-      <Pt3FocusedWorkbench
-        selectedPart={null}
-        summary={{ batchCount: 0, partCount: 0, reviewSummary: { pass: 0, reject_confirmed: 0, reject_pending: 0 } }}
-        review={{ readOnly: true, savingPartId: null, onReview: () => {} }}
-        annotationsPane={<div>annotations pane</div>}
-        historyPane={<div>history pane</div>}
-        ncrPane={<div>ncr pane</div>}
-      />,
-    );
-    const sideTabs = screen.getByRole('tablist', { name: 'Inspection side panel' });
-    expect(within(sideTabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Annotations', 'History', 'NCR']);
-    fireEvent.click(within(sideTabs).getByRole('tab', { name: 'History' }));
-    expect(screen.getByText('history pane')).toBeInTheDocument();
-    expect(screen.queryByText('annotations pane')).not.toBeInTheDocument();
   });
 });

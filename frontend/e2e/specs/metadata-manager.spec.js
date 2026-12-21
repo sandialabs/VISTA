@@ -4,7 +4,7 @@ const { metadataBatch, mockMetadataManager } = require('../fixtures/metadataMana
 const { mockMyRoles } = require('../fixtures/roleMocks');
 
 async function openManager(page, role, options = {}) {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
   const mocks = await mockMetadataManager(page, options);
   await mockMyRoles(page, { groups: ['qa-team'], role });
   await page.goto(`/project/${projectId}?tab=project_data&dataTab=metadata`, { waitUntil: 'networkidle' });
@@ -84,7 +84,7 @@ test.describe('Metadata Manager', () => {
     await page.getByLabel('Kind of change').selectOption('link');
     await page.getByRole('button', { name: 'Add change' }).click();
     const picker = page.getByLabel('Project to link');
-    await expect(picker.locator('option', { hasText: 'Inspection Workbench PT1' })).toHaveCount(0);
+    await expect(picker.locator('option', { hasText: 'Inspection Workbench' })).toHaveCount(0);
     await page.getByLabel('Relation').selectOption('parent');
     await picker.selectOption('proj-locked');
     await page.getByRole('button', { name: 'Preview changes' }).click();

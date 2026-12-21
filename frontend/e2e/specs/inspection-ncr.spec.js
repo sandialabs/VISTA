@@ -143,7 +143,6 @@ async function mockNcrRoutes(page, { users }) {
 
 test('configures NCR codes, then raises, approves, and edits an NCR from Inspection', async ({ page }) => {
   const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
   });
   const ncrState = await mockNcrRoutes(page, { users: ['inspector@example.com'] });

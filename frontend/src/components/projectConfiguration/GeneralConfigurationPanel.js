@@ -17,7 +17,6 @@ export default function GeneralConfigurationPanel({
   addDefectType,
   updateDefectType,
   removeDefectType,
-  currentProjectType,
   hasCompatibleCopySources,
   availableProjects,
   copySourceProjectId,
@@ -56,7 +55,6 @@ export default function GeneralConfigurationPanel({
       <DataSensitivitySection config={config} setConfig={setConfig} disabled={readOnly} />
 
       <CopyConfigurationSection
-        currentProjectType={currentProjectType}
         hasCompatibleCopySources={hasCompatibleCopySources}
         availableProjects={availableProjects}
         copySourceProjectId={copySourceProjectId}

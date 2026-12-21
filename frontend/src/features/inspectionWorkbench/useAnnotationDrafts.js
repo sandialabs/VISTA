@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { annotationDraftReducer, createInitialAnnotationDraftState } from './annotationDraftReducer';
 
 /**
- * Shared annotation draft state for the tile, MPR, and fullscreen surfaces.
+ * Shared annotation draft state for the tile and fullscreen surfaces.
  *
  * `annotationDrafts` drives rendering; `annotationDraftsRef` is updated
  * synchronously on every dispatch so pointer handlers that fire before the next
@@ -20,8 +20,8 @@ export default function useAnnotationDrafts() {
     setAnnotationDrafts(next);
   }, []);
 
-  const startAnnotationDraft = useCallback((surface, slot, point, { keepPending = false } = {}) => {
-    dispatch({ type: 'start', surface, slot, point, keepPending });
+  const startAnnotationDraft = useCallback((surface, slot, point) => {
+    dispatch({ type: 'start', surface, slot, point });
   }, [dispatch]);
   const moveAnnotationDraft = useCallback((surface, preview) => {
     dispatch({ type: 'move', surface, preview });
@@ -31,9 +31,6 @@ export default function useAnnotationDrafts() {
   }, [dispatch]);
   const cancelAnnotationDraft = useCallback((surface, slots) => {
     dispatch({ type: 'cancel', surface, slots });
-  }, [dispatch]);
-  const setPendingAnnotationDraft = useCallback((surface, pending) => {
-    dispatch({ type: 'setPending', surface, pending });
   }, [dispatch]);
   const resetAnnotationDrafts = useCallback(() => {
     dispatch({ type: 'resetAll' });
@@ -46,7 +43,6 @@ export default function useAnnotationDrafts() {
     finishAnnotationDraft,
     moveAnnotationDraft,
     resetAnnotationDrafts,
-    setPendingAnnotationDraft,
     startAnnotationDraft,
   };
 }

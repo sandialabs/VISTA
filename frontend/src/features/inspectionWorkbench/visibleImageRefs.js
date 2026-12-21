@@ -12,7 +12,6 @@ function filterImageRefsByVisibility({
   hiddenSecondaryImageFilterValues,
   projectConfiguration,
   projectImageLookup,
-  projectType,
   renderCategories,
   selectedPartImageRefs,
 }) {
@@ -27,7 +26,7 @@ function filterImageRefsByVisibility({
   );
   return selectedPartImageRefs.filter((entry) => {
     const category = entry.cropChild ? 'crop' : (entry.overlay ? 'overlay' : 'source');
-    if (!(projectType === 'PT3' && category === 'overlay') && !renderCategories.includes(category)) return false;
+    if (!renderCategories.includes(category)) return false;
     if (entry.hidden === true) return false;
     if (entry.overlay && !annotationsVisible) return false;
     if (
@@ -89,6 +88,6 @@ function suppressOverlaidSourceImageRefs(categoryFiltered) {
  */
 export function getVisibleInspectionImageRefs(options) {
   const categoryFiltered = filterImageRefsByVisibility(options);
-  if (options.projectType !== 'PT3' && !options.renderCategories.includes('overlay')) return categoryFiltered;
+  if (!options.renderCategories.includes('overlay')) return categoryFiltered;
   return suppressOverlaidSourceImageRefs(categoryFiltered);
 }

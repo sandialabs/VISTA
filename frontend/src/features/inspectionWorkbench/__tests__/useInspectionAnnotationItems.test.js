@@ -44,7 +44,7 @@ describe('useInspectionAnnotationItems calibration units', () => {
         readOnly
         annotationToolMode={null}
         setTileAnnotationMode={() => {}}
-        projectType="PT1"
+       
         openOtherAnnotationModal={() => {}}
         projectImageLookup={{}}
         annotationsLoading={false}

@@ -111,7 +111,7 @@ function inputSource(projectId) {
 }
 
 test('Analyze tab runs toolkit segmentation workflows and shows completion', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
   const executeRequests = [];
 
   await page.route('**/api/analyze/toolbox', async (route) => {
@@ -189,7 +189,7 @@ test('Analyze tab runs toolkit segmentation workflows and shows completion', asy
 });
 
 test('Analyze tab runs YOLO with default project checkpoint on an example image', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
   const executeRequests = [];
 
   await page.route('**/api/analyze/toolbox', async (route) => {
@@ -270,7 +270,7 @@ test('Analyze tab runs YOLO with default project checkpoint on an example image'
 });
 
 test('Analyze tab runs default Anomalib PatchCore on an example image', async ({ page }) => {
-  const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'basic' });
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
   const executeRequests = [];
 
   await page.route('**/api/analyze/toolbox', async (route) => {
@@ -382,7 +382,6 @@ test('Analyze source chooser hides text fixtures and runs only the chosen exampl
     },
   };
   const routeMocks = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images: [sourceImage, overlayImage],
     mockParts: [mockPart],

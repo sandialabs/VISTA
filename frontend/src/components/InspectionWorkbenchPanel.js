@@ -8,24 +8,17 @@ import {
 import { isInspectionItemForImageEntry } from '../features/inspectionWorkbench/partImageRefs';
 import { Layout } from 'flexlayout-react';
 import 'flexlayout-react/style/light.css';
-import {
-  DEFAULT_RAY_MARCH_SETTINGS,
-  DEFAULT_SPLAT_VIEW_SETTINGS,
-} from './Pt3GaussianSplatViewer';
-import useInspectionSessionState from '../features/inspectionWorkbench/useInspectionSessionState';
 import useInspectionWorkbenchLayoutMetrics from '../features/inspectionWorkbench/useInspectionWorkbenchLayoutMetrics';
 import useAnnotationMutation from '../features/inspectionWorkbench/useAnnotationMutation';
 import useAnnotationDrafts from '../features/inspectionWorkbench/useAnnotationDrafts';
 import useInspectionPartSelection from '../features/inspectionWorkbench/useInspectionPartSelection';
 import useInspectionNcrPane from '../features/inspectionWorkbench/useInspectionNcrPane';
 import useInspectionReviewHistory from '../features/inspectionWorkbench/useInspectionReviewHistory';
-import { ReviewHistoryPane } from '../features/inspectionWorkbench/ReviewHistoryPane';
 import useInspectionImageClasses from '../features/inspectionWorkbench/useInspectionImageClasses';
 import {
   buildImageClassPaneEntries,
   resolveSelectedImageClassEntry,
 } from '../features/inspectionWorkbench/imageClassesPaneModel';
-import { NcrPane } from '../features/inspectionWorkbench/NcrPane';
 import useReadOnlyInspectionCleanup from '../features/inspectionWorkbench/useReadOnlyInspectionCleanup';
 import useCollapsedPartRows from '../features/inspectionWorkbench/useCollapsedPartRows';
 import useInspectionViewTab from '../features/inspectionWorkbench/useInspectionViewTab';
@@ -47,144 +40,55 @@ import {
   INSPECTION_VIEW_ALL_IMAGES_TAB,
   INSPECTION_VIEW_PARTS_TAB,
 } from '../features/inspectionWorkbench/inspectionConstants';
-import { MPR_RECONSTRUCTION_MODES, DEFAULT_MPR_PROJECTION_MIRROR, MPR_VOLUME_SLICE_RENDER_VERSION } from '../features/inspectionWorkbench/mprConstants';
 import { getInspectionTileMaxColumns } from '../features/inspectionWorkbench/inspectionUtils';
-import { getCanonicalSegmentationSliceIndex, getMprFallbackModelZoom, projectMprPointToOverlay } from '../features/inspectionWorkbench/mprGeometry';
-import {
-  createServerVolumeDescriptor,
-  getVolumeSourceImages,
-  getVolumeOverlayStacks,
-  getAlignedVolumeOverlayRendererStacks,
-  getVolumeSummaryRepresentativeIndices,
-  isRenderableVolumeOverlay,
-  getSemantic3dVolumeOverlayStacks,
-  mapWithConcurrency,
-  getVolumeRendererSliceIndices,
-} from '../features/inspectionWorkbench/volumeDescriptors';
-import {
-  shouldApplyDisplayWindowToVolumeCache,
-  getMprOverlayCompositeAlpha,
-  drawMprOverlaySlice,
-  getMprVolumeCacheKey,
-  rememberSliceCanvas,
-  getMprSliceCanvasCacheStats,
-  resetMprSliceCanvasCacheForTests,
-  getServerVolumePrefetchSources,
-  drawServerMprSliceImage,
-  getMprSliceCachingMessage,
-} from '../features/inspectionWorkbench/mprSliceCache';
 import { getInspectionImageOrderKey, applyInspectionImageDisplayOrder, sortInspectionImageDisplayEntries } from '../features/inspectionWorkbench/imageSorting';
 import { buildInspectionShareParams } from '../features/inspectionWorkbench/inspectionShareParams';
-import { buildPt3SplatViewerProps } from '../features/inspectionWorkbench/pt3SplatViewerProps';
-import { Pt3FocusedWorkbench } from '../features/inspectionWorkbench/Pt3FocusedWorkbench';
-import { MprViewport } from '../features/inspectionWorkbench/MprViewport';
 import { FullscreenImageModal } from '../features/inspectionWorkbench/FullscreenImageModal';
-import { AnnotationsPane } from '../features/inspectionWorkbench/AnnotationsPane';
-import { InspectionPartHeader } from '../features/inspectionWorkbench/InspectionPartHeader';
 import { AnnotationEditModal } from '../features/inspectionWorkbench/AnnotationEditModal';
-import { WorkbenchUtilityModal } from '../features/inspectionWorkbench/WorkbenchUtilityModal';
 import { OtherAnnotationModal } from '../features/inspectionWorkbench/OtherAnnotationModal';
+import { InspectionPartHeader } from '../features/inspectionWorkbench/InspectionPartHeader';
 import useAnnotationTargetParts from '../features/inspectionWorkbench/useAnnotationTargetParts';
 import { useFullscreenAnnotationPointer } from '../features/inspectionWorkbench/useFullscreenAnnotationPointer';
 import { useFullscreenAnnotationTools } from '../features/inspectionWorkbench/useFullscreenAnnotationTools';
-import { useMprAnnotationPointer } from '../features/inspectionWorkbench/useMprAnnotationPointer';
 import { useTileAnnotationPointer } from '../features/inspectionWorkbench/useTileAnnotationPointer';
 import useAnnotationToolEscape from '../features/inspectionWorkbench/useAnnotationToolEscape';
-import { useInspectionViewportZoom } from '../features/inspectionWorkbench/useInspectionViewportZoom';
 import { useInspectionAnnotationActions } from '../features/inspectionWorkbench/useInspectionAnnotationActions';
 import { useInspectionCropActions } from '../features/inspectionWorkbench/useInspectionCropActions';
 import { useInspectionItemVisibility } from '../features/inspectionWorkbench/useInspectionItemVisibility';
 import { useInspectionFlexLayoutActions } from '../features/inspectionWorkbench/useInspectionFlexLayoutActions';
-import useInspectionVolumeSources from '../features/inspectionWorkbench/useInspectionVolumeSources';
-import useInspectionVolumeRendererLayers from '../features/inspectionWorkbench/useInspectionVolumeRendererLayers';
-import useMprAnnotationContext from '../features/inspectionWorkbench/useMprAnnotationContext';
-import useMprSliceNavigation from '../features/inspectionWorkbench/useMprSliceNavigation';
-import useInspectionMprWorkspaceHydration from '../features/inspectionWorkbench/useInspectionMprWorkspaceHydration';
 import useInspectorWorkspaceHydration from '../features/inspectionWorkbench/useInspectorWorkspaceHydration';
 import useInspectionAnnotationSync from '../features/inspectionWorkbench/useInspectionAnnotationSync';
 import useInspectionWorkspacePersistence from '../features/inspectionWorkbench/useInspectionWorkspacePersistence';
-import useInspectionSegmentationWorkbench from '../features/inspectionWorkbench/useInspectionSegmentationWorkbench';
-import { InspectionSegmentationHelperDialog } from '../features/inspectionWorkbench/InspectionSegmentationHelperDialog';
-import { getMprReconstructionView } from '../features/inspectionWorkbench/mprReconstructionView';
 import useInspectionPartReview from '../features/inspectionWorkbench/useInspectionPartReview';
 import useInspectionLayoutModel from '../features/inspectionWorkbench/useInspectionLayoutModel';
 import useInspectionPartLoading from '../features/inspectionWorkbench/useInspectionPartLoading';
 import { useInspectionCalibrationLookup, useInspectionCalibrationActions } from '../features/inspectionWorkbench/useInspectionCalibration';
-import useInspectionVolumeMetadataProbe from '../features/inspectionWorkbench/useInspectionVolumeMetadataProbe';
-import useMprFallbackOverlayCanvas from '../features/inspectionWorkbench/useMprFallbackOverlayCanvas';
 import useInspectionImageCollection from '../features/inspectionWorkbench/useInspectionImageCollection';
 import useInspectionLaunchFilters from '../features/inspectionWorkbench/useInspectionLaunchFilters';
 import useInspectionImageSortFilter from '../features/inspectionWorkbench/useInspectionImageSortFilter';
-import {
-  PT3_3D_GUIDE_APPEARANCE as pt3GuideAppearance,
-  PT3_3D_GUIDE_SETTINGS as pt3GuideSettings,
-} from '../utils/pt3GuideSettings';
 import useInspectionAnnotationLayers, { useConfiguredDefectTypes } from '../features/inspectionWorkbench/useInspectionAnnotationLayers';
 import useInspectionHierarchy from '../features/inspectionWorkbench/useInspectionHierarchy';
 import useTileGeometryDragReset from '../features/inspectionWorkbench/useTileGeometryDragReset';
-import useInspectionMprDerived from '../features/inspectionWorkbench/useInspectionMprDerived';
 import useInspectionAnnotationItems, { useSelectedInspectionItem } from '../features/inspectionWorkbench/useInspectionAnnotationItems';
 import useInspectionFocusRequest from '../features/inspectionWorkbench/useInspectionFocusRequest';
-import useMprTooltipValues from '../features/inspectionWorkbench/useMprTooltipValues';
 import { createCalibratedAnnotationGeometry } from '../features/inspectionWorkbench/calibratedAnnotationGeometry';
 import { createInspectionFlexLayoutFactory } from '../features/inspectionWorkbench/inspectionFlexLayoutFactory';
 import { buildPartPaneProps } from '../features/inspectionWorkbench/partPaneProps';
-import { buildAnnotationEditModalProps, buildAnnotationsPaneProps, buildWorkbenchUtilityModalProps } from '../features/inspectionWorkbench/workbenchModalProps';
-import { buildMprViewportProps, buildSegmentationHelperSliceImage } from '../features/inspectionWorkbench/mprViewportProps';
+import { buildAnnotationEditModalProps, buildAnnotationsPaneProps } from '../features/inspectionWorkbench/workbenchModalProps';
 import { buildCenterPaneProps } from '../features/inspectionWorkbench/centerPaneProps';
 import { buildFullscreenModalProps } from '../features/inspectionWorkbench/fullscreenModalProps';
 import { useProjectCapabilities } from '../features/roles/RoleContext';
 
 function InspectionWorkbenchPanel({
   projectId,
-  projectType,
   readOnly = false,
   hierarchy,
   launchFilters,
-  mprSession,
-  onMprSessionChange,
   onInspectionShareStateChange,
 }) {
   const roleCapabilities = useProjectCapabilities();
   const collapsedPartRows = useCollapsedPartRows();
   const [savingPartId, setSavingPartId] = useState(null);
-  const {
-    applyMprNavigationSession,
-    lastControlledMprSessionRef,
-    mprDimensionsRef,
-    mprNavigationHydratedProjectRef,
-    mprNavigationSession,
-    mprNavigationSessionRef,
-    mprSessionProjectKey,
-    pendingPublishedMprSessionRef,
-  } = useInspectionSessionState({
-    onMprSessionChange,
-    projectId,
-  });
-  const {
-    slicePosition,
-    viewportTransform,
-    activePane: activeMprPane,
-    lastActiveAxis: lastActiveMprAxis,
-    rotation: mprRotation,
-  } = mprNavigationSession;
-  const [mprReconstructionMode, setMprReconstructionMode] = useState(MPR_RECONSTRUCTION_MODES.orientation);
-  const [mprFullscreenOpen, setMprFullscreenOpen] = useState(false);
-  const [mprFullscreenAnnotationListVisible, setMprFullscreenAnnotationListVisible] = useState(true);
-  const [mprFullscreenReconstructionSettingsVisible, setMprFullscreenReconstructionSettingsVisible] = useState(true);
-  const [rayMarchSettings, setRayMarchSettings] = useState(() => ({ ...DEFAULT_RAY_MARCH_SETTINGS }));
-  const [splatViewSettings, setSplatViewSettings] = useState(() => ({ ...DEFAULT_SPLAT_VIEW_SETTINGS }));
-  const [splatConfigModalOpen, setSplatConfigModalOpen] = useState(false);
-  const [splatParameterOverridesByPart, setSplatParameterOverridesByPart] = useState({});
-  const [mprProjectionMirror, setMprProjectionMirror] = useState(DEFAULT_MPR_PROJECTION_MIRROR);
-  const [activeWorkbenchModal, setActiveWorkbenchModal] = useState(null);
-  const [activeMetadataTab, setActiveMetadataTab] = useState('nsipro');
-  const [displayWindow, setDisplayWindow] = useState({ min: 0, max: 255 });
-  const displayWindowContextRef = useRef(null);
-  const [activeOverlayIds, setActiveOverlayIds] = useState([]);
-  const [cursorProbe, setCursorProbe] = useState({ x: 50, y: 50 });
-  const [segmentationRun, setSegmentationRun] = useState(null);
-  const [measurementRun, setMeasurementRun] = useState(null);
   const {
     enabledModalities,
     ensureEnabledModality,
@@ -218,10 +122,6 @@ function InspectionWorkbenchPanel({
   const [normalizationTriageField, setNormalizationTriageField] = useState('');
   const [allPartsImageSortLayers, setAllPartsImageSortLayers] = useState([]);
   const tileSizeRangeInputRef = useRef(null);
-  const volumeMetadataProbeCacheRef = useRef(new Map());
-  const volumeRenderSummaryCacheRef = useRef(new Map());
-  const [volumeRenderSummariesByImageId, setVolumeRenderSummariesByImageId] = useState({});
-  const [volumeMetadataProbeState, setVolumeMetadataProbeState] = useState({ pending: false, warning: '' });
   const [deletingOverlayId, setDeletingOverlayId] = useState('');
   const fullscreenSession = useFullscreenSession({ readOnly });
   const {
@@ -232,15 +132,9 @@ function InspectionWorkbenchPanel({
     renderCategories,
     setAnnotationsVisible,
     setImageEnabled,
-    volumeOverlayLayersVisible,
-  } = useInspectionDisplayLayers({ projectType });
+  } = useInspectionDisplayLayers();
   const annotationOpacityMultiplier = 1;
   const annotationLayers = useInspectionAnnotationLayers({ annotationLayerVisible, annotations });
-  const {
-    pt3RenderableAnnotations,
-    storedMprBoxAnnotationsBySlice, storedMprMeasurementLinesBySlice,
-  } = annotationLayers;
-  const [mprGeometryDragPreview, setMprGeometryDragPreview] = useState(null);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState(null);
   const [selectedInspectionItemKey, setSelectedInspectionItemKey] = useState('');
   const [inspectionFocusRequest, setInspectionFocusRequest] = useState(null);
@@ -252,23 +146,13 @@ function InspectionWorkbenchPanel({
     workbenchWidth,
   } = useInspectionWorkbenchLayoutMetrics();
   const [manualFilterNotice, setManualFilterNotice] = useState('');
-  const mprDragRef = useRef(null);
-  const suppressNextMprSceneClickRef = useRef(false);
-  const mprFullscreenCloseRef = useRef(null);
-  const mprFullscreenSceneRef = useRef(null);
-  const mprFullscreenOpenerRef = useRef(null);
   const tileAnnotationGeometryDragRef = useRef(null);
   const tileGeometryDragPreviewRef = useRef(null);
-  const mprAnnotationGeometryDragRef = useRef(null);
-  const mprGeometryDragPreviewRef = useRef(null);
-  const activeSegmentationPersistenceScopeRef = useRef('');
   const suppressNextTileClickRef = useRef(false);
-  const mprOverlayCanvasRef = useRef(null);
-
-  const [mprFallbackOverlaySize, setMprFallbackOverlaySize] = useState({ width: 0, height: 0 });
+  const activePartMutationScopeRef = useRef('');
   const appliedLaunchFiltersSignatureRef = useRef('');
 
-  const inspectionHierarchy = useInspectionHierarchy({ hierarchy, projectType });
+  const inspectionHierarchy = useInspectionHierarchy({ hierarchy });
 
   const {
     activeInspectionViewTab,
@@ -304,7 +188,6 @@ function InspectionWorkbenchPanel({
     selectedPartId,
     sortMode,
   });
-
   const {
     getCalibrationForImage,
     getCalibrationStatusForImage,
@@ -314,43 +197,9 @@ function InspectionWorkbenchPanel({
     projectImageLookup,
   });
 
-  useInspectionVolumeMetadataProbe({
-    projectId,
-    projectImageLookup,
-    selectedPart,
-    setProjectImageLookup,
-    setVolumeMetadataProbeState,
-    volumeMetadataProbeCacheRef,
-  });
-
   useTileGeometryDragReset({
     partId: selectedPart?.id, projectId, setTileGeometryDragPreview,
     tileAnnotationGeometryDragRef, tileGeometryDragPreviewRef,
-  });
-
-  const mprDerived = useInspectionMprDerived({
-    mprDimensionsRef, mprFullscreenOpen, mprProjectionMirror, projectImageLookup, selectedPart,
-    splatParameterOverridesByPart, viewportTransformZoom: viewportTransform.zoom,
-  });
-  const { displayValueDomain, fallbackMprModelZoom, mprAxisMirrorScale, mprDimensions } = mprDerived;
-
-  useMprFallbackOverlayCanvas({
-    activeMprPane,
-    annotationLayerVisible,
-    annotationOpacityMultiplier,
-    fallbackMprModelZoom,
-    lastActiveMprAxis,
-    mprAxisMirrorScale,
-    mprDimensions,
-    mprFallbackOverlaySize,
-    mprFullscreenOpen,
-    mprOverlayCanvasRef,
-    mprReconstructionMode,
-    mprRotation,
-    pt3GuideAppearance,
-    pt3RenderableAnnotations,
-    setMprFallbackOverlaySize,
-    slicePosition,
   });
 
   const {
@@ -375,7 +224,7 @@ function InspectionWorkbenchPanel({
     selectedPartImageRefs,
   });
   const annotationTargets = useAnnotationTargetParts({
-    isAllImagesSelection, projectType, selectedPart, parts, imageRefs: selectedPartImageRefs, selectedImageRef,
+    isAllImagesSelection, selectedPart, parts, imageRefs: selectedPartImageRefs, selectedImageRef,
   });
   const { focusedPart, resolveAnnotationPart } = annotationTargets;
   // Header, History and NCR follow focusedPart (the selected image's part on View All Images).
@@ -399,7 +248,6 @@ function InspectionWorkbenchPanel({
     isAllImagesSelection,
     projectConfiguration,
     projectId,
-    projectType,
     readOnly,
     setProjectConfiguration,
     viewportWidth,
@@ -410,25 +258,19 @@ function InspectionWorkbenchPanel({
     activeSelectionId,
     readOnly,
     setError,
-    scopeRef: activeSegmentationPersistenceScopeRef,
+    scopeRef: activePartMutationScopeRef,
     resolveAnnotationPart,
     recordAnnotationPart: annotationTargets.recordAnnotationPart,
   });
 
   useInspectionLaunchFilters({
     appliedLaunchFiltersSignatureRef,
-    applyMprNavigationSession,
     batches,
     launchFilters,
-    mprNavigationHydratedProjectRef,
-    mprSessionProjectKey,
     parts,
     projectImageLookup,
-    projectType,
     selectedPartId,
     setActiveInspectionViewTab,
-    setActiveMetadataTab,
-    setActiveOverlayIds,
     setManualFilterNotice,
     setReviewFilter,
     setSelectedBatchId,
@@ -438,7 +280,7 @@ function InspectionWorkbenchPanel({
   const imageSortFilter = useInspectionImageSortFilter({
     activeSelectionId, aggregatePartImageRefs, annotationsVisible, enabledModalities,
     isAllImagesSelection, modalityImageFilterKey, primaryImageFilterKey, projectConfiguration,
-    projectId, projectImageLookup, projectType, readOnly, renderCategories, secondaryImageFilterKey,
+    projectId, projectImageLookup, readOnly, renderCategories, secondaryImageFilterKey,
     selectedPart, selectedPartId, selectedPartImageRefs, setAllPartsImageSortLayers,
     setAnnotationsVisible, setParts, tileSizeRangeInputRef,
   });
@@ -463,13 +305,10 @@ function InspectionWorkbenchPanel({
   const imageClassTargetIds = useMemo(() => {
     const ids = imageClassPaneEntries.map((entry) => entry.imageId);
     if (selectedImageClassEntry.entry) ids.push(selectedImageClassEntry.entry.imageId);
-    if (fullscreenSession.fullscreenImageModal?.sourceKind !== 'mpr') {
-      ids.push(fullscreenSession.fullscreenBackingImageId);
-    }
+    ids.push(fullscreenSession.fullscreenBackingImageId);
     return ids.filter(Boolean).map(String);
   }, [
-    fullscreenSession.fullscreenBackingImageId, fullscreenSession.fullscreenImageModal,
-    imageClassPaneEntries, selectedImageClassEntry,
+    fullscreenSession.fullscreenBackingImageId, imageClassPaneEntries, selectedImageClassEntry,
   ]);
   const imageClasses = useInspectionImageClasses({
     projectId, projectConfiguration, imageIds: imageClassTargetIds, readOnly,
@@ -517,7 +356,6 @@ function InspectionWorkbenchPanel({
     resetAnnotationDrafts,
     setAnnotationEditModalVisible,
     setAnnotationToolMode,
-    setMprGeometryDragPreview,
     setOtherAnnotationModalVisible,
     setTileGeometryDragPreview,
   });
@@ -527,10 +365,9 @@ function InspectionWorkbenchPanel({
     if (!isImageMetadataTab) return;
     setAnnotationToolMode('');
     cancelAnnotationDraft('tile');
-    cancelAnnotationDraft('mpr');
   }, [cancelAnnotationDraft, isImageMetadataTab]);
   const {
-    selectedExternalOverlayResourceId, selectedInspectionItem, selectedInspectionOverlayStyleTarget,
+    selectedInspectionItem, selectedInspectionOverlayStyleTarget,
   } = useSelectedInspectionItem({ inspectionAnnotationItems, selectedAnnotationId, selectedInspectionItemKey });
   const tileColumns = useInspectionTileColumns({
     configuredMaxColumns: getInspectionTileMaxColumns(projectConfiguration),
@@ -542,55 +379,15 @@ function InspectionWorkbenchPanel({
   useInspectionFocusRequest({
     annotations, inspectionAnnotationItems, inspectionFlexLayoutModel, inspectionFocusRequest,
     projectImageLookup, selectedPart, selectedPartImageRefs, setActiveInspectionViewTab,
-    setActiveWorkbenchModal, setInspectionFocusRequest, setSelectedAnnotationId, setSelectedImageRef,
+    setInspectionFocusRequest, setSelectedAnnotationId, setSelectedImageRef,
     setSelectedInspectionItemKey, setTileColumnCount: tileColumns.setTileColumnCount,
   });
-  const {
-    loadedVolumeOverlayStacks, visibleSemantic3dVolumeOverlayStacks, volumeCacheState,
-    volumeImageStack,
-  } = useInspectionVolumeSources({
-    mprDimensions, mprReconstructionMode, projectId, projectImageLookup, selectedPart,
-    setVolumeRenderSummariesByImageId, volumeRenderSummaryCacheRef,
-  });
-  const {
-    activeVolumeOverlayCaches, displayVolumeRendererOverlayImageStacks, hasVolumeImageSource,
-    shellImageLayers, volumePreviewLayers, volumeRendererDescriptor, volumeRendererImageStack,
-  } = useInspectionVolumeRendererLayers({
-    loadedVolumeOverlayStacks, mprDimensions, projectImageLookup,
-    selectedExternalOverlayResourceId, selectedPart, visibleSemantic3dVolumeOverlayStacks,
-    volumeImageStack, volumeOverlayLayersVisible, volumeRenderSummariesByImageId,
-  });
-  const {
-    getMprAnnotationImage, getMprAnnotationSliceContext, openMprAnnotationTool,
-  } = useMprAnnotationContext({
-    mprDimensions, openFullscreenTool: fullscreenSession.openFullscreenTool, readOnly,
-    selectedImageRef, setAnnotationDraft, shellImageLayers, slicePosition, volumeCacheState, volumeImageStack,
-  });
-
-  const mprReconstructionView = getMprReconstructionView({
-    mprReconstructionMode, rayMarchSettings, selectedPart, shellImageLayers, volumePreviewLayers,
-  });
-
-  const sliceNavigation = useMprSliceNavigation({
-    applyMprNavigationSession, mprDimensions, mprDragRef, mprFullscreenCloseRef,
-    mprFullscreenOpen, mprFullscreenOpenerRef, mprFullscreenSceneRef, mprRotation,
-    setMprFullscreenOpen, suppressNextMprSceneClickRef,
-  });
-  const { stepSlicePosition, updateSlicePosition } = sliceNavigation;
-
-  const tooltipValues = useMprTooltipValues({
-    activeOverlayIds, cursorProbe, displayValueDomain, displayWindow, slicePosition,
-  });
-
-  useInspectionMprWorkspaceHydration({
-    applyMprNavigationSession, displayValueDomain, displayWindowContextRef, isAllImagesSelection,
-    lastControlledMprSessionRef, launchFilters, mprDimensions, mprNavigationHydratedProjectRef,
-    mprNavigationSessionRef, mprSession, mprSessionProjectKey, onMprSessionChange,
-    pendingPublishedMprSessionRef, projectId, projectType, selectedPart, selectedPartId,
-    setActiveOverlayIds, setCursorProbe, setDisplayWindow, setMeasurementRun,
-    setMprProjectionMirror, setMprReconstructionMode, setRayMarchSettings, setSegmentationRun,
-    setSelectedPartId, workspaceHydration, workspaceStateLoaded,
-  });
+  useEffect(() => {
+    if (isAllImagesSelection) return;
+    if (selectedPart && selectedPart.id !== selectedPartId) {
+      setSelectedPartId(selectedPart.id);
+    }
+  }, [isAllImagesSelection, selectedPart, selectedPartId, setSelectedPartId]);
 
   useInspectorWorkspaceHydration({
     aggregateLoadedModalities, isAllImagesSelection, selectedPart, setAnnotationDraft,
@@ -613,15 +410,13 @@ function InspectionWorkbenchPanel({
   });
 
   useInspectionWorkspacePersistence({
-    activeMetadataTab, activeMprPane, activeOverlayIds, activeSelectionId,
-    cursorProbe, displayWindow, effectiveModalityImageFilterKey, effectivePrimaryImageFilterKey,
-    effectiveSecondaryImageFilterKey, enabledModalities, hiddenModalityImageFilterValues,
-    hiddenPrimaryImageFilterValues, hiddenSecondaryImageFilterValues, imageEnabled,
-    loading, measurementEntries, modalityImageFilterKey, mprProjectionMirror,
-    mprReconstructionMode, normalizationTriageField, onInspectionShareStateChange, panelLayout,
-    partFilter, primaryImageFilterKey, projectId, projectType, rayMarchSettings, readOnly,
-    reviewFilter, secondaryImageFilterKey, selectedBatchId, selectedImageRef, selectedPart,
-    selectedPartId, slicePosition, sortMode, viewportTransform,
+    activeSelectionId, effectiveModalityImageFilterKey,
+    effectivePrimaryImageFilterKey, effectiveSecondaryImageFilterKey, enabledModalities,
+    hiddenModalityImageFilterValues, hiddenPrimaryImageFilterValues,
+    hiddenSecondaryImageFilterValues, imageEnabled, loading, measurementEntries,
+    modalityImageFilterKey, normalizationTriageField, onInspectionShareStateChange, panelLayout,
+    partFilter, primaryImageFilterKey, projectId, readOnly, reviewFilter, secondaryImageFilterKey,
+    selectedBatchId, selectedImageRef, selectedPart, selectedPartId, sortMode,
     workspaceStateLoaded,
   });
 
@@ -631,25 +426,8 @@ function InspectionWorkbenchPanel({
     parts, projectId, readOnly, setError, setParts, setSavingPartId,
   });
 
-  const segmentationWorkbench = useInspectionSegmentationWorkbench({
-    activeMprPane, annotations, applyMprNavigationSession, displayWindow, mprDimensions,
-    mprProjectionMirror, persistenceScopeRef: activeSegmentationPersistenceScopeRef, projectId,
-    readOnly, selectedPart, selectedPartId, setAnnotations, setError, setSelectedAnnotationId,
-    slicePosition, stepSlicePosition, updateSlicePosition, volumeCacheState,
-  });
   const {
-    getCanonicalSliceIndex: getSegmentationCanonicalSliceIndex,
-    helperOpen: segmentationHelperOpen,
-    helperView: segmentationHelperView,
-    openSegmentationHelper,
-  } = segmentationWorkbench;
-
-  const viewportZoom = useInspectionViewportZoom({
-    applyMprNavigationSession, setMprProjectionMirror,
-  });
-
-  const {
-    classifyMeasurementLine, createAnnotation, createBoxAnnotation, createCubeAnnotation,
+    classifyMeasurementLine, createAnnotation, createBoxAnnotation,
     createMeasurementAnnotation, deleteAnalyzeOverlay, deleteMeasurementAnnotation, nextMeasurementName,
     setTileAnnotationMode, turnOffTileAnnotationTool, updateAnnotationFromModal, updateBoxAnnotationGeometry,
     updateMeasurementAnnotationLine,
@@ -678,7 +456,6 @@ function InspectionWorkbenchPanel({
     getCalibrationForImage,
     annotations,
     fullscreenSession,
-    deleteSegmentationSegment: segmentationWorkbench.deleteSegment,
     annotationEditDraft,
     selectedInspectionOverlayStyleTarget,
     closeAnnotationEditModal,
@@ -704,37 +481,10 @@ function InspectionWorkbenchPanel({
     projectId,
     readOnly,
     setAnnotations,
-    segmentVisibility: segmentationWorkbench.segmentVisibility,
     setParts,
     mutateAnnotation,
     runPartMutation,
   });
-  const pt3SplatViewerBaseProps = buildPt3SplatViewerProps({
-    part: selectedPart,
-    projectId,
-    volume: {
-      descriptor: volumeRendererDescriptor,
-      imageStack: volumeRendererImageStack,
-      overlayImageStacks: displayVolumeRendererOverlayImageStacks,
-      splatParameters: mprDerived.splatParameters,
-    },
-    navigation: {
-      rotation: mprRotation,
-      zoom: viewportTransform.zoom,
-      mirrorScale: mprAxisMirrorScale,
-      activeSliceAxis: lastActiveMprAxis,
-      apply: applyMprNavigationSession,
-      onReset: viewportZoom.resetViewport,
-    },
-    settings: {
-      rayMarchSettings,
-      splatViewSettings,
-      onRayMarchSettingsChange: setRayMarchSettings,
-      onSplatViewSettingsChange: setSplatViewSettings,
-    },
-    pt3GuideSettings,
-  });
-
   const {
     handleInspectionFlexLayoutAction, handleInspectionFlexLayoutChange,
   } = useInspectionFlexLayoutActions({
@@ -789,40 +539,8 @@ function InspectionWorkbenchPanel({
     fullscreenSession,
   });
 
-  const mprPointer = useMprAnnotationPointer({
-    getMprAnnotationSliceContext,
-    mprProjectionMirror,
-    readOnly,
-    annotationToolMode,
-    applyMprNavigationSession,
-    slicePosition,
-    annotationDraftsRef,
-    startAnnotationDraft,
-    storedMprMeasurementLinesBySlice,
-    createMeasurementAnnotation,
-    getMprAnnotationImage,
-    nextMeasurementName,
-    classifyMeasurementLine,
-    finishAnnotationDraft,
-    setAnnotationToolMode,
-    moveAnnotationDraft,
-    storedMprBoxAnnotationsBySlice,
-    createBoxAnnotation,
-    createCubeAnnotation,
-    cancelAnnotationDraft,
-    mprGeometryDragPreviewRef,
-    setMprGeometryDragPreview,
-    annotations,
-    setSelectedAnnotationId,
-    mprAnnotationGeometryDragRef,
-    getLineDistanceMm,
-    updateMeasurementAnnotationLine,
-    updateBoxAnnotationGeometry,
-  });
-
   const fullscreenPointer = useFullscreenAnnotationPointer({
     fullscreenSession,
-    mprProjectionMirror,
     annotationDraftsRef,
     moveAnnotationDraft,
     getLineDistanceMm,
@@ -864,7 +582,7 @@ function InspectionWorkbenchPanel({
     annotationToolMode, annotationsLoading, annotationsVisible, cropBoxAnnotation, croppingAnnotationId,
     deleteMeasurementAnnotation, inspectionAnnotationItems,
     inspectionHierarchy, openInspectionItemConfigModal, openOtherAnnotationModal, projectId,
-    projectImageLookup, projectType, readOnly, selectInspectionAnnotationItem, selectedInspectionItem,
+    projectImageLookup, readOnly, selectInspectionAnnotationItem, selectedInspectionItem,
     selectedPart, setAnnotationsVisible, setInspectionItemVisibility, setTileAnnotationMode,
     selectedImageAnnotationItems, isAllImagesSelection,
     drawToolsAvailable: annotationTargets.annotationToolsAvailable && !isImageMetadataTab,
@@ -878,54 +596,26 @@ function InspectionWorkbenchPanel({
     configuredDefectTypes, inspectionAnnotationItems, readOnly, selectedAnnotationId,
     selectedInspectionOverlayStyleTarget, setAnnotationEditDraft, updateAnnotationFromModal,
   });
-  const workbenchUtilityModalProps = buildWorkbenchUtilityModalProps({
-    activeMetadataTab, activeWorkbenchModal, annotationsPaneProps, partPaneProps, selectedPart,
-    setActiveMetadataTab, setActiveWorkbenchModal,
-  });
-  const mprViewportProps = buildMprViewportProps({
-    activeVolumeOverlayCaches, annotationDrafts, annotationLayerVisible, annotationLayers,
-    annotationOpacityMultiplier, annotationToolMode, annotationsVisible, applyMprNavigationSession,
-    calibratedGeometry, displayVolumeRendererOverlayImageStacks, displayWindow, filteredParts, fullscreenPointer,
-    getMprAnnotationImage, getSegmentationCanonicalSliceIndex, hasVolumeImageSource, inspectionAnnotationItems,
-    measurementRun, mprDerived, mprFullscreenAnnotationListVisible, mprFullscreenCloseRef,
-    mprFullscreenOpen, mprFullscreenReconstructionSettingsVisible, mprFullscreenSceneRef,
-    mprGeometryDragPreview, mprNavigationSession, mprOverlayCanvasRef, mprPointer,
-    mprProjectionMirror, mprReconstructionView, openMprAnnotationTool, openSegmentationHelper,
-    projectType, pt3GuideAppearance, pt3SplatViewerBaseProps, readOnly, segmentationHelperOpen,
-    segmentationHelperView, segmentationRun, selectedAnnotationId, selectedExternalOverlayResourceId,
-    selectedPart, setAnnotationsVisible, setDisplayWindow,
-    setFullscreenMeasureActive: fullscreenSession.setFullscreenMeasureActive,
-    setInspectionItemVisibility, setMprFullscreenAnnotationListVisible,
-    setMprFullscreenReconstructionSettingsVisible, setMprReconstructionMode, setRayMarchSettings,
-    setSelectedPartId, setSplatConfigModalOpen, setSplatParameterOverridesByPart, shellImageLayers,
-    sliceNavigation, splatConfigModalOpen, tooltipValues, viewportZoom, volumeCacheState,
-    volumeMetadataProbeState, volumePreviewLayers,
-  });
   const centerPaneProps = buildCenterPaneProps({
     annotationDrafts, annotationLayers, annotationOpacityMultiplier, annotationToolMode, calibratedGeometry,
     deleteAnalyzeOverlay, deletingOverlayId, imageClasses, imageEnabled, imageSortFilter, isAllImagesSelection,
-    mprViewportProps,
     projectImageLookup, readOnly, selectedAnnotationId, selectedImageRef,
     selectedInspectionItem, selectedPart, selectedPartImageRefs,
     setFullscreenImageModal: fullscreenSession.setFullscreenImageModal,
     setSelectedImageRef, suppressNextTileClickRef, tileColumns,
-    tileGeometryDragPreview, tilePointer, tileSizeRangeInputRef, updateCropChildSubtitle, viewportZoom,
+    tileGeometryDragPreview, tilePointer, tileSizeRangeInputRef, updateCropChildSubtitle,
   });
   const fullscreenModalProps = buildFullscreenModalProps({
-    annotationDrafts, annotationDraftsRef, calibratedGeometry, cancelAnnotationDraft, centerPaneProps, cropBoxAnnotation,
-    croppingAnnotationId, deleteMeasurementAnnotation, fullscreenPointer, fullscreenSession,
-    fullscreenTools, getAnnotationSourceImageIdForImage,
-    mprViewportProps, openInspectionItemConfigModal, projectId, projectType, readOnly, setSelectedAnnotationId,
+    annotationDrafts, annotationDraftsRef, annotationOpacityMultiplier, annotationsVisible, calibratedGeometry,
+    cancelAnnotationDraft, centerPaneProps, cropBoxAnnotation, croppingAnnotationId, deleteMeasurementAnnotation,
+    fullscreenPointer, fullscreenSession, fullscreenTools, getAnnotationSourceImageIdForImage,
+    inspectionAnnotationItems, openInspectionItemConfigModal, projectId, readOnly, selectedAnnotationId, setAnnotationsVisible,
+    setInspectionItemVisibility, setSelectedAnnotationId,
   });
   const inspectionFlexLayoutFactory = createInspectionFlexLayoutFactory({
     annotationsPaneProps, centerPaneProps, imageClassesPaneProps, inspectionHierarchy, ncrPaneProps, partPaneProps,
     reviewHistoryPaneProps,
   });
-  const segmentationHelperSliceImage = buildSegmentationHelperSliceImage({
-    activeVolumeOverlayCaches, displayWindow, hasVolumeImageSource, mprDerived, mprProjectionMirror,
-    shellImageLayers, slicePosition, volumeCacheState,
-  });
-
   return (
     <section className="workbench-panel" aria-label="Inspection Workbench">
       {loading && <div className="loading-text">Loading inspection workbench…</div>}
@@ -933,34 +623,14 @@ function InspectionWorkbenchPanel({
 
       {!loading && !error && (
         <>
-          {projectType !== 'PT3' && (
-            <div className="workbench-stats">
-              <span className="group-badge">Batches: {batches.length}</span>
-              <span className="group-badge">Parts: {parts.length}</span>
-              <span className="group-badge">Passed: {reviewSummary.pass}</span>
-              <span className="group-badge">Rejected: {reviewSummary.reject_confirmed + reviewSummary.reject_pending}</span>
-            </div>
-          )}
+          <div className="workbench-stats">
+            <span className="group-badge">Batches: {batches.length}</span>
+            <span className="group-badge">Parts: {parts.length}</span>
+            <span className="group-badge">Passed: {reviewSummary.pass}</span>
+            <span className="group-badge">Rejected: {reviewSummary.reject_confirmed + reviewSummary.reject_pending}</span>
+          </div>
 
           <div className="workbench-layout">
-            {projectType === 'PT3' ? (
-              <Pt3FocusedWorkbench
-                detailsRef={workbenchDetailsRef}
-                selectedPart={selectedPart}
-                summary={{ batchCount: batches.length, partCount: parts.length, reviewSummary }}
-                review={{ readOnly, savingPartId, onReview: updatePartReviewState }}
-                onOpenPartSelection={() => setActiveWorkbenchModal('parts')}
-                onOpenMetadata={() => {
-                  setActiveMetadataTab('nsipro');
-                  setActiveWorkbenchModal('metadata');
-                }}
-                mprViewport={<MprViewport {...mprViewportProps} />}
-                annotationsPane={<AnnotationsPane {...annotationsPaneProps} />}
-                historyPane={<ReviewHistoryPane {...reviewHistoryPaneProps} />}
-                ncrPane={ncrPaneProps ? <NcrPane {...ncrPaneProps} /> : null}
-                workbenchModal={<WorkbenchUtilityModal {...workbenchUtilityModalProps} />}
-              />
-            ) : (
             <div className="workbench-details" ref={workbenchDetailsRef}>
               <InspectionPartHeader
                 part={focusedPart}
@@ -988,7 +658,6 @@ function InspectionWorkbenchPanel({
                   </div>
 
             </div>
-            )}
           </div>
         </>
 	      )}
@@ -1003,12 +672,6 @@ function InspectionWorkbenchPanel({
         createAnnotation={createAnnotation}
       />
       <AnnotationEditModal {...annotationEditModalProps} />
-      <InspectionSegmentationHelperDialog
-        dialog={segmentationWorkbench.dialog}
-        pt3SplatViewerBaseProps={pt3SplatViewerBaseProps}
-        sliceImage={segmentationHelperSliceImage}
-        readOnly={readOnly}
-      />
 	      <FullscreenImageModal {...fullscreenModalProps} />
 	    </section>
 	  );
@@ -1021,32 +684,7 @@ export {
   buildInspectionShareParams,
 };
 export {
-  getVolumeSourceImages,
-  getVolumeOverlayStacks,
-  getAlignedVolumeOverlayRendererStacks,
-  getVolumeSummaryRepresentativeIndices,
-  getVolumeRendererSliceIndices,
-  getSemantic3dVolumeOverlayStacks,
-  isRenderableVolumeOverlay,
-  mapWithConcurrency,
-};
-export {
-  MPR_VOLUME_SLICE_RENDER_VERSION,
-  getMprFallbackModelZoom,
-  getCanonicalSegmentationSliceIndex,
-  getMprSliceCanvasCacheStats,
-  getMprSliceCachingMessage,
-  getMprOverlayCompositeAlpha,
   getAnnotationOpacityMultiplier,
   normalizeAnnotationTransparencyPercent,
-  getServerVolumePrefetchSources,
-  projectMprPointToOverlay,
-  drawServerMprSliceImage,
-  drawMprOverlaySlice,
-  createServerVolumeDescriptor,
-  getMprVolumeCacheKey,
-  rememberSliceCanvas,
-  resetMprSliceCanvasCacheForTests,
-  shouldApplyDisplayWindowToVolumeCache,
 };
 export default InspectionWorkbenchPanel;

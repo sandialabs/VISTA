@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getProjectTypeLabel } from '../../../projectTypes';
 import { formatDateTime } from '../dashboardUtils';
 import { CHILD_PAGE_SIZE } from '../useExpandedFolders';
 
@@ -236,7 +235,7 @@ export default function DashboardTable({
     window.open(`/project/${row.id}`, '_blank', 'noopener');
   };
 
-  const colCount = 10 + (showPaths ? 1 : 0);
+  const colCount = 9 + (showPaths ? 1 : 0);
   const indent = (depth) => ({ paddingLeft: `${8 + depth * INDENT_PX}px` });
 
   const checkbox = (row, label) => {
@@ -270,7 +269,6 @@ export default function DashboardTable({
             </th>
             <th scope="col" className="dash-col-name">Name</th>
             {showPaths && <th scope="col" className="dash-col-path">Location</th>}
-            <th scope="col" className="dash-col-type">Type</th>
             <th scope="col" className="dash-col-num">Images</th>
             <th scope="col" className="dash-col-num">Parts</th>
             {SORTABLE.map((col) => (
@@ -352,7 +350,6 @@ export default function DashboardTable({
                     </span>
                   </td>
                   {showPaths && <td className="dash-col-path"><PathCell path={(item.path || []).slice(0, -1)} /></td>}
-                  <td className="dash-col-type">Folder</td>
                   <td className="dash-col-num">—</td>
                   <td className="dash-col-num">—</td>
                   <td className="dash-col-date">{formatDateTime(item.created_at)}</td>
@@ -396,7 +393,6 @@ export default function DashboardTable({
                   {!item.is_archived && locked && <span className="archived-badge is-inherited">Locked</span>}
                 </td>
                 {showPaths && <td className="dash-col-path"><PathCell path={item.folder_path} /></td>}
-                <td className="dash-col-type">{getProjectTypeLabel(item.project_type, { short: true })}</td>
                 <td className="dash-col-num">{item.image_count ?? 0}</td>
                 <td className="dash-col-num">{item.part_count ?? 0}</td>
                 <td className="dash-col-date">{formatDateTime(item.created_at)}</td>
