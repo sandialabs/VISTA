@@ -98,9 +98,6 @@ class Settings(BaseSettings):
     # Cache configuration
     CACHE_SIZE_MB: int = 1000
     CACHE_DIR: str | None = None
-    VOLUME_CACHE_DIR: str | None = None
-    VOLUME_CACHE_MAX_BYTES: int = 10 * 1024 * 1024 * 1024
-    VOLUME_MEMMAP_CACHE_ITEMS: int = 8
 
     # ML Analysis settings
     ML_ANALYSIS_ENABLED: bool = True
@@ -120,10 +117,6 @@ class Settings(BaseSettings):
     MCP_PORT: int = 8001
     VISTA_DISABLE_NATIVE_SEGMENTATION_RUNTIME: bool = False
     VISTA_MODEL_SERVICE_DEVICE: str = "auto"
-    # Trusted local Python entry point used for calibrated, optimized 3DGS
-    # training. The browser cannot choose this value; deployments explicitly
-    # opt in with e.g. ``package.module.optimize``.
-    PT3_REAL_3DGS_PROVIDER: str | None = None
 
     # Image deletion / retention settings
     IMAGE_DELETE_RETENTION_DAYS: int = 60  # Soft delete retention window (days)
@@ -221,9 +214,7 @@ class Settings(BaseSettings):
                 "core.group_auth._check_group_membership."
             )
         if not self.PROXY_SHARED_SECRET:
-            errors.append(
-                "PROXY_SHARED_SECRET must be set when ENV=production"
-            )
+            errors.append("PROXY_SHARED_SECRET must be set when ENV=production")
         if errors:
             raise RuntimeError(
                 "Refusing to start in production with unsafe config:\n  - "

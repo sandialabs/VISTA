@@ -995,13 +995,12 @@ def test_items_folder_id_from_other_accessible_group_404(client):
     assert r.status_code == 404
 
 
-def test_items_project_type_filter_with_query(client):
-    _project(client, "needle a", project_type="PT1")
-    _project(client, "needle b", project_type="PT3")
+def test_items_creator_filter_with_query(client):
+    _project(client, "needle a")
     _folder(client, "needle folder")
-    res = _items(client, q="needle", project_type="pt3")
-    # The type filter narrows projects only; matching folders stay listed.
-    assert _names(res) == ["needle b"]
+    res = _items(client, q="needle", created_by="nobody@example.com")
+    # The creator filter narrows projects only; matching folders stay listed.
+    assert _names(res) == []
     assert [f["name"] for f in res["folders"]] == ["needle folder"]
 
 

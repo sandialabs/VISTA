@@ -12,8 +12,8 @@ import { ALL_PARTS_ID } from './useInspectionPartSelection';
  * the user switches parts (or leaves and returns) is dropped instead of being
  * merged into the newly selected part.
  *
- * `scopeRef` is shared with the segmentation persistence queue, which checks the
- * scope string directly.
+ * `scopeRef` receives the current scope string so callers outside this hook
+ * can check it directly.
  */
 export default function useAnnotationMutation({
   projectId,

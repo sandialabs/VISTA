@@ -5,7 +5,11 @@ from __future__ import annotations
 from sqlalchemy.exc import IntegrityError
 
 from repositories import inspection as inspection_repository
-from services.errors import ConflictError, NotFoundError, ValidationFailedError
+from services.errors import (
+    ConflictError,
+    NotFoundError,
+    ValidationFailedError,
+)
 
 
 class PartBatchMismatchError(ValidationFailedError, ValueError):

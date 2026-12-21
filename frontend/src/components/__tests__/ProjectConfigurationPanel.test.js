@@ -1,33 +1,26 @@
 import React, { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProjectConfigurationPanel from '../ProjectConfigurationPanel';
-import { getProjectTypeLabel } from '../../projectTypes';
 
 jest.setTimeout(10000);
 
-const projectTypes = ['PT1', 'PT3'];
 const syntheticUsers = ['basic', 'intermediate', 'advanced'];
-// These scenarios edit sides and modalities on the Filename Convention
-// subtab, which is only available for non-PT1 (CT) projects.
-const configurationScenarioMatrix = [
-  ['PT3', 'intermediate'],
-  ['PT3', 'advanced'],
-];
-const cloneWorkflowScenarioMatrix = [['PT1', 'basic']];
+const configurationScenarioMatrix = ['intermediate', 'advanced'];
+const cloneWorkflowScenarioMatrix = ['basic'];
 
-function makeConfig(projectType, syntheticUser) {
+function makeConfig(syntheticUser) {
   const complexity = syntheticUsers.indexOf(syntheticUser) + 1;
   return {
     image_modalities: Array.from({ length: complexity }, (_, index) => ({
-      id: `${projectType.toLowerCase()}-${syntheticUser}-modality-${index + 1}`,
+      id: `${syntheticUser}-modality-${index + 1}`,
       label: `Modality ${index + 1}`,
       calibration_required: index > 0,
       example_image_uploaded: true,
     })),
     part_views: Array.from({ length: complexity + 1 }, (_, index) => ({
-      id: `${projectType.toLowerCase()}-${syntheticUser}-view-${index + 1}`,
+      id: `${syntheticUser}-view-${index + 1}`,
       label: `View ${index + 1}`,
-      required_modalities: [`${projectType.toLowerCase()}-${syntheticUser}-modality-1`],
+      required_modalities: [`${syntheticUser}-modality-1`],
       source: index % 2 === 0 ? 'manual' : 'auto',
     })),
     defect_types: Array.from({ length: complexity }, (_, index) => ({
@@ -51,10 +44,10 @@ const RETIRED_KEYS = [
   'ui_sections',
   'serial_number_scheme',
 ];
-const RETIRED_DISPLAY_SETTINGS_KEYS = ['default_colormap', 'anomaly_colormap', 'grayscale_base_image', 'pt3_3d_guides'];
+const RETIRED_DISPLAY_SETTINGS_KEYS = ['default_colormap', 'anomaly_colormap', 'grayscale_base_image'];
 
-function makeLegacyConfig(projectType, syntheticUser = 'basic') {
-  const base = makeConfig(projectType, syntheticUser);
+function makeLegacyConfig(syntheticUser = 'basic') {
+  const base = makeConfig(syntheticUser);
   return {
     ...base,
     process_settings: {
@@ -89,12 +82,6 @@ function makeLegacyConfig(projectType, syntheticUser = 'basic') {
       default_colormap: 'magma',
       anomaly_colormap: 'viridis',
       grayscale_base_image: true,
-      pt3_3d_guides: {
-        crosshair_transparency_percent: 72,
-        crosshair_line_width_px: 2.5,
-        plane_outline_transparency_percent: 35,
-        plane_outline_line_width_px: 3,
-      },
     },
   };
 }
@@ -114,17 +101,16 @@ function configurationPutCalls() {
   );
 }
 
-function mockFetch(config, projectType, mockOptions = {}) {
-  const alternateProjectType = projectType === 'PT1' ? 'PT3' : 'PT1';
+function mockFetch(config, mockOptions = {}) {
   global.fetch = jest.fn((url, requestOptions = {}) => {
     if (url === '/api/projects/') {
       return Promise.resolve({
         ok: true,
         json: async () => [
-          { id: 'proj-1', name: 'Current Project', project_type: projectType },
-          { id: 'proj-copy', name: 'Template Project', project_type: projectType },
-          { id: 'proj-copy-2', name: 'Template Project 2', project_type: projectType },
-          { id: 'proj-cross-type', name: 'Cross-Type Project', project_type: alternateProjectType },
+          { id: 'proj-1', name: 'Current Project' },
+          { id: 'proj-copy', name: 'Template Project' },
+          { id: 'proj-copy-2', name: 'Template Project 2' },
+          { id: 'proj-other', name: 'Other Project' },
         ],
       });
     }
@@ -146,7 +132,6 @@ function mockFetch(config, projectType, mockOptions = {}) {
         : {
             id: 'proj-1',
             name: 'Current Project',
-            project_type: projectType,
             meta_group_id: requestPayload.meta_group_id,
             is_archived: false,
           };
@@ -296,11 +281,11 @@ function mockFetch(config, projectType, mockOptions = {}) {
     }
 
     if (url.includes('/configuration/interface-layout/default') && requestOptions.method === 'POST') {
-      return Promise.resolve({ ok: true, json: async () => ({ config, project_type: projectType }) });
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
     }
 
-    if (url.includes('/configuration/interface-layout/project-type-default') && requestOptions.method === 'POST') {
-      return Promise.resolve({ ok: true, json: async () => ({ config, project_type: projectType }) });
+    if (url.includes('/configuration/interface-layout/all-projects-default') && requestOptions.method === 'POST') {
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
     }
 
     if (url.includes('/configuration') && requestOptions.method === 'PUT') {
@@ -315,7 +300,7 @@ function mockFetch(config, projectType, mockOptions = {}) {
           text: async () => JSON.stringify(mockOptions.configurationPutFailure.body),
         });
       }
-      return Promise.resolve({ ok: true, json: async () => ({ config, project_type: projectType }) });
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
     }
 
     if (url.includes('/images-page')) {
@@ -327,7 +312,7 @@ function mockFetch(config, projectType, mockOptions = {}) {
     }
 
     if (url.includes('/configuration')) {
-      return Promise.resolve({ ok: true, json: async () => ({ config, project_type: projectType }) });
+      return Promise.resolve({ ok: true, json: async () => ({ config }) });
     }
 
     if (url.includes('/metadata-dict')) {
@@ -351,15 +336,14 @@ async function openCalibrationSubtab() {
 describe('ProjectConfigurationPanel', () => {
 
   test('shows the Access Group read-only because projects never change access group', async () => {
-    const config = makeConfig('PT1', 'basic');
+    const config = makeConfig('basic');
     const project = {
       id: 'proj-1',
       name: 'Current Project',
-      project_type: 'PT1',
       meta_group_id: 'source-group',
       is_archived: false,
     };
-    mockFetch(config, 'PT1');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" project={project} />);
 
     const accessGroupInput = await screen.findByRole('textbox', { name: 'Access Group' });
@@ -378,7 +362,7 @@ describe('ProjectConfigurationPanel', () => {
   test('keeps project calibration and configuration saving read-only when archived', async () => {
     jest.useFakeTimers();
     const config = {
-      ...makeConfig('PT1', 'basic'),
+      ...makeConfig('basic'),
       calibration: {
         pixels_per_mm: 10,
         pixels_per_inch: 254,
@@ -386,7 +370,7 @@ describe('ProjectConfigurationPanel', () => {
         updated_at: null,
       },
     };
-    mockFetch(config, 'PT1');
+    mockFetch(config);
     render(
       <ProjectConfigurationPanel
         projectId="proj-1"
@@ -416,8 +400,8 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('disables and guards Copy Configuration when the target becomes archived', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
     const activeProject = {
       id: 'proj-1',
       meta_group_id: 'source-group',
@@ -454,12 +438,11 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('uses instance-unique Access Group ids and heading references', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
     const project = {
       id: 'proj-1',
       name: 'Current Project',
-      project_type: 'PT1',
       meta_group_id: 'source-group',
       is_archived: false,
     };
@@ -484,7 +467,7 @@ describe('ProjectConfigurationPanel', () => {
 
   test('saves project calibration, converts display units, and clears the project default', async () => {
     const config = {
-      ...makeConfig('PT1', 'basic'),
+      ...makeConfig('basic'),
       calibration: {
         pixels_per_mm: 10,
         pixels_per_inch: 254,
@@ -492,7 +475,7 @@ describe('ProjectConfigurationPanel', () => {
         updated_at: '2026-07-26T18:30:00Z',
       },
     };
-    mockFetch(config, 'PT1');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await openCalibrationSubtab();
@@ -545,7 +528,7 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('shows Project Calibration on its own Calibration subtab, not on General', async () => {
-    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    mockFetch(makeConfig('basic'));
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     const tabs = (await screen.findAllByRole('tab')).map((tab) => tab.textContent);
@@ -561,8 +544,8 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('keeps projects uncalibrated until a positive calibration setting is entered', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await openCalibrationSubtab();
@@ -587,9 +570,9 @@ describe('ProjectConfigurationPanel', () => {
       unit: 'mm',
     };
     mockFetch({
-      ...makeConfig('PT1', 'basic'),
+      ...makeConfig('basic'),
       calibration: { pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm', rules: [advancedRule] },
-    }, 'PT1', { images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }] });
+    }, { images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }] });
     render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openCalibrationSubtab();
     fireEvent.change(await screen.findByLabelText('Pixels per millimeter'), { target: { value: '' } });
@@ -609,7 +592,7 @@ describe('ProjectConfigurationPanel', () => {
 
   test('accepts a null calibration timestamp and rejects contradictory persisted scales', async () => {
     const config = {
-      ...makeConfig('PT1', 'basic'),
+      ...makeConfig('basic'),
       calibration: {
         pixels_per_mm: 10,
         pixels_per_inch: 254,
@@ -617,7 +600,7 @@ describe('ProjectConfigurationPanel', () => {
         updated_at: null,
       },
     };
-    mockFetch(config, 'PT1');
+    mockFetch(config);
     const { unmount } = render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await openCalibrationSubtab();
@@ -632,7 +615,7 @@ describe('ProjectConfigurationPanel', () => {
       },
     };
     unmount();
-    mockFetch(contradictoryConfig, 'PT1');
+    mockFetch(contradictoryConfig);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openCalibrationSubtab();
     expect(await screen.findByText('NOT SET')).toBeInTheDocument();
@@ -651,8 +634,8 @@ describe('ProjectConfigurationPanel', () => {
     ['millimeter overflow', 'Pixels per millimeter', '1e308'],
     ['inch underflow', 'Pixels per inch', '1e-323'],
   ])('keeps %s drafts invalid without publishing derived scales', async (_label, inputLabel, value) => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await openCalibrationSubtab();
@@ -679,7 +662,7 @@ describe('ProjectConfigurationPanel', () => {
 
   test('treats an emptied scale as no simple calibration and never blocks leaving', async () => {
     const config = {
-      ...makeConfig('PT1', 'basic'),
+      ...makeConfig('basic'),
       calibration: {
         pixels_per_mm: 10,
         pixels_per_inch: 254,
@@ -688,7 +671,7 @@ describe('ProjectConfigurationPanel', () => {
       },
     };
     const panelRef = createRef();
-    mockFetch(config, 'PT1');
+    mockFetch(config);
     render(<ProjectConfigurationPanel ref={panelRef} projectId="proj-1" />);
 
     await openCalibrationSubtab();
@@ -713,7 +696,7 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('does not autosave the scale while the user is still typing in it', async () => {
-    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    mockFetch(makeConfig('basic'));
     render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openCalibrationSubtab();
     const input = await screen.findByLabelText('Pixels per millimeter');
@@ -740,7 +723,7 @@ describe('ProjectConfigurationPanel', () => {
 
   test('still blocks leaving while the scale holds an invalid number', async () => {
     const panelRef = createRef();
-    mockFetch(makeConfig('PT1', 'basic'), 'PT1');
+    mockFetch(makeConfig('basic'));
     render(<ProjectConfigurationPanel ref={panelRef} projectId="proj-1" />);
     await openCalibrationSubtab();
     const input = await screen.findByLabelText('Pixels per millimeter');
@@ -756,9 +739,9 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('uses a non-sticky desktop action bar on the calibration subtab', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
-    const { container } = render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT1" />);
+    const config = makeConfig('basic');
+    mockFetch(config);
+    const { container } = render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await openCalibrationSubtab();
     await screen.findByRole('heading', { name: 'Project Calibration' });
@@ -766,84 +749,14 @@ describe('ProjectConfigurationPanel', () => {
       .toHaveClass('configuration-action-bar--calibration-safe');
   });
 
-  test('shows expected filename preview as the primary file naming guide', async () => {
-    const config = {
-      ...makeConfig('PT3', 'basic'),
-      file_naming_scheme: {
-        hierarchy_levels: [
-          { id: 'drawing_number', label: 'Drawing Number', abbreviation: 'D' },
-          { id: 'lot_number', label: 'Lot Number', abbreviation: 'L' },
-          { id: 'part_number', label: 'Part Number', abbreviation: 'PN' },
-        ],
-        image_descriptors: [
-          { id: 'side', label: 'Side', abbreviation: 'S' },
-          { id: 'modality', label: 'Modality', abbreviation: 'M' },
-        ],
-      },
-    };
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    const preview = await screen.findByTestId('expected-filename-preview');
-    expect(preview).toHaveTextContent('D001_L001_PN001_side_modality.type');
-    expect(screen.getByLabelText('Expected filename preview')).toHaveTextContent('ID value: 001');
-
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-  });
-
-  test('saves disabled filename convention switch', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(await screen.findByLabelText('Use filename convention'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/proj-1/configuration',
-        expect.objectContaining({ method: 'PUT' }),
-      );
-    });
-    const putCall = global.fetch.mock.calls.find(
-      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
-    );
-    const savedConfig = JSON.parse(putCall[1].body).config;
-    expect(savedConfig.file_naming_scheme.use_filename_convention).toBe(false);
-    expect(screen.getByText(/Filename convention assumptions are disabled/)).toBeInTheDocument();
-  });
-
-  test('shows the configured "view" descriptor under its own name, not as side', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(await screen.findByTestId('expected-filename-preview')).toHaveTextContent(
-      'D001_P001_L001_S001_R001_view_modality.type',
-    );
-  });
-
   afterEach(() => {
     jest.clearAllMocks();
     jest.useRealTimers();
   });
 
-  async function openFilenameConventionSubtab() {
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Filename Convention' })).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: 'Filename Convention' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Filename Convention' })).toBeInTheDocument());
-  }
-
   test('loads copy source projects from the canonical trailing-slash endpoint', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
 
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -852,73 +765,12 @@ describe('ProjectConfigurationPanel', () => {
     expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain('/api/projects');
   });
 
-  test('hides filename convention controls until users open the filename convention subtab', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
+
+
+  test('hides Filename Convention configuration', async () => {
+    const config = makeConfig('basic');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true'));
-    expect(screen.queryByRole('heading', { name: 'Filename Convention' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Filename Convention' })).toBeInTheDocument();
-  });
-
-  test('filename convention directs hierarchy assignment to Images to Parts', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-    expect(screen.getByText('Part hierarchy assignment is configured in Project Data → Images to Parts → Automatically Assign Images to Parts.')).toBeInTheDocument();
-  });
-
-
-  test('filename configuration exposes arbitrary image identifiers, versions, and overlay matching controls', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    fireEvent.change(screen.getByLabelText('Descriptor 3'), { target: { value: 'version' } });
-    expect(screen.getByDisplayValue('v')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    fireEvent.change(screen.getByLabelText('Descriptor 4'), { target: { value: 'other' } });
-    fireEvent.change(screen.getAllByLabelText('Custom Label').pop(), { target: { value: 'Camera Pose' } });
-    expect(screen.getByText('Metadata key: camera_pose')).toBeInTheDocument();
-
-    expect(screen.getByLabelText('Enable overlay filename matching')).toBeChecked();
-    expect(screen.getByLabelText('Overlay values')).toHaveValue('true, overlay, ov, mask, heatmap');
-    expect(screen.getByLabelText('Remove overlay specifier when matching base image')).toBeChecked();
-  });
-
-  test('adds and removes image descriptor rows', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    expect(screen.queryByText('Add Hierarchy Level')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Add Image Descriptor'));
-    expect(screen.getByLabelText('Descriptor 3')).toBeInTheDocument();
-
-    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-    fireEvent.click(removeButtons[removeButtons.length - 1]);
-    expect(screen.queryByLabelText('Descriptor 3')).not.toBeInTheDocument();
-  });
-
-
-  test('hides Filename Convention configuration for PT1 projects', async () => {
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
-    render(<ProjectConfigurationPanel projectId="proj-1" projectType="PT1" />);
 
     await waitFor(() => expect(screen.getByRole('tab', { name: 'General' })).toBeInTheDocument());
     expect(screen.queryByRole('tab', { name: 'Filename Convention' })).not.toBeInTheDocument();
@@ -927,32 +779,31 @@ describe('ProjectConfigurationPanel', () => {
     expect(screen.queryByText(/filename hierarchy/i)).not.toBeInTheDocument();
   });
 
-  test('ignores a legacy ui_sections toggle that tried to hide Filename Convention and its Sides section', async () => {
+  test('ignores a legacy ui_sections toggle for the removed Filename Convention subtab', async () => {
     const config = {
-      ...makeConfig('PT3', 'basic'),
+      ...makeConfig('basic'),
       ui_sections: {
-        'project_configuration.filename_convention': false,
-        'project_configuration.view_options': false,
+        'project_configuration.filename_convention': true,
+        'project_configuration.view_options': true,
       },
     };
-    mockFetch(config, 'PT3');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    await openFilenameConventionSubtab();
-    expect(screen.getByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Side' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Side label 1')).toBeInTheDocument();
+    const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
+    expect(within(tablist).queryByRole('tab', { name: 'Filename Convention' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Side' })).not.toBeInTheDocument();
   });
 
   test('autosaves configuration changes after users edit fields', async () => {
     jest.useFakeTimers();
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
+    const config = makeConfig('basic');
+    mockFetch(config);
     render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-    await openFilenameConventionSubtab();
+    await waitFor(() => expect(screen.getByLabelText('Defect type definition 1')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Modality label 1'), { target: { value: 'Autosaved thermal' } });
+    fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Autosaved thermal' } });
     expect(screen.getByText('Unsaved changes will autosave shortly.')).toBeInTheDocument();
 
     act(() => {
@@ -971,57 +822,10 @@ describe('ProjectConfigurationPanel', () => {
     expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
   });
 
-  test('keeps filename label lists focused and rejects blank or partial additions', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-
-    expect(screen.queryByLabelText('Part view required modalities 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Part view source 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Image modality calibration required 1')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Image modality example uploaded 1')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add Side' }));
-    fireEvent.change(screen.getByLabelText(`Side label ${config.part_views.length + 1}`), {
-      target: { value: 'Rear side' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Modality' }));
-    fireEvent.change(screen.getByLabelText(`Modality filename value ${config.image_modalities.length + 1}`), {
-      target: { value: 'uv' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    expect(await screen.findByText(/Each side requires both a filename value and label/)).toBeInTheDocument();
-    expect(screen.getByText(/Each modality requires both a filename value and label/)).toBeInTheDocument();
-  });
-
-  test('removing a modality clears hidden side requirements before saving', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-    await openFilenameConventionSubtab();
-    fireEvent.click(screen.getByLabelText('Remove image modality 1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-    await waitFor(() => {
-      const putCalls = global.fetch.mock.calls.filter(
-        ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
-      );
-      expect(putCalls.length).toBeGreaterThan(0);
-      const savedConfig = JSON.parse(putCalls.at(-1)[1].body).config;
-      expect(savedConfig.image_modalities).toEqual([]);
-      expect(savedConfig.part_views[0].required_modalities).toEqual([]);
-    });
-  });
-
   test('flushes pending autosave immediately for callers that must wait before leaving the tab', async () => {
     jest.useFakeTimers();
-    const config = makeConfig('PT1', 'basic');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('basic');
+    mockFetch(config);
     const autosaveRef = React.createRef();
     render(<ProjectConfigurationPanel projectId="proj-1" ref={autosaveRef} />);
 
@@ -1049,30 +853,17 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('persists edits for every configuration field exposed by the configuration tab', async () => {
-    const config = makeConfig('PT3', 'basic');
-    mockFetch(config, 'PT3');
-    const { container } = render(<ProjectConfigurationPanel projectId="proj-1" />);
+    const config = makeConfig('basic');
+    mockFetch(config);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
 
     await waitFor(() => expect(screen.getByTestId('configuration-sections-grid')).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    await waitFor(() => expect(screen.getByLabelText('Descriptor 1')).toBeInTheDocument());
-    expect(screen.queryByLabelText('Level 1')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Descriptor 1'), { target: { value: 'operator' } });
-    fireEvent.change(container.querySelector('#image-descriptor-abbreviation-0'), { target: { value: 'OP' } });
-    fireEvent.change(screen.getByLabelText('Modality label 1'), { target: { value: 'Thermal image' } });
-    fireEvent.change(screen.getByLabelText('Modality filename value 1'), { target: { value: 'thermal' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText('Defect type name 1'), { target: { value: 'Crack' } });
     fireEvent.change(screen.getByLabelText('Defect type color 1'), { target: { value: '#123abc' } });
     fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Linear fracture' } });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-    fireEvent.change(screen.getByLabelText('Side label 1'), { target: { value: 'Top view' } });
-    fireEvent.change(screen.getByLabelText('Side filename value 1'), { target: { value: 'top' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
     fireEvent.change(screen.getByLabelText('Maximum inspection images per row'), { target: { value: '12' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
@@ -1091,23 +882,13 @@ describe('ProjectConfigurationPanel', () => {
 
     expect(savedConfig.display_settings).toEqual({ inspection_tile_max_columns: 12 });
     expectNoRetiredKeys(savedConfig);
-    expect(savedConfig.file_naming_scheme.image_descriptors[0]).toEqual({ id: 'operator', label: 'Operator', abbreviation: 'OP' });
-    expect(savedConfig.image_modalities[0]).toEqual({
-      id: 'thermal',
-      label: 'Thermal image',
-      calibration_required: false,
-      example_image_uploaded: true,
-    });
+    // Modalities and sides have no editor for Image projects; they are saved unchanged.
+    expect(savedConfig.image_modalities).toEqual(config.image_modalities);
+    expect(savedConfig.part_views).toEqual(config.part_views);
     expect(savedConfig.defect_types[0]).toEqual({
       name: 'Crack',
       color: '#123abc',
       definition: 'Linear fracture',
-    });
-    expect(savedConfig.part_views[0]).toEqual({
-      id: 'top',
-      label: 'Top view',
-      required_modalities: ['thermal'],
-      source: 'manual',
     });
   });
 
@@ -1154,38 +935,39 @@ describe('ProjectConfigurationPanel', () => {
     expect(screen.getByText(/Project configuration \(Postgres\): error at \/api\/projects\/proj-1\/configuration \(503 Service Unavailable/)).toBeInTheDocument();
   });
 
-  projectTypes.forEach((projectType) => {
-    test(`prepopulates default defect types for ${projectType} when configuration has no defect type list`, async () => {
-      const config = makeConfig(projectType, 'basic');
+  describe('default defect types', () => {
+    test('prepopulates default defect types when configuration has no defect type list', async () => {
+      const config = makeConfig('basic');
       delete config.defect_types;
-      mockFetch(config, projectType);
+      mockFetch(config);
 
       render(<ProjectConfigurationPanel projectId="proj-1" />);
 
       await waitFor(() => {
-        expect(screen.getByDisplayValue(`DefectType1_${projectType}`)).toBeInTheDocument();
+        expect(screen.getByDisplayValue('DefectType1')).toBeInTheDocument();
       });
-      expect(screen.getByDisplayValue(`DefectType2_${projectType}`)).toBeInTheDocument();
-      expect(screen.getByDisplayValue(`DefectType3_${projectType}`)).toBeInTheDocument();
+      expect(screen.getByDisplayValue('DefectType2')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('DefectType3')).toBeInTheDocument();
+      expect(screen.queryByDisplayValue('DefectType1_PT1')).not.toBeInTheDocument();
     });
 
-    test(`preserves an explicitly empty defect type list for ${projectType}`, async () => {
-      const config = { ...makeConfig(projectType, 'basic'), defect_types: [] };
-      mockFetch(config, projectType);
+    test('preserves an explicitly empty defect type list', async () => {
+      const config = { ...makeConfig('basic'), defect_types: [] };
+      mockFetch(config);
 
       render(<ProjectConfigurationPanel projectId="proj-1" />);
 
       await waitFor(() => {
         expect(screen.getByText('No defect types configured yet.')).toBeInTheDocument();
       });
-      expect(screen.queryByDisplayValue(`DefectType1_${projectType}`)).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('DefectType1')).not.toBeInTheDocument();
     });
   });
 
-  configurationScenarioMatrix.forEach(([projectType, syntheticUser]) => {
-    test(`loads and saves configuration for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+  configurationScenarioMatrix.forEach((syntheticUser) => {
+    test(`loads and saves configuration for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1210,9 +992,9 @@ describe('ProjectConfigurationPanel', () => {
         expectNoRetiredKeys(savedConfig);
       });
 
-      test(`supports defect type add/edit/remove for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`supports defect type add/edit/remove for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1220,7 +1002,7 @@ describe('ProjectConfigurationPanel', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Add Defect Type' }));
         fireEvent.change(screen.getByLabelText(`Defect type name ${config.defect_types.length + 1}`), {
-          target: { value: `Escalated ${projectType} ${syntheticUser}` },
+          target: { value: `Escalated ${syntheticUser}` },
         });
         fireEvent.change(screen.getByLabelText(`Defect type color ${config.defect_types.length + 1}`), {
           target: { value: '#22c55e' },
@@ -1237,45 +1019,17 @@ describe('ProjectConfigurationPanel', () => {
             '/api/projects/proj-1/configuration',
             expect.objectContaining({
               method: 'PUT',
-              body: expect.stringContaining(`Escalated ${projectType} ${syntheticUser}`),
-            }),
-          );
-        });
-      });
-
-      test(`supports image modality add/edit/remove for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
-
-        render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-        await openFilenameConventionSubtab();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Add Modality' }));
-        fireEvent.change(screen.getByLabelText(`Modality label ${config.image_modalities.length + 1}`), {
-          target: { value: `Synthetic ${projectType} ${syntheticUser}` },
-        });
-        fireEvent.change(screen.getByLabelText(`Modality filename value ${config.image_modalities.length + 1}`), {
-          target: { value: `${projectType.toLowerCase()}-${syntheticUser}-custom` },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-        await waitFor(() => {
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`Synthetic ${projectType} ${syntheticUser}`),
+              body: expect.stringContaining(`Escalated ${syntheticUser}`),
             }),
           );
         });
       });
 
       
-      test(`blocks save and shows validation errors for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
+      test(`blocks save and shows validation errors for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
         config.part_views[0].required_modalities = ['nonexistent_modality'];
-        mockFetch(config, projectType);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1300,9 +1054,9 @@ describe('ProjectConfigurationPanel', () => {
       });
 
 
-      test(`blocks save on duplicate defect names for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`blocks save on duplicate defect names for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1332,48 +1086,12 @@ describe('ProjectConfigurationPanel', () => {
         expect(putCallsAfter).toBe(putCallsBefore);
       });
 
-      test(`supports part view add/edit/remove for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
-
-        render(<ProjectConfigurationPanel projectId="proj-1" />);
-
-        await openFilenameConventionSubtab();
-        await waitFor(() => expect(screen.getByLabelText('Side label 1')).toBeInTheDocument());
-
-        fireEvent.click(screen.getByRole('button', { name: 'Add Side' }));
-        fireEvent.change(screen.getByLabelText(`Side label ${config.part_views.length + 1}`), {
-          target: { value: `Expanded ${projectType} ${syntheticUser}` },
-        });
-        fireEvent.change(screen.getByLabelText(`Side filename value ${config.part_views.length + 1}`), {
-          target: { value: `${projectType.toLowerCase()}-${syntheticUser}-expanded-view` },
-        });
-        fireEvent.click(screen.getByLabelText('Remove side 1'));
-        fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
-
-        await waitFor(() => {
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`Expanded ${projectType} ${syntheticUser}`),
-            }),
-          );
-          expect(global.fetch).toHaveBeenCalledWith(
-            '/api/projects/proj-1/configuration',
-            expect.objectContaining({
-              method: 'PUT',
-              body: expect.stringContaining(`"required_modalities":["${projectType.toLowerCase()}-${syntheticUser}-modality-1"]`),
-            }),
-          );
-        });
-      });
   });
 
-  cloneWorkflowScenarioMatrix.forEach(([projectType, syntheticUser]) => {
-    test(`copies configuration via clone endpoint for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+  cloneWorkflowScenarioMatrix.forEach((syntheticUser) => {
+    test(`copies configuration via clone endpoint for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1394,9 +1112,9 @@ describe('ProjectConfigurationPanel', () => {
         });
       });
 
-      test(`resets clone source selection after successful copy for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`resets clone source selection after successful copy for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1414,10 +1132,10 @@ describe('ProjectConfigurationPanel', () => {
       });
 
 
-      test(`surfaces clone API detail errors for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        const cloneFailureDetail = `Source project is not compatible with ${projectType}`;
-        mockFetch(config, projectType, { cloneFailureDetail });
+      test(`surfaces clone API detail errors for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        const cloneFailureDetail = 'Source project configuration could not be copied';
+        mockFetch(config, { cloneFailureDetail });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1432,9 +1150,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`falls back to status error when clone API response is non-JSON for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidJson: true });
+      test(`falls back to status error when clone API response is non-JSON for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidJson: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1448,9 +1166,9 @@ describe('ProjectConfigurationPanel', () => {
         });
       });
 
-      test(`rejects clone success payloads that omit config for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneMissingConfig: true });
+      test(`rejects clone success payloads that omit config for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneMissingConfig: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1465,9 +1183,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config shape for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigShape: true });
+      test(`rejects clone success payloads with invalid config shape for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigShape: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1482,9 +1200,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config entries for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigEntries: true });
+      test(`rejects clone success payloads with invalid config entries for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigEntries: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1499,9 +1217,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config scalar fields for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigScalarFields: true });
+      test(`rejects clone success payloads with invalid config scalar fields for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigScalarFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1516,9 +1234,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config settings fields for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigSettingsFields: true });
+      test(`rejects clone success payloads with invalid config settings fields for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigSettingsFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1533,9 +1251,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config domain fields for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigDomainFields: true });
+      test(`rejects clone success payloads with invalid config domain fields for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigDomainFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1550,9 +1268,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config relational fields for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigRelationalFields: true });
+      test(`rejects clone success payloads with invalid config relational fields for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigRelationalFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1567,9 +1285,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`rejects clone success payloads with invalid config semantic fields for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigSemanticFields: true });
+      test(`rejects clone success payloads with invalid config semantic fields for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigSemanticFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1584,15 +1302,15 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`accepts clone payloads without retired sections for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
+      test(`accepts clone payloads without retired sections for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
         const sourceConfig = {
-          ...makeConfig(projectType, syntheticUser),
+          ...makeConfig(syntheticUser),
           defect_types: [{ name: 'Copied defect', color: '#22c55e', definition: '' }],
           display_settings: { inspection_tile_max_columns: 5 },
         };
         expect(sourceConfig).not.toHaveProperty('process_settings');
-        mockFetch(config, projectType, { cloneLegacyConfig: sourceConfig });
+        mockFetch(config, { cloneLegacyConfig: sourceConfig });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1605,13 +1323,13 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.getByLabelText('Maximum inspection images per row')).toHaveValue(5);
       });
 
-      test(`accepts clone payloads carrying legacy retired sections and never saves them for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
+      test(`accepts clone payloads carrying legacy retired sections and never saves them for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
         const legacySource = {
-          ...makeLegacyConfig(projectType, syntheticUser),
+          ...makeLegacyConfig(syntheticUser),
           defect_types: [{ name: 'Legacy copied defect', color: '#22c55e', definition: '' }],
         };
-        mockFetch(config, projectType, { cloneLegacyConfig: legacySource });
+        mockFetch(config, { cloneLegacyConfig: legacySource });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1636,9 +1354,9 @@ describe('ProjectConfigurationPanel', () => {
         expectNoRetiredKeys(savedConfig);
       });
 
-      test(`rejects clone success payloads with duplicate defect names for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { cloneInvalidConfigDefectRelationalFields: true });
+      test(`rejects clone success payloads with duplicate defect names for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { cloneInvalidConfigDefectRelationalFields: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1653,9 +1371,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`clears clone status alerts when source project selection changes for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`clears clone status alerts when source project selection changes for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1673,32 +1391,29 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.queryByText('Configuration copied from Template Project.')).not.toBeInTheDocument();
       });
 
-      test(`filters copy source projects by matching project type for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`lists every other project as a copy source for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
         await waitFor(() => expect(screen.getByLabelText('Source project')).toBeInTheDocument());
 
-        expect(screen.getByText(new RegExp(`Only ${getProjectTypeLabel(projectType)} source projects are listed`))).toBeInTheDocument();
-        expect(screen.getByRole('option', { name: 'Template Project' })).toBeInTheDocument();
-        expect(screen.queryByRole('option', { name: 'Cross-Type Project' })).not.toBeInTheDocument();
+        expect(screen.queryByText(/source projects are listed/)).not.toBeInTheDocument();
+        const optionNames = within(screen.getByLabelText('Source project')).getAllByRole('option')
+          .map((option) => option.textContent);
+        expect(optionNames).toEqual(['Select project', 'Template Project', 'Template Project 2', 'Other Project']);
       });
 
-      test(`shows empty-state guidance when no same-type copy sources exist for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType);
+      test(`shows empty-state guidance when no other projects exist for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config);
         const originalFetch = global.fetch;
-        const incompatibleType = projectType === 'PT1' ? 'PT3' : 'PT1';
         global.fetch = jest.fn((url, requestOptions = {}) => {
           if (url === '/api/projects/') {
             return Promise.resolve({
               ok: true,
-              json: async () => [
-                { id: 'proj-1', name: 'Current Project', project_type: projectType },
-                { id: 'proj-cross-type', name: 'Cross-Type Project', project_type: incompatibleType },
-              ],
+              json: async () => [{ id: 'proj-1', name: 'Current Project' }],
             });
           }
           return originalFetch(url, requestOptions);
@@ -1711,9 +1426,9 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.getByLabelText('Source project')).toBeDisabled();
       });
 
-      test(`prevents duplicate clone submissions while copy is in progress for ${projectType} ${syntheticUser} synthetic user`, async () => {
-        const config = makeConfig(projectType, syntheticUser);
-        mockFetch(config, projectType, { delayedClone: true });
+      test(`prevents duplicate clone submissions while copy is in progress for ${syntheticUser} synthetic user`, async () => {
+        const config = makeConfig(syntheticUser);
+        mockFetch(config, { delayedClone: true });
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
@@ -1739,8 +1454,8 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   test('shows interface default buttons and calls save endpoints', async () => {
-    const config = makeConfig('PT1', 'advanced');
-    mockFetch(config, 'PT1');
+    const config = makeConfig('advanced');
+    mockFetch(config);
     const layoutModel = {
       layout: { type: 'row', children: [] },
     };
@@ -1748,7 +1463,6 @@ describe('ProjectConfigurationPanel', () => {
     render(
       <ProjectConfigurationPanel
         projectId="proj-1"
-        projectType="PT1"
         currentInterfaceLayout={layoutModel}
         isAdminUser
       />,
@@ -1756,9 +1470,9 @@ describe('ProjectConfigurationPanel', () => {
 
     await waitFor(() => expect(screen.getByRole('tablist', { name: 'Configuration sections' })).toBeInTheDocument());
 
-    expect(screen.queryByRole('button', { name: 'Save Current Interface as PT1 Default' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save Current Interface as (PT1|Image) Default/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Current Interface as Project Default' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Current Interface as Image Default' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Current Interface as Default for All Projects' }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
@@ -1766,64 +1480,47 @@ describe('ProjectConfigurationPanel', () => {
         expect.objectContaining({ method: 'POST' }),
       );
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/proj-1/configuration/interface-layout/project-type-default',
+        '/api/projects/proj-1/configuration/interface-layout/all-projects-default',
         expect.objectContaining({ method: 'POST' }),
       );
     });
-    expect(await screen.findByText('Current interface saved as the default for Image projects.')).toBeInTheDocument();
-  });
-
-  test('labels the admin project-type default button with the CT label for PT3 projects', async () => {
-    mockFetch(makeConfig('PT3', 'advanced'), 'PT3');
-    render(
-      <ProjectConfigurationPanel
-        projectId="proj-1"
-        projectType="PT3"
-        currentInterfaceLayout={{ layout: { type: 'row', children: [] } }}
-        isAdminUser
-      />,
+    expect(await screen.findByText('Current interface saved as the default for all projects.')).toBeInTheDocument();
+    const allProjectsCall = global.fetch.mock.calls.find(
+      ([url]) => url === '/api/projects/proj-1/configuration/interface-layout/all-projects-default',
     );
-
-    const button = await screen.findByRole('button', { name: 'Save Current Interface as CT Default' });
-    expect(screen.queryByRole('button', { name: 'Save Current Interface as PT3 Default' })).not.toBeInTheDocument();
-    fireEvent.click(button);
-    expect(await screen.findByText('Current interface saved as the default for CT projects.')).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(JSON.parse(allProjectsCall[1].body)).toEqual({ layout_model: layoutModel });
+    expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain(
       '/api/projects/proj-1/configuration/interface-layout/project-type-default',
-      expect.objectContaining({ method: 'POST' }),
     );
   });
 
-  test('hides the project-type default button for non-admin users', async () => {
-    mockFetch(makeConfig('PT3', 'advanced'), 'PT3');
+  test('hides the all-projects default button for non-admin users', async () => {
+    mockFetch(makeConfig('advanced'));
     render(
       <ProjectConfigurationPanel
         projectId="proj-1"
-        projectType="PT3"
         currentInterfaceLayout={{ layout: { type: 'row', children: [] } }}
       />,
     );
 
     expect(await screen.findByRole('button', { name: 'Save Current Interface as Project Default' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save Current Interface as (CT|Image) Default/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save Current Interface as Default for All Projects' })).not.toBeInTheDocument();
   });
 
   describe('retired configuration sections', () => {
-    test.each([
-      ['PT3', ['General', 'Calibration', 'Filename Convention', 'NCR Configuration']],
-      ['PT1', ['General', 'Calibration', 'NCR Configuration']],
-    ])('lists exactly the supported subtabs for %s projects', async (projectType, expectedTabs) => {
-      mockFetch(makeConfig(projectType, 'basic'), projectType);
-      render(<ProjectConfigurationPanel projectId="proj-1" projectType={projectType} />);
+    test('lists exactly the supported subtabs', async () => {
+      mockFetch(makeConfig('basic'));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
 
       const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
-      expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(expectedTabs);
+      expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent))
+        .toEqual(['General', 'Calibration', 'NCR Configuration']);
       expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
     });
 
-    test.each(['PT1', 'PT3'])('does not render removed sections, controls, or subtitle for %s projects', async (projectType) => {
-      mockFetch(makeConfig(projectType, 'advanced'), projectType);
-      render(<ProjectConfigurationPanel projectId="proj-1" projectType={projectType} />);
+    test('does not render removed sections, controls, or subtitle', async () => {
+      mockFetch(makeConfig('advanced'));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
 
       await screen.findByTestId('configuration-sections-grid');
       expect(screen.getByRole('heading', { name: 'Defect Types' })).toBeInTheDocument();
@@ -1838,7 +1535,6 @@ describe('ProjectConfigurationPanel', () => {
         'Serial Number Scheme',
         'Project Phase',
         'Project Phase Settings',
-        '3D View Guides',
         'Hotkeys',
         'UI Configuration',
         'Available UI Sections',
@@ -1858,26 +1554,22 @@ describe('ProjectConfigurationPanel', () => {
         'Manual project phase',
         'Track serial number at part level',
         'Accept hotkey',
-        'Crosshair transparency',
       ].forEach((label) => {
         expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
       });
-      expect(screen.queryByTestId('pt3-guide-configuration-card')).not.toBeInTheDocument();
       expect(screen.queryByText(/No General configuration sections are enabled/)).not.toBeInTheDocument();
       expect(screen.queryByText(/No Project Configuration sections are enabled/)).not.toBeInTheDocument();
       // The current-user auto-fill no longer queries the signed-in user.
       expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain('/api/users/me');
     });
 
-    test.each([
-      ['PT3', ['General', 'Calibration', 'Filename Convention', 'NCR Configuration']],
-      ['PT1', ['General', 'Calibration', 'NCR Configuration']],
-    ])('loads a legacy %s config with retired sections, shows every subtab, and never saves retired keys', async (projectType, expectedTabs) => {
-      mockFetch(makeLegacyConfig(projectType), projectType);
-      render(<ProjectConfigurationPanel projectId="proj-1" projectType={projectType} />);
+    test('loads a legacy config with retired sections, shows every subtab, and never saves retired keys', async () => {
+      mockFetch(makeLegacyConfig());
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
 
       const tablist = await screen.findByRole('tablist', { name: 'Configuration sections' });
-      expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(expectedTabs);
+      expect(within(tablist).getAllByRole('tab').map((tab) => tab.textContent))
+        .toEqual(['General', 'Calibration', 'NCR Configuration']);
 
       // Legacy ui_sections hid General and its child sections; they are still shown.
       expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
@@ -1893,10 +1585,6 @@ describe('ProjectConfigurationPanel', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'Calibration' }));
       expect(await screen.findByRole('tabpanel', { name: 'Calibration configuration' })).toBeInTheDocument();
-      if (projectType === 'PT3') {
-        fireEvent.click(screen.getByRole('tab', { name: 'Filename Convention' }));
-        expect(await screen.findByRole('tabpanel', { name: 'Filename Convention configuration' })).toBeInTheDocument();
-      }
       fireEvent.click(screen.getByRole('tab', { name: 'NCR Configuration' }));
       expect(await screen.findByRole('tabpanel', { name: 'NCR configuration' })).toBeInTheDocument();
 
@@ -1910,8 +1598,7 @@ describe('ProjectConfigurationPanel', () => {
       });
       const savedConfig = JSON.parse(configurationPutCalls().at(-1)[1].body).config;
       expect(savedConfig.display_settings).toEqual({ inspection_tile_max_columns: 6 });
-      expect(savedConfig.defect_types).toEqual(makeConfig(projectType, 'basic').defect_types);
-      expect('file_naming_scheme' in savedConfig).toBe(projectType !== 'PT1');
+      expect(savedConfig.defect_types).toEqual(makeConfig('basic').defect_types);
     });
   });
 
@@ -1929,7 +1616,7 @@ describe('ProjectConfigurationPanel', () => {
     );
 
     test('lives inside Project Calibration and saves added calibrations with the config', async () => {
-      mockFetch(makeConfig('PT1', 'basic'), 'PT1', {
+      mockFetch(makeConfig('basic'), {
         images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
@@ -1956,9 +1643,9 @@ describe('ProjectConfigurationPanel', () => {
 
     test('blocks saving when an image matches two calibrations', async () => {
       mockFetch({
-        ...makeConfig('PT1', 'basic'),
+        ...makeConfig('basic'),
         calibration: { rules: [rule('a', 'modality', 'optical', 5)] },
-      }, 'PT1', {
+      }, {
         images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', sensor: 'cam-1' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
@@ -1983,9 +1670,9 @@ describe('ProjectConfigurationPanel', () => {
 
     test('pre-existing conflicts from image metadata warn but do not block unrelated saves', async () => {
       mockFetch({
-        ...makeConfig('PT1', 'basic'),
+        ...makeConfig('basic'),
         calibration: { rules: [rule('a', 'modality', 'optical', 5), rule('b', 'lens', 'wide', 3)] },
-      }, 'PT1', {
+      }, {
         images: [{ id: 'img-1', filename: 'both.png', metadata: { modality: 'optical', lens: 'wide' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);
@@ -2009,7 +1696,7 @@ describe('ProjectConfigurationPanel', () => {
     });
 
     test('shows a server-reported conflict inline without replacing the editor', async () => {
-      mockFetch(makeConfig('PT1', 'basic'), 'PT1', {
+      mockFetch(makeConfig('basic'), {
         configurationPutFailure: {
           status: 422,
           body: {
@@ -2034,7 +1721,7 @@ describe('ProjectConfigurationPanel', () => {
     });
 
     test('keeps the editor and explains an out-of-date server when it rejects advanced calibrations', async () => {
-      mockFetch(makeConfig('PT1', 'basic'), 'PT1', {
+      mockFetch(makeConfig('basic'), {
         images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'acoustic' } }],
         configurationPutFailure: {
           status: 422,
@@ -2063,7 +1750,7 @@ describe('ProjectConfigurationPanel', () => {
     });
 
     test('saves the missing-calibration warning checkbox immediately, even with an unfinished rule', async () => {
-      mockFetch(makeConfig('PT1', 'basic'), 'PT1', {
+      mockFetch(makeConfig('basic'), {
         images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
       });
       render(<ProjectConfigurationPanel projectId="proj-1" />);

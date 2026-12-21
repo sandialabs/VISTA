@@ -23,7 +23,6 @@ import {
 } from '../features/analyzeWorkbench/workflowParameters';
 import { buildOutputConfig } from '../features/analyzeWorkbench/workflowSerialization';
 import { useAnalyzeCheckpointState } from '../features/analyzeWorkbench/useAnalyzeCheckpointState';
-import { getProjectTypeLabel } from '../projectTypes';
 
 function groupMethods(methods) {
   return methods.reduce((groups, method) => {
@@ -34,7 +33,7 @@ function groupMethods(methods) {
   }, {});
 }
 
-function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
+function AnalyzeWorkbenchTab({ projectId, setError }) {
   const [activeAnalyzeSubtab, setActiveAnalyzeSubtab] = useState('pipeline');
   const {
     nodes,
@@ -234,7 +233,7 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
     <section className="analyze-workbench" aria-label="Analyze Workbench">
       <div className="analyze-command-strip">
         <div>
-          <p className="analyze-eyebrow">Analyze / {getProjectTypeLabel(projectType)}</p>
+          <p className="analyze-eyebrow">Analyze</p>
           <h2>Pipeline Studio</h2>
         </div>
         <div className="analyze-source-stats" data-testid="analyze-source-summary">

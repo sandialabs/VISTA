@@ -26,7 +26,6 @@ test('shows selected part images after removing it from a saved batch filter', a
   };
 
   const { projectId, getImageAssetRequests } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'intermediate',
     images: [{ id: imageId, filename: 'unbatched-front.png', metadata: { modality: 'visual' } }],
     mockParts: [unbatchedPart],

@@ -17,7 +17,6 @@ from PIL import Image
 
 from main import app
 from services import errors
-from services.images import volumes as image_volume_service
 from services.inspection.annotations import AnnotationLimitError
 from services.inspection.batches import BatchNotFoundError
 from services.inspection.parts import PartNotFoundError
@@ -64,13 +63,12 @@ def test_service_errors_map_to_http_error_shape(client, exc, status_code, detail
 
 
 def test_capacity_error_sets_retry_after(client):
-    exc = image_volume_service.VolumeConnectedSelectionCapacityError("busy")
+    exc = errors.CapacityError("busy")
     resp = _probe(client, "capacity", exc)
 
     assert resp.status_code == 429
     assert resp.headers["retry-after"] == "1"
     assert resp.json()["detail"] == "busy"
-    assert isinstance(exc, RuntimeError)
 
 
 def test_structured_detail_passes_through(client):

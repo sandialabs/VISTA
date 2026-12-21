@@ -9,7 +9,6 @@ const PROJECT = {
   id: 'proj-roles',
   name: 'Role Project',
   meta_group_id: GROUP,
-  project_type: 'PT1',
   folder_id: null,
   is_archived: false,
   archived_at: null,
@@ -81,7 +80,7 @@ async function mockDashboard(page, { project = null } = {}) {
 test.describe('user roles', () => {
   for (const [role, tabs] of Object.entries(EXPECTED_TABS)) {
     test(`project tabs for ${role}`, async ({ page }) => {
-      const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+      const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
       await mockMyRoles(page, { groups: ['qa-team'], role });
       await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
 

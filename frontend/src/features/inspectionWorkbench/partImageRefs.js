@@ -2,8 +2,6 @@ import { ALL_PARTS_ID } from './useInspectionPartSelection';
 import { parseMetadataBoolean } from '../../utils/imageIdentity';
 import { getProjectImageRecord, isDeletedProjectImageRecord } from './imageLookup';
 import { safeDecodeFilename } from './inspectionUtils';
-import { isTextFile } from '../../utils/fileKinds';
-import { isServerVolumeDescriptor, isVolumeFileEntry } from './volumeDescriptors';
 import { formatAnnotationTimestamp } from './annotationListHelpers';
 import { getInspectionImageOrderKey, applyInspectionImageDisplayOrder } from './imageSorting';
 
@@ -83,31 +81,6 @@ export function getPartSummaryModalities(part, imageRefs = getPartImageRefs(part
 export function getDiscoveredModalities(part) {
   if (!part) return [];
   return getModalities(part).map((value) => value.toLowerCase());
-}
-
-// Shell layers are 2D images drawn behind the reconstruction. A volume file
-// (.npy, .npz, 3D TIFF, ...) is never one of them: its `/content` URL would
-// download the whole file, which large volumes avoid by loading slice by slice.
-export function getShellImageLayers(part, projectImageLookup = {}) {
-  return getPartImageRefs(part, projectImageLookup)
-    .filter((entry) => !entry.overlay && !entry.cropChild)
-    .filter((entry) => !isVolumeFileEntry(entry, projectImageLookup))
-    .map((entry) => {
-      const record = getProjectImageRecord(projectImageLookup, {
-        image_id: entry.imageId,
-        filename: entry.filename || entry.imageRef,
-      });
-      const imageId = record?.id;
-      // Text files (segmentation .txt and the like) are not images.
-      if (!imageId || isDeletedProjectImageRecord(record) || isTextFile(record)) return null;
-      return {
-        label: entry.label,
-        filename: entry.filename,
-        id: String(imageId),
-        url: `/api/images/${encodeURIComponent(String(imageId))}/content`,
-      };
-    })
-    .filter(Boolean);
 }
 
 function getAssignedOverlayDisplayLabel(record) {
@@ -192,7 +165,7 @@ const SOURCE_RECORD_STRUCTURAL_KEYS = new Set([
   'crop_annotation_id', 'crop_title', 'crop_subtitle', 'cropSubtitle', 'crop_bbox',
   'analysis_output', 'analysis_source_image_id', 'analysis_source_filename', 'analysis_method_id',
   'analysis_method_name', 'analysis_workflow_name', 'analysis_detections', 'analysis_label',
-  'associated_metadata', 'associated_metadata_ref', 'nsipro_metadata', 'nsipro_payload',
+  'associated_metadata', 'associated_metadata_ref',
   'content_type', 'concurrent_record_revision',
 ]);
 
@@ -439,11 +412,24 @@ export function getAllLoadedImageRefModalities(imageRefs = [], projectConfigurat
   return orderLoadedModalities(loadedModalities, projectModalities, true);
 }
 
+function hasPartAnnotations(part) {
+  return Array.isArray(part?.metadata?.annotations) && part.metadata.annotations.length > 0;
+}
+
+export function getPartLayerAvailability(part, imageRefs = []) {
+  return {
+    source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
+    overlay: imageRefs.some((entry) => entry.overlay),
+    annotation: hasPartAnnotations(part),
+    crop: imageRefs.some((entry) => entry.cropChild),
+  };
+}
+
 export function getAggregateLayerAvailability(imageRefs = [], parts = []) {
   return {
     source: imageRefs.some((entry) => !entry.overlay && !entry.cropChild),
     overlay: imageRefs.some((entry) => entry.overlay),
-    annotation: parts.some((part) => Array.isArray(part?.metadata?.annotations) && part.metadata.annotations.length > 0),
+    annotation: parts.some(hasPartAnnotations),
     crop: imageRefs.some((entry) => entry.cropChild),
   };
 }
@@ -495,13 +481,6 @@ function getInspectionItemImageIdentities(item) {
     geometry.image_id,
   ].forEach((value) => values.push(value));
   return values.map((value) => String(value || '').trim()).filter(Boolean);
-}
-
-export function getOverlayStackResourceId(stack) {
-  if (isServerVolumeDescriptor(stack)) return String(stack.imageId || stack.id || '').trim();
-  const entries = Array.isArray(stack?.stack) ? stack.stack : (Array.isArray(stack) ? stack : []);
-  const first = entries[0] || {};
-  return String(first.imageId || first.id || stack?.id || '').trim();
 }
 
 export function isInspectionItemForImageEntry(item, entry, projectImageLookup) {

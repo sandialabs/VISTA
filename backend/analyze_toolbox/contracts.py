@@ -94,11 +94,6 @@ class WorkflowOutputConfig(BaseModel):
     export_policy: Literal[
         "materialize_on_export", "recipe_plus_artifacts", "metadata_only"
     ] = "materialize_on_export"
-    volume_policy: Literal[
-        "recipe_volume_sparse_artifacts",
-        "materialize_selected_slices",
-        "materialize_all_slices",
-    ] = "recipe_volume_sparse_artifacts"
     destination: Literal["analysis_artifacts", "project_images"] = "analysis_artifacts"
     preserve_original: bool = True
     write_detection_metadata: bool = True

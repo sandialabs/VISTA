@@ -7,11 +7,11 @@ import zipfile
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
-from core.project_types import project_type_for_read
 from services.errors import ValidationFailedError
 from services.export import bundles as export_bundle_service
 from services.export import project_backups as export_project_backup_service
 from services.export import storage as export_storage_service
+from services.images.upload_rules import unsupported_filename_detail
 from services.inspection.workspace import PROJECT_CONFIGURATION_KEY
 from utils.streaming_zip import StreamingZipEntry
 
@@ -66,7 +66,34 @@ def load_project_backup_payload(archive: zipfile.ZipFile, path: str) -> dict:
         raise ValidationFailedError(f"Invalid project backup payload: {path}") from exc
     if not isinstance(payload.get("project"), dict):
         raise ValidationFailedError(f"Project backup payload missing project: {path}")
+    reject_unsupported_image_files(payload)
     return payload
+
+
+MAX_REPORTED_UNSUPPORTED_IMAGES = 10
+
+
+def reject_unsupported_image_files(payload: dict) -> None:
+    """Raise 400 when a payload has image files an upload would reject.
+
+    Mirrors the upload filename check: 3D volume and ``.nsipro`` files.
+    """
+    images = payload.get("images")
+    rejected: dict[str, list[str]] = {}
+    for image in images if isinstance(images, list) else []:
+        filename = image.get("filename") if isinstance(image, dict) else None
+        detail = unsupported_filename_detail(filename)
+        if detail is not None:
+            rejected.setdefault(detail, []).append(repr(filename))
+    if not rejected:
+        return
+    messages = []
+    for detail, filenames in rejected.items():
+        shown = filenames[:MAX_REPORTED_UNSUPPORTED_IMAGES]
+        extra = len(filenames) - len(shown)
+        summary = ", ".join(shown) + (f", and {extra} more" if extra > 0 else "")
+        messages.append(f"{detail} (images {summary})")
+    raise ValidationFailedError(". ".join(messages))
 
 
 def preview_project_backup_import_payload(archive: zipfile.ZipFile) -> dict:
@@ -95,7 +122,6 @@ def preview_project_backup_import_payload(archive: zipfile.ZipFile) -> dict:
             {
                 "source_project_id": project.get("id"),
                 "name": project.get("name"),
-                "project_type": project_type_for_read(project.get("project_type")),
                 "meta_group_id": project.get("meta_group_id"),
                 "images": len(images),
                 "parts": len(payload.get("parts", [])),

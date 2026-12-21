@@ -59,7 +59,7 @@ function json(route, body, status = 200) {
 
 function batch(version, extra = {}) {
   return {
-    id: `batch-${version}`, project_id: 'proj-pt1', project_name: null, scope: 'image', version, kind: 'change',
+    id: `batch-${version}`, project_id: 'proj-inspection', project_name: null, scope: 'image', version, kind: 'change',
     actor: 'role-check@example.com', at: '2026-12-09T12:00:00Z', summary: { changed: 2 },
     selection: null, operations: [{ op: 'set', key: 'reviewed', value: true }], revert_info: null,
     reverted_by: [], item_count: 2, ...extra,
@@ -70,7 +70,7 @@ async function mockMetadataManager(page, { history = [] } = {}) {
   const requests = [];
   const batches = [...history];
   await page.route(PROJECTS, (route) => json(route, [
-    { id: 'proj-pt1', name: 'Inspection Workbench PT1', meta_group_id: 'qa-team' },
+    { id: 'proj-inspection', name: 'Inspection Workbench', meta_group_id: 'qa-team' },
     { id: 'proj-locked', name: 'Locked Lot', meta_group_id: 'qa-team', is_archived: true },
   ]));
   await page.route(MM, (route) => {

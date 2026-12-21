@@ -159,7 +159,7 @@ def test_https_path_style_url_is_accepted(client, fake_s3):
 def test_pt1_import_without_group_identifiers_assigns_no_group_or_part(client, fake_s3):
     pid = _create_project(client)
 
-    response = _import(client, pid, ["incoming/a.png", "incoming/b.npy"])
+    response = _import(client, pid, ["incoming/a.png", "incoming/b.jpg"])
 
     assert response.status_code == 201, response.text
     assert [item["group_id"] for item in response.json()["imported"]] == [None, None]

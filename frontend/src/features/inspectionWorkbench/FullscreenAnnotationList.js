@@ -1,10 +1,9 @@
 import { CAP } from '../roles/capabilities';
 import { useProjectCan } from '../roles/RoleContext';
 
-export function FullscreenAnnotationList({ readOnly, projectType, model, tools, annotations, fullscreenHandlers, handlers }) {
+export function FullscreenAnnotationList({ readOnly, model, tools, annotations, fullscreenHandlers, handlers }) {
   const can = useProjectCan();
   const {
-    isMprFullscreen,
     fullscreenAnnotationItems,
   } = model;
   const {
@@ -71,7 +70,7 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
 	                            {itemVisible ? 'Hide' : 'Show'}
 	                          </button>
 	                        )}
-	                        {!readOnly && projectType !== 'PT3' && annotation.annotationType === 'box' && !isMprFullscreen && (
+	                        {!readOnly && annotation.annotationType === 'box' && (
 	                          <button
 	                            type="button"
 	                            className="inspection-fullscreen-annotation-crop"

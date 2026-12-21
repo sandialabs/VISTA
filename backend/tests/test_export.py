@@ -5,15 +5,13 @@ import json as _json
 import zipfile
 from unittest.mock import patch
 
-import pytest
-
 from utils import boto3_client as object_storage
 
 
-def test_project_bundle_json_supports_progressive_users_per_project_type(client):
+def test_project_bundle_json_supports_progressive_users(client):
     import json as _json
 
-    project_types = ("PT1", "PT3")
+    label = "PT1"
     scenarios = (
         {
             "user": "basic",
@@ -22,7 +20,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 1,
             "overlay_layers": ["mask_base"],
             "annotation_count": 1,
-            "segmentation_runs": 1,
             "measurement_runs": 1,
         },
         {
@@ -32,7 +29,6 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 2,
             "overlay_layers": ["mask_base", "heatmap"],
             "annotation_count": 2,
-            "segmentation_runs": 2,
             "measurement_runs": 2,
         },
         {
@@ -42,167 +38,146 @@ def test_project_bundle_json_supports_progressive_users_per_project_type(client)
             "image_count": 3,
             "overlay_layers": ["mask_base", "heatmap", "depth"],
             "annotation_count": 3,
-            "segmentation_runs": 3,
             "measurement_runs": 3,
         },
     )
 
-    for project_type in project_types:
-        for scenario in scenarios:
-            group = f"bundle-json-{project_type}-{scenario['user']}"
-            headers = {"X-Forwarded-Email": f"{scenario['user']}@{group}.test"}
-            project_resp = client.post(
-                "/api/projects/",
+    for scenario in scenarios:
+        group = f"bundle-json-{label}-{scenario['user']}"
+        headers = {"X-Forwarded-Email": f"{scenario['user']}@{group}.test"}
+        project_resp = client.post(
+            "/api/projects/",
+            json={
+                "name": f"Bundle JSON {label} {scenario['user']}",
+                "description": "bundle export coverage",
+                "meta_group_id": group,
+            },
+            headers=headers,
+        )
+        assert project_resp.status_code == 201, project_resp.text
+        project_id = project_resp.json()["id"]
+
+        total_annotations = 0
+        total_overlay_layers = 0
+        total_measurement_runs = 0
+
+        for idx in range(scenario["part_count"]):
+            batch_resp = client.post(
+                f"/api/projects/{project_id}/batches",
+                json={"name": f"batch-{idx}", "description": f"batch {idx}"},
+                headers=headers,
+            )
+            assert batch_resp.status_code == 201, batch_resp.text
+            batch_id = batch_resp.json()["id"]
+
+            annotations = [
+                {
+                    "id": f"ann-{idx}-{annotation_idx}",
+                    "defect_class": "scratch",
+                    "modality": "rgb",
+                    "comment": f"annotation-{annotation_idx}",
+                }
+                for annotation_idx in range(scenario["annotation_count"])
+            ]
+            if scenario["level"] > 1 and idx == 0:
+                annotations[0]["modality"] = ""
+            measurement_runs = [
+                {"run_id": f"measure-{idx}-{run_idx}"}
+                for run_idx in range(scenario["measurement_runs"])
+            ]
+            part_metadata = {
+                "overlay_layers": scenario["overlay_layers"],
+                "annotations": annotations,
+                "measurement_runs": measurement_runs,
+            }
+            total_annotations += len(annotations)
+            total_overlay_layers += len(scenario["overlay_layers"])
+            total_measurement_runs += len(measurement_runs)
+
+            part_resp = client.post(
+                f"/api/projects/{project_id}/parts",
                 json={
-                    "name": f"Bundle JSON {project_type} {scenario['user']}",
-                    "description": "bundle export coverage",
-                    "meta_group_id": group,
-                    "project_type": project_type,
+                    "serial_number": f"{label}-{scenario['level']}-{idx}",
+                    "display_name": f"part-{idx}",
+                    "batch_id": batch_id,
+                    "metadata": part_metadata,
                 },
                 headers=headers,
             )
-            assert project_resp.status_code == 201, project_resp.text
-            project_id = project_resp.json()["id"]
+            assert part_resp.status_code == 201, part_resp.text
 
-            total_annotations = 0
-            total_overlay_layers = 0
-            total_segmentation_runs = 0
-            total_measurement_runs = 0
-
-            for idx in range(scenario["part_count"]):
-                batch_resp = client.post(
-                    f"/api/projects/{project_id}/batches",
-                    json={"name": f"batch-{idx}", "description": f"batch {idx}"},
-                    headers=headers,
+        for image_idx in range(scenario["image_count"]):
+            files = {
+                "file": (
+                    f"{label}_{scenario['user']}_{image_idx}.png",
+                    b"synthetic-image-data",
+                    "image/png",
                 )
-                assert batch_resp.status_code == 201, batch_resp.text
-                batch_id = batch_resp.json()["id"]
-
-                annotations = [
-                    {
-                        "id": f"ann-{idx}-{annotation_idx}",
-                        "defect_class": "scratch",
-                        "modality": "rgb",
-                        "comment": f"annotation-{annotation_idx}",
-                    }
-                    for annotation_idx in range(scenario["annotation_count"])
-                ]
-                if scenario["level"] > 1 and idx == 0:
-                    annotations[0]["modality"] = ""
-                segmentation_runs = [
-                    {"overlay_id": f"overlay-{idx}-{run_idx}"}
-                    for run_idx in range(scenario["segmentation_runs"])
-                ]
-                measurement_runs = [
-                    {"run_id": f"measure-{idx}-{run_idx}"}
-                    for run_idx in range(scenario["measurement_runs"])
-                ]
-                part_metadata = {
-                    "overlay_layers": scenario["overlay_layers"],
-                    "annotations": annotations,
-                    "segmentation_runs": segmentation_runs,
-                    "measurement_runs": measurement_runs,
-                }
-                total_annotations += len(annotations)
-                total_overlay_layers += len(scenario["overlay_layers"])
-                total_segmentation_runs += len(segmentation_runs)
-                total_measurement_runs += len(measurement_runs)
-
-                part_resp = client.post(
-                    f"/api/projects/{project_id}/parts",
-                    json={
-                        "serial_number": f"{project_type}-{scenario['level']}-{idx}",
-                        "display_name": f"part-{idx}",
-                        "batch_id": batch_id,
-                        "metadata": part_metadata,
-                    },
-                    headers=headers,
-                )
-                assert part_resp.status_code == 201, part_resp.text
-
-            for image_idx in range(scenario["image_count"]):
-                files = {
-                    "file": (
-                        f"{project_type}_{scenario['user']}_{image_idx}.png",
-                        b"synthetic-image-data",
-                        "image/png",
+            }
+            image_resp = client.post(
+                f"/api/projects/{project_id}/images",
+                files=files,
+                data={
+                    "metadata": _json.dumps(
+                        {"slot": image_idx, "scenario": scenario["user"]}
                     )
-                }
-                image_resp = client.post(
-                    f"/api/projects/{project_id}/images",
-                    files=files,
-                    data={
-                        "metadata": _json.dumps(
-                            {"slot": image_idx, "scenario": scenario["user"]}
-                        )
-                    },
-                    headers=headers,
-                )
-                assert image_resp.status_code == 201, image_resp.text
+                },
+                headers=headers,
+            )
+            assert image_resp.status_code == 201, image_resp.text
 
-            bundle_resp = client.get(
-                f"/api/projects/{project_id}/export-bundle-json", headers=headers
-            )
-            assert bundle_resp.status_code == 200, bundle_resp.text
-            payload = bundle_resp.json()
-            assert payload["project"]["project_type"] == project_type
-            assert (
-                payload["bundle_summary"]["images"]["total"] == scenario["image_count"]
-            )
-            assert payload["bundle_summary"]["parts"]["total"] == scenario["part_count"]
-            assert (
-                payload["bundle_summary"]["annotations"]["total"] == total_annotations
-            )
-            assert (
-                len(payload["bundle_summary"]["annotations"]["records"])
-                == total_annotations
-            )
-            assert (
-                payload["bundle_summary"]["overlays"]["configured_layers"]
-                == total_overlay_layers
-            )
-            assert (
-                payload["bundle_summary"]["overlays"]["segmentation_runs"]
-                == total_segmentation_runs
-            )
-            assert (
-                len(payload["bundle_summary"]["overlays"]["records"])
-                == total_overlay_layers
-            )
-            assert (
-                payload["bundle_summary"]["measurements"]["ai_runs"]
-                == total_measurement_runs
-            )
-            assert (
-                len(payload["bundle_summary"]["measurements"]["records"])
-                == total_measurement_runs
-            )
-            assert payload["bundle_summary"]["images"]["total_bytes"] > 0
-            assert (
-                len(payload["bundle_summary"]["discrepancies"]["per_part"])
-                == scenario["part_count"]
-            )
-            expected_discrepancy_parts = 1 if scenario["level"] > 1 else 0
-            assert (
-                payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"]
-                == expected_discrepancy_parts
-            )
+        bundle_resp = client.get(
+            f"/api/projects/{project_id}/export-bundle-json", headers=headers
+        )
+        assert bundle_resp.status_code == 200, bundle_resp.text
+        payload = bundle_resp.json()
+        assert "project_type" not in payload["project"]
+        assert payload["bundle_summary"]["images"]["total"] == scenario["image_count"]
+        assert payload["bundle_summary"]["parts"]["total"] == scenario["part_count"]
+        assert payload["bundle_summary"]["annotations"]["total"] == total_annotations
+        assert (
+            len(payload["bundle_summary"]["annotations"]["records"])
+            == total_annotations
+        )
+        assert (
+            payload["bundle_summary"]["overlays"]["configured_layers"]
+            == total_overlay_layers
+        )
+        assert (
+            len(payload["bundle_summary"]["overlays"]["records"])
+            == total_overlay_layers
+        )
+        assert (
+            payload["bundle_summary"]["measurements"]["ai_runs"]
+            == total_measurement_runs
+        )
+        assert (
+            len(payload["bundle_summary"]["measurements"]["records"])
+            == total_measurement_runs
+        )
+        assert payload["bundle_summary"]["images"]["total_bytes"] > 0
+        assert (
+            len(payload["bundle_summary"]["discrepancies"]["per_part"])
+            == scenario["part_count"]
+        )
+        expected_discrepancy_parts = 1 if scenario["level"] > 1 else 0
+        assert (
+            payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"]
+            == expected_discrepancy_parts
+        )
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
-    client, project_type
-):
-    group = f"bundle-json-adversarial-{project_type.lower()}"
+def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(client):
+    label = "PT1"
+    group = f"bundle-json-adversarial-{label.lower()}"
     headers = {"X-Forwarded-Email": f"adversary@{group}.test"}
 
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"Bundle JSON adversarial {project_type}",
+            "name": f"Bundle JSON adversarial {label}",
             "description": "adversarial metadata shape test",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -220,13 +195,12 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
         json={
-            "serial_number": f"{project_type}-ADV-0001",
+            "serial_number": f"{label}-ADV-0001",
             "display_name": "adversarial-part",
             "batch_id": batch_id,
             "metadata": {
                 "annotations": "not-a-list",
                 "overlay_layers": {"id": "overlay-1"},
-                "segmentation_runs": 404,
                 "measurement_runs": True,
             },
         },
@@ -240,11 +214,10 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     assert bundle_resp.status_code == 200, bundle_resp.text
     payload = bundle_resp.json()
 
-    assert payload["project"]["project_type"] == project_type
+    assert "project_type" not in payload["project"]
     assert payload["bundle_summary"]["parts"]["total"] == 1
     assert payload["bundle_summary"]["annotations"]["total"] == 0
     assert payload["bundle_summary"]["overlays"]["configured_layers"] == 0
-    assert payload["bundle_summary"]["overlays"]["segmentation_runs"] == 0
     assert payload["bundle_summary"]["measurements"]["ai_runs"] == 0
     assert payload["bundle_summary"]["annotations"]["records"] == []
     assert payload["bundle_summary"]["overlays"]["records"] == []
@@ -252,20 +225,17 @@ def test_project_bundle_json_ignores_adversarial_non_list_metadata_shapes(
     assert payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"] == 0
 
 
-@pytest.mark.parametrize("project_type", ["PT1", "PT3"])
-def test_project_bundle_json_flags_dropped_non_object_metadata_items(
-    client, project_type
-):
-    group = f"bundle-json-dropped-{project_type.lower()}"
+def test_project_bundle_json_flags_dropped_non_object_metadata_items(client):
+    label = "PT1"
+    group = f"bundle-json-dropped-{label.lower()}"
     headers = {"X-Forwarded-Email": f"normalizer@{group}.test"}
 
     project_resp = client.post(
         "/api/projects/",
         json={
-            "name": f"Bundle JSON dropped items {project_type}",
+            "name": f"Bundle JSON dropped items {label}",
             "description": "mixed list metadata hardening",
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -283,7 +253,7 @@ def test_project_bundle_json_flags_dropped_non_object_metadata_items(
     part_resp = client.post(
         f"/api/projects/{project_id}/parts",
         json={
-            "serial_number": f"{project_type}-MIXED-0001",
+            "serial_number": f"{label}-MIXED-0001",
             "display_name": "mixed-list-part",
             "batch_id": batch_id,
             "metadata": {
@@ -296,7 +266,6 @@ def test_project_bundle_json_flags_dropped_non_object_metadata_items(
                     {"id": "overlay-1", "label": "Mask", "color": "#22c55e"},
                     9,
                 ],
-                "segmentation_runs": [{"overlay_id": "overlay-1"}, None],
                 "measurement_runs": [{"run_id": "run-1", "status": "completed"}, False],
             },
         },
@@ -313,9 +282,8 @@ def test_project_bundle_json_flags_dropped_non_object_metadata_items(
 
     assert payload["bundle_summary"]["annotations"]["total"] == 1
     assert payload["bundle_summary"]["overlays"]["configured_layers"] == 1
-    assert payload["bundle_summary"]["overlays"]["segmentation_runs"] == 1
     assert payload["bundle_summary"]["measurements"]["ai_runs"] == 1
-    assert part_summary["counts"]["dropped_non_object_metadata_items"] == 5
+    assert part_summary["counts"]["dropped_non_object_metadata_items"] == 4
     assert "metadata_items_dropped_non_object" in part_summary["discrepancy_codes"]
     assert payload["bundle_summary"]["discrepancies"]["parts_with_discrepancies"] == 1
 
@@ -327,7 +295,6 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
             "name": "Bundle JSON Access",
             "description": "access check",
             "meta_group_id": "bundle-json-private",
-            "project_type": "PT3",
         },
     )
     assert project_resp.status_code == 201
@@ -339,8 +306,8 @@ def test_project_bundle_json_forbidden_for_non_group_member(client):
     assert bundle_resp.status_code == 403
 
 
-def test_project_bundle_archive_supports_progressive_users_per_project_type(client):
-    project_types = ("PT1", "PT3")
+def test_project_bundle_archive_supports_progressive_users(client):
+    label = "PT1"
     scenarios = (
         {
             "user": "basic",
@@ -362,128 +329,118 @@ def test_project_bundle_archive_supports_progressive_users_per_project_type(clie
         },
     )
 
-    for project_type in project_types:
-        for scenario in scenarios:
-            group = f"bundle-archive-{project_type}-{scenario['user']}"
-            headers = {"X-Forwarded-Email": f"{scenario['user']}@{group}.test"}
+    for scenario in scenarios:
+        group = f"bundle-archive-{label}-{scenario['user']}"
+        headers = {"X-Forwarded-Email": f"{scenario['user']}@{group}.test"}
 
-            project_resp = client.post(
-                "/api/projects/",
+        project_resp = client.post(
+            "/api/projects/",
+            json={
+                "name": f"Bundle Archive {label} {scenario['user']}",
+                "description": "bundle archive coverage",
+                "meta_group_id": group,
+            },
+            headers=headers,
+        )
+        assert project_resp.status_code == 201, project_resp.text
+        project_id = project_resp.json()["id"]
+
+        for idx in range(scenario["part_count"]):
+            batch_resp = client.post(
+                f"/api/projects/{project_id}/batches",
+                json={"name": f"batch-{idx}", "description": f"batch {idx}"},
+                headers=headers,
+            )
+            assert batch_resp.status_code == 201, batch_resp.text
+            batch_id = batch_resp.json()["id"]
+
+            part_resp = client.post(
+                f"/api/projects/{project_id}/parts",
                 json={
-                    "name": f"Bundle Archive {project_type} {scenario['user']}",
-                    "description": "bundle archive coverage",
-                    "meta_group_id": group,
-                    "project_type": project_type,
+                    "serial_number": f"{label}-{scenario['level']}-{idx}",
+                    "display_name": f"part-{idx}",
+                    "batch_id": batch_id,
+                    "metadata": {
+                        "synthetic_level": scenario["level"],
+                        "annotations": [
+                            {
+                                "id": f"ann-{idx}",
+                                "defect_class": "scratch",
+                                "modality": "rgb",
+                            }
+                        ],
+                        "overlay_layers": [
+                            {
+                                "id": f"overlay-{idx}",
+                                "label": "Mask",
+                                "color": "#22c55e",
+                            }
+                        ],
+                        "measurement_runs": [
+                            {"run_id": f"measure-{idx}", "status": "completed"}
+                        ],
+                    },
                 },
                 headers=headers,
             )
-            assert project_resp.status_code == 201, project_resp.text
-            project_id = project_resp.json()["id"]
+            assert part_resp.status_code == 201, part_resp.text
 
-            for idx in range(scenario["part_count"]):
-                batch_resp = client.post(
-                    f"/api/projects/{project_id}/batches",
-                    json={"name": f"batch-{idx}", "description": f"batch {idx}"},
-                    headers=headers,
+        for image_idx in range(scenario["image_count"]):
+            files = {
+                "file": (
+                    f"{label}_{scenario['user']}_{image_idx}.png",
+                    b"synthetic-image-data",
+                    "image/png",
                 )
-                assert batch_resp.status_code == 201, batch_resp.text
-                batch_id = batch_resp.json()["id"]
-
-                part_resp = client.post(
-                    f"/api/projects/{project_id}/parts",
-                    json={
-                        "serial_number": f"{project_type}-{scenario['level']}-{idx}",
-                        "display_name": f"part-{idx}",
-                        "batch_id": batch_id,
-                        "metadata": {
-                            "synthetic_level": scenario["level"],
-                            "annotations": [
-                                {
-                                    "id": f"ann-{idx}",
-                                    "defect_class": "scratch",
-                                    "modality": "rgb",
-                                }
-                            ],
-                            "overlay_layers": [
-                                {
-                                    "id": f"overlay-{idx}",
-                                    "label": "Mask",
-                                    "color": "#22c55e",
-                                }
-                            ],
-                            "measurement_runs": [
-                                {"run_id": f"measure-{idx}", "status": "completed"}
-                            ],
-                        },
-                    },
-                    headers=headers,
-                )
-                assert part_resp.status_code == 201, part_resp.text
-
-            for image_idx in range(scenario["image_count"]):
-                files = {
-                    "file": (
-                        f"{project_type}_{scenario['user']}_{image_idx}.png",
-                        b"synthetic-image-data",
-                        "image/png",
+            }
+            image_resp = client.post(
+                f"/api/projects/{project_id}/images",
+                files=files,
+                data={
+                    "metadata": _json.dumps(
+                        {"slot": image_idx, "scenario": scenario["user"]}
                     )
-                }
-                image_resp = client.post(
-                    f"/api/projects/{project_id}/images",
-                    files=files,
-                    data={
-                        "metadata": _json.dumps(
-                            {"slot": image_idx, "scenario": scenario["user"]}
-                        )
-                    },
-                    headers=headers,
-                )
-                assert image_resp.status_code == 201, image_resp.text
+                },
+                headers=headers,
+            )
+            assert image_resp.status_code == 201, image_resp.text
 
-            bundle_resp = client.get(
-                f"/api/projects/{project_id}/export-bundle", headers=headers
-            )
-            assert bundle_resp.status_code == 200, bundle_resp.text
-            assert bundle_resp.headers["content-type"].startswith("application/zip")
-            assert ".zip" in bundle_resp.headers.get("content-disposition", "")
+        bundle_resp = client.get(
+            f"/api/projects/{project_id}/export-bundle", headers=headers
+        )
+        assert bundle_resp.status_code == 200, bundle_resp.text
+        assert bundle_resp.headers["content-type"].startswith("application/zip")
+        assert ".zip" in bundle_resp.headers.get("content-disposition", "")
 
-            with zipfile.ZipFile(io.BytesIO(bundle_resp.content)) as archive:
-                names = archive.namelist()
-                assert "export-manifest.json" in names
-                assert "export-manifest.toml" in names
-                assert "project-configuration.toml" in names
-                assert "project-metadata.toml" in names
-                assert "images.toml" in names
-                assert "parts.toml" in names
-                assert "created-overlays.toml" in names
-                manifest = _json.loads(
-                    archive.read("export-manifest.json").decode("utf-8")
-                )
-                manifest_toml = archive.read("export-manifest.toml").decode("utf-8")
-                parts_toml = archive.read("parts.toml").decode("utf-8")
+        with zipfile.ZipFile(io.BytesIO(bundle_resp.content)) as archive:
+            names = archive.namelist()
+            assert "export-manifest.json" in names
+            assert "export-manifest.toml" in names
+            assert "project-configuration.toml" in names
+            assert "project-metadata.toml" in names
+            assert "images.toml" in names
+            assert "parts.toml" in names
+            assert "created-overlays.toml" in names
+            manifest = _json.loads(archive.read("export-manifest.json").decode("utf-8"))
+            manifest_toml = archive.read("export-manifest.toml").decode("utf-8")
+            parts_toml = archive.read("parts.toml").decode("utf-8")
 
-            assert manifest["project"]["project_type"] == project_type
-            assert (
-                manifest["export"]["options"]["include_project_configuration"] is True
-            )
-            assert "[project]" in manifest_toml
-            assert "[[image_references]]" in manifest_toml
-            assert "[[parts]]" in parts_toml
-            assert (
-                manifest["bundle_summary"]["parts"]["total"] == scenario["part_count"]
-            )
-            assert (
-                manifest["bundle_summary"]["images"]["total"] == scenario["image_count"]
-            )
-            assert (
-                len(manifest["bundle_summary"]["overlays"]["records"])
-                == scenario["part_count"]
-            )
-            assert (
-                len(manifest["bundle_summary"]["measurements"]["records"])
-                == scenario["part_count"]
-            )
-            assert len(manifest["image_references"]) == scenario["image_count"]
+        assert "project_type" not in manifest["project"]
+        assert manifest["export"]["options"]["include_project_configuration"] is True
+        assert "[project]" in manifest_toml
+        assert "[[image_references]]" in manifest_toml
+        assert "[[parts]]" in parts_toml
+        assert manifest["bundle_summary"]["parts"]["total"] == scenario["part_count"]
+        assert manifest["bundle_summary"]["images"]["total"] == scenario["image_count"]
+        assert (
+            len(manifest["bundle_summary"]["overlays"]["records"])
+            == scenario["part_count"]
+        )
+        assert (
+            len(manifest["bundle_summary"]["measurements"]["records"])
+            == scenario["part_count"]
+        )
+        assert len(manifest["image_references"]) == scenario["image_count"]
 
 
 def test_project_bundle_archive_respects_export_option_flags(client):
@@ -494,7 +451,6 @@ def test_project_bundle_archive_respects_export_option_flags(client):
             "name": "Bundle Option Flags",
             "description": "option flag coverage",
             "meta_group_id": "bundle-options",
-            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -544,7 +500,6 @@ def test_project_bundle_archive_streams_image_artifacts_as_valid_zip(
             "name": "Bundle Images Only",
             "description": "image artifact export coverage",
             "meta_group_id": "bundle-images",
-            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -603,7 +558,6 @@ def test_project_backup_import_preview_and_restore_as_new(client):
             "name": "Restorable Project",
             "description": "round trip backup",
             "meta_group_id": "test-group",
-            "project_type": "PT1",
         },
     )
     assert project_resp.status_code == 201, project_resp.text
@@ -625,21 +579,7 @@ def test_project_backup_import_preview_and_restore_as_new(client):
         assert "manifest.json" in names
         assert f"projects/{project['id']}/project-backup.json" in names
 
-    # Simulate an archive produced before PT2 was retired: the import must map
-    # the legacy "PT2" project type onto PT1.
-    backup_path = f"projects/{project['id']}/project-backup.json"
-    legacy_buffer = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(export_resp.content)) as source_archive:
-        with zipfile.ZipFile(legacy_buffer, "w", zipfile.ZIP_DEFLATED) as legacy:
-            for info in source_archive.infolist():
-                data = source_archive.read(info.filename)
-                if info.filename == backup_path:
-                    backup = _json.loads(data.decode("utf-8"))
-                    assert backup["project"]["project_type"] == "PT1"
-                    backup["project"]["project_type"] = "PT2"
-                    data = _json.dumps(backup).encode("utf-8")
-                legacy.writestr(info, data)
-    legacy_archive = legacy_buffer.getvalue()
+    legacy_archive = export_resp.content
 
     preview_resp = client.post(
         "/api/projects/import/preview",
@@ -665,7 +605,7 @@ def test_project_backup_import_preview_and_restore_as_new(client):
     assert restored_project_resp.status_code == 200, restored_project_resp.text
     restored_project = restored_project_resp.json()
     assert restored_project["name"].startswith("Restorable Project (Imported)")
-    assert restored_project["project_type"] == "PT1"
+    assert "project_type" not in restored_project
 
     restored_images_resp = client.get(f"/api/projects/{new_project_id}/images")
     assert restored_images_resp.status_code == 200, restored_images_resp.text
@@ -686,7 +626,6 @@ def test_dashboard_backup_export_and_import_preview(client):
             "name": "Dashboard Backup Project",
             "description": "dashboard backup",
             "meta_group_id": "test-group",
-            "project_type": "PT1",
         },
     )
     assert project_resp.status_code == 201, project_resp.text

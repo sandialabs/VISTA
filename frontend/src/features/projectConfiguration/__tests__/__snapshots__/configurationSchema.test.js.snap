@@ -1,33 +1,28 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type " pt1 " 1`] = `
+exports[`normalizeProjectConfiguration characterization normalizes a missing configuration 1`] = `
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT1\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT1\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT1\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -39,353 +34,7 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
 }"
 `;
 
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type "" 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT1\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT1\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type "PT1" 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT1\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT1\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type "PT3" 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT3\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT3\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type "pt3" 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT3\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT3\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type null 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT1\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT1\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a missing configuration for project type undefined 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT1\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT1\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes a valid configuration for PT1 1`] = `
+exports[`normalizeProjectConfiguration characterization normalizes a valid configuration 1`] = `
 "{
   \\"image_modalities\\": [
     {
@@ -424,11 +73,6 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
     \\"inspection_tile_max_columns\\": 12,
     \\"custom_flag\\": true
   },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
   },
@@ -448,232 +92,29 @@ exports[`normalizeProjectConfiguration characterization normalizes a valid confi
 }"
 `;
 
-exports[`normalizeProjectConfiguration characterization normalizes a valid configuration for PT3 1`] = `
-"{
-  \\"image_modalities\\": [
-    {
-      \\"id\\": \\"Visible\\",
-      \\"label\\": \\"Visible light\\",
-      \\"calibration_required\\": false
-    },
-    {
-      \\"id\\": \\"ir\\",
-      \\"label\\": \\"Infrared\\"
-    }
-  ],
-  \\"part_views\\": [
-    {
-      \\"id\\": \\"Top\\",
-      \\"label\\": \\"Top\\",
-      \\"required_modalities\\": [
-        \\"visible\\"
-      ],
-      \\"source\\": \\"manual\\"
-    },
-    {
-      \\"id\\": \\"bottom\\",
-      \\"label\\": \\"Bottom\\",
-      \\"required_modalities\\": []
-    }
-  ],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"Crack\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"A crack\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 12,
-    \\"custom_flag\\": true
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  },
-  \\"calibration\\": {
-    \\"pixels_per_mm\\": 10,
-    \\"pixels_per_inch\\": 254,
-    \\"unit\\": \\"mm\\",
-    \\"updated_at\\": \\"2026-01-01T00:00:00Z\\"
-  },
-  \\"extra_top_level\\": {
-    \\"kept\\": true
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes invalid values for PT1 1`] = `
+exports[`normalizeProjectConfiguration characterization normalizes invalid values 1`] = `
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT1\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT1\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT1\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\",
-      \\"extra\\": 1
-    }
-  },
-  \\"calibration_settings\\": {
-    \\"suppress_missing_calibration_warning\\": false
-  },
-  \\"ncr_configuration\\": {
-    \\"failure_codes\\": [],
-    \\"disposition_codes\\": []
-  }
-}"
-`;
-
-exports[`normalizeProjectConfiguration characterization normalizes invalid values for PT3 1`] = `
-"{
-  \\"image_modalities\\": [],
-  \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1_PT3\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2_PT3\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3_PT3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
-  \\"display_settings\\": {
-    \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\",
-      \\"extra\\": 1
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": false,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"other\\",
-        \\"label\\": \\"Lot\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"other\\",
-        \\"label\\": \\"\\",
-        \\"abbreviation\\": \\"\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"-\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": false,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"a\\",
-        \\"b\\"
-      ],
-      \\"remove_from_base_filename\\": false
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -691,84 +132,23 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT3\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT3\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT3\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -788,84 +168,23 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT3\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT3\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT3\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -883,84 +202,23 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT3\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT3\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT3\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -978,84 +236,23 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"part_views\\": [],
   \\"defect_types\\": [
     {
-      \\"name\\": \\"DefectType1_PT3\\",
+      \\"name\\": \\"DefectType1\\",
       \\"color\\": \\"#ef4444\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType2_PT3\\",
+      \\"name\\": \\"DefectType2\\",
       \\"color\\": \\"#f59e0b\\",
       \\"definition\\": \\"\\"
     },
     {
-      \\"name\\": \\"DefectType3_PT3\\",
+      \\"name\\": \\"DefectType3\\",
       \\"color\\": \\"#3b82f6\\",
       \\"definition\\": \\"\\"
     }
   ],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1074,65 +271,6 @@ exports[`normalizeProjectConfiguration characterization pins EMPTY_CONFIG 1`] = 
   \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
-  },
-  \\"metadata_parsers\\": {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  \\"file_naming_scheme\\": {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
   },
   \\"calibration_settings\\": {
     \\"suppress_missing_calibration_warning\\": false
@@ -1158,243 +296,6 @@ exports[`section normalizers characterization normalizes display_settings from e
   },
   {
     \\"inspection_tile_max_columns\\": 8
-  }
-]"
-`;
-
-exports[`section normalizers characterization normalizes file_naming_scheme from empty, valid, and invalid input 1`] = `
-"[
-  {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  {
-    \\"use_filename_convention\\": true,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"drawing_number\\",
-        \\"label\\": \\"Drawing Number\\",
-        \\"abbreviation\\": \\"D\\"
-      },
-      {
-        \\"id\\": \\"part_number\\",
-        \\"label\\": \\"Part Number\\",
-        \\"abbreviation\\": \\"P\\"
-      },
-      {
-        \\"id\\": \\"lot_number\\",
-        \\"label\\": \\"Lot Number\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"serial_number\\",
-        \\"label\\": \\"Serial Number\\",
-        \\"abbreviation\\": \\"S\\"
-      },
-      {
-        \\"id\\": \\"revision\\",
-        \\"label\\": \\"Revision\\",
-        \\"abbreviation\\": \\"R\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"_\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": true,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"true\\",
-        \\"overlay\\",
-        \\"ov\\",
-        \\"mask\\",
-        \\"heatmap\\"
-      ],
-      \\"remove_from_base_filename\\": true
-    }
-  },
-  {
-    \\"use_filename_convention\\": false,
-    \\"hierarchy_levels\\": [
-      {
-        \\"id\\": \\"other\\",
-        \\"label\\": \\"Lot\\",
-        \\"abbreviation\\": \\"L\\"
-      },
-      {
-        \\"id\\": \\"other\\",
-        \\"label\\": \\"\\",
-        \\"abbreviation\\": \\"\\"
-      }
-    ],
-    \\"image_descriptors\\": [
-      {
-        \\"id\\": \\"view\\",
-        \\"label\\": \\"View\\",
-        \\"abbreviation\\": \\"V\\"
-      },
-      {
-        \\"id\\": \\"modality\\",
-        \\"label\\": \\"Modality\\",
-        \\"abbreviation\\": \\"M\\"
-      }
-    ],
-    \\"delimiter\\": \\"-\\",
-    \\"metadata_extractor\\": null,
-    \\"overlay_indicator\\": {
-      \\"enabled\\": false,
-      \\"field_key\\": \\"overlay\\",
-      \\"values\\": [
-        \\"a\\",
-        \\"b\\"
-      ],
-      \\"remove_from_base_filename\\": false
-    }
-  }
-]"
-`;
-
-exports[`section normalizers characterization normalizes metadata_parsers from empty, valid, and invalid input 1`] = `
-"[
-  {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\"
-    }
-  },
-  {
-    \\"nsipro\\": {
-      \\"parser_id\\": \\"default\\",
-      \\"extra\\": 1
-    }
   }
 ]"
 `;

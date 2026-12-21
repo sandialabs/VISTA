@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Toast from '../../../components/Toast';
-import { PROJECT_TYPE_OPTIONS } from '../../../projectTypes';
 import useDashboardActions from '../useDashboardActions';
 import useDashboardNavigator from '../useDashboardNavigator';
 import useExpandedFolders from '../useExpandedFolders';
@@ -123,7 +122,7 @@ export default function DashboardHome({
   // Clear the selection whenever the visible location changes.
   const locationKey = [
     nav.accessGroup, nav.folderId, nav.query, showArchived,
-    nav.filters.projectType, nav.filters.createdBy, nav.filters.archived,
+    nav.filters.createdBy, nav.filters.archived,
     nav.viewPrefs.sort, nav.viewPrefs.order,
   ].join('|');
   const [lastLocation, setLastLocation] = useState(locationKey);
@@ -331,17 +330,6 @@ export default function DashboardHome({
                   maxLength={255}
                   onChange={(event) => nav.setSearchText(event.target.value)}
                 />
-                <select
-                  aria-label="Filter by project type"
-                  className="form-control dash-filter"
-                  value={nav.filters.projectType}
-                  onChange={(event) => nav.setFilters((f) => ({ ...f, projectType: event.target.value }))}
-                >
-                  <option value="">All types</option>
-                  {PROJECT_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
                 <select
                   aria-label="Filter by creator"
                   className="form-control dash-filter"

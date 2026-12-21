@@ -16,7 +16,6 @@ export default function GeneralConfigurationPanel({
   addDefectType,
   updateDefectType,
   removeDefectType,
-  currentProjectType,
   hasCompatibleCopySources,
   availableProjects,
   copySourceProjectId,
@@ -53,7 +52,6 @@ export default function GeneralConfigurationPanel({
       <DisplaySettingsSection config={config} setConfig={setConfig} />
 
       <CopyConfigurationSection
-        currentProjectType={currentProjectType}
         hasCompatibleCopySources={hasCompatibleCopySources}
         availableProjects={availableProjects}
         copySourceProjectId={copySourceProjectId}

@@ -184,7 +184,7 @@ def _apply_uploaded_prediction(
     if method.id != FASTAPI_REMOTE_METHOD_ID or result.masks:
         return {}, []
     uploaded_labels, overlay_summary, artifacts = (
-        uploaded_predictions.labels_or_volume_artifact_from_uploaded_prediction(
+        uploaded_predictions.labels_from_uploaded_prediction(
             result, state.source_image.size
         )
     )

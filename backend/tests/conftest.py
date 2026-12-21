@@ -1,9 +1,6 @@
 import asyncio
-import atexit
 import importlib
 import os
-import shutil
-import tempfile
 import uuid
 from contextlib import contextmanager
 from unittest.mock import Mock, patch
@@ -34,14 +31,6 @@ os.environ["MOCK_USER_EMAIL"] = "test@example.com"
 os.environ["DEBUG"] = "true"
 os.environ.setdefault("VISTA_AUTH_BACKEND", "demo")
 os.environ.setdefault("ENV", "development")
-# Without this, volume reads cache under backend/_cache/volume-files (mode
-# 0700). That directory is inside the dev container's source mount, where the
-# container user cannot read it, and uvicorn's --reload watcher (polling on
-# WSL) crashes on it and stops reloading.
-if not os.environ.get("VOLUME_CACHE_DIR"):
-    _TEST_VOLUME_CACHE = tempfile.mkdtemp(prefix="vista-test-volumes-")
-    os.environ["VOLUME_CACHE_DIR"] = _TEST_VOLUME_CACHE
-    atexit.register(shutil.rmtree, _TEST_VOLUME_CACHE, ignore_errors=True)
 
 from backend.tests.analyze_segmentation_fakes import (
     FakeOpenCVSegmentation,
@@ -54,8 +43,7 @@ from core import group_auth_helper
 from core.config import settings
 from core.database import Base, get_db
 from main import app
-from services.images import volumes as image_volume_service
-from utils import cache_manager, volume_cache
+from utils import cache_manager
 
 
 def _patch_fake_opencv_runtime(module, monkeypatch):
@@ -144,18 +132,6 @@ def _clear_safe_process_caches():
     with cache_manager._cache_lock:
         if cache_manager._cache_manager is not None:
             cache_manager._cache_manager.clear()
-
-    # In-flight render futures intentionally remain registered. Removing them
-    # could duplicate active work or strand waiters on a still-running render.
-    with image_volume_service.volume_slice_png_cache_lock:
-        image_volume_service.volume_slice_png_cache.clear()
-    with image_volume_service.volume_render_summary_cache_lock:
-        image_volume_service.volume_render_summary_cache.clear()
-
-    # This helper locks the memmap/signature registries, drops their entries,
-    # and closes only the process-local handles it removed. Materialization
-    # tasks and persistent cache files are deliberately left alone.
-    volume_cache._reset_volume_cache_for_tests()
 
 
 @contextmanager

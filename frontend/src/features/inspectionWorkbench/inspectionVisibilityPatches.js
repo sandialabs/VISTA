@@ -1,8 +1,6 @@
-import { annotationToSegmentationHelperSegment } from './segmentationGeometry';
-
 /**
  * Pure visibility patches for inspection annotation items: local hidden
- * flags for annotations and part source images, and segment lookup.
+ * flags for annotations and part source images.
  */
 
 export const setAnnotationHidden = (annotations, resourceId, hidden) => annotations.map((annotation) => (
@@ -45,8 +43,3 @@ export const setPartSourceImageHidden = (part, item, hidden) => {
     },
   };
 };
-
-export const findVisibilitySegment = (segmentationSegments, item) => segmentationSegments.find((candidate) => (
-  String(candidate.id) === String(item.source.resourceId)
-  || String(candidate.annotationId) === String(item.source.resourceId)
-)) || annotationToSegmentationHelperSegment(item.annotation);

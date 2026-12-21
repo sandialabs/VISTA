@@ -1,4 +1,3 @@
-import { makeMprCubeVertices } from './inspectionAnnotationGeometry';
 import {
   DEFAULT_ANNOTATION_FILL_OPACITY,
   getAnnotationColor,
@@ -134,49 +133,6 @@ export const buildBoxAnnotationPayload = ({
   hidden: false,
 });
 
-/** Returns null when the two boxes do not span two distinct finite slices. */
-export const buildCubeAnnotationPayload = ({ axis, firstBox, secondBox, color }) => {
-  const firstSlice = Number(firstBox.sliceIndex);
-  const secondSlice = Number(secondBox.sliceIndex);
-  if (!Number.isFinite(firstSlice) || !Number.isFinite(secondSlice) || firstSlice === secondSlice) return null;
-  const x = Math.min(firstBox.x, secondBox.x);
-  const y = Math.min(firstBox.y, secondBox.y);
-  const right = Math.max(firstBox.x + firstBox.width, secondBox.x + secondBox.width);
-  const bottom = Math.max(firstBox.y + firstBox.height, secondBox.y + secondBox.height);
-  const width = right - x;
-  const height = bottom - y;
-  const cube = {
-    axis,
-    startSlice: Math.min(firstSlice, secondSlice),
-    endSlice: Math.max(firstSlice, secondSlice),
-    x,
-    y,
-    width,
-    height,
-    imageWidth: secondBox.imageWidth || firstBox.imageWidth,
-    imageHeight: secondBox.imageHeight || firstBox.imageHeight,
-    firstBox,
-    secondBox,
-    vertices: makeMprCubeVertices(axis, firstBox, secondBox),
-  };
-  return {
-    image_id: null,
-    defect_class: '3D Box',
-    modality: 'volume',
-    comment: 'Captured from 3D box tool.',
-    disposition: 'open',
-    measurements: {
-      width_px: Number(width.toFixed(2)),
-      height_px: Number(height.toFixed(2)),
-      depth_slices: Math.abs(secondSlice - firstSlice),
-    },
-    geometry: { cube },
-    metadata: { annotation_color: color, annotation_fill_opacity: DEFAULT_ANNOTATION_FILL_OPACITY },
-    bbox: getRoundedBbox({ x, y, width, height }),
-    hidden: false,
-  };
-};
-
 export const buildMeasurementLineUpdatePayload = ({
   existingAnnotation,
   annotationImageId,
@@ -230,7 +186,6 @@ export const buildBoxGeometryUpdatePayload = ({
     ...(existingAnnotation?.geometry || {}),
     imageWidth: nextBox.imageWidth,
     imageHeight: nextBox.imageHeight,
-    ...(nextBox.axis ? { axis: nextBox.axis, slice_index: nextBox.sliceIndex } : {}),
     box: {
       x: nextBox.x,
       y: nextBox.y,
@@ -238,7 +193,6 @@ export const buildBoxGeometryUpdatePayload = ({
       height: nextBox.height,
       imageWidth: nextBox.imageWidth,
       imageHeight: nextBox.imageHeight,
-      ...(nextBox.axis ? { axis: nextBox.axis, slice_index: nextBox.sliceIndex } : {}),
     },
   },
   measurements: getBoxMeasurements(nextBox, pixelsPerMm),

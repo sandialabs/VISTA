@@ -1,5 +1,5 @@
 import { getPartReviewState, isRejectPartAnnotation, getPartRejectAnnotation } from './useInspectionPartSelection';
-import { getPartImageRefs, isInspectionImageRefLoaded, getPartSummaryModalities } from './partImageRefs';
+import { getPartImageRefs, isInspectionImageRefLoaded, getPartSummaryModalities, getPartLayerAvailability } from './partImageRefs';
 import { REVIEW_LABELS } from './inspectionConstants';
 import { PartSummaryChipRows } from './PartSummaryChipRows';
 
@@ -62,12 +62,7 @@ export function PartSummaryPane({ chipFilters, partRows }) {
     const rejectAnnotation = isSelected
       ? annotations.find(isRejectPartAnnotation) || getPartRejectAnnotation(part)
       : getPartRejectAnnotation(part);
-    const layerAvailability = {
-      source: partImageRefs.some((entry) => !entry.overlay && !entry.cropChild),
-      overlay: partImageRefs.some((entry) => entry.overlay),
-      annotation: Array.isArray(part.metadata?.annotations) && part.metadata.annotations.length > 0,
-      crop: partImageRefs.some((entry) => entry.cropChild),
-    };
+    const layerAvailability = getPartLayerAvailability(part, partImageRefs);
     return (
       <article
         key={part.id}

@@ -7,16 +7,8 @@ const pr11ScreenshotPath = path.resolve(__dirname, '../../artifacts/pr11-project
 const pr14ScreenshotPath = path.resolve(__dirname, '../../artifacts/pr14-report-normalization-advanced.png');
 const projectDataLayoutScreenshotPath = path.resolve(__dirname, '../../artifacts/project-data-load-images-layout.png');
 const highVolumeUploadScreenshotPath = path.resolve(__dirname, '../../artifacts/high-volume-image-upload-progress.png');
-const pt3RealSplatScreenshotPath = path.resolve(__dirname, '../../artifacts/pt3-real-vs-simplified-3dgs.png');
-const largeNpyLazyMprScreenshotPath = path.resolve(__dirname, '../../artifacts/large-npy-lazy-mpr.png');
-const rgbaVolumePreviewScreenshotPath = path.resolve(__dirname, '../../artifacts/rgba-segment-volume-preview.png');
-const rgbaFullscreen2dScreenshotPath = path.resolve(__dirname, '../../artifacts/rgba-segment-fullscreen-2d.png');
-const rgbaFullscreen3dScreenshotPath = path.resolve(__dirname, '../../artifacts/rgba-segment-fullscreen-3d.png');
-const rgbaFullscreen3dNarrowScreenshotPath = path.resolve(__dirname, '../../artifacts/rgba-segment-fullscreen-3d-narrow.png');
-const rgbaFullscreen3dCompactScreenshotPath = path.resolve(__dirname, '../../artifacts/rgba-segment-fullscreen-3d-compact.png');
 const annotationTransparencyScreenshotPath = path.resolve(__dirname, '../../artifacts/annotation-transparency-50.png');
 const annotationDefectTypeScreenshotPath = path.resolve(__dirname, '../../artifacts/annotation-edit-defect-type.png');
-const nsiproMetadataScreenshotPath = path.resolve(__dirname, '../../artifacts/nsipro-part-metadata.png');
 const imageSortMenuScreenshotPath = path.resolve(__dirname, '../../artifacts/image-sort-menu.png');
 const imageSortMenuNarrowScreenshotPath = path.resolve(__dirname, '../../artifacts/image-sort-menu-narrow.png');
 const accessGroupDesktopScreenshotPath = path.resolve(__dirname, '../../artifacts/access-group-project-configuration-desktop.png');
@@ -40,8 +32,8 @@ function readMultipartJsonFilePart(bodyBuffer, fieldName) {
 }
 
 test.describe('Project Data load images layout', () => {
-  test('places Images to Parts before Batches and keeps upload left of compact export', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+  test('places Images to Parts before Batches, Export Data last, and upload full width', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
 
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Data' }).click();
@@ -61,18 +53,14 @@ test.describe('Project Data load images layout', () => {
         && imagesToPartsTabBox.x < batchesTabBox.x
     ).toBeTruthy();
 
+    const subtabs = page.getByRole('tablist', { name: 'Project data sections' }).getByRole('tab');
+    await expect(subtabs.last()).toHaveText('Export Data');
+
     await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeVisible();
-    await expect(page.getByLabel('Advanced (Regex)')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Export Data' })).toBeVisible();
-    const uploadCardBox = await page.locator('.project-data-upload-first .upload-section').boundingBox();
-    const exportCardBox = await page.locator('.project-data-upload-first .export-section').boundingBox();
-    expect(
-      uploadCardBox
-        && exportCardBox
-        && uploadCardBox.x < exportCardBox.x
-        && uploadCardBox.width > exportCardBox.width
-    ).toBeTruthy();
+    await expect(page.getByRole('heading', { name: 'Metadata extraction (optional)' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Parsing method' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Advanced Settings/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('heading', { name: 'Export Data' })).toHaveCount(0);
 
     await page.locator('.project-data-tab-panel[aria-label="Load Images"]').screenshot({
       path: projectDataLayoutScreenshotPath,
@@ -80,7 +68,7 @@ test.describe('Project Data load images layout', () => {
   });
 
   test('batches a large local selection with bounded concurrency and refreshes from successes once', async ({ page }) => {
-    const { projectId, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
+    const { projectId, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
     const batchRequests = [];
     const imageListUrls = [];
     const summaryUrls = [];
@@ -184,10 +172,11 @@ test.describe('Project Data load images layout', () => {
     }));
     await page.locator('#file-input').setInputFiles(files);
     await expect(page.getByText('205 files selected (205 B)')).toBeVisible();
-    await expect(page.getByLabel('Delimiter')).toHaveValue('_');
-    await expect(page.getByLabel('Keys (comma-separated)')).toHaveValue(
-      'design_number, lot_number, set_number, serial_number, side, modality, overlay',
-    );
+    await page.getByRole('textbox', { name: 'Delimiter' }).fill('_');
+    const hierarchyKeys = ['design_number', 'lot_number', 'set_number', 'serial_number', 'side', 'modality', 'overlay'];
+    for (const [index, key] of hierarchyKeys.entries()) {
+      await page.getByRole('textbox', { name: `Key for Piece ${index + 1}` }).fill(key);
+    }
 
     await page.getByRole('button', { name: 'Upload Images' }).click();
     await expect.poll(() => batchRequests.length).toBe(3);
@@ -215,116 +204,105 @@ test.describe('Project Data load images layout', () => {
   });
 });
 
-for (const projectType of ['PT1', 'PT3']) {
-  for (const simulatedUser of simulatedUsers) {
-    test.describe(`Inspection Workbench E2E (${projectType}) ${simulatedUser}`, () => {
-      test(`renders project data workflow for ${projectType} ${simulatedUser}`, async ({ page }) => {
-        const { projectId, getWorkspaceStates, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { type: projectType, scenario: simulatedUser });
+for (const simulatedUser of simulatedUsers) {
+  test.describe(`Inspection Workbench E2E ${simulatedUser}`, () => {
+    test(`renders project data workflow for ${simulatedUser}`, async ({ page }) => {
+      const { projectId, getWorkspaceStates, getIngestValidationRequests } = await mockInspectionWorkbenchRoutes(page, { scenario: simulatedUser });
 
-        await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-        await page.getByRole('tab', { name: 'Project Data' }).click();
+      await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Project Data' }).click();
 
-        await expect(page.getByTestId('project-data-summary')).toBeVisible();
-        await expect(page.getByRole('tab', { name: 'Load Images', exact: true })).toHaveAttribute('aria-selected', 'true');
-        await expect(page.getByRole('tab', { name: 'Batches' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
-        await page.getByRole('tab', { name: 'Project Data' }).click();
-        await page.getByRole('tab', { name: 'Metadata' }).click();
-        await expect(page.getByRole('heading', { name: 'Project metadata sources' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'inspection_profile' })).toBeVisible();
-        await page.getByRole('tab', { name: 'Load Images', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
-        const summaryBox = await page.getByTestId('project-data-summary').boundingBox();
-        const tabsBox = await page.getByRole('tab', { name: 'Load Images', exact: true }).boundingBox();
-        expect(summaryBox && tabsBox && summaryBox.y < tabsBox.y).toBeTruthy();
-        await page.getByTestId('request-ingest-validation').click();
-        await expect(page.getByTestId('ingest-validation-result')).toContainText('Ingest validation complete');
+      await expect(page.getByTestId('project-data-summary')).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Load Images', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Batches' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Project Data' }).click();
+      await page.getByRole('tab', { name: 'Metadata' }).click();
+      await expect(page.getByRole('heading', { name: 'Project metadata sources' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'inspection_profile' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Load Images', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Data Validation' })).toBeVisible();
+      const summaryBox = await page.getByTestId('project-data-summary').boundingBox();
+      const tabsBox = await page.getByRole('tab', { name: 'Load Images', exact: true }).boundingBox();
+      expect(summaryBox && tabsBox && summaryBox.y < tabsBox.y).toBeTruthy();
+      await page.getByTestId('request-ingest-validation').click();
+      await expect(page.getByTestId('ingest-validation-result')).toContainText('Ingest validation complete');
 
-        await page.getByRole('tab', { name: 'Inspection' }).click();
-        const inspectionPanel = page.locator('section[aria-label="Inspection Workbench"]');
-        await expect(inspectionPanel).toBeVisible();
-        if (projectType === 'PT3') {
-          await expect(page.getByTestId('inspection-layout-grid')).toHaveCount(0);
-          await expect(page.getByTestId('mpr-panel')).toBeVisible();
-          await expect(page.getByLabel('3D view')).toHaveValue('orientation');
-          await expect(page.getByTestId('mpr-pane-3d')).toContainText('3D');
-          await expect(page.locator('.mpr-mirror-toggle').first()).toBeVisible();
-          await expect.poll(() => getWorkspaceStates().length).toBeGreaterThan(0);
-          return;
-        }
-        await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Part Summary' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'View Parts' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Image Metadata' }).first()).toBeVisible();
-        await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Annotations' }).first()).toBeVisible();
-        await expect(page.getByLabel('Batch', { exact: true })).toBeVisible();
-        await expect(page.getByLabel('Status')).toBeVisible();
-        await expect(page.getByLabel('Filter', { exact: true })).toBeVisible();
-        await expect(page.getByLabel('Sort')).toBeVisible();
+      await page.getByRole('tab', { name: 'Inspection' }).click();
+      const inspectionPanel = page.locator('section[aria-label="Inspection Workbench"]');
+      await expect(inspectionPanel).toBeVisible();
+      await expect(page.getByTestId('inspection-layout-grid')).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Part Summary' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'View Parts' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Image Metadata' }).first()).toBeVisible();
+      await expect(inspectionPanel.locator('.flexlayout__tab_button', { hasText: 'Annotations' }).first()).toBeVisible();
+      await expect(page.getByLabel('Batch', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Status')).toBeVisible();
+      await expect(page.getByLabel('Filter', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Sort')).toBeVisible();
 
-        if (simulatedUser === 'basic') {
-          await expect(page.getByText('Batches: 1')).toBeVisible();
-          await expect(page.getByText('Parts: 1')).toBeVisible();
-        } else if (simulatedUser === 'intermediate') {
-          await expect(page.getByText('Batches: 2')).toBeVisible();
-          await expect(page.getByText('Parts: 2')).toBeVisible();
-        } else {
-          await expect(page.getByText('Batches: 2')).toBeVisible();
-          await expect(page.getByText('Parts: 3')).toBeVisible();
-        }
+      if (simulatedUser === 'basic') {
+        await expect(page.getByText('Batches: 1')).toBeVisible();
+        await expect(page.getByText('Parts: 1')).toBeVisible();
+      } else if (simulatedUser === 'intermediate') {
+        await expect(page.getByText('Batches: 2')).toBeVisible();
+        await expect(page.getByText('Parts: 2')).toBeVisible();
+      } else {
+        await expect(page.getByText('Batches: 2')).toBeVisible();
+        await expect(page.getByText('Parts: 3')).toBeVisible();
+      }
 
-        if (simulatedUser !== 'basic') {
-          const primaryBatch = simulatedUser === 'intermediate' ? 'batch-mid-a' : 'batch-adv-a';
-          const primaryPart = simulatedUser === 'intermediate' ? 'Housing Mid 1' : 'Housing Adv 1';
-          await page.getByLabel('Batch', { exact: true }).selectOption(primaryBatch);
-          await expect(page.getByRole('heading', { name: primaryPart })).toBeVisible();
-        }
+      if (simulatedUser !== 'basic') {
+        const primaryBatch = simulatedUser === 'intermediate' ? 'batch-mid-a' : 'batch-adv-a';
+        const primaryPart = simulatedUser === 'intermediate' ? 'Housing Mid 1' : 'Housing Adv 1';
+        await page.getByLabel('Batch', { exact: true }).selectOption(primaryBatch);
+        await expect(page.getByRole('heading', { name: primaryPart })).toBeVisible();
+      }
 
-        await page.getByRole('button', { name: 'Pass', exact: true }).click();
-        const expectedPassedCount = simulatedUser === 'advanced' ? 'Passed: 2' : 'Passed: 1';
-        await expect(page.getByText(expectedPassedCount)).toBeVisible();
+      await page.getByRole('button', { name: 'Pass', exact: true }).click();
+      const expectedPassedCount = simulatedUser === 'advanced' ? 'Passed: 2' : 'Passed: 1';
+      await expect(page.getByText(expectedPassedCount)).toBeVisible();
 
-        await expect(page.getByTestId('selected-image-panel')).toBeVisible();
-        if (simulatedUser === 'advanced') {
-          const closeFullscreenIfOpen = async () => {
-            const closeButton = page.getByRole('button', { name: 'Close fullscreen image' });
-            if (await closeButton.isVisible().catch(() => false)) {
-              await closeButton.click();
-              await expect(page.locator('.inspection-fullscreen-modal')).toHaveCount(0);
-            }
-          };
-          const topViewButton = inspectionPanel.getByRole('button', { name: 'top', exact: true }).first();
-          await topViewButton.click();
-          // View toggles mark selection with the Bootstrap 'active' class; 'selected' is the
-          // part-row convention and never appears on these buttons.
-          await expect(topViewButton).toHaveClass(/\bactive\b/);
-          await closeFullscreenIfOpen();
-          const frontViewButton = inspectionPanel.getByRole('button', { name: 'front', exact: true }).first();
-          await frontViewButton.click();
-          await expect(frontViewButton).toHaveClass(/\bactive\b/);
-          await closeFullscreenIfOpen();
-        }
-        await expect(page.getByTestId('annotation-controls')).toBeVisible();
-        await page.getByRole('button', { name: 'Other', exact: true }).click();
-        await page.getByLabel('Annotation defect type').selectOption('Other');
-        await page.getByPlaceholder('annotation modality').fill('visual');
-        await page.getByPlaceholder('annotation comment').fill(`${simulatedUser}-surface-note`);
-        await page.getByRole('button', { name: 'Save annotation' }).click();
-        await expect(page.getByTestId('annotation-list')).toContainText(`${simulatedUser}-surface-note`);
+      await expect(page.getByTestId('selected-image-panel')).toBeVisible();
+      if (simulatedUser === 'advanced') {
+        const closeFullscreenIfOpen = async () => {
+          const closeButton = page.getByRole('button', { name: 'Close fullscreen image' });
+          if (await closeButton.isVisible().catch(() => false)) {
+            await closeButton.click();
+            await expect(page.locator('.inspection-fullscreen-modal')).toHaveCount(0);
+          }
+        };
+        const topViewButton = inspectionPanel.getByRole('button', { name: 'top', exact: true }).first();
+        await topViewButton.click();
+        // View toggles mark selection with the Bootstrap 'active' class; 'selected' is the
+        // part-row convention and never appears on these buttons.
+        await expect(topViewButton).toHaveClass(/\bactive\b/);
+        await closeFullscreenIfOpen();
+        const frontViewButton = inspectionPanel.getByRole('button', { name: 'front', exact: true }).first();
+        await frontViewButton.click();
+        await expect(frontViewButton).toHaveClass(/\bactive\b/);
+        await closeFullscreenIfOpen();
+      }
+      await expect(page.getByTestId('annotation-controls')).toBeVisible();
+      await page.getByRole('button', { name: 'Other', exact: true }).click();
+      await page.getByLabel('Annotation defect type').selectOption('Other');
+      await page.getByPlaceholder('annotation modality').fill('visual');
+      await page.getByPlaceholder('annotation comment').fill(`${simulatedUser}-surface-note`);
+      await page.getByRole('button', { name: 'Save annotation' }).click();
+      await expect(page.getByTestId('annotation-list')).toContainText(`${simulatedUser}-surface-note`);
 
-        await expect.poll(() => getWorkspaceStates().length).toBeGreaterThan(0);
-        // Multi-image tiles have no zoom or pan (zoom lives in the fullscreen view),
-        // so the saved inspector workspace no longer carries a viewport transform.
-        await expect.poll(() => {
-          const states = getWorkspaceStates();
-          const inspector = states[states.length - 1]?.state?.inspector;
-          return inspector ? Object.prototype.hasOwnProperty.call(inspector, 'viewport_transform') : null;
-        }).toBe(false);
-        await expect.poll(() => getIngestValidationRequests().length).toBeGreaterThan(0);
-      });
+      await expect.poll(() => getWorkspaceStates().length).toBeGreaterThan(0);
+      // Multi-image tiles have no zoom or pan (zoom lives in the fullscreen view),
+      // so the saved inspector workspace no longer carries a viewport transform.
+      await expect.poll(() => {
+        const states = getWorkspaceStates();
+        const inspector = states[states.length - 1]?.state?.inspector;
+        return inspector ? Object.prototype.hasOwnProperty.call(inspector, 'viewport_transform') : null;
+      }).toBe(false);
+      await expect.poll(() => getIngestValidationRequests().length).toBeGreaterThan(0);
     });
-  }
+  });
 }
 
 test('image sort dropdown persists a full ordered sequence across an inspection rerender', async ({ page }) => {
@@ -371,7 +349,6 @@ test('image sort dropdown persists a full ordered sequence across an inspection 
     projectId: mockedProjectId,
     getImageDisplayOrderRequests,
   } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     mockParts: [orderedPart],
     mockBatches: [{ id: 'batch-basic', name: 'Batch Basic' }],
@@ -480,7 +457,6 @@ test('All inspection row aggregates views and modalities across visible parts', 
     metadata: {},
   })));
   const { projectId, getWorkspaceStates, getImageDisplayOrderRequests } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     mockParts: allParts,
     mockBatches: [{ id: 'batch-all-e2e', name: 'Batch All E2E' }],
@@ -553,637 +529,6 @@ test('All inspection row aggregates views and modalities across visible parts', 
   expect(getImageDisplayOrderRequests()).toEqual([]);
 });
 
-test.describe('PT3 Real 3DGS mode', () => {
-  test('completes a voxel-native canonical Real 3DGS fit', async ({ page }) => {
-    const segmentedPart = {
-      id: 'part-adv-001',
-      batch_id: 'batch-adv-a',
-      serial_number: 'SN-ADV-001',
-      display_name: 'Segmented housing',
-      review_state: 'in_review',
-      metadata: {
-        defects: [],
-        volume_shape: { axial: 128, coronal: 96, sagittal: 80 },
-        spacing: [0.08, 0.08, 0.08],
-        pt3_segmentation: {
-          segments: [
-            { id: 1, label: 'Shell', color: '#f97316' },
-            { id: 2, label: 'Core', color: '#38bdf8' },
-          ],
-        },
-      },
-    };
-    const { projectId, getRealSplatRequests } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT3',
-      scenario: 'advanced',
-      mockParts: [segmentedPart],
-      realSplatSegmentIds: [1, 1, 2, 2],
-    });
-
-    await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Inspection' }).click();
-    const viewSelector = page.getByLabel('3D view');
-    await expect(viewSelector).toBeVisible();
-    await expect(viewSelector.locator('optgroup[label="Ray marching"] option')).toHaveText([
-      'Composite',
-      'MIP',
-      'X-ray',
-      'Iso',
-      'Window',
-    ]);
-    await expect(viewSelector.locator('option[value="real_splat"]')).toHaveText('Real 3DGS');
-
-    await viewSelector.selectOption('real_splat');
-    const viewer = page.getByTestId('pt3-gaussian-splat-viewer');
-    await expect(viewer).toContainText('Real 3DGS missing');
-    await expect(page.getByRole('group', { name: 'Real 3DGS fitting' })).toBeVisible();
-    await expect(page.getByLabel('Real 3DGS fitting strategy')).toHaveValue('voxel_direct');
-    await expect(page.getByLabel('Real 3DGS splat budget')).toHaveValue('50000');
-    await expect(page.getByLabel('Real 3DGS splat budget')).toHaveAttribute('max', '100000');
-    const computeButton = page.getByRole('button', { name: 'Fit voxel splats' });
-    await expect(computeButton).toBeEnabled();
-
-    await computeButton.click();
-    await expect(viewer).toContainText('37% complete');
-    await expect.poll(() => getRealSplatRequests().length).toBe(1);
-    expect(getRealSplatRequests()[0]).toEqual(expect.objectContaining({
-      fit_mode: 'voxel_direct',
-      cameras: [],
-      parameters: expect.objectContaining({ max_splats: 50000, sh_degree: 0, optimize_camera_poses: false }),
-    }));
-    await expect(viewer).toContainText('Voxel splats ready • analytic fit • canonical v1');
-    await expect(viewer).toContainText('splats 4');
-    await expect(page.getByRole('button', { name: 'Recompute voxel splats' })).toBeEnabled();
-    const segmentationControls = page.getByRole('group', { name: 'Segmentation display' });
-    await expect(segmentationControls).toContainText('Shell');
-    await expect(segmentationControls).toContainText('Core');
-
-    const sceneBox = await page.getByTestId('mpr-pane-3d').locator('.mpr-volume-scene').boundingBox();
-    const controlsBox = await page.getByRole('group', { name: 'Real 3DGS fitting' }).boundingBox();
-    const segmentationBox = await segmentationControls.boundingBox();
-    expect(sceneBox?.width).toBeGreaterThanOrEqual(380);
-    expect(sceneBox?.width).toBeLessThanOrEqual(420);
-    expect(sceneBox && controlsBox
-      && controlsBox.x >= sceneBox.x
-      && controlsBox.y >= sceneBox.y
-      && controlsBox.x + controlsBox.width <= sceneBox.x + sceneBox.width
-      && controlsBox.y + controlsBox.height <= sceneBox.y + sceneBox.height).toBeTruthy();
-    expect(sceneBox && segmentationBox
-      && segmentationBox.x >= sceneBox.x
-      && segmentationBox.y >= sceneBox.y
-      && segmentationBox.x + segmentationBox.width <= sceneBox.x + sceneBox.width
-      && segmentationBox.y + segmentationBox.height <= sceneBox.y + sceneBox.height).toBeTruthy();
-    expect(controlsBox && segmentationBox && (
-      controlsBox.x < segmentationBox.x + segmentationBox.width
-      && controlsBox.x + controlsBox.width > segmentationBox.x
-      && controlsBox.y < segmentationBox.y + segmentationBox.height
-      && controlsBox.y + controlsBox.height > segmentationBox.y
-    )).toBeFalsy();
-    await page.getByTestId('mpr-pane-3d').screenshot({ path: pt3RealSplatScreenshotPath });
-  });
-});
-
-test.describe('PT3 large NPY lazy MPR loading', () => {
-  test('bounds slice requests and keeps a segmented overlay aligned with the base volume', async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize({ width: 1280, height: 860 });
-    const dimensions = { axial: 749, coronal: 1010, sagittal: 984 };
-    const baseImageId = 'large-npy-base';
-    const overlayImageId = 'large-npy-segments';
-    const largeVolumePart = {
-      id: 'part-adv-001',
-      batch_id: 'batch-adv-a',
-      serial_number: 'NIST-749',
-      display_name: 'Large NPY segmented part',
-      review_state: 'in_review',
-      metadata: {
-        volume_shape: dimensions,
-        overlay_layers: [{ id: 'segments', label: 'Segments', color: '#fb315b' }],
-        source_images: [
-          {
-            filename: 'nist_part.npy',
-            image_id: baseImageId,
-            overlay: false,
-            metadata: { load_mode: 'volume', volume_shape: dimensions, voxel_dtype: 'uint16' },
-          },
-          {
-            filename: 'nist_part_segments.npy',
-            image_id: overlayImageId,
-            overlay: true,
-            overlay_base_image_id: baseImageId,
-            overlay_base_filename: 'nist_part.npy',
-            metadata: { load_mode: 'volume', volume_shape: dimensions, voxel_dtype: 'uint8' },
-          },
-        ],
-      },
-    };
-    const images = [
-      { id: baseImageId, filename: 'nist_part.npy', metadata: { load_mode: 'volume', volume_shape: dimensions, voxel_dtype: 'uint16' } },
-      { id: overlayImageId, filename: 'nist_part_segments.npy', metadata: { load_mode: 'volume', volume_shape: dimensions, voxel_dtype: 'uint8' } },
-    ];
-    const metadataRequests = [];
-    const sliceRequests = [];
-    const volumeContentRequests = [];
-    const pageErrors = [];
-    const failedRequests = [];
-    let inFlightSliceRequests = 0;
-    let maxInFlightSliceRequests = 0;
-    let sliceRequestDelayMs = 25;
-
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    page.on('request', (request) => {
-      const requestUrl = new URL(request.url());
-      if (
-        [baseImageId, overlayImageId].some((imageId) => (
-          requestUrl.pathname === `/api/images/${imageId}/content`
-        ))
-      ) {
-        volumeContentRequests.push(requestUrl.pathname);
-      }
-    });
-    page.on('requestfailed', (request) => {
-      // React may cancel superseded project-data reads while the inspection tab
-      // initializes; those browser aborts are not failed slice loads.
-      if (request.failure()?.errorText === 'net::ERR_ABORTED') return;
-      failedRequests.push(`${request.method()} ${request.url()}`);
-    });
-
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT3',
-      scenario: 'advanced',
-      mockParts: [largeVolumePart],
-      mockBatches: [{ id: 'batch-adv-a', name: 'Batch Adv A' }],
-      images,
-    });
-
-    await page.route(/\/api\/images\/(large-npy-base|large-npy-segments)\/volume-metadata(?:\?.*)?$/, async (route) => {
-      const requestUrl = new URL(route.request().url());
-      const imageId = requestUrl.pathname.split('/').at(-2);
-      const isOverlay = imageId === overlayImageId;
-      metadataRequests.push(imageId);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          dimensions,
-          channel_count: isOverlay ? 4 : 1,
-          color_mode: isOverlay ? 'rgba' : 'scalar',
-          pixel_dtype: isOverlay ? 'uint8' : 'uint16',
-          voxel_dtype: isOverlay ? 'uint8' : 'uint16',
-          bit_depth: isOverlay ? 8 : 16,
-          source_kind: 'npy',
-          interpretation: 'voxel_array',
-        }),
-      });
-    });
-
-    await page.route(/\/api\/images\/large-npy-segments\/volume-render-summary(?:\?.*)?$/, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          summary_version: 1,
-          kind: 'rgba-channel-presence',
-          active_channels: [0, 1, 2, 3],
-          channel_representatives: [0, 1, 2, 3].map((channel) => ({
-            channel,
-            axial_index: 700,
-          })),
-          representative_axial_indices: [700],
-          source_kind: 'npy',
-          dimensions,
-        }),
-      });
-    });
-
-    await page.route(/\/api\/images\/(large-npy-base|large-npy-segments)\/volume-slice\?/, async (route) => {
-      const requestUrl = new URL(route.request().url());
-      const imageId = requestUrl.pathname.split('/').at(-2);
-      const axis = requestUrl.searchParams.get('axis');
-      const index = Number(requestUrl.searchParams.get('index'));
-      const imageDimensions = {
-        axial: { width: dimensions.sagittal, height: dimensions.coronal },
-        coronal: { width: dimensions.sagittal, height: dimensions.axial },
-        sagittal: { width: dimensions.coronal, height: dimensions.axial },
-      }[axis];
-      sliceRequests.push({ imageId, axis, index });
-      inFlightSliceRequests += 1;
-      maxInFlightSliceRequests = Math.max(maxInFlightSliceRequests, inFlightSliceRequests);
-      await new Promise((resolve) => setTimeout(resolve, sliceRequestDelayMs));
-      const isOverlay = imageId === overlayImageId;
-      const body = isOverlay
-        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${imageDimensions.width}" height="${imageDimensions.height}" viewBox="0 0 100 100" preserveAspectRatio="none"><rect x="38" y="38" width="24" height="24" rx="5" fill="#ff1744" fill-opacity="0.82"/><circle cx="50" cy="50" r="31" fill="none" stroke="#ff4f72" stroke-opacity="0.88" stroke-width="4"/><rect x="14" y="9" width="10" height="8" fill="#ff002f"/></svg>`
-        : `<svg xmlns="http://www.w3.org/2000/svg" width="${imageDimensions.width}" height="${imageDimensions.height}" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="#182332"/><circle cx="50" cy="50" r="31" fill="#aeb8c6"/><path d="M19 50h62M50 19v62" stroke="#566579" stroke-width="2"/><rect x="8" y="5" width="28" height="16" fill="#eef2f7"/><text x="4" y="96" fill="#d9e2ec" font-size="6">${axis} ${index}</text></svg>`;
-      await route.fulfill({ status: 200, contentType: 'image/svg+xml', body });
-      inFlightSliceRequests -= 1;
-    });
-
-    await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Project Data' }).click();
-    await page.getByRole('tab', { name: 'Images to Parts' }).click();
-    await page.getByRole('button', { name: 'nist_part_segments.npy', exact: true }).click();
-
-    const volumePreviewDialog = page.getByRole('dialog', { name: 'nist_part_segments.npy' });
-    const volumePreviewCanvas = volumePreviewDialog.locator('.mpr-slice-canvas');
-    await expect(volumePreviewDialog).toBeVisible();
-    await expect(volumePreviewCanvas).toHaveAttribute('data-volume-color-mode', 'rgba');
-    for (const axis of ['axial', 'coronal', 'sagittal']) {
-      await volumePreviewDialog.getByLabel('Slice axis').selectOption(axis);
-      await expect(volumePreviewCanvas).toHaveAttribute('data-mpr-axis', axis);
-      await expect(volumePreviewCanvas).toHaveAttribute('data-slice-load-status', 'ready');
-      await expect.poll(async () => volumePreviewCanvas.evaluate((canvas) => {
-        const context = canvas.getContext('2d');
-        if (!context || canvas.width < 1 || canvas.height < 1) return false;
-        const center = context.getImageData(
-          Math.floor(canvas.width / 2),
-          Math.floor(canvas.height / 2),
-          1,
-          1,
-        ).data;
-        return center[0] > center[1] + 35 && center[0] > center[2] + 35 && center[3] > 0;
-      })).toBe(true);
-    }
-    await volumePreviewDialog.screenshot({ path: rgbaVolumePreviewScreenshotPath });
-    await volumePreviewDialog.getByRole('button', { name: 'Close volume viewer' }).click();
-    await expect.poll(() => inFlightSliceRequests).toBe(0);
-
-    metadataRequests.length = 0;
-    sliceRequests.length = 0;
-    volumeContentRequests.length = 0;
-    maxInFlightSliceRequests = 0;
-    await page.getByRole('tab', { name: 'Inspection' }).click();
-
-    const mprPanel = page.getByTestId('mpr-panel');
-    await expect(mprPanel).toBeVisible();
-    await expect(page.getByTestId('mpr-pane-axial')).toBeVisible();
-    await expect(page.getByTestId('mpr-pane-coronal')).toBeVisible();
-    await expect(page.getByTestId('mpr-pane-sagittal')).toBeVisible();
-    await expect(page.getByTestId('mpr-pane-3d')).toContainText('3D');
-    await expect(page.locator('#mpr-slice-axial')).toHaveAttribute('max', '748');
-    await expect(page.locator('#mpr-slice-coronal')).toHaveAttribute('max', '1009');
-    await expect(page.locator('#mpr-slice-sagittal')).toHaveAttribute('max', '983');
-    await expect(page.locator('.mpr-slice-canvas[data-slice-load-status="ready"]')).toHaveCount(3);
-    await expect.poll(() => inFlightSliceRequests).toBe(0);
-    expect(metadataRequests.filter((imageId) => imageId === baseImageId)).toHaveLength(1);
-    expect(metadataRequests.filter((imageId) => imageId === overlayImageId)).toHaveLength(1);
-    expect(metadataRequests).toHaveLength(2);
-    expect(volumeContentRequests).toEqual([]);
-
-    const baseRequestsAfterLoad = sliceRequests.filter((request) => request.imageId === baseImageId);
-    const overlayRequests = sliceRequests.filter((request) => request.imageId === overlayImageId);
-    expect(baseRequestsAfterLoad.length).toBeGreaterThanOrEqual(3);
-    expect(baseRequestsAfterLoad.length).toBeLessThanOrEqual(24);
-    expect(baseRequestsAfterLoad.length).toBeLessThan(dimensions.axial / 20);
-    expect(overlayRequests.length).toBeGreaterThanOrEqual(3);
-    expect(overlayRequests.length).toBeLessThanOrEqual(15);
-    expect(maxInFlightSliceRequests).toBeLessThanOrEqual(4);
-    for (const axis of ['axial', 'coronal', 'sagittal']) {
-      const selectedIndex = Number(await page.locator(`#mpr-slice-${axis}`).inputValue());
-      expect(baseRequestsAfterLoad.find((request) => request.axis === axis)?.index).toBe(selectedIndex);
-    }
-
-    const annotationList = page.getByTestId('annotation-list');
-    await expect(annotationList).toContainText('External: overlay for nist_part.npy');
-    await expect(annotationList.getByRole('button', {
-      name: 'Hide external overlay overlay for nist_part.npy',
-      exact: true,
-    })).toBeVisible();
-    for (const overlayRequest of overlayRequests) {
-      expect(baseRequestsAfterLoad).toContainEqual(expect.objectContaining({
-        axis: overlayRequest.axis,
-        index: overlayRequest.index,
-      }));
-    }
-    expect(maxInFlightSliceRequests).toBeLessThanOrEqual(4);
-
-    await expect.poll(async () => page.evaluate(() => ['axial', 'coronal', 'sagittal'].every((axis) => {
-      const canvas = document.querySelector(`[data-testid="mpr-preview-${axis}"] canvas`);
-      const context = canvas?.getContext('2d');
-      if (!canvas || !context) return false;
-      const center = context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
-      return center[0] > center[1] + 35 && center[0] > center[2] + 35;
-    }))).toBe(true);
-
-    const canvasEvidence = await page.evaluate(() => {
-      const expectedDimensions = {
-        axial: { width: 984, height: 1010 },
-        coronal: { width: 984, height: 749 },
-        sagittal: { width: 1010, height: 749 },
-      };
-      return Object.entries(expectedDimensions).map(([axis, expected]) => {
-        const canvas = document.querySelector(`[data-testid="mpr-preview-${axis}"] canvas`);
-        const context = canvas.getContext('2d');
-        const center = Array.from(context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data);
-        const background = Array.from(context.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 10), 1, 1).data);
-        return { axis, width: canvas.width, height: canvas.height, expected, center, background };
-      });
-    });
-    for (const evidence of canvasEvidence) {
-      expect({ width: evidence.width, height: evidence.height }).toEqual(evidence.expected);
-      expect(evidence.center[0]).toBeGreaterThan(evidence.center[1] + 35);
-      expect(evidence.center[0]).toBeGreaterThan(evidence.center[2] + 35);
-      expect(evidence.background[3]).toBe(255);
-      expect(Math.abs(evidence.background[0] - evidence.background[1])).toBeLessThan(20);
-    }
-
-    const orientationEvidence = await page.evaluate(() => (
-      ['axial', 'coronal', 'sagittal'].map((axis) => {
-        const canvas = document.querySelector(`[data-testid="mpr-preview-${axis}"] canvas`);
-        const context = canvas.getContext('2d');
-        const pixel = (xFraction, yFraction) => Array.from(context.getImageData(
-          Math.floor(canvas.width * xFraction),
-          Math.floor(canvas.height * yFraction),
-          1,
-          1,
-        ).data);
-        return {
-          axis,
-          sourceTopMarker: pixel(0.19, 0.13),
-          legacyBottomMarker: pixel(0.19, 0.87),
-          sourceTopBaseEdge: pixel(0.10, 0.10),
-          legacyBottomBaseEdge: pixel(0.10, 0.90),
-        };
-      })
-    ));
-    const isRed = (pixel) => pixel[0] > pixel[1] + 55 && pixel[0] > pixel[2] + 55;
-    const isBrightNeutral = (pixel) => (
-      pixel[0] > 180
-      && Math.abs(pixel[0] - pixel[1]) < 35
-      && Math.abs(pixel[0] - pixel[2]) < 35
-    );
-    for (const evidence of orientationEvidence) {
-      if (evidence.axis === 'axial') {
-        expect(isRed(evidence.sourceTopMarker)).toBe(true);
-        expect(isRed(evidence.legacyBottomMarker)).toBe(false);
-        expect(isBrightNeutral(evidence.sourceTopBaseEdge)).toBe(true);
-      } else {
-        expect(isRed(evidence.sourceTopMarker)).toBe(false);
-        expect(isRed(evidence.legacyBottomMarker)).toBe(true);
-        expect(isBrightNeutral(evidence.legacyBottomBaseEdge)).toBe(true);
-      }
-    }
-
-    const persistedSlicePositions = {
-      axial: '321',
-      coronal: '654',
-      sagittal: '777',
-    };
-    for (const [axis, index] of Object.entries(persistedSlicePositions)) {
-      const slider = page.locator(`#mpr-slice-${axis}`);
-      await slider.fill(index);
-      await expect(slider).toHaveValue(index);
-    }
-    await page.getByTestId('mpr-pane-sagittal').dispatchEvent('wheel', { deltaY: 80 });
-    persistedSlicePositions.sagittal = '778';
-    await expect(page.locator('#mpr-slice-sagittal')).toHaveValue('778');
-
-    await page.getByTestId('mpr-pane-3d').dispatchEvent('wheel', { deltaY: -80 });
-    await expect(mprPanel).toHaveAttribute('data-active-pane', 'volume');
-    await expect(mprPanel).toHaveAttribute('data-last-active-axis', 'sagittal');
-    const compact3dScene = page.getByRole('button', { name: 'Open 3D part view fullscreen' });
-    await compact3dScene.press('Enter');
-    const fullscreen3dScene = page.getByRole('application', {
-      name: 'Fullscreen 3D part view. Use arrow keys to orbit, plus and minus to zoom, and zero to reset.',
-    });
-    await fullscreen3dScene.press('ArrowRight');
-    await page.getByRole('button', { name: 'Close fullscreen 3D view' }).click();
-    const persistedNavigation = await mprPanel.evaluate((panel) => ({
-      activePane: panel.dataset.activePane,
-      lastActiveAxis: panel.dataset.lastActiveAxis,
-      zoom: panel.dataset.zoom,
-      panX: panel.dataset.panX,
-      panY: panel.dataset.panY,
-      rotationX: panel.dataset.rotationX,
-      rotationY: panel.dataset.rotationY,
-    }));
-    expect(persistedNavigation).toEqual({
-      activePane: 'volume',
-      lastActiveAxis: 'sagittal',
-      zoom: '1.42',
-      panX: '20',
-      panY: '-14',
-      rotationX: '-22',
-      rotationY: '37',
-    });
-    await expect.poll(() => inFlightSliceRequests).toBe(0);
-
-    await page.getByRole('tab', { name: 'Project Data' }).click();
-    await expect(page.getByTestId('project-data-summary')).toBeVisible();
-    await page.getByRole('tab', { name: 'Inspection' }).click();
-    await expect(mprPanel).toBeVisible();
-    await expect(page.locator('.mpr-slice-canvas[data-slice-load-status="ready"]')).toHaveCount(3);
-    for (const [axis, index] of Object.entries(persistedSlicePositions)) {
-      await expect(page.locator(`#mpr-slice-${axis}`)).toHaveValue(index);
-    }
-    await expect(mprPanel).toHaveAttribute('data-active-pane', persistedNavigation.activePane);
-    await expect(mprPanel).toHaveAttribute('data-last-active-axis', persistedNavigation.lastActiveAxis);
-    await expect(mprPanel).toHaveAttribute('data-zoom', persistedNavigation.zoom);
-    await expect(mprPanel).toHaveAttribute('data-pan-x', persistedNavigation.panX);
-    await expect(mprPanel).toHaveAttribute('data-pan-y', persistedNavigation.panY);
-    await expect(mprPanel).toHaveAttribute('data-rotation-x', persistedNavigation.rotationX);
-    await expect(mprPanel).toHaveAttribute('data-rotation-y', persistedNavigation.rotationY);
-    await expect(annotationList).toContainText('External: overlay for nist_part.npy');
-    await expect.poll(async () => page.evaluate(() => ['axial', 'coronal', 'sagittal'].every((axis) => {
-      const canvas = document.querySelector(`[data-testid="mpr-preview-${axis}"] canvas`);
-      return canvas?.getAttribute('data-overlay-color-modes') === 'rgba';
-    }))).toBe(true);
-
-    for (const axis of ['axial', 'coronal', 'sagittal']) {
-      await page.getByTestId(`mpr-pane-${axis}`).locator('.mpr-pane-header').click();
-      const fullscreenSlice = page.getByTestId('fullscreen-mpr-slice');
-      await expect(fullscreenSlice).toBeVisible();
-      await expect(fullscreenSlice).toHaveAttribute('data-mpr-axis', axis);
-      await expect(fullscreenSlice).toHaveAttribute('data-overlay-color-modes', 'rgba');
-      await expect.poll(async () => fullscreenSlice.evaluate((canvas) => {
-        const context = canvas.getContext('2d');
-        if (!context || canvas.width < 1 || canvas.height < 1) return false;
-        const center = context.getImageData(
-          Math.floor(canvas.width / 2),
-          Math.floor(canvas.height / 2),
-          1,
-          1,
-        ).data;
-        return center[0] > center[1] + 35 && center[0] > center[2] + 35 && center[3] > 0;
-      })).toBe(true);
-      if (axis === 'axial') {
-        await page.locator('.inspection-fullscreen-modal-content').screenshot({ path: rgbaFullscreen2dScreenshotPath });
-      }
-      await page.getByRole('button', { name: 'Close fullscreen image' }).click();
-      await expect(fullscreenSlice).not.toBeVisible();
-    }
-
-    const reconstructionSelector = page.getByLabel('3D view');
-    await reconstructionSelector.selectOption('stack');
-    await expect.poll(() => page.locator('.volume-slice-segment-overlay').count()).toBeGreaterThan(0);
-    await expect.poll(() => sliceRequests.some((request) => (
-      request.imageId === overlayImageId
-      && request.axis === 'axial'
-      && request.index === 700
-    ))).toBe(true);
-    expect(sliceRequests).not.toContainEqual({ imageId: baseImageId, axis: 'axial', index: 700 });
-
-    await reconstructionSelector.selectOption('ray-march:composite');
-    const volumeViewer = page.getByTestId('pt3-gaussian-splat-viewer');
-    await expect(volumeViewer).toBeVisible();
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-rendered', 'true');
-    const activeVolumeRenderer = await volumeViewer.getAttribute('data-renderer-type');
-    expect(activeVolumeRenderer).toMatch(/^(three-|canvas2d-fallback$)/);
-    if (activeVolumeRenderer.startsWith('three-')) {
-      await expect(volumeViewer).toHaveAttribute('data-external-overlay-points', '0');
-    } else {
-      await expect.poll(async () => Number(await volumeViewer.getAttribute('data-external-overlay-points')))
-        .toBeGreaterThan(0);
-    }
-
-    await page.getByRole('button', { name: 'Open 3D part view fullscreen' }).click();
-    const fullscreen3d = page.getByRole('dialog', { name: '3D reconstruction' });
-    const displayOptions = fullscreen3d.getByRole('group', { name: 'Fullscreen 3D display options' });
-    const renderAnnotationsToggle = displayOptions.getByLabel('Render annotations');
-    const annotationListToggle = displayOptions.getByLabel('Show annotations list');
-    const reconstructionSettingsToggle = displayOptions.getByLabel('Show reconstruction settings');
-    const annotationList3d = fullscreen3d.getByRole('complementary', { name: '3D annotations' });
-    const rayMarchControls = fullscreen3d.getByRole('group', { name: 'Ray-march controls' });
-    const closeFullscreen3d = fullscreen3d.getByRole('button', { name: 'Close fullscreen 3D view' });
-
-    await expect(fullscreen3d).toBeVisible();
-    await expect(renderAnnotationsToggle).toBeChecked();
-    await expect(annotationListToggle).toBeChecked();
-    await expect(reconstructionSettingsToggle).toBeChecked();
-    await expect(annotationList3d).toBeVisible();
-    await expect(rayMarchControls).toBeVisible();
-
-    const assertFullscreenRailsDoNotOverlap = async () => {
-      const dialogBox = await fullscreen3d.boundingBox();
-      const closeBox = await closeFullscreen3d.boundingBox();
-      const displayOptionsBox = await displayOptions.boundingBox();
-      const titleBox = await fullscreen3d.locator('#mpr-3d-fullscreen-title').boundingBox();
-      const modeBox = await fullscreen3d.locator('#mpr-3d-fullscreen-mode').boundingBox();
-      const settingsBox = await rayMarchControls.boundingBox();
-      const annotationsBox = await annotationList3d.boundingBox();
-      const boxesOverlap = (left, right) => (
-        left.x < right.x + right.width
-        && left.x + left.width > right.x
-        && left.y < right.y + right.height
-        && left.y + left.height > right.y
-      );
-      expect(
-        dialogBox
-        && closeBox
-        && displayOptionsBox
-        && titleBox
-        && modeBox
-        && settingsBox
-        && annotationsBox
-      ).toBeTruthy();
-      const closeRightInset = (dialogBox.x + dialogBox.width) - (closeBox.x + closeBox.width);
-      const closeTopInset = closeBox.y - dialogBox.y;
-      expect(closeRightInset).toBeGreaterThanOrEqual(0);
-      expect(closeRightInset).toBeLessThanOrEqual(12);
-      expect(closeTopInset).toBeGreaterThanOrEqual(0);
-      expect(closeTopInset).toBeLessThanOrEqual(12);
-      [
-        displayOptionsBox,
-        titleBox,
-        modeBox,
-        settingsBox,
-        annotationsBox,
-      ].forEach((box) => expect(boxesOverlap(closeBox, box)).toBe(false));
-      expect(boxesOverlap(displayOptionsBox, settingsBox)).toBe(false);
-      expect(boxesOverlap(displayOptionsBox, annotationsBox)).toBe(false);
-      expect(boxesOverlap(settingsBox, annotationsBox)).toBe(false);
-      const sceneBox = await fullscreen3d.locator('.mpr-volume-scene').boundingBox();
-      expect(sceneBox && settingsBox && settingsBox.x < sceneBox.x + (sceneBox.width / 2)).toBeTruthy();
-      expect(sceneBox && annotationsBox && annotationsBox.x > sceneBox.x + (sceneBox.width / 2)).toBeTruthy();
-    };
-    await assertFullscreenRailsDoNotOverlap();
-    await fullscreen3d.screenshot({ path: rgbaFullscreen3dScreenshotPath });
-
-    await renderAnnotationsToggle.uncheck();
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-rendered', 'false');
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-points', '0');
-    await expect(annotationList3d).toBeVisible();
-    await expect(rayMarchControls).toBeVisible();
-    await renderAnnotationsToggle.check();
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-rendered', 'true');
-
-    await annotationListToggle.uncheck();
-    await expect(annotationList3d).not.toBeVisible();
-    await expect(rayMarchControls).toBeVisible();
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-rendered', 'true');
-    await annotationListToggle.check();
-    await expect(annotationList3d).toBeVisible();
-
-    await reconstructionSettingsToggle.uncheck();
-    await expect(rayMarchControls).not.toBeVisible();
-    await expect(annotationList3d).toBeVisible();
-    await expect(volumeViewer).toHaveAttribute('data-external-overlay-rendered', 'true');
-    await reconstructionSettingsToggle.check();
-    await expect(rayMarchControls).toBeVisible();
-
-    await page.setViewportSize({ width: 800, height: 720 });
-    await assertFullscreenRailsDoNotOverlap();
-    await page.setViewportSize({ width: 600, height: 720 });
-    await assertFullscreenRailsDoNotOverlap();
-    await fullscreen3d.screenshot({ path: rgbaFullscreen3dNarrowScreenshotPath });
-    await page.setViewportSize({ width: 375, height: 720 });
-    await assertFullscreenRailsDoNotOverlap();
-    await fullscreen3d.screenshot({ path: rgbaFullscreen3dCompactScreenshotPath });
-    await page.setViewportSize({ width: 1280, height: 860 });
-    await closeFullscreen3d.click();
-    await expect(fullscreen3d).not.toBeVisible();
-    // A zero in-flight count can occur briefly between the fullscreen renderer's
-    // current-slice and prefetch generations. Require a quiet window so those
-    // background requests are not attributed to the scrub measured below.
-    let previousSliceRequestCount = -1;
-    let quietSliceRequestPolls = 0;
-    await expect.poll(() => {
-      const currentCount = sliceRequests.length;
-      quietSliceRequestPolls = inFlightSliceRequests === 0
-        && currentCount === previousSliceRequestCount
-        ? quietSliceRequestPolls + 1
-        : 0;
-      previousSliceRequestCount = currentCount;
-      return quietSliceRequestPolls;
-    }, { timeout: 10_000, intervals: [100, 100, 100, 200] }).toBeGreaterThanOrEqual(3);
-    maxInFlightSliceRequests = 0;
-
-    const requestsBeforeRapidScrub = sliceRequests.length;
-    // Model the slow cold-slice path that originally exposed the backlog:
-    // only the latest queued generation should survive while four requests run.
-    sliceRequestDelayMs = 1000;
-    const axialSlider = page.locator('#mpr-slice-axial');
-    await axialSlider.evaluate(async (slider) => {
-      const setNativeValue = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      ).set;
-      for (let offset = 0; offset < 100; offset += 1) {
-        setNativeValue.call(slider, String(200 + offset));
-        slider.dispatchEvent(new Event('input', { bubbles: true }));
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-    });
-    // The rapid loop can outlive the original DOM node when React commits a
-    // slice update. Finish through Playwright's current locator so the final
-    // generation always targets the mounted slider.
-    await axialSlider.fill('299');
-    await expect(axialSlider).toHaveValue('299');
-    await expect(page.getByTestId('mpr-pane-axial').locator('[data-slice-load-status="ready"]')).toHaveCount(1);
-    await expect.poll(() => inFlightSliceRequests, { timeout: 20_000 }).toBe(0);
-    const rapidScrubRequests = sliceRequests.slice(requestsBeforeRapidScrub);
-    expect(rapidScrubRequests.length).toBeGreaterThanOrEqual(2);
-    expect(rapidScrubRequests.length).toBeLessThanOrEqual(20);
-    expect(rapidScrubRequests.some((request) => request.axis === 'axial' && request.index === 299)).toBe(true);
-    expect(maxInFlightSliceRequests).toBeLessThanOrEqual(4);
-    expect(volumeContentRequests).toEqual([]);
-
-    await mprPanel.screenshot({ path: largeNpyLazyMprScreenshotPath });
-    expect(pageErrors).toEqual([]);
-    expect(failedRequests).toEqual([]);
-    await expect(page.locator('.error-message:visible')).toHaveCount(0);
-  });
-});
-
 test.describe('PR-09 annotation controls screenshot artifact', () => {
   test('edits the defect type for annotations created by every 2D tool', async ({ page }) => {
     const toolAnnotations = [
@@ -1205,7 +550,6 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
       created_at: '2026-07-27T12:00:00Z',
     }));
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'advanced',
       seededAnnotations: toolAnnotations,
     });
@@ -1245,8 +589,8 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
     await dialog.screenshot({ path: annotationDefectTypeScreenshotPath });
   });
 
-  test('captures PT1 annotation controls screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'advanced' });
+  test('captures annotation controls screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Inspection' }).click();
     await expect(page.getByTestId('annotation-controls')).toBeVisible();
@@ -1273,7 +617,6 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
       created_at: '2026-07-27T12:00:00Z',
     };
     const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'advanced',
       seededAnnotations: [transparencyAnnotation],
     });
@@ -1320,54 +663,51 @@ test.describe('PR-09 annotation controls screenshot artifact', () => {
   });
 });
 
-for (const projectType of ['PT1', 'PT3']) {
-  for (const simulatedUser of simulatedUsers) {
-    test.describe(`PR-11 project configuration E2E (${projectType}) ${simulatedUser}`, () => {
-      test(`saves, edits, and copies configuration for ${projectType} ${simulatedUser}`, async ({ page }) => {
-        const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-          type: projectType,
-          scenario: simulatedUser,
-        });
-        const defectLabel = `Escalated ${projectType} ${simulatedUser}`;
-
-        await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-        await page.getByRole('tab', { name: 'Project Configuration' }).click();
-
-        await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
-        await expect(page.getByRole('tablist', { name: 'Configuration sections' })).toBeVisible();
-
-        await page.getByRole('button', { name: 'Add Defect Type' }).click();
-        const newDefectIndex = 2;
-        await page.getByLabel(`Defect type name ${newDefectIndex}`).fill(defectLabel);
-        await page.getByLabel(`Defect type color ${newDefectIndex}`).fill('#0ea5e9');
-        await page.getByLabel(`Defect type definition ${newDefectIndex}`).fill('Synthetic E2E defect type update');
-
-        const tileColumns = simulatedUser === 'basic' ? '4' : '6';
-        await page.getByLabel('Maximum inspection images per row').fill(tileColumns);
-        await page.getByRole('button', { name: 'Save Configuration' }).click();
-        await expect(page.getByText('Configuration saved.')).toBeVisible();
-
-        await page.getByLabel('Source project').selectOption('proj-copy');
-        await page.getByRole('button', { name: 'Copy from Project' }).click();
-        await expect(page.getByText(/Configuration copied from/)).toBeVisible();
-        await expect(page.getByLabel('Defect type name 1')).toHaveValue(`${simulatedUser}-copied-defect`);
-
-        await expect.poll(() => getSavedConfigurations().length).toBeGreaterThanOrEqual(2);
-        await expect.poll(() => getSavedConfigurations().some(
-          ({ payload }) => JSON.stringify(payload).includes(defectLabel),
-        )).toBeTruthy();
-        const savedWithDefect = getSavedConfigurations().find(
-          ({ payload }) => JSON.stringify(payload).includes(defectLabel),
-        );
-        expect(savedWithDefect.payload.config.display_settings.inspection_tile_max_columns).toBe(Number(tileColumns));
-        // Retired configuration sections are never persisted.
-        for (const retiredKey of ['process_settings', 'phase_settings', 'project_owner', 'current_user', 'ui_sections', 'serial_number_scheme']) {
-          expect(savedWithDefect.payload.config).not.toHaveProperty(retiredKey);
-        }
-        expect(savedWithDefect.payload.config.display_settings).not.toHaveProperty('default_colormap');
+for (const simulatedUser of simulatedUsers) {
+  test.describe(`PR-11 project configuration E2E ${simulatedUser}`, () => {
+    test(`saves, edits, and copies configuration for ${simulatedUser}`, async ({ page }) => {
+      const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
+        scenario: simulatedUser,
       });
+      const defectLabel = `Escalated ${simulatedUser}`;
+
+      await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Project Configuration' }).click();
+
+      await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
+      await expect(page.getByRole('tablist', { name: 'Configuration sections' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'Add Defect Type' }).click();
+      const newDefectIndex = 2;
+      await page.getByLabel(`Defect type name ${newDefectIndex}`).fill(defectLabel);
+      await page.getByLabel(`Defect type color ${newDefectIndex}`).fill('#0ea5e9');
+      await page.getByLabel(`Defect type definition ${newDefectIndex}`).fill('Synthetic E2E defect type update');
+
+      const tileColumns = simulatedUser === 'basic' ? '4' : '6';
+      await page.getByLabel('Maximum inspection images per row').fill(tileColumns);
+      await page.getByRole('button', { name: 'Save Configuration' }).click();
+      await expect(page.getByText('Configuration saved.')).toBeVisible();
+
+      await page.getByLabel('Source project').selectOption('proj-copy');
+      await page.getByRole('button', { name: 'Copy from Project' }).click();
+      await expect(page.getByText(/Configuration copied from/)).toBeVisible();
+      await expect(page.getByLabel('Defect type name 1')).toHaveValue(`${simulatedUser}-copied-defect`);
+
+      await expect.poll(() => getSavedConfigurations().length).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => getSavedConfigurations().some(
+        ({ payload }) => JSON.stringify(payload).includes(defectLabel),
+      )).toBeTruthy();
+      const savedWithDefect = getSavedConfigurations().find(
+        ({ payload }) => JSON.stringify(payload).includes(defectLabel),
+      );
+      expect(savedWithDefect.payload.config.display_settings.inspection_tile_max_columns).toBe(Number(tileColumns));
+      // Retired configuration sections are never persisted.
+      for (const retiredKey of ['process_settings', 'phase_settings', 'project_owner', 'current_user', 'ui_sections', 'serial_number_scheme']) {
+        expect(savedWithDefect.payload.config).not.toHaveProperty(retiredKey);
+      }
+      expect(savedWithDefect.payload.config.display_settings).not.toHaveProperty('default_colormap');
     });
-  }
+  });
 }
 
 test.describe('Project Configuration Access Group', () => {
@@ -1378,7 +718,6 @@ test.describe('Project Configuration Access Group', () => {
       getProjectUpdateRequests,
       getSavedConfigurations,
     } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT1',
       scenario: 'intermediate',
     });
 
@@ -1411,8 +750,8 @@ test.describe('Project Configuration Access Group', () => {
 });
 
 test.describe('PR-11 project configuration screenshot artifact', () => {
-  test('captures PT3 advanced project configuration screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'advanced' });
+  test('captures advanced project configuration screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Configuration' }).click();
     await expect(page.getByRole('heading', { name: 'Project Configuration' })).toBeVisible();
@@ -1425,8 +764,8 @@ test.describe('PR-11 project configuration screenshot artifact', () => {
 });
 
 test.describe('Project Data metadata hierarchy screenshot artifact', () => {
-  test('captures PT3 advanced project metadata hierarchy screenshot', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'advanced' });
+  test('captures advanced project metadata hierarchy screenshot', async ({ page }) => {
+    const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'advanced' });
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
     await page.getByRole('tab', { name: 'Project Data' }).click();
     await page.getByRole('tab', { name: 'Metadata' }).click();
@@ -1437,49 +776,3 @@ test.describe('Project Data metadata hierarchy screenshot artifact', () => {
   });
 });
 
-test.describe('.nsipro part metadata screenshot artifact', () => {
-  test('preserves the nested metadata UI after field-table materialization', async ({ page }) => {
-    const { projectId } = await mockInspectionWorkbenchRoutes(page, {
-      type: 'PT3',
-      scenario: 'advanced',
-      mockParts: [
-        {
-          id: 'part-adv-001',
-          batch_id: 'batch-adv-a',
-          serial_number: 'SN-NSIPRO-QUERY-001',
-          display_name: 'Queryable .nsipro Part',
-          review_state: 'unreviewed',
-          metadata: {
-            nsipro_payload_ref: 'associated_upload_metadata:queryable.nsipro',
-            nsipro_metadata: {
-              capture: {
-                operator: 'alice',
-                exposure_ms: 12.5,
-                valid: true,
-              },
-              channels: [
-                { name: 'brightfield' },
-                { name: 'DAPI' },
-              ],
-            },
-          },
-        },
-      ],
-    });
-
-    await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
-    await page.getByRole('tab', { name: 'Inspection' }).click();
-    await page.getByRole('button', { name: 'Metadata' }).click();
-
-    const modal = page.locator('.workbench-utility-modal');
-    await expect(modal.getByRole('heading', { name: 'Part Metadata' })).toBeVisible();
-    await expect(modal.getByRole('tab', { name: '.nsipro' })).toHaveAttribute('aria-selected', 'true');
-    await expect(modal).toContainText('metadata.nsipro_metadata.capture.operator');
-    await expect(modal).toContainText('alice');
-    await expect(modal).toContainText('metadata.nsipro_metadata.capture.exposure_ms');
-    await expect(modal).toContainText('12.5');
-    await expect(modal).toContainText('metadata.nsipro_metadata.channels[1].name');
-    await expect(modal).toContainText('DAPI');
-    await modal.screenshot({ path: nsiproMetadataScreenshotPath });
-  });
-});

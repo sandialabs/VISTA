@@ -137,9 +137,6 @@ ruff = "^[a-z/].*/.*\\.ipynb"
 python_version = "3.14"
 explicit_package_bases = true
 files = [
-    "backend/metadata/nsipro_field_normalizers.py",
-    "backend/metadata/nsipro_fields.py",
-    "backend/metadata/nsipro_parsers.py",
     "backend/middleware",
     "backend/services/images/storage_cleanup.py",
     "backend/utils/metadata_values.py",

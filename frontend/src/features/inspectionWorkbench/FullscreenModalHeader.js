@@ -1,8 +1,5 @@
 export function FullscreenModalHeader({ readOnly, model, modal, tools, display, fullscreenHandlers, handlers }) {
   const {
-    isMprFullscreen,
-  } = model;
-  const {
     fullscreenImageModal,
   } = modal;
   const {
@@ -44,11 +41,9 @@ export function FullscreenModalHeader({ readOnly, model, modal, tools, display, 
 	              <button type="button" className={`btn btn-secondary ${fullscreenBoxActive ? 'active' : ''}`} disabled={readOnly} onClick={toggleFullscreenBox}>
 	                Draw box
 	              </button>
-                  {!isMprFullscreen && (
-	                    <button type="button" className={`btn btn-secondary ${fullscreenCropActive ? 'active' : ''}`} disabled={readOnly} onClick={toggleFullscreenCrop}>
-                      New Crop
-                    </button>
-                  )}
+	              <button type="button" className={`btn btn-secondary ${fullscreenCropActive ? 'active' : ''}`} disabled={readOnly} onClick={toggleFullscreenCrop}>
+	                New Crop
+	              </button>
 	              <button type="button" className="modal-close-btn" aria-label="Close fullscreen image" onClick={closeFullscreenImageModal}>&times;</button>
 	            </div>
           </div>

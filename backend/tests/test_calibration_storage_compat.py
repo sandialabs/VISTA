@@ -37,13 +37,12 @@ def _rule(rule_id, key, value, pixels_per_mm, unit="mm"):
     }
 
 
-def _project(client, project_type="PT1"):
+def _project(client):
     response = client.post(
         "/api/projects/",
         json={
             "name": f"compat {uuid.uuid4().hex[:6]}",
             "meta_group_id": "calibration-compat",
-            "project_type": project_type,
         },
         headers=HEADERS,
     )
@@ -346,9 +345,7 @@ def _sqlite_with_retired_revision(path):
             sa.text("INSERT INTO alembic_version VALUES ('20261209_0015')")
         )
         connection.execute(
-            sa.insert(models.Project).values(
-                id=project_id, name="p", meta_group_id="g", project_type="PT1"
-            )
+            sa.insert(models.Project).values(id=project_id, name="p", meta_group_id="g")
         )
         connection.execute(
             sa.insert(models.ProjectMetadata).values(
@@ -458,7 +455,6 @@ def test_split_interim_backup_configuration():
         session,
         project_id=uuid.uuid4(),
         configuration=configuration,
-        project_type="PT1",
         has_rules_row=False,
         has_settings_row=False,
     )

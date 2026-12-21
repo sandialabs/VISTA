@@ -18,7 +18,6 @@ from services.inspection.parts import PartNotFoundError, serialize_inspection_pa
 ANNOTATIONS_METADATA_KEY = "annotations"
 REJECT_PART_DISPOSITION = "reject_part"
 INSPECTION_MAX_ANNOTATIONS_PER_PART = 2_048
-INSPECTION_MAX_VISTA_SEGMENTS_PER_PART = 64
 INSPECTION_MAX_ANNOTATIONS_JSON_BYTES = 32 * 1024 * 1024
 
 
@@ -72,31 +71,15 @@ def validate_annotation_collection_limits(
     annotations: list[dict],
     *,
     max_annotations: int = INSPECTION_MAX_ANNOTATIONS_PER_PART,
-    max_vista_segments: int = INSPECTION_MAX_VISTA_SEGMENTS_PER_PART,
     max_json_bytes: int = INSPECTION_MAX_ANNOTATIONS_JSON_BYTES,
 ) -> None:
-    """Validate annotation count, VISTA segment count, and serialized size limits."""
+    """Validate annotation count and serialized size limits."""
     if len(annotations) > max_annotations:
         raise AnnotationLimitError(
             f"A part may contain at most {max_annotations} annotations"
         )
     if any(not isinstance(annotation, dict) for annotation in annotations):
         raise AnnotationLimitError("Part annotations must contain only JSON objects")
-    vista_segment_count = sum(
-        1
-        for annotation in annotations
-        if (
-            annotation.get("annotation_kind") == "vista_segment"
-            or (
-                isinstance(annotation.get("geometry"), dict)
-                and "segment" in annotation["geometry"]
-            )
-        )
-    )
-    if vista_segment_count > max_vista_segments:
-        raise AnnotationLimitError(
-            f"A part may contain at most {max_vista_segments} VISTA segment annotations"
-        )
     try:
         serialized_size = len(
             json.dumps(

@@ -75,13 +75,11 @@ export const getConfigurationSignature = (configuration) => JSON.stringify(confi
 export function useProjectConfigurationEditor({
   ref,
   projectId,
-  projectType,
   readOnly,
   onConfigurationSaved,
 }) {
   const [config, setConfig] = useState(EMPTY_CONFIG);
   const [availableProjects, setAvailableProjects] = useState([]);
-  const [currentProjectType, setCurrentProjectType] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // `error` is a load or save failure that replaces the editor. Validation
@@ -197,24 +195,11 @@ export function useProjectConfigurationEditor({
           fallbackOnHttpError(fetchProjects(), []),
         ]);
         const incomingConfig = configData?.config && typeof configData.config === 'object' ? configData.config : {};
-        let targetProjectType = configData?.project_type || projectType || '';
-
         const projectList = Array.isArray(projectsData) ? projectsData : [];
-        const currentProject = projectList.find((project) => project.id === projectId);
-        targetProjectType = currentProject?.project_type || targetProjectType;
-        setCurrentProjectType(targetProjectType);
-        const filtered = projectList.filter((project) => {
-          if (project.id === projectId) {
-            return false;
-          }
-          if (!targetProjectType) {
-            return true;
-          }
-          return project.project_type === targetProjectType;
-        });
-        setAvailableProjects(filtered);
+        // Any other project can be a copy source.
+        setAvailableProjects(projectList.filter((project) => project.id !== projectId));
 
-        const normalizedConfig = normalizeProjectConfiguration(incomingConfig, targetProjectType);
+        const normalizedConfig = normalizeProjectConfiguration(incomingConfig);
         markConfigurationSynced(normalizedConfig);
         loadCompleteRef.current = true;
         setConfig(normalizedConfig);
@@ -227,7 +212,7 @@ export function useProjectConfigurationEditor({
     };
 
     loadConfiguration();
-  }, [markConfigurationSynced, projectId, projectType]);
+  }, [markConfigurationSynced, projectId]);
 
   const persistConfiguration = useCallback(async (configurationToSave, statusLabel = 'Configuration saved.') => {
     if (readOnly) return false;
@@ -435,7 +420,6 @@ export function useProjectConfigurationEditor({
     config,
     setConfig,
     availableProjects,
-    currentProjectType,
     loading,
     saving,
     error,

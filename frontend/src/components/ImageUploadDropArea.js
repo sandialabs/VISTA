@@ -28,10 +28,10 @@ function ImageUploadDropArea({
           +
         </div>
         <div className="upload-area-text">
-          Drag and drop images/voxel data here, or click to select files
+          Drag and drop images here, or click to select files
         </div>
         <div className="upload-area-subtext">
-          Supports image files, 3D voxel arrays (.npy, .npz, .inspiro), and one associated .nsipro/.json metadata file
+          Supports image files and one associated .json metadata file
         </div>
         <div className={`upload-area-status ${selectedFilesCount > 0 ? 'has-files' : 'no-files'}`}>
           {selectedFilesCount > 0
@@ -42,7 +42,7 @@ function ImageUploadDropArea({
       <input
         type="file"
         id="file-input"
-        accept="image/*,image/tiff,.tiff,.tif,.npy,.npz,.inspiro,.json,.nsipro,application/json"
+        accept="image/*,image/tiff,.tiff,.tif,.json,application/json"
         multiple
         style={{ display: 'none' }}
         onChange={onFileChange}

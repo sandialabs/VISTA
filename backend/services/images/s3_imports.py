@@ -25,11 +25,8 @@ from utils.boto3_client import list_s3_objects
 SUPPORTED_S3_IMPORT_EXTENSIONS = {
     ".bmp",
     ".gif",
-    ".inspiro",
     ".jpeg",
     ".jpg",
-    ".npy",
-    ".npz",
     ".png",
     ".tif",
     ".tiff",
@@ -85,7 +82,7 @@ def filename_from_s3_key(key: str) -> str:
 
 
 def is_supported_s3_file(key: str) -> bool:
-    """Return whether an S3 key has a supported image/volume extension."""
+    """Return whether an S3 key has a supported 2D image extension."""
     return PurePosixPath(key).suffix.lower() in SUPPORTED_S3_IMPORT_EXTENSIONS
 
 

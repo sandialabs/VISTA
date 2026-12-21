@@ -24,7 +24,7 @@ import {
   updateProjectConfiguration,
   updateProjectWorkspaceState,
   saveProjectInterfaceLayoutDefault,
-  saveProjectTypeInterfaceLayoutDefault,
+  saveAllProjectsInterfaceLayoutDefault,
   updateProject,
 } from '../projects';
 
@@ -306,7 +306,7 @@ describe('project API helpers', () => {
     }));
 
     await saveProjectInterfaceLayoutDefault('project 1', layout);
-    await saveProjectTypeInterfaceLayoutDefault('project 1', layout);
+    await saveAllProjectsInterfaceLayoutDefault('project 1', layout);
 
     expect(global.fetch).toHaveBeenNthCalledWith(
       1,
@@ -315,7 +315,7 @@ describe('project API helpers', () => {
     );
     expect(global.fetch).toHaveBeenNthCalledWith(
       2,
-      '/api/projects/project%201/configuration/interface-layout/project-type-default',
+      '/api/projects/project%201/configuration/interface-layout/all-projects-default',
       expect.objectContaining({ method: 'POST' }),
     );
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ layout_model: layout });
@@ -328,7 +328,7 @@ describe('project API helpers', () => {
     global.fetch = jest.fn(() => Promise.resolve(response));
 
     await expect(saveProjectInterfaceLayoutDefault('project 1', layout)).resolves.toEqual({ id: 'result-1' });
-    await expect(saveProjectTypeInterfaceLayoutDefault('project 1', layout)).resolves.toEqual({ id: 'result-1' });
+    await expect(saveAllProjectsInterfaceLayoutDefault('project 1', layout)).resolves.toEqual({ id: 'result-1' });
 
     expect(global.fetch).toHaveBeenNthCalledWith(
       1,
@@ -337,7 +337,7 @@ describe('project API helpers', () => {
     );
     expect(global.fetch).toHaveBeenNthCalledWith(
       2,
-      '/api/projects/project%201/configuration/interface-layout/project-type-default',
+      '/api/projects/project%201/configuration/interface-layout/all-projects-default',
       expect.objectContaining({ method: 'POST' }),
     );
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ layout_model: layout });
@@ -460,7 +460,7 @@ describe('project API helpers', () => {
   });
 
   test('creates a project with a JSON payload', async () => {
-    const project = { name: 'New Project', project_type: 'PT1' };
+    const project = { name: 'New Project', meta_group_id: 'group-a' };
     global.fetch = jest.fn(() => Promise.resolve({
       ok: true,
       status: 201,

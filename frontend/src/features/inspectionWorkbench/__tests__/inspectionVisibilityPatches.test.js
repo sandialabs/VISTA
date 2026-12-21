@@ -1,4 +1,4 @@
-import { findVisibilitySegment, setAnnotationHidden, setPartSourceImageHidden } from '../inspectionVisibilityPatches';
+import { setAnnotationHidden, setPartSourceImageHidden } from '../inspectionVisibilityPatches';
 
 describe('inspectionVisibilityPatches', () => {
   test('sets the hidden flag on the matching annotation', () => {
@@ -17,11 +17,5 @@ describe('inspectionVisibilityPatches', () => {
       true,
     );
     expect(unique.metadata.source_images).toEqual([{ filename: 'b.png', hidden: true }]);
-  });
-
-  test('finds a segment by ID or annotation ID', () => {
-    const segments = [{ id: 's1', annotationId: 'a1' }];
-    expect(findVisibilitySegment(segments, { source: { resourceId: 'a1' } })).toBe(segments[0]);
-    expect(findVisibilitySegment(segments, { source: { resourceId: 's1' } })).toBe(segments[0]);
   });
 });

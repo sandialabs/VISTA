@@ -6,11 +6,13 @@ import pytest
 
 from utils.dependencies import ARCHIVED_PROJECT_DETAIL
 
+
 @contextmanager
 def _group_membership(**kwargs):
     """Patch target-group checks in the router and the shared access check."""
-    with patch("routers.projects.is_user_in_group", **kwargs), patch(
-        "utils.dependencies.is_user_in_group", **kwargs
+    with (
+        patch("routers.projects.is_user_in_group", **kwargs),
+        patch("utils.dependencies.is_user_in_group", **kwargs),
     ):
         yield
 
@@ -181,16 +183,15 @@ def test_archive_nonexistent_project_returns_404(client):
 def test_delete_project_requires_exact_confirmation_phrase_for_progressive_users(
     client,
 ):
-    project_type = "PT3"
+    label = "PT1"
     for scenario in SYNTHETIC_USERS:
-        project_name = f"{project_type}-{scenario['suffix']}-Project"
+        project_name = f"{label}-{scenario['suffix']}-Project"
         create_resp = client.post(
             "/api/projects/",
             json={
                 "name": project_name,
                 "description": f"{scenario['label']} synthetic workflow",
                 "meta_group_id": "data-scientists",
-                "project_type": project_type,
             },
         )
         assert create_resp.status_code == 201
@@ -220,16 +221,15 @@ def test_delete_project_requires_exact_confirmation_phrase_for_progressive_users
 
 
 def test_delete_project_rejects_api_key_auth_for_progressive_users(client):
-    project_type = "PT3"
+    label = "PT1"
     for scenario in SYNTHETIC_USERS:
-        project_name = f"{project_type}-{scenario['suffix']}-Governance"
+        project_name = f"{label}-{scenario['suffix']}-Governance"
         create_resp = client.post(
             "/api/projects/",
             json={
                 "name": project_name,
                 "description": f"{scenario['label']} auth boundary case",
                 "meta_group_id": "data-scientists",
-                "project_type": project_type,
             },
         )
         assert create_resp.status_code == 201
@@ -246,16 +246,15 @@ def test_delete_project_rejects_api_key_auth_for_progressive_users(client):
 
 
 def test_delete_project_rejects_group_unauthorized_user_for_progressive_users(client):
-    project_type = "PT3"
+    label = "PT1"
     for scenario in SYNTHETIC_USERS:
-        project_name = f"{project_type}-{scenario['suffix']}-Restricted"
+        project_name = f"{label}-{scenario['suffix']}-Restricted"
         create_resp = client.post(
             "/api/projects/",
             json={
                 "name": project_name,
                 "description": f"{scenario['label']} unauthorized delete path",
                 "meta_group_id": "data-scientists",
-                "project_type": project_type,
             },
         )
         assert create_resp.status_code == 201

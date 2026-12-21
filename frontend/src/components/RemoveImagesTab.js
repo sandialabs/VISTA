@@ -38,7 +38,14 @@ function buildHierarchy(parts = [], images = []) {
 }
 
 function RemoveImagesTab({ projectId, parts = [], images = [], onImagesRemoved, setError }) {
-  const hierarchy = useMemo(() => buildHierarchy(parts, images), [parts, images]);
+  // Images unloaded in this tab are hidden immediately; the tab stays mounted
+  // while project data reloads in the background.
+  const [removedImageIds, setRemovedImageIds] = useState(() => new Set());
+  const visibleImages = useMemo(
+    () => (removedImageIds.size === 0 ? images : images.filter((image) => !removedImageIds.has(image?.id))),
+    [images, removedImageIds],
+  );
+  const hierarchy = useMemo(() => buildHierarchy(parts, visibleImages), [parts, visibleImages]);
   const [selectedImageIds, setSelectedImageIds] = useState(new Set());
   const [filenameFilter, setFilenameFilter] = useState('');
   const [filterScope, setFilterScope] = useState('all');
@@ -93,6 +100,7 @@ function RemoveImagesTab({ projectId, parts = [], images = [], onImagesRemoved, 
         await deleteProjectImage(projectId, imageId, {
           reason: 'Unloaded from Project Data Unload Images tab',
         });
+        setRemovedImageIds((previous) => new Set(previous).add(imageId));
       }
       setSelectedImageIds(new Set());
       if (setError) setError(null);

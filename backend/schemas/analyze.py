@@ -22,8 +22,6 @@ class AnalyzeImageSourceRecord(BaseModel):
     modality: str | None = None
     side: str | None = None
     overlay: bool = False
-    slice_axis: str | None = None
-    slice_index: int | None = None
     content_type: str | None = None
     size_bytes: int | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)

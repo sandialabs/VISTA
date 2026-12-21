@@ -1,9 +1,7 @@
 import { getConfiguredDefectTypes } from '../useInspectionAnnotationLayers';
 import { getEffectiveInspectionHierarchy } from '../useInspectionHierarchy';
-import { mergeSegmentationSegmentsWithDrafts } from '../useSegmentationSegmentSync';
 import { findSelectedInspectionItem } from '../useInspectionAnnotationItems';
 import { findImageRefForAnnotation } from '../useInspectionFocusRequest';
-import { getMprTooltipValues } from '../useMprTooltipValues';
 import { createCalibratedAnnotationGeometry } from '../calibratedAnnotationGeometry';
 
 describe('inspection panel derivations', () => {
@@ -15,23 +13,10 @@ describe('inspection panel derivations', () => {
     })).toEqual(['Crack', 'Void', 'Pit']);
   });
 
-  test('getEffectiveInspectionHierarchy prepends the MPR tab only for PT3', () => {
-    const pt1 = getEffectiveInspectionHierarchy({}, 'PT1');
-    expect(pt1.centerTabs).not.toContain('mpr');
-    const pt3 = getEffectiveInspectionHierarchy({}, 'PT3');
-    expect(pt3.centerTabs[0]).toBe('mpr');
-    expect(pt3.regions.mpr).toBeTruthy();
-    expect(pt3.centerTabs.slice(1)).toEqual(pt1.centerTabs);
-  });
-
-  test('mergeSegmentationSegmentsWithDrafts keeps only in-scope drafts and replaces by local or server id', () => {
-    const drafts = [
-      ['1:p1:a', { localId: 'local-1', serverId: '', segment: { id: 'local-1', name: 'new' } }],
-      ['1:p1:b', { localId: 'local-2', serverId: '42', segment: { id: 'local-2', name: 'edited' } }],
-      ['1:p2:c', { localId: 'other', segment: { id: 'other' } }],
-    ];
-    const merged = mergeSegmentationSegmentsWithDrafts([], drafts, '1:p1:');
-    expect(merged.map((segment) => segment.id)).toEqual(['local-1', 'local-2']);
+  test('getEffectiveInspectionHierarchy uses the default center tabs unless a hierarchy lists its own', () => {
+    expect(getEffectiveInspectionHierarchy({}).centerTabs).toEqual(['view_all_images', 'view_parts', 'image_metadata']);
+    expect(getEffectiveInspectionHierarchy({ centerTabs: ['image_metadata'] }).centerTabs)
+      .toEqual(['view_all_images', 'image_metadata']);
   });
 
   test('findSelectedInspectionItem prefers the selected annotation then the key', () => {
@@ -52,22 +37,6 @@ describe('inspection panel derivations', () => {
     expect(findImageRefForAnnotation({ image_id: 11 }, refs, {})).toBe('ref-b');
     expect(findImageRefForAnnotation({ image_id: 12 }, refs, {})).toBe('');
     expect(findImageRefForAnnotation({}, refs, {})).toBe('');
-  });
-
-  test('getMprTooltipValues windows the probe value and derives overlay percentages', () => {
-    const values = getMprTooltipValues({
-      activeOverlayIds: ['a', 'b'],
-      cursorX: 50,
-      cursorY: 50,
-      displayValueDomain: { min: 0, max: 255 },
-      displayWindow: { min: 0, max: 255 },
-      slicePosition: { axial: 0, coronal: 0, sagittal: 0 },
-    });
-    expect(values.base).toBe(50);
-    expect(values.overlays).toEqual([
-      { overlayId: 'a', value: Number((((50 + 17) / 255) * 100).toFixed(1)) },
-      { overlayId: 'b', value: Number((((50 + 34) / 255) * 100).toFixed(1)) },
-    ]);
   });
 
   test('createCalibratedAnnotationGeometry derives millimetre lengths and box dimensions', () => {

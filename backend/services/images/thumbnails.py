@@ -17,10 +17,10 @@ from services.errors import (
     UpstreamError,
     UpstreamTimeoutError,
     ValidationFailedError,
+    storage_read_error,
 )
 from services.images import file_kinds
 from services.images import metadata as image_metadata_service
-from services.images import volume_sources as image_volume_source_service
 from utils import cache_manager
 
 logger = logging.getLogger(__name__)
@@ -203,19 +203,12 @@ async def get_image_content(
 ) -> ImageContentPayload:
     """Resolve displayable image content as ``(content, media_type)``.
 
-    Sources resolve as inline analysis bytes, trusted built-in PT3 fixtures,
-    then object storage. Non-web formats are converted when ``convert`` is set.
+    Sources resolve as inline analysis bytes, then object storage. Non-web
+    formats are converted when ``convert`` is set.
     """
     inline_data = inline_image_bytes(db_image)
     if inline_data is not None:
         return io.BytesIO(inline_data), db_image.content_type or "image/png"
-
-    fixture_path = image_volume_source_service.builtin_pt3_fixture_path(db_image)
-    if fixture_path is not None:
-        return (
-            fixture_path.open("rb"),
-            db_image.content_type or "application/octet-stream",
-        )
 
     internal_url = get_presigned_download_url(
         bucket_name=settings.S3_BUCKET, object_name=db_image.object_storage_key
@@ -226,7 +219,7 @@ async def get_image_content(
         try:
             return await _fetch_content(client, internal_url, db_image, convert)
         except httpx.HTTPError as exc:
-            raise image_volume_source_service.storage_read_error(exc) from exc
+            raise storage_read_error(exc) from exc
         except ServiceError:
             raise
         except Exception as exc:
@@ -249,10 +242,6 @@ async def get_image_text(
         raise ValidationFailedError("Image is not a text file")
 
     data = inline_image_bytes(db_image)
-    if data is None:
-        fixture_path = image_volume_source_service.builtin_pt3_fixture_path(db_image)
-        if fixture_path is not None:
-            data = fixture_path.read_bytes()
     if data is None:
         data = await _fetch_stored_image(db_image, get_presigned_download_url)
 

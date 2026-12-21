@@ -9,6 +9,7 @@ from core.roles import Capability as C
 from repositories import project_metadata as metadata_repository
 from schemas import project_metadata as project_metadata_schemas
 from schemas import users as user_schemas
+from services.inspection.workspace import ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
 from utils.capabilities import require_capability
 from utils.dependencies import (
     get_current_user,
@@ -19,6 +20,22 @@ from utils.dependencies import (
 router = APIRouter(
     tags=["Project Metadata"],
 )
+
+
+def _reject_reserved_key(key: str) -> None:
+    """Refuse keys only dedicated endpoints may write.
+
+    The all-projects interface-layout default applies to every project, so it
+    is written only by the admin-gated configuration endpoint.
+    """
+    if str(key or "").strip().lower() == ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "This metadata key is reserved; save the all-projects layout "
+                "default from Project Configuration"
+            ),
+        )
 
 
 @router.post(
@@ -35,6 +52,7 @@ async def create_project_metadata(
 ):
     # Check if the user has access to the project (and that it's not archived)
     await get_project_or_403_writable(project_id, db, current_user)
+    _reject_reserved_key(metadata.key)
 
     # Create the metadata create object
     metadata_create = project_metadata_schemas.ProjectMetadataCreate(
@@ -114,6 +132,7 @@ async def update_project_metadata(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Key in the path must match the key in the request body",
         )
+    _reject_reserved_key(key)
 
     # Create the metadata create object
     metadata_create = project_metadata_schemas.ProjectMetadataCreate(
@@ -196,6 +215,8 @@ async def update_project_metadata_dict(
     """
     # Check if the user has access to the project (and that it's not archived)
     await get_project_or_403_writable(project_id, db, current_user)
+    for key in metadata_dict:
+        _reject_reserved_key(key)
 
     # Create or update each metadata entry
     for key, value in metadata_dict.items():

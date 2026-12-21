@@ -148,7 +148,7 @@ async def update_existing_project(
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
-    """Update project details (name, description, project_type).
+    """Update project details (name, description).
 
     The access group is changed only through ``/change-group`` (Administrators).
     Sending the current ``meta_group_id`` is accepted as a no-op.

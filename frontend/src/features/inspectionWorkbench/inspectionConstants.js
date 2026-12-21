@@ -7,8 +7,8 @@ export const DEFAULT_OVERLAY_LAYERS = [
   { id: 'voids', label: 'Voids', color: '#f59e0b' },
 ];
 // The two user-metadata filter rows have no hardcoded default key. Until the
-// user picks one, they default to the project's configured image descriptors
-// (see getConfiguredImageDescriptorFilterKeys), then to discovered keys.
+// user picks one, they default to the default image descriptor keys
+// (see DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS), then to discovered keys.
 export const DEFAULT_PRIMARY_IMAGE_FILTER_KEY = '';
 export const DEFAULT_MODALITY_IMAGE_FILTER_KEY = '';
 // "layer" is a VISTA system field (source / overlay / crop), not user metadata.
@@ -36,9 +36,8 @@ export const INSPECTION_FLEX_TABSET_IDS = {
 export const DEFAULT_PANEL_LAYOUT = {
   part_list: { is_open: true, width_px: 320, height_px: 420, orientation: 'vertical' },
   inspector: { is_open: true, width_px: 360, height_px: 420, orientation: 'vertical' },
-  mpr_controls: { is_open: true, width_px: 360, height_px: 360, orientation: 'vertical' },
 };
-export const PANEL_LAYOUT_KEYS = ['part_list', 'inspector', 'mpr_controls'];
+export const PANEL_LAYOUT_KEYS = ['part_list', 'inspector'];
 export const REVIEW_LABELS = {
   unreviewed: 'Unreviewed',
   pass: 'Pass',

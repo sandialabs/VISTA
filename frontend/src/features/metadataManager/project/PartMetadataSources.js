@@ -12,7 +12,6 @@ function isPlainObject(value) {
 function unwrapMetadataPayload(value) {
   if (!isPlainObject(value)) return value;
   if (isPlainObject(value.metadata)) return value.metadata;
-  if (isPlainObject(value.nsipro_metadata)) return value.nsipro_metadata;
   return value;
 }
 

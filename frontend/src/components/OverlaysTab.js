@@ -144,6 +144,16 @@ function OverlaysTab({ projectId, parts = [], images = [], onAssignmentsChanged,
   const [movingImage, setMovingImage] = useState(null);
   const [autoassigning, setAutoassigning] = useState(false);
   const [autoassignMessage, setAutoassignMessage] = useState('');
+  const [viewerImage, setViewerImage] = useState(null);
+
+  React.useEffect(() => {
+    if (!viewerImage) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setViewerImage(null);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [viewerImage]);
 
   React.useEffect(() => {
     setLocalBuckets(initialBuckets);
@@ -212,7 +222,15 @@ function OverlaysTab({ projectId, parts = [], images = [], onAssignmentsChanged,
     }
   };
 
-  const renderChip = (image, assigned = false) => (
+  // In "Available overlay images", clicking a chip's thumbnail opens the image
+  // viewer. Clicking elsewhere on the chip does nothing, as before, and
+  // dragging the chip (including by its thumbnail) still assigns overlays.
+  const handleChipClick = (event, image, viewable) => {
+    if (!viewable) return;
+    if (event.target?.closest?.('.image-part-chip-thumbnail')) setViewerImage(image);
+  };
+
+  const renderChip = (image, assigned = false, { viewable = false } = {}) => (
     <button
       key={image.key || image.id || image.filename}
       type="button"
@@ -222,9 +240,20 @@ function OverlaysTab({ projectId, parts = [], images = [], onAssignmentsChanged,
         event.dataTransfer.setData('text/plain', image.id || image.filename);
         setMovingImage(image);
       }}
+      onClick={(event) => handleChipClick(event, image, viewable)}
       aria-label={image.displayName || image.filename}
     >
-      {image.thumbnailUrl ? <img src={image.thumbnailUrl} alt="" className="image-part-chip-thumbnail" loading="lazy" /> : null}
+      {image.thumbnailUrl ? (
+        <img
+          src={image.thumbnailUrl}
+          alt=""
+          className={`image-part-chip-thumbnail ${viewable ? 'is-viewable' : ''}`}
+          loading="lazy"
+          draggable={false}
+          title={viewable ? `View ${image.displayName || image.filename}` : undefined}
+          data-testid={viewable ? `view-overlay-thumbnail-${image.key || image.id || image.filename}` : undefined}
+        />
+      ) : null}
       <span>{image.displayName || image.filename}</span>
       {assigned ? <small>overlay</small> : null}
     </button>
@@ -256,7 +285,7 @@ function OverlaysTab({ projectId, parts = [], images = [], onAssignmentsChanged,
           <div className="images-to-parts-column assignment-source-column sticky-assignment-column" onDragOver={(event) => event.preventDefault()} onDrop={() => assignOverlay(movingImage, null)} data-testid="overlays-unassigned-target">
             <h3>Available overlay images</h3>
             <div className="image-part-chip-list">
-              {localBuckets.unassignedOverlays.length === 0 ? <p className="muted">No available overlay images.</p> : localBuckets.unassignedOverlays.map((image) => renderChip(image))}
+              {localBuckets.unassignedOverlays.length === 0 ? <p className="muted">No available overlay images.</p> : localBuckets.unassignedOverlays.map((image) => renderChip(image, false, { viewable: true }))}
             </div>
           </div>
           <div className="images-to-parts-column parts-column overlays-target-column">
@@ -281,6 +310,41 @@ function OverlaysTab({ projectId, parts = [], images = [], onAssignmentsChanged,
           </div>
         </div>
       </section>
+
+      {viewerImage && (
+        <div
+          className="modal image-part-viewer-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="overlay-image-viewer-title"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setViewerImage(null); }}
+        >
+          <div className="modal-content image-part-viewer-content">
+            <div className="modal-header">
+              <div><h3 id="overlay-image-viewer-title">{viewerImage.displayName || viewerImage.filename}</h3></div>
+              <button type="button" className="modal-close-btn" onClick={() => setViewerImage(null)} aria-label="Close image viewer">&times;</button>
+            </div>
+            <div className="modal-body">
+              <div className="image-part-single-view">
+                <figure className="image-part-viewer-tile">
+                  {viewerImage.contentUrl ? (
+                    <img
+                      src={viewerImage.contentUrl}
+                      alt={viewerImage.displayName || viewerImage.filename}
+                      onError={(event) => {
+                        if (viewerImage.thumbnailUrl && event.currentTarget.src !== viewerImage.thumbnailUrl) {
+                          event.currentTarget.src = viewerImage.thumbnailUrl;
+                        }
+                      }}
+                    />
+                  ) : <div className="image-part-missing-preview">Image unavailable</div>}
+                  <figcaption>{viewerImage.displayName || viewerImage.filename}</figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

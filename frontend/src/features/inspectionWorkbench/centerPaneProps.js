@@ -50,7 +50,6 @@ const buildTileView = (input) => ({
 
 export const buildCenterPaneProps = (input) => ({
   readOnly: input.readOnly,
-  mprViewportProps: input.mprViewportProps,
   selection: buildCenterSelection(input),
   tileColumns: {
     tileSizeRangeInputRef: input.tileSizeRangeInputRef,
