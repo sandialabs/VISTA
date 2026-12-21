@@ -43,3 +43,11 @@ test('replaceAnnotationParts sets the map that labels and resolves annotations',
   act(() => result.current.replaceAnnotationParts({}));
   expect(result.current.getAnnotationPartLabel('ann-1')).toBe('');
 });
+
+test('focusedPart is the selected part on View Parts and the selected image\'s part on View All Images', () => {
+  expect(render({ isAllImagesSelection: false, selectedPart: parts[0] }).focusedPart).toBe(parts[0]);
+  expect(render({ isAllImagesSelection: true, selectedPart: null }).focusedPart).toBe(parts[1]);
+  expect(render({ isAllImagesSelection: true, selectedPart: null, selectedImageRef: 'a.png' }).focusedPart).toBe(parts[0]);
+  expect(render({ isAllImagesSelection: true, selectedPart: null, projectType: 'PT3' }).focusedPart).toBe(parts[1]);
+  expect(render({ isAllImagesSelection: true, selectedPart: null, imageRefs: [] }).focusedPart).toBeNull();
+});

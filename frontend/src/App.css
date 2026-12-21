@@ -4331,6 +4331,10 @@ ul li:hover {
   margin: 0;
 }
 
+.workbench-detail-subtitle {
+  margin: 2px 0 0;
+}
+
 .workbench-detail-actions {
   display: flex;
   gap: 8px;

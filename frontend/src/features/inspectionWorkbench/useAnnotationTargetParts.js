@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { resolveAllImagesPartId } from './annotationTargetParts';
+import { findSelectedEntryPartId, resolveAllImagesPartId } from './annotationTargetParts';
 import { getPartDisplayLabel } from './partImageRefs';
 
 /**
@@ -11,6 +11,9 @@ import { getPartDisplayLabel } from './partImageRefs';
  * the tile entry, or the image; "Other" annotations, which have no image,
  * target the selected tile's part. PT3 draws on MPR slices of one part, so its
  * tools stay disabled without a selected part.
+ *
+ * `focusedPart` is the part the header, History and NCR tabs show: the
+ * selected part on View Parts, the selected image's part on View All Images.
  */
 export default function useAnnotationTargetParts({
   isAllImagesSelection,
@@ -58,6 +61,9 @@ export default function useAnnotationTargetParts({
     ? (Array.isArray(imageRefs) && imageRefs.length > 0)
     : Boolean(selectedPart);
   const otherAnnotationTargetPart = annotationToolsAvailable ? resolveAnnotationPart() : null;
+  const focusedPart = isAllImagesSelection
+    ? partsById.get(findSelectedEntryPartId(imageRefs, selectedImageRef)) || null
+    : selectedPart || null;
 
   // Part label shown on each annotation row; View All Images only.
   const getAnnotationPartLabel = useCallback((annotationId) => {
@@ -68,6 +74,7 @@ export default function useAnnotationTargetParts({
 
   return {
     annotationToolsAvailable,
+    focusedPart,
     getAnnotationPartLabel,
     otherAnnotationTargetLabel: otherAnnotationTargetPart ? getPartDisplayLabel(otherAnnotationTargetPart) : '',
     otherAnnotationTargetPart,

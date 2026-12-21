@@ -80,6 +80,7 @@ import { Pt3FocusedWorkbench } from '../features/inspectionWorkbench/Pt3FocusedW
 import { MprViewport } from '../features/inspectionWorkbench/MprViewport';
 import { FullscreenImageModal } from '../features/inspectionWorkbench/FullscreenImageModal';
 import { AnnotationsPane } from '../features/inspectionWorkbench/AnnotationsPane';
+import { InspectionPartHeader } from '../features/inspectionWorkbench/InspectionPartHeader';
 import { AnnotationEditModal } from '../features/inspectionWorkbench/AnnotationEditModal';
 import { WorkbenchUtilityModal } from '../features/inspectionWorkbench/WorkbenchUtilityModal';
 import { OtherAnnotationModal } from '../features/inspectionWorkbench/OtherAnnotationModal';
@@ -132,7 +133,6 @@ import { buildAnnotationEditModalProps, buildAnnotationsPaneProps, buildWorkbenc
 import { buildMprViewportProps, buildSegmentationHelperSliceImage } from '../features/inspectionWorkbench/mprViewportProps';
 import { buildCenterPaneProps } from '../features/inspectionWorkbench/centerPaneProps';
 import { buildFullscreenModalProps } from '../features/inspectionWorkbench/fullscreenModalProps';
-import { canChangeReviewState } from '../features/roles/capabilities';
 import { useProjectCapabilities } from '../features/roles/RoleContext';
 
 function InspectionWorkbenchPanel({
@@ -304,32 +304,6 @@ function InspectionWorkbenchPanel({
     selectedPartId,
     sortMode,
   });
-  const { showNcrTab, activeRightTab, setActiveRightTab, ncrPaneProps } = useInspectionNcrPane({
-    projectId, projectConfiguration, selectedPart, readOnly,
-  });
-  const reviewHistory = useInspectionReviewHistory({ projectId, selectedPart });
-  const reviewHistoryPaneProps = { selectedPart, reviewHistory };
-  const {
-    availableLayoutWidth,
-    inspectionFlexLayoutModel,
-    saveInspectionColumnWidths,
-    workbenchFlexLayoutStyle,
-  } = useInspectionLayoutModel({
-    showNcrTab,
-    showImageClassesTab: true,
-    activeRightTab,
-    activeInspectionViewTab,
-    inspectionColumnWidths,
-    inspectionHierarchy,
-    isAllImagesSelection,
-    projectConfiguration,
-    projectId,
-    projectType,
-    readOnly,
-    setProjectConfiguration,
-    viewportWidth,
-    workbenchWidth,
-  });
 
   const {
     getCalibrationForImage,
@@ -403,7 +377,34 @@ function InspectionWorkbenchPanel({
   const annotationTargets = useAnnotationTargetParts({
     isAllImagesSelection, projectType, selectedPart, parts, imageRefs: selectedPartImageRefs, selectedImageRef,
   });
-  const { resolveAnnotationPart } = annotationTargets;
+  const { focusedPart, resolveAnnotationPart } = annotationTargets;
+  // Header, History and NCR follow focusedPart (the selected image's part on View All Images).
+  const { showNcrTab, activeRightTab, setActiveRightTab, ncrPaneProps } = useInspectionNcrPane({
+    projectId, projectConfiguration, selectedPart: focusedPart, readOnly,
+  });
+  const reviewHistory = useInspectionReviewHistory({ projectId, selectedPart: focusedPart });
+  const reviewHistoryPaneProps = { selectedPart: focusedPart, reviewHistory };
+  const {
+    availableLayoutWidth,
+    inspectionFlexLayoutModel,
+    saveInspectionColumnWidths,
+    workbenchFlexLayoutStyle,
+  } = useInspectionLayoutModel({
+    showNcrTab,
+    showImageClassesTab: true,
+    activeRightTab,
+    activeInspectionViewTab,
+    inspectionColumnWidths,
+    inspectionHierarchy,
+    isAllImagesSelection,
+    projectConfiguration,
+    projectId,
+    projectType,
+    readOnly,
+    setProjectConfiguration,
+    viewportWidth,
+    workbenchWidth,
+  });
   const { mutateAnnotation, runPartMutation } = useAnnotationMutation({
     projectId,
     activeSelectionId,
@@ -961,56 +962,17 @@ function InspectionWorkbenchPanel({
               />
             ) : (
             <div className="workbench-details" ref={workbenchDetailsRef}>
-              {selectedPart ? (
-                <>
-                  <div className="workbench-detail-header">
-                    <h3>{selectedPart.display_name || selectedPart.serial_number}</h3>
-                    <div className="workbench-detail-actions">
-                      <button
-                        className="btn btn-success"
-                        disabled={readOnly || savingPartId === selectedPart.id}
-                        onClick={() => updatePartReviewState(selectedPart, 'pass')}
-                      >
-                        Pass
-                      </button>
-                      <button
-                        className="btn btn-secondary"
-                        disabled={
-                          readOnly
-                          || savingPartId === selectedPart.id
-                          || !canChangeReviewState(roleCapabilities, selectedPart.review_state, 'unreviewed')
-                        }
-                        onClick={() => updatePartReviewState(selectedPart, 'unreviewed')}
-                      >
-                        Reset
-                      </button>
-                      <button
-                        className="btn btn-danger"
-                        disabled={readOnly || savingPartId === selectedPart.id}
-                        onClick={() => updatePartReviewState(selectedPart, 'reject_confirmed')}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="workbench-notice" data-testid="inspection-empty-state">
-                  <strong>No part selected</strong>
-                  <p className="muted">
-                    {filteredParts.length === 0
-                      ? 'No parts found for the current filters. The configured inspection workspace is ready for incoming parts.'
-                      : 'Select a part from the summary panel to begin inspection.'}
-                  </p>
-                  {normalizationTriageField && (
-                    <p className="muted" data-testid="normalization-triage-empty-guidance">
-                      {normalizationTriageMatchCount > 0
-                        ? `Triage matches exist for ${normalizationTriageField}, but they are hidden by the active filters.`
-                        : `No parts in this project contain mixed ${normalizationTriageField} metadata values.`}
-                    </p>
-                  )}
-                </div>
-              )}
+              <InspectionPartHeader
+                part={focusedPart}
+                isAllImagesSelection={isAllImagesSelection}
+                readOnly={readOnly}
+                savingPartId={savingPartId}
+                roleCapabilities={roleCapabilities}
+                updatePartReviewState={updatePartReviewState}
+                filteredPartCount={filteredParts.length}
+                normalizationTriageField={normalizationTriageField}
+                normalizationTriageMatchCount={normalizationTriageMatchCount}
+              />
 
                   <div
                     className="workbench-flexlayout-shell"

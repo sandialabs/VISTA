@@ -9583,6 +9583,28 @@ describe('View All Images annotations', () => {
     (call[1]?.method || 'GET') === method && String(call[0]).includes(fragment)
   ));
 
+  test('header, History and NCR follow the selected image\'s part', async () => {
+    await renderAllImages();
+    const header = () => document.querySelector('.workbench-detail-header');
+    const selectTile = (alt) => fireEvent.click(screen.getByAltText(alt).closest('.view-cell'));
+    expect(screen.queryByTestId('inspection-empty-state')).not.toBeInTheDocument();
+
+    selectTile('alpha-top.png view');
+    await waitFor(() => expect(header()).toHaveTextContent('Part A'));
+    expect(header()).toHaveTextContent('Part of the selected image');
+    await waitFor(() => expect(requests('GET', '/parts/part-all-a/review-history').length).toBeGreaterThan(0));
+
+    selectTile('beta-top.png view');
+    await waitFor(() => expect(header()).toHaveTextContent('Part B'));
+    await waitFor(() => expect(requests('GET', '/parts/part-all-b/review-history').length).toBeGreaterThan(0));
+    await waitFor(() => expect(requests('GET', '/parts/part-all-b/ncrs').length).toBeGreaterThan(0));
+
+    fireEvent.click(within(header()).getByRole('button', { name: 'Pass' }));
+    await waitFor(() => expect(requests('PATCH', '/parts/part-all-b')).toHaveLength(1));
+    expect(requests('PATCH', '/parts/part-all-b')[0][0]).toBe('/api/projects/proj-1/parts/part-all-b');
+    expect(requests('PATCH', '/parts/part-all-a')).toHaveLength(0);
+  });
+
   test('enables the annotation tools and lists every part\'s annotations with its part', async () => {
     await renderAllImages();
     expect(requests('GET', '/api/projects/proj-1/annotations').length).toBeGreaterThan(0);
