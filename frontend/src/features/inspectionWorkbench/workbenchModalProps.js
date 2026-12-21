@@ -24,8 +24,10 @@ export const buildAnnotationsPaneProps = (input) => ({
   openInspectionItemConfigModal: input.openInspectionItemConfigModal,
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
   isAllImagesSelection: input.isAllImagesSelection,
-  annotationToolsAvailable: input.annotationToolsAvailable,
+  drawToolsAvailable: input.drawToolsAvailable,
+  isImageMetadataTab: input.isImageMetadataTab,
   otherAnnotationTargetPart: input.otherAnnotationTargetPart,
+  otherAnnotationTargetLabel: input.otherAnnotationTargetLabel,
   getAnnotationPartLabel: input.getAnnotationPartLabel,
 });
 

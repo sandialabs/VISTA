@@ -1,4 +1,4 @@
-import { getInspectionOverlayStyleDraft, getAnnotationColor, getAnnotationFillOpacity, getAnnotationTransparencyPercent } from './inspectionAnnotationDisplay';
+import { findInspectionItemBySource, getInspectionOverlayStyleDraft, getAnnotationColor, getAnnotationFillOpacity, getAnnotationTransparencyPercent } from './inspectionAnnotationDisplay';
 
 export function buildAnnotationEditModel({
   annotationEditDraft,
@@ -11,12 +11,7 @@ export function buildAnnotationEditModel({
   const styleTarget = annotationEditDraft?.resource
     ? { resource: annotationEditDraft.resource, resourceId: annotationEditDraft.resourceId }
     : selectedInspectionOverlayStyleTarget;
-  const selectedItem = styleTarget
-    ? inspectionAnnotationItems.find((item) => (
-      item.source?.resource === styleTarget.resource
-      && String(item.source?.resourceId || '') === String(styleTarget.resourceId || '')
-    ))
-    : null;
+  const selectedItem = findInspectionItemBySource(inspectionAnnotationItems, styleTarget);
     const selected = selectedItem?.annotation
       || annotations.find((annotation) => annotation.id === selectedAnnotationId);
     const selectedOverlay = selectedItem?.overlay || annotationEditDraft || {};

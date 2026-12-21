@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -42,6 +43,7 @@ import {
   DEFAULT_PRIMARY_IMAGE_FILTER_KEY,
   DEFAULT_MODALITY_IMAGE_FILTER_KEY,
   DEFAULT_SECONDARY_IMAGE_FILTER_KEY,
+  INSPECTION_IMAGE_METADATA_TAB,
   INSPECTION_VIEW_ALL_IMAGES_TAB,
   INSPECTION_VIEW_PARTS_TAB,
 } from '../features/inspectionWorkbench/inspectionConstants';
@@ -347,20 +349,6 @@ function InspectionWorkbenchPanel({
     volumeMetadataProbeCacheRef,
   });
 
-  const {
-    activePartMutationGeneration,
-    activePartMutationScope,
-    isActivePartMutation,
-    mutateAnnotation,
-  } = useAnnotationMutation({
-    projectId,
-    activeSelectionId,
-    selectedPart,
-    readOnly,
-    setError,
-    scopeRef: activeSegmentationPersistenceScopeRef,
-  });
-
   useTileGeometryDragReset({
     partId: selectedPart?.id, projectId, setTileGeometryDragPreview,
     tileAnnotationGeometryDragRef, tileGeometryDragPreviewRef,
@@ -416,6 +404,15 @@ function InspectionWorkbenchPanel({
     isAllImagesSelection, projectType, selectedPart, parts, imageRefs: selectedPartImageRefs, selectedImageRef,
   });
   const { resolveAnnotationPart } = annotationTargets;
+  const { mutateAnnotation, runPartMutation } = useAnnotationMutation({
+    projectId,
+    activeSelectionId,
+    readOnly,
+    setError,
+    scopeRef: activeSegmentationPersistenceScopeRef,
+    resolveAnnotationPart,
+    recordAnnotationPart: annotationTargets.recordAnnotationPart,
+  });
 
   useInspectionLaunchFilters({
     appliedLaunchFiltersSignatureRef,
@@ -523,6 +520,14 @@ function InspectionWorkbenchPanel({
     setOtherAnnotationModalVisible,
     setTileGeometryDragPreview,
   });
+  const isImageMetadataTab = activeInspectionViewTab === INSPECTION_IMAGE_METADATA_TAB;
+  // Leaving a draw tool on would draw unseen shapes; Image Metadata hides them.
+  useEffect(() => {
+    if (!isImageMetadataTab) return;
+    setAnnotationToolMode('');
+    cancelAnnotationDraft('tile');
+    cancelAnnotationDraft('mpr');
+  }, [cancelAnnotationDraft, isImageMetadataTab]);
   const {
     selectedExternalOverlayResourceId, selectedInspectionItem, selectedInspectionOverlayStyleTarget,
   } = useSelectedInspectionItem({ inspectionAnnotationItems, selectedAnnotationId, selectedInspectionItemKey });
@@ -597,7 +602,7 @@ function InspectionWorkbenchPanel({
 
   useInspectionAnnotationSync({
     allImagesParts: filteredParts,
-    setPartIdByAnnotationId: annotationTargets.setPartIdByAnnotationId,
+    replaceAnnotationParts: annotationTargets.replaceAnnotationParts,
     annotations, annotationsMutationRevisionRef,
     fullscreenBoundsEditAnnotationId: fullscreenSession.fullscreenBoundsEditAnnotationId,
     inspectionAnnotationItems, isAllImagesSelection, projectId, selectedAnnotationId,
@@ -659,12 +664,12 @@ function InspectionWorkbenchPanel({
     setAnnotations,
     setSelectedAnnotationId,
     resolveAnnotationPart,
-    recordAnnotationPart: annotationTargets.recordAnnotationPart,
     annotationDraft,
     customDefectTypeDraft,
     enabledModalities,
     modalityOptions,
     mutateAnnotation,
+    runPartMutation,
     updatePartAnnotationsState,
     resetAnnotationDraft,
     closeOtherAnnotationModal,
@@ -672,10 +677,7 @@ function InspectionWorkbenchPanel({
     getCalibrationForImage,
     annotations,
     fullscreenSession,
-    activePartMutationGeneration,
-    activePartMutationScope,
     deleteSegmentationSegment: segmentationWorkbench.deleteSegment,
-    isActivePartMutation,
     annotationEditDraft,
     selectedInspectionOverlayStyleTarget,
     closeAnnotationEditModal,
@@ -699,15 +701,12 @@ function InspectionWorkbenchPanel({
   const { setInspectionItemVisibility } = useInspectionItemVisibility({
     resolveAnnotationPart,
     projectId,
-    activePartMutationGeneration,
-    activePartMutationScope,
     readOnly,
     setAnnotations,
     segmentVisibility: segmentationWorkbench.segmentVisibility,
     setParts,
     mutateAnnotation,
-    isActivePartMutation,
-    setError,
+    runPartMutation,
   });
   const pt3SplatViewerBaseProps = buildPt3SplatViewerProps({
     part: selectedPart,
@@ -867,8 +866,10 @@ function InspectionWorkbenchPanel({
     projectImageLookup, projectType, readOnly, selectInspectionAnnotationItem, selectedInspectionItem,
     selectedPart, setAnnotationsVisible, setInspectionItemVisibility, setTileAnnotationMode,
     selectedImageAnnotationItems, isAllImagesSelection,
-    annotationToolsAvailable: annotationTargets.annotationToolsAvailable,
+    drawToolsAvailable: annotationTargets.annotationToolsAvailable && !isImageMetadataTab,
+    isImageMetadataTab,
     otherAnnotationTargetPart: annotationTargets.otherAnnotationTargetPart,
+    otherAnnotationTargetLabel: annotationTargets.otherAnnotationTargetLabel,
     getAnnotationPartLabel: annotationTargets.getAnnotationPartLabel,
   });
   const annotationEditModalProps = buildAnnotationEditModalProps({

@@ -4024,6 +4024,30 @@ describe('InspectionWorkbenchPanel', () => {
     expect(screen.queryByRole('tab', { name: 'Filter Images' })).not.toBeInTheDocument();
   });
 
+  test('Image Metadata disables the draw tools and turns off an active one', async () => {
+    mockWorkbenchFetch(scenarioByUser[0]);
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Basic Part').length).toBeGreaterThan(0);
+    });
+    const measure = screen.getByRole('button', { name: 'Measure on tiles' });
+    fireEvent.click(measure);
+    expect(measure).toHaveClass('active');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Image Metadata' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Measure on tiles' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Measure on tiles' })).not.toHaveClass('active');
+    expect(screen.getByRole('button', { name: 'Draw box on tiles' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New Crop on tiles' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Other' })).toBeEnabled();
+    expect(screen.getByTestId('annotation-controls')).toHaveTextContent('Annotations are hidden on Image Metadata.');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'View Parts' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Measure on tiles' })).toBeEnabled());
+    expect(screen.getByTestId('annotation-controls')).not.toHaveTextContent('Annotations are hidden on Image Metadata.');
+  });
+
   test('View All Images replaces part summary with aggregate image filters and batch filtering', async () => {
     const scenario = {
       user: 'view-all-images',
@@ -8485,6 +8509,7 @@ describe('InspectionWorkbenchPanel', () => {
     render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT3" />);
 
     const annotationList = await screen.findByTestId('annotation-list');
+    await within(annotationList).findByText(/Internal pore/);
     fireEvent.click(screen.getByRole('button', { name: 'Segmentation Helpers' }));
     expect(screen.getByRole('dialog', { name: 'Segmentation Helpers' })).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('segmentation-segment-list')).getByRole('button', { name: 'Edit Internal pore' }));

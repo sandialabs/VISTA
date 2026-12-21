@@ -9,8 +9,8 @@ import { ALL_PARTS_ID } from './useInspectionPartSelection';
  *
  * The scope is `${projectId}:${activeSelectionId}` plus a generation counter
  * that advances whenever the scope changes, so a response that resolves after
- * the user switches parts (or leaves and returns) is dropped instead of being
- * merged into the newly selected part.
+ * the user switches parts or tabs (or leaves and returns) is dropped instead of
+ * being merged into the new view.
  *
  * `scopeRef` is shared with the segmentation persistence queue, which checks the
  * scope string directly.
@@ -18,55 +18,61 @@ import { ALL_PARTS_ID } from './useInspectionPartSelection';
 export default function useAnnotationMutation({
   projectId,
   activeSelectionId,
-  selectedPart,
   readOnly,
   setError,
   scopeRef,
+  resolveAnnotationPart,
+  recordAnnotationPart,
 }) {
   const viewRef = useRef({ scope: '', generation: 0 });
-  const activePartMutationScope = `${projectId}:${activeSelectionId || ''}`;
-  scopeRef.current = activePartMutationScope;
-  if (viewRef.current.scope !== activePartMutationScope) {
-    viewRef.current = {
-      scope: activePartMutationScope,
-      generation: viewRef.current.generation + 1,
-    };
+  const activeScope = `${projectId}:${activeSelectionId || ''}`;
+  scopeRef.current = activeScope;
+  if (viewRef.current.scope !== activeScope) {
+    viewRef.current = { scope: activeScope, generation: viewRef.current.generation + 1 };
   }
-  const activePartMutationGeneration = viewRef.current.generation;
-  const isActivePartMutation = (scope, generation) => (
-    scopeRef.current === scope
-    && viewRef.current.generation === generation
+  const activeGeneration = viewRef.current.generation;
+  const isStillActive = (scope, generation) => (
+    scopeRef.current === scope && viewRef.current.generation === generation
   );
 
   /**
-   * Create (no annotationId) or update (annotationId) an annotation on
-   * `targetPart` (View All Images passes the part that owns the tile or
-   * annotation), else on the selected part. Returns the saved annotation,
-   * `null` when rejected by a guard or when the request fails.
-   * `onSuccess(saved, partId)` runs only when the response still belongs to the
-   * view that sent it (same selection scope and generation); errors are
-   * reported through `setError` under the same condition.
+   * Runs `request(partId)` against `resolveAnnotationPart(partHints)` (the
+   * selected part on View Parts, the owning part on View All Images). Returns
+   * the response, or `null` when read-only, when no real part resolves, or when
+   * the request fails. `onSuccess(response, partId)` runs, and errors are
+   * reported through `setError`, only while the view that sent the request is
+   * still active.
    */
-  const mutateAnnotation = async ({ payload, annotationId = '', errorLabel, onSuccess, targetPart = null }) => {
+  const runPartMutation = async ({ partHints = {}, request, errorLabel, onSuccess }) => {
     if (readOnly) return null;
-    const part = targetPart || selectedPart;
+    const part = resolveAnnotationPart(partHints);
     if (!part?.id || String(part.id) === ALL_PARTS_ID) return null;
-    const mutationPartId = String(part.id);
-    const mutationScope = activePartMutationScope;
-    const mutationGeneration = activePartMutationGeneration;
+    const partId = String(part.id);
+    const scope = activeScope;
+    const generation = activeGeneration;
     try {
-      const saved = await savePartAnnotation(projectId, mutationPartId, payload, annotationId, { readOnly, errorLabel });
-      if (isActivePartMutation(mutationScope, mutationGeneration) && onSuccess) onSuccess(saved, mutationPartId);
-      return saved;
+      const response = await request(partId);
+      if (onSuccess && isStillActive(scope, generation)) onSuccess(response, partId);
+      return response;
     } catch (err) {
-      if (isActivePartMutation(mutationScope, mutationGeneration)) {
-        setError(err.message || errorLabel);
-      }
+      if (isStillActive(scope, generation)) setError(err.message || errorLabel);
       return null;
     }
   };
 
-  return {
-    activePartMutationGeneration, activePartMutationScope, isActivePartMutation, mutateAnnotation,
-  };
+  /**
+   * Create (no annotationId) or update (annotationId) an annotation on the part
+   * named by `partHints`, and record which part the saved annotation belongs to.
+   */
+  const mutateAnnotation = ({ payload, annotationId = '', partHints = {}, errorLabel, onSuccess }) => runPartMutation({
+    partHints,
+    errorLabel,
+    request: (partId) => savePartAnnotation(projectId, partId, payload, annotationId, { readOnly, errorLabel }),
+    onSuccess: (saved, partId) => {
+      recordAnnotationPart(saved?.id, partId);
+      if (onSuccess) onSuccess(saved, partId);
+    },
+  });
+
+  return { mutateAnnotation, runPartMutation };
 }

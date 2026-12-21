@@ -23,13 +23,16 @@ import {
   getNextMeasurementName,
 } from './inspectionAnnotationPayloads';
 import { isRejectPartAnnotation } from './useInspectionPartSelection';
+import { findInspectionItemBySource } from './inspectionAnnotationDisplay';
+import { getInspectionItemPartHints } from './annotationTargetParts';
 
 /**
  * Inspection annotation create and update actions for manual, measurement,
  * box, and cube annotations, plus overlay and annotation deletion and the
- * edit modal save. Saves go through `mutateAnnotation`. Each action targets
- * `resolveAnnotationPart(hints)`: the selected part on View Parts, the owning
- * part on View All Images.
+ * edit modal save. Saves go through `mutateAnnotation` / `runPartMutation`
+ * with part hints (image, annotation or tile entry); `useAnnotationMutation`
+ * resolves them to the selected part on View Parts and to the owning part on
+ * View All Images.
  */
 export function useInspectionAnnotationActions({
   readOnly,
@@ -50,11 +53,8 @@ export function useInspectionAnnotationActions({
   getAnnotationSourceImageIdForImage,
   getCalibrationForImage,
   mutateAnnotation,
-  activePartMutationGeneration,
-  activePartMutationScope,
-  isActivePartMutation,
+  runPartMutation,
   resolveAnnotationPart,
-  recordAnnotationPart = () => {},
   deleteSegmentationSegment,
   setParts,
   setError,
@@ -100,8 +100,7 @@ export function useInspectionAnnotationActions({
     cancelAnnotationDraft('mpr');
   };
 
-  const selectCreatedAnnotation = (created, mutationPartId) => {
-    recordAnnotationPart(created.id, mutationPartId);
+  const selectCreatedAnnotation = (created) => {
     setAnnotations((prev) => [created, ...prev]);
     setSelectedAnnotationId(created.id);
   };
@@ -114,17 +113,14 @@ export function useInspectionAnnotationActions({
   const getPixelsPerMm = (annotationImageId) => Number(getCalibrationForImage(annotationImageId)?.pixels_per_mm || 0);
 
   const createAnnotation = async () => {
-    const targetPart = resolveAnnotationPart();
-    if (!targetPart?.id || !annotationDraft.defect_class.trim()) return;
+    if (!annotationDraft.defect_class.trim()) return;
     const payload = buildManualAnnotationPayload({
       annotationDraft, customDefectTypeDraft, enabledModalities, modalityOptions,
     });
     await mutateAnnotation({
       payload,
-      targetPart,
       errorLabel: 'Failed to create annotation',
       onSuccess: (created, mutationPartId) => {
-        recordAnnotationPart(created.id, mutationPartId);
         setAnnotations((prev) => [created, ...prev]);
         updatePartAnnotationsState(mutationPartId, (previous) => [created, ...previous], {
           rejectPart: isRejectPartAnnotation(created),
@@ -136,9 +132,8 @@ export function useInspectionAnnotationActions({
   };
 
   const createMeasurementAnnotation = async ({ imageId, line, name, color, distanceMm, modality, geometryPatch = {}, metadataPatch = {} }) => {
+    if (!line || !line.imageWidth || !line.imageHeight) return;
     const annotationImageId = getAnnotationSourceImageIdForImage(imageId);
-    const targetPart = resolveAnnotationPart({ imageId: annotationImageId });
-    if (!targetPart?.id || !line || !line.imageWidth || !line.imageHeight) return;
     const payload = buildMeasurementAnnotationPayload({
       annotationImageId,
       line,
@@ -151,16 +146,15 @@ export function useInspectionAnnotationActions({
     });
     return mutateAnnotation({
       payload,
-      targetPart,
+      partHints: { imageId: annotationImageId },
       errorLabel: 'Failed to create measurement annotation',
       onSuccess: selectCreatedAnnotation,
     });
   };
 
   const createBoxAnnotation = async ({ imageId, box, name, color, modality, defectClass = 'Bounding Box', geometryPatch = {}, metadataPatch = {} }) => {
+    if (!isFiniteAnnotationBox(box)) return null;
     const annotationImageId = getAnnotationSourceImageIdForImage(imageId);
-    const targetPart = resolveAnnotationPart({ imageId: annotationImageId });
-    if (!targetPart?.id || !isFiniteAnnotationBox(box)) return null;
     const payload = buildBoxAnnotationPayload({
       annotationImageId,
       box,
@@ -174,20 +168,18 @@ export function useInspectionAnnotationActions({
     });
     return mutateAnnotation({
       payload,
-      targetPart,
+      partHints: { imageId: annotationImageId },
       errorLabel: 'Failed to create box annotation',
       onSuccess: selectCreatedAnnotation,
     });
   };
 
   const createCubeAnnotation = async ({ axis, firstBox, secondBox, color }) => {
-    const targetPart = resolveAnnotationPart();
-    if (!targetPart?.id || !axis || !isFiniteAnnotationBox(firstBox) || !isFiniteAnnotationBox(secondBox)) return null;
+    if (!axis || !isFiniteAnnotationBox(firstBox) || !isFiniteAnnotationBox(secondBox)) return null;
     const payload = buildCubeAnnotationPayload({ axis, firstBox, secondBox, color });
     if (!payload) return null;
     return mutateAnnotation({
       payload,
-      targetPart,
       errorLabel: 'Failed to create 3D annotation',
       onSuccess: selectCreatedAnnotation,
     });
@@ -201,8 +193,6 @@ export function useInspectionAnnotationActions({
     const annotationImageId = getAnnotationSourceImageIdForImage(
       existingAnnotation?.image_id || nextLine.imageId || fullscreenBackingImageId,
     );
-    const targetPart = resolveAnnotationPart({ annotationId: lineId, imageId: annotationImageId });
-    if (!targetPart?.id) return null;
     const calibratedLine = getMeasurementLineWithDerivedLength(
       nextLine,
       annotationImageId,
@@ -213,7 +203,7 @@ export function useInspectionAnnotationActions({
         existingAnnotation, annotationImageId, calibratedLine, color: nextLine.color,
       }),
       annotationId: lineId,
-      targetPart,
+      partHints: { annotationId: lineId, imageId: annotationImageId },
       errorLabel: 'Failed to update measurement annotation',
       onSuccess: (updated) => {
         setFullscreenMeasurements((prev) => applyCalibratedMeasurementLine(prev, lineId, calibratedLine, nextLine.color));
@@ -228,14 +218,12 @@ export function useInspectionAnnotationActions({
     const annotationImageId = getAnnotationSourceImageIdForImage(
       existingAnnotation?.image_id || nextBox.imageId || fullscreenBackingImageId,
     );
-    const targetPart = resolveAnnotationPart({ annotationId: boxId, imageId: annotationImageId });
-    if (!targetPart?.id) return null;
     return mutateAnnotation({
       payload: buildBoxGeometryUpdatePayload({
         existingAnnotation, annotationImageId, nextBox, pixelsPerMm: getPixelsPerMm(annotationImageId),
       }),
       annotationId: boxId,
-      targetPart,
+      partHints: { annotationId: boxId, imageId: annotationImageId },
       errorLabel: 'Failed to update box annotation',
       onSuccess: selectUpdatedAnnotation,
     });
@@ -246,33 +234,27 @@ export function useInspectionAnnotationActions({
       setError('Your role in this group cannot delete annotations.');
       return;
     }
-    if (readOnly) return;
-    if (!lineId) return;
-    const annotation = annotations.find((candidate) => String(candidate.id) === String(lineId));
-    const targetPart = resolveAnnotationPart({ annotationId: lineId, imageId: annotation?.image_id });
-    if (!targetPart?.id) return;
-    const mutationPartId = String(targetPart.id);
-    const mutationScope = activePartMutationScope;
-    const mutationGeneration = activePartMutationGeneration;
+    if (readOnly || !lineId) return;
+    const annotation = findAnnotation(lineId);
     if (annotation && isVistaSegmentAnnotation(annotation)) {
       await deleteSegmentationSegment(lineId);
       return;
     }
-    try {
-      await deletePartAnnotation(projectId, mutationPartId, lineId, { readOnly, errorLabel: 'Failed to delete measurement annotation' });
-      if (!isActivePartMutation(mutationScope, mutationGeneration)) return;
-      setAnnotations((prev) => prev.filter((item) => String(item.id) !== String(lineId)));
-      forgetFullscreenAnnotation(lineId);
-      setSelectedAnnotationId((prev) => (String(prev) === String(lineId) ? null : prev));
-    } catch (err) {
-      if (isActivePartMutation(mutationScope, mutationGeneration)) {
-        setError(err.message || 'Failed to delete measurement annotation');
-      }
-    }
+    const errorLabel = 'Failed to delete measurement annotation';
+    await runPartMutation({
+      partHints: { annotationId: lineId, imageId: annotation?.image_id },
+      errorLabel,
+      request: (partId) => deletePartAnnotation(projectId, partId, lineId, { readOnly, errorLabel }),
+      onSuccess: () => {
+        setAnnotations((prev) => prev.filter((item) => String(item.id) !== String(lineId)));
+        forgetFullscreenAnnotation(lineId);
+        setSelectedAnnotationId((prev) => (String(prev) === String(lineId) ? null : prev));
+      },
+    });
   };
 
-  const updateSourceImageOverlayStyle = async (styleTarget, draft, overlayEntry = null) => {
-    const targetPart = resolveAnnotationPart({ entry: overlayEntry, imageId: styleTarget.resourceId });
+  const updateSourceImageOverlayStyle = async (styleTarget, draft, partHints) => {
+    const targetPart = resolveAnnotationPart(partHints);
     if (!targetPart?.id || !styleTarget.resourceId) return;
     const mutationPartId = String(targetPart.id);
     try {
@@ -298,31 +280,22 @@ export function useInspectionAnnotationActions({
     const styleTarget = draft.resource === 'source_image'
       ? { resource: 'source_image', resourceId: draft.resourceId }
       : selectedInspectionOverlayStyleTarget;
+    const styleItem = findInspectionItemBySource(inspectionAnnotationItems, styleTarget);
     if (styleTarget?.resource === 'source_image') {
-      const overlayItem = inspectionAnnotationItems.find((item) => (
-        item.source?.resource === 'source_image'
-        && String(item.source?.resourceId || '') === String(styleTarget.resourceId || '')
-      ));
-      await updateSourceImageOverlayStyle(styleTarget, draft, overlayItem?.overlay || null);
+      await updateSourceImageOverlayStyle(styleTarget, draft, {
+        ...getInspectionItemPartHints(styleItem), imageId: styleTarget.resourceId,
+      });
       return;
     }
-    const selectedStyleItem = styleTarget
-      ? inspectionAnnotationItems.find((item) => (
-        item.source?.resource === styleTarget.resource
-        && String(item.source?.resourceId || '') === String(styleTarget.resourceId || '')
-      ))
-      : null;
-    const selected = selectedStyleItem?.annotation
+    const selected = styleItem?.annotation
       || annotations.find((annotation) => annotation.id === selectedAnnotationId);
     if (!selected) return;
-    const targetPart = resolveAnnotationPart({ annotationId: selected.id, imageId: selected.image_id });
-    if (!targetPart?.id) return;
     const payload = buildAnnotationStylePayload(selected, draft);
     if (!payload) return;
     await mutateAnnotation({
       payload,
-      targetPart,
       annotationId: selected.id,
+      partHints: { annotationId: selected.id, imageId: selected.image_id },
       errorLabel: 'Failed to update annotation',
       onSuccess: (updated, mutationPartId) => {
         setAnnotations((prev) => prev.map((annotation) => (annotation.id === updated.id ? updated : annotation)));

@@ -1,4 +1,5 @@
 import { updatePartSourceImage } from '../../api/parts';
+import { getInspectionItemPartHints } from './annotationTargetParts';
 import {
   findVisibilitySegment,
   setAnnotationHidden,
@@ -8,20 +9,17 @@ import {
 /**
  * Annotation, VISTA segment, and source-image visibility toggles. Read-only
  * sessions apply visibility locally only. Uses no React hooks. Each toggle
- * targets `resolveAnnotationPart(hints)`: the selected part on View Parts, the
- * owning part on View All Images.
+ * targets the item's part (`getInspectionItemPartHints`): the selected part on
+ * View Parts, the owning part on View All Images.
  */
 export function useInspectionItemVisibility({
   readOnly,
   projectId,
   resolveAnnotationPart,
-  activePartMutationGeneration,
-  activePartMutationScope,
-  isActivePartMutation,
   mutateAnnotation,
+  runPartMutation,
   setAnnotations,
   setParts,
-  setError,
   segmentVisibility,
 }) {
   const {
@@ -39,7 +37,7 @@ export function useInspectionItemVisibility({
     }
   };
 
-  const persistAnnotationVisibility = async (item, visible, targetPart) => {
+  const persistAnnotationVisibility = async (item, visible, partHints) => {
     if (item.kind === 'vista_segment') {
       const segment = findVisibilitySegment(segments, item);
       if (segment) {
@@ -52,7 +50,7 @@ export function useInspectionItemVisibility({
     await mutateAnnotation({
       payload: { hidden: !visible },
       annotationId: item.source.resourceId,
-      targetPart,
+      partHints,
       errorLabel: 'Failed to update annotation visibility',
       onSuccess: (updated) => {
         setAnnotations((prev) => prev.map((annotation) => (
@@ -62,44 +60,38 @@ export function useInspectionItemVisibility({
     });
   };
 
-  const persistSourceImageVisibility = async (item, visible, mutationPartId) => {
-    const mutationScope = activePartMutationScope;
-    const mutationGeneration = activePartMutationGeneration;
-    try {
-      const updatedPart = await updatePartSourceImage(
-        projectId,
-        mutationPartId,
-        item.source.resourceId,
-        { hidden: !visible },
-        { readOnly, errorLabel: 'Failed to update overlay visibility' },
-      );
-      setParts((prev) => prev.map((part) => (
-        String(part.id) === String(updatedPart.id) ? updatedPart : part
-      )));
-    } catch (err) {
-      if (isActivePartMutation(mutationScope, mutationGeneration)) {
-        setError(err.message || 'Failed to update overlay visibility');
-      }
-    }
+  // The returned part is applied even after the view changes; only errors are
+  // dropped then (runPartMutation without onSuccess).
+  const persistSourceImageVisibility = async (item, visible, partHints) => {
+    const errorLabel = 'Failed to update overlay visibility';
+    const updatedPart = await runPartMutation({
+      partHints,
+      errorLabel,
+      request: (partId) => updatePartSourceImage(
+        projectId, partId, item.source.resourceId, { hidden: !visible }, { readOnly, errorLabel },
+      ),
+    });
+    if (!updatedPart) return;
+    setParts((prev) => prev.map((part) => (
+      String(part.id) === String(updatedPart.id) ? updatedPart : part
+    )));
   };
 
   const setInspectionItemVisibility = async (item, visible) => {
     if (!item?.source) return;
-    const targetPart = item.source.resource === 'source_image'
-      ? resolveAnnotationPart({ entry: item.overlay, imageId: item.source.resourceId })
-      : resolveAnnotationPart({ annotationId: item.source.resourceId, imageId: item.annotation?.image_id });
+    const partHints = getInspectionItemPartHints(item);
+    const targetPart = resolveAnnotationPart(partHints);
     if (!targetPart?.id) return;
-    const mutationPartId = String(targetPart.id);
     if (readOnly) {
-      applyLocalVisibility(item, visible, mutationPartId);
+      applyLocalVisibility(item, visible, String(targetPart.id));
       return;
     }
     if (item.source.resource === 'annotation') {
-      await persistAnnotationVisibility(item, visible, targetPart);
+      await persistAnnotationVisibility(item, visible, partHints);
       return;
     }
     if (item.source.resource === 'source_image') {
-      await persistSourceImageVisibility(item, visible, mutationPartId);
+      await persistSourceImageVisibility(item, visible, partHints);
     }
   };
 

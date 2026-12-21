@@ -18,6 +18,8 @@ export const DEFAULT_SECONDARY_IMAGE_FILTER_KEY = 'layer';
 export const MODALITY_METADATA_KEY = 'modality';
 export const INSPECTION_VIEW_ALL_IMAGES_TAB = 'view_all_images';
 export const INSPECTION_VIEW_PARTS_TAB = 'view_parts';
+// Image Metadata hides annotation shapes, so its draw tools are off.
+export const INSPECTION_IMAGE_METADATA_TAB = 'image_metadata';
 export const INSPECTION_FILTER_IMAGES_COLUMN = 'filter_images';
 export const INSPECTION_REVIEW_HISTORY_TAB = 'review_history';
 export const INSPECTION_NCR_TAB = 'ncrs';

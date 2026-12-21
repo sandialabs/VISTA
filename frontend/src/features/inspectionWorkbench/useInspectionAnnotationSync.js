@@ -8,14 +8,14 @@ const sameJson = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 // the server's list in one request. Returns a cancel function.
 function loadAllImagesAnnotations({
   allImagesParts, annotationsMutationRevisionRef, projectId, setAnnotationsLoading,
-  setAnnotationsState, setPartIdByAnnotationId,
+  setAnnotationsState, replaceAnnotationParts,
 }) {
   let isCurrent = true;
   const partIds = allImagesParts.map((part) => part.id);
   const apply = (entries) => {
     const { annotations, partIdByAnnotationId } = flattenPartAnnotations(entries, partIds);
     setAnnotationsState((previous) => (sameJson(previous, annotations) ? previous : annotations));
-    setPartIdByAnnotationId((previous) => (sameJson(previous, partIdByAnnotationId) ? previous : partIdByAnnotationId));
+    replaceAnnotationParts(partIdByAnnotationId);
   };
   apply(embeddedPartAnnotationEntries(allImagesParts));
   if (partIds.length === 0) return () => {};
@@ -40,20 +40,20 @@ function loadAllImagesAnnotations({
  * Loads the selected part annotations and keeps the selected annotation and inspection item valid.
  */
 export default function useInspectionAnnotationSync({
-  allImagesParts = [],
+  allImagesParts,
   annotations,
   annotationsMutationRevisionRef,
   fullscreenBoundsEditAnnotationId,
   inspectionAnnotationItems,
   isAllImagesSelection,
   projectId,
+  replaceAnnotationParts,
   selectedAnnotationId,
   selectedInspectionItemKey,
   selectedPart,
   setAnnotationsLoading,
   setAnnotationsState,
   setFullscreenBoundsEditAnnotationId,
-  setPartIdByAnnotationId = () => {},
   setSelectedAnnotationId,
   setSelectedInspectionItemKey,
 }) {
@@ -66,7 +66,7 @@ export default function useInspectionAnnotationSync({
     if (!isAllImagesSelection) return undefined;
     return loadAllImagesAnnotations({
       allImagesParts, annotationsMutationRevisionRef, projectId, setAnnotationsLoading,
-      setAnnotationsState, setPartIdByAnnotationId,
+      setAnnotationsState, replaceAnnotationParts,
     });
     // allImagesParts is read through allImagesPartKey on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps

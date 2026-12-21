@@ -55,6 +55,15 @@ export function findSelectedEntryPartId(imageRefs = [], selectedImageRef = '') {
   return idText(entry?.aggregatePartId);
 }
 
+// Part hints for an inspection list item: an overlay resolves through its tile
+// entry and image, an annotation through its id and image.
+export function getInspectionItemPartHints(item) {
+  if (item?.source?.resource === 'source_image') {
+    return { entry: item.overlay || null, imageId: item.source.resourceId };
+  }
+  return { annotationId: item?.source?.resourceId, imageId: item?.annotation?.image_id };
+}
+
 // Resolves the part an annotation action targets on View All Images, from the
 // most specific hint given: an aggregate tile entry, a known annotation, an
 // image, and finally (no hints) the selected tile.

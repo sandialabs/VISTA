@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { resolveAllImagesPartId } from './annotationTargetParts';
+import { getPartDisplayLabel } from './partImageRefs';
 
 /**
  * Which part an annotation action reads from and saves to.
@@ -37,6 +38,13 @@ export default function useAnnotationTargetParts({
     return partsById.get(partId) || null;
   }, [imageRefs, isAllImagesSelection, partIdByAnnotationId, partsById, selectedImageRef, selectedPart]);
 
+  // Replaces the whole annotation id -> part id map (View All Images load).
+  const replaceAnnotationParts = useCallback((nextMap) => {
+    setPartIdByAnnotationId((previous) => (
+      JSON.stringify(previous) === JSON.stringify(nextMap) ? previous : nextMap
+    ));
+  }, []);
+
   const recordAnnotationPart = useCallback((annotationId, partId) => {
     if (annotationId === undefined || annotationId === null || !partId) return;
     setPartIdByAnnotationId((previous) => (
@@ -51,18 +59,20 @@ export default function useAnnotationTargetParts({
     : Boolean(selectedPart);
   const otherAnnotationTargetPart = annotationToolsAvailable ? resolveAnnotationPart() : null;
 
+  // Part label shown on each annotation row; View All Images only.
   const getAnnotationPartLabel = useCallback((annotationId) => {
     if (!isAllImagesSelection) return '';
     const part = partsById.get(String(partIdByAnnotationId[String(annotationId)] || ''));
-    return String(part?.display_name || part?.serial_number || '').trim();
+    return part ? getPartDisplayLabel(part) : '';
   }, [isAllImagesSelection, partIdByAnnotationId, partsById]);
 
   return {
     annotationToolsAvailable,
     getAnnotationPartLabel,
+    otherAnnotationTargetLabel: otherAnnotationTargetPart ? getPartDisplayLabel(otherAnnotationTargetPart) : '',
     otherAnnotationTargetPart,
     recordAnnotationPart,
+    replaceAnnotationParts,
     resolveAnnotationPart,
-    setPartIdByAnnotationId,
   };
 }

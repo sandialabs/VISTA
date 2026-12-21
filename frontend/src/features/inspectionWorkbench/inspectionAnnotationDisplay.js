@@ -150,6 +150,15 @@ export function getBoxAnnotationsByImageId(annotations) {
   }, {});
 }
 
+// The inspection item whose source matches `source` ({ resource, resourceId }), or null.
+export function findInspectionItemBySource(items, source) {
+  if (!source || !Array.isArray(items)) return null;
+  return items.find((item) => (
+    item.source?.resource === source.resource
+    && String(item.source?.resourceId || '') === String(source.resourceId || '')
+  )) || null;
+}
+
 export function getInspectionOverlayStyleTarget(item) {
   if (!item) return null;
   if (item.source?.resource === 'annotation') {

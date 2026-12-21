@@ -400,7 +400,8 @@ export function getPartImageRefs(part, projectImageLookup = {}) {
   return refs;
 }
 
-function getPartDisplayLabel(part) {
+// Display name, else serial number, else id (the label View All Images tiles show).
+export function getPartDisplayLabel(part) {
   return String(part?.display_name || part?.serial_number || part?.id || '').trim();
 }
 
