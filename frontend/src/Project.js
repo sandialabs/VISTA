@@ -151,6 +151,7 @@ function Project({ currentUserGroups = [], currentUser = null }) {
           handleMetadataAssociationsChanged={dataHandlers.handleMetadataAssociationsChanged}
           handlePartsUnloaded={dataHandlers.handlePartsUnloaded}
           handleProjectCollectionsChanged={dataHandlers.handleProjectCollectionsChanged}
+          handleProjectPartsChanged={dataHandlers.handleProjectPartsChanged}
           handleProjectDataTabChange={tabs.handleProjectDataTabChange}
           handleProjectMetadataLoaded={record.handleProjectMetadataLoaded}
           handleUploadComplete={dataHandlers.handleUploadComplete}

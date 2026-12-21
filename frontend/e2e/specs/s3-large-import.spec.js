@@ -122,6 +122,7 @@ test.describe('large S3 project import', () => {
       'true',
     );
 
+    await page.getByRole('button', { name: /Advanced Settings/ }).click();
     await page.getByLabel('S3 URL (Optional)').fill('s3://source-bucket/incoming');
     await page.getByRole('button', { name: 'Load Files from S3' }).click();
 

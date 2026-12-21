@@ -68,6 +68,22 @@ export default function useProjectUploadHandlers({
     return refreshProjectCounts({ requestProjectId: projectId });
   }, [isCurrent, markProjectCollectionsStale, projectId, refreshProjectCounts, routeOwner]);
 
+  // Image-to-part assignments, part create/delete and batch moves only change
+  // part records (part.metadata.source_images, part.batch_id); image records
+  // are untouched, so only parts and the summary counts are reloaded. Tabs stay
+  // mounted while this runs in the background.
+  const handleProjectPartsChanged = useCallback(async () => {
+    const owner = routeOwner;
+    if (!isCurrent(owner)) return 'stale';
+    markProjectCollectionsStale({ images: false, parts: true });
+    const [partsResult, countsResult] = await Promise.all([
+      reconcileProjectParts(),
+      refreshProjectCounts({ requestProjectId: projectId }),
+    ]);
+    if (!isCurrent(owner)) return 'stale';
+    return partsResult === true && countsResult === 'fresh' ? 'fresh' : 'error';
+  }, [isCurrent, markProjectCollectionsStale, projectId, reconcileProjectParts, refreshProjectCounts, routeOwner]);
+
   const handlePartsUnloaded = useCallback(async () => {
     const owner = routeOwner;
     if (!isCurrent(owner)) return 'stale';
@@ -116,6 +132,7 @@ export default function useProjectUploadHandlers({
     handleMetadataAssociationsChanged,
     handlePartsUnloaded,
     handleProjectCollectionsChanged,
+    handleProjectPartsChanged,
     handleUploadComplete,
   };
 }

@@ -6,13 +6,27 @@ import ProjectDataExportPanel from '../../components/ProjectDataExportPanel';
 import ImagesToPartsTab from '../../components/ImagesToPartsTab';
 import BatchesTab from '../../components/BatchesTab';
 import RemoveImagesTab from '../../components/RemoveImagesTab';
-import UnloadPartsTab from '../../components/UnloadPartsTab';
 import OverlaysTab from '../../components/OverlaysTab';
 import MetadataManagerTab from '../metadataManager/MetadataManagerTab';
 import { IngestValidationPanel, RecentlyDeletedOverlaysPanel } from './ProjectDataActionPanels';
 import { resolveProjectCollectionReadiness } from './projectDataUtils';
 import { LazyProjectDataState } from './projectTabs';
 import { isProjectReadOnly } from '../../utils/projectLock';
+
+// Shown above a tab that stays mounted with its last loaded data after a
+// background refresh failed, so the user knows the view may be out of date.
+function BackgroundRefreshError({ error, onRetry }) {
+  if (!error) return null;
+  return (
+    <div className="alert alert-warning project-data-refresh-warning" role="alert">
+      <span>
+        Your changes were saved, but the latest project data could not be loaded ({error}).
+        The view below may be out of date.
+      </span>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Retry</button>
+    </div>
+  );
+}
 
 // Project Data main tab: summary, subtab bar, and the active subtab. Memoized
 // so unrelated Project state changes do not re-render the data tabs.
@@ -25,6 +39,7 @@ function ProjectDataPanel({
   handleMetadataAssociationsChanged,
   handlePartsUnloaded,
   handleProjectCollectionsChanged,
+  handleProjectPartsChanged,
   handleProjectDataTabChange,
   handleProjectMetadataLoaded,
   handleUploadComplete,
@@ -50,7 +65,7 @@ function ProjectDataPanel({
   const {
     completeProjectCollectionsAvailable,
     completeProjectCollectionsError,
-    completeProjectCollectionsReady,
+    completeProjectCollectionsLoaded,
     projectImagesReady,
     projectPartsAvailable,
     projectPartsReady,
@@ -89,15 +104,8 @@ function ProjectDataPanel({
                   onUploadComplete={handleUploadComplete}
                   onProjectMetadataLoaded={handleProjectMetadataLoaded}
                   setError={setActiveProjectError}
-                />
-              </div>
-              <div className="export-section">
-                <ProjectDataExportPanel
-                  projectId={projectId}
-                  projectName={project?.name}
-                  counts={dataCounts}
-                  setError={setActiveProjectError}
-                  onImportComplete={handleBundleImportComplete}
+                  dataCounts={dataCounts}
+                  onBundleImportComplete={handleBundleImportComplete}
                 />
               </div>
             </div>
@@ -109,7 +117,20 @@ function ProjectDataPanel({
         </div>
       )}
 
-      {activeProjectDataTab === 'batches' && !projectPartsReady && (
+      {activeProjectDataTab === 'export_data' && (
+        <div className="project-data-tab-panel" role="tabpanel" aria-label="Export Data">
+          <div className="project-data-export-tab">
+            <ProjectDataExportPanel
+              projectId={projectId}
+              projectName={project?.name}
+              counts={dataCounts}
+              setError={setActiveProjectError}
+            />
+          </div>
+        </div>
+      )}
+
+      {activeProjectDataTab === 'batches' && !projectPartsAvailable && (
         <LazyProjectDataState
           label="Batches"
           error={projectPartsState.error}
@@ -117,17 +138,20 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'batches' && projectPartsReady && (
-        <BatchesTab
-          projectId={projectId}
-          parts={projectParts}
-          onAssignmentsChanged={handleProjectCollectionsChanged}
-          setError={setActiveProjectError}
-          onInspectBatch={handleInspectBatch}
-        />
+      {activeProjectDataTab === 'batches' && projectPartsAvailable && (
+        <>
+          <BackgroundRefreshError error={projectPartsState.error} onRetry={loadProjectParts} />
+          <BatchesTab
+            projectId={projectId}
+            parts={projectParts}
+            onAssignmentsChanged={handleProjectPartsChanged}
+            setError={setActiveProjectError}
+            onInspectBatch={handleInspectBatch}
+          />
+        </>
       )}
 
-      {activeProjectDataTab === 'images_to_parts' && !completeProjectCollectionsReady && (
+      {activeProjectDataTab === 'images_to_parts' && !completeProjectCollectionsLoaded && (
         <LazyProjectDataState
           label="Images to Parts"
           error={completeProjectCollectionsError}
@@ -135,14 +159,19 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'images_to_parts' && completeProjectCollectionsReady && (
-        <ImagesToPartsTab
-          projectId={projectId}
-          parts={projectParts}
-          images={projectImages}
-          onAssignmentsChanged={handleProjectCollectionsChanged}
-          setError={setActiveProjectError}
-        />
+      {activeProjectDataTab === 'images_to_parts' && completeProjectCollectionsLoaded && (
+        <>
+          <BackgroundRefreshError error={completeProjectCollectionsError} onRetry={retryCompleteCollections} />
+          <ImagesToPartsTab
+            projectId={projectId}
+            parts={projectParts}
+            images={projectImages}
+            onAssignmentsChanged={handleProjectPartsChanged}
+            onPartsUnloaded={handlePartsUnloaded}
+            readOnly={isProjectReadOnly(project)}
+            setError={setActiveProjectError}
+          />
+        </>
       )}
 
       {activeProjectDataTab === 'overlays' && !completeProjectCollectionsAvailable && (
@@ -182,24 +211,7 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'unload_parts' && !projectPartsAvailable && (
-        <LazyProjectDataState
-          label="Unload Parts"
-          error={projectPartsState.error}
-          onRetry={loadProjectParts}
-        />
-      )}
-
-      {activeProjectDataTab === 'unload_parts' && projectPartsAvailable && (
-        <UnloadPartsTab
-          projectId={projectId}
-          parts={projectParts}
-          onPartsUnloaded={handlePartsUnloaded}
-          setError={setActiveProjectError}
-        />
-      )}
-
-      {activeProjectDataTab === 'remove_images' && !completeProjectCollectionsReady && (
+      {activeProjectDataTab === 'remove_images' && !completeProjectCollectionsLoaded && (
         <LazyProjectDataState
           label="Unload Images"
           error={completeProjectCollectionsError}
@@ -207,14 +219,17 @@ function ProjectDataPanel({
         />
       )}
 
-      {activeProjectDataTab === 'remove_images' && completeProjectCollectionsReady && (
-        <RemoveImagesTab
-          projectId={projectId}
-          parts={projectParts}
-          images={projectImages}
-          onImagesRemoved={handleProjectCollectionsChanged}
-          setError={setActiveProjectError}
-        />
+      {activeProjectDataTab === 'remove_images' && completeProjectCollectionsLoaded && (
+        <>
+          <BackgroundRefreshError error={completeProjectCollectionsError} onRetry={retryCompleteCollections} />
+          <RemoveImagesTab
+            projectId={projectId}
+            parts={projectParts}
+            images={projectImages}
+            onImagesRemoved={handleProjectCollectionsChanged}
+            setError={setActiveProjectError}
+          />
+        </>
       )}
 
       {activeProjectDataTab === 'recently_deleted' && (
