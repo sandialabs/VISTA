@@ -26,7 +26,13 @@ export function AnnotationsPane(props) {
     cropBoxAnnotation,
     openInspectionItemConfigModal,
     deleteMeasurementAnnotation,
+    isAllImagesSelection = false,
+    // Defaults keep the View Parts behavior for callers that pass neither.
+    annotationToolsAvailable = Boolean(selectedPart),
+    otherAnnotationTargetPart = selectedPart,
+    getAnnotationPartLabel = () => '',
   } = props;
+  const otherTargetLabel = otherAnnotationTargetPart?.display_name || otherAnnotationTargetPart?.serial_number || '';
   const [annotationListTab, setAnnotationListTab] = useState('all');
   const listItems = annotationListTab === 'image' ? selectedImageAnnotationItems : inspectionAnnotationItems;
   return (
@@ -43,14 +49,18 @@ export function AnnotationsPane(props) {
 	          />
 	          Show annotations
 	        </label>
-	        <p className="muted">For selected part: {selectedPart?.serial_number || 'No part selected'}</p>
+	        <p className="muted">
+	          {isAllImagesSelection
+	            ? 'All parts: new annotations are saved to the part of the image they are drawn on.'
+	            : `For selected part: ${selectedPart?.serial_number || 'No part selected'}`}
+	        </p>
 	        {!readOnly && <div className="annotation-tool-buttons" aria-label="Annotation tools">
 	          <button
 	            type="button"
 	            className={`btn btn-secondary ${annotationToolMode === 'measure' ? 'active' : ''}`}
 	            aria-label="Measure on tiles"
 	            onClick={() => setTileAnnotationMode('measure')}
-	            disabled={!selectedPart}
+	            disabled={!annotationToolsAvailable}
 	          >
 	            Measure
 	          </button>
@@ -59,7 +69,7 @@ export function AnnotationsPane(props) {
 	            className={`btn btn-secondary ${annotationToolMode === 'box' ? 'active' : ''}`}
 	            aria-label={projectType === 'PT3' ? 'Draw box on MPR slices' : 'Draw box on tiles'}
 	            onClick={() => setTileAnnotationMode('box')}
-	            disabled={!selectedPart}
+	            disabled={!annotationToolsAvailable}
 	          >
 	            Draw box
 	          </button>
@@ -69,7 +79,7 @@ export function AnnotationsPane(props) {
               className={`btn btn-secondary ${annotationToolMode === 'crop' ? 'active' : ''}`}
               aria-label="New Crop on tiles"
               onClick={() => setTileAnnotationMode('crop')}
-              disabled={!selectedPart}
+              disabled={!annotationToolsAvailable}
             >
               New Crop
             </button>
@@ -91,7 +101,10 @@ export function AnnotationsPane(props) {
 	            onClick={() => {
 	              openOtherAnnotationModal();
 	            }}
-	            disabled={!selectedPart}
+	            disabled={!otherAnnotationTargetPart}
+	            title={isAllImagesSelection
+	              ? (otherTargetLabel ? `Saved to part ${otherTargetLabel}` : 'Select an image to choose its part')
+	              : undefined}
 	          >
 	            Other
 	          </button>
@@ -185,6 +198,9 @@ export function AnnotationsPane(props) {
                       <span className="annotation-entry-meta">
                         {annotation?.geometry?.segment?.axis || 'axial'} slices {annotation?.geometry?.segment?.min_slice ?? 0}-{annotation?.geometry?.segment?.max_slice ?? 0}
                       </span>
+                    )}
+                    {isAnnotation && getAnnotationPartLabel(annotation.id) && (
+                      <span className="annotation-entry-meta">Part {getAnnotationPartLabel(annotation.id)}</span>
                     )}
                     {isAnnotation ? (
                       <>

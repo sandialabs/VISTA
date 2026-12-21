@@ -840,6 +840,14 @@ function mockWorkbenchFetch({
       annotationsByPart[partId] = [created, ...(annotationsByPart[partId] || [])];
       return Promise.resolve({ ok: true, json: async () => created });
     }
+    if (/\/api\/projects\/[^/]+\/annotations(?:\?|$)/.test(url) && (!options.method || options.method === 'GET')) {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          parts: mutableParts.map((part) => ({ part_id: part.id, annotations: annotationsByPart[part.id] || [] })),
+        }),
+      });
+    }
     if (url.includes('/annotations') && (!options.method || options.method === 'GET')) {
       const segments = url.split('?')[0].split('/');
       const partId = segments[segments.length - 2];
@@ -9486,5 +9494,138 @@ describe('InspectionWorkbenchPanel', () => {
       expect(label).toHaveAttribute('paint-order', 'stroke');
       expect(['start', 'middle', 'end']).toContain(label.getAttribute('text-anchor'));
     });
+  });
+});
+
+describe('View All Images annotations', () => {
+  const allImagesPart = (id, label, prefix, annotations) => ({
+    id,
+    batch_id: 'batch-all',
+    serial_number: `SN-${label}`,
+    display_name: `Part ${label}`,
+    review_state: 'unreviewed',
+    metadata: {
+      configured_views: ['top'],
+      modalities: ['optical'],
+      view_images: { top: `${prefix}-top.png` },
+      source_images: [
+        { filename: `${prefix}-top.png`, image_id: `${prefix}-top`, side: 'top', modality: 'optical', overlay: false },
+      ],
+      annotations,
+    },
+  });
+  const boxAnnotation = (id, imageId, comment) => ({
+    id,
+    image_id: imageId,
+    annotation_kind: 'bounding_box',
+    defect_class: 'Bounding Box',
+    comment,
+    modality: 'optical',
+    disposition: 'open',
+    hidden: false,
+    geometry: { box: { x: 10, y: 10, width: 40, height: 30, image_width: 400, image_height: 200 } },
+    created_by: 'seed-user@example.com',
+    created_at: '2026-03-28T11:00:00Z',
+    updated_by: 'seed-user@example.com',
+    updated_at: '2026-03-28T11:00:00Z',
+  });
+  const renderAllImages = async () => {
+    mockWorkbenchFetch({
+      user: 'all-images-annotations',
+      batches: [{ id: 'batch-all', name: 'Batch All' }],
+      parts: [
+        allImagesPart('part-all-a', 'A', 'alpha', [boxAnnotation('ann-a', 'alpha-top', 'alpha scratch')]),
+        allImagesPart('part-all-b', 'B', 'beta', [boxAnnotation('ann-b', 'beta-top', 'beta dent')]),
+      ],
+      workspaceState: {
+        selected_batch_id: 'batch-all',
+        selected_part_id: '__all_parts__',
+        inspector: { image_enabled: true, modalities: ['optical'], view_name: 'top' },
+      },
+      projectConfiguration: { image_modalities: [{ id: 'optical', label: 'Optical' }] },
+    });
+    render(<InspectionWorkbenchPanel projectId="proj-1" projectType="PT1" />);
+    const viewAllImagesTab = await screen.findByRole('tab', { name: 'View All Images' });
+    fireEvent.click(viewAllImagesTab);
+    await waitFor(() => expect(viewAllImagesTab).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(screen.getByAltText('beta-top.png view')).toBeInTheDocument());
+    await waitFor(() => {
+      expect(screen.getByTestId('annotation-list')).toHaveTextContent('alpha scratch');
+      expect(screen.getByTestId('annotation-list')).toHaveTextContent('beta dent');
+    });
+  };
+  const requests = (method, fragment) => global.fetch.mock.calls.filter((call) => (
+    (call[1]?.method || 'GET') === method && String(call[0]).includes(fragment)
+  ));
+
+  test('enables the annotation tools and lists every part\'s annotations with its part', async () => {
+    await renderAllImages();
+    expect(requests('GET', '/api/projects/proj-1/annotations').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Measure on tiles' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Draw box on tiles' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'New Crop on tiles' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Other' })).toBeEnabled();
+    expect(screen.getByTestId('annotation-controls')).toHaveTextContent('All parts');
+    const list = screen.getByTestId('annotation-list');
+    expect(list).toHaveTextContent('Part Part A');
+    expect(list).toHaveTextContent('Part Part B');
+  });
+
+  test('saves a box drawn on a tile to the part that owns the tile', async () => {
+    await renderAllImages();
+    const tileImage = screen.getByAltText('beta-top.png view');
+    Object.defineProperty(tileImage, 'naturalWidth', { configurable: true, value: 400 });
+    Object.defineProperty(tileImage, 'naturalHeight', { configurable: true, value: 200 });
+    tileImage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200, right: 400, bottom: 200 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box on tiles' }));
+    fireCoordinatePointerEvent(tileImage, 'pointerdown', { clientX: 50, clientY: 30, button: 0, pointerId: 7 });
+    fireCoordinatePointerEvent(tileImage, 'pointermove', { clientX: 150, clientY: 90, pointerId: 7 });
+    fireCoordinatePointerEvent(tileImage, 'pointerup', { clientX: 150, clientY: 90, button: 0, pointerId: 7 });
+
+    await waitFor(() => expect(requests('POST', '/annotations')).toHaveLength(1));
+    const [url, options] = requests('POST', '/annotations')[0];
+    expect(url).toBe('/api/projects/proj-1/parts/part-all-b/annotations');
+    expect(JSON.parse(options.body).image_id).toBe('beta-top');
+    await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('5.00 x 3.00 mmPart Part B'));
+    expect(requests('POST', '/parts/part-all-a/annotations')).toHaveLength(0);
+  });
+
+  test('edits, hides and deletes each annotation on its own part', async () => {
+    await renderAllImages();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide bounding box beta dent' }));
+    await waitFor(() => expect(requests('PATCH', '/annotations/ann-b')).toHaveLength(1));
+    expect(requests('PATCH', '/annotations/ann-b')[0][0]).toBe('/api/projects/proj-1/parts/part-all-b/annotations/ann-b');
+    expect(JSON.parse(requests('PATCH', '/annotations/ann-b')[0][1].body)).toEqual({ hidden: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit annotation alpha scratch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit annotation' });
+    fireEvent.change(within(dialog).getByLabelText('Edit annotation comment'), { target: { value: 'alpha scratch edited' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(requests('PATCH', '/annotations/ann-a')).toHaveLength(1));
+    expect(requests('PATCH', '/annotations/ann-a')[0][0]).toBe('/api/projects/proj-1/parts/part-all-a/annotations/ann-a');
+    await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('alpha scratch edited'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete annotation alpha scratch edited' }));
+    await waitFor(() => expect(requests('DELETE', '/annotations/ann-a')).toHaveLength(1));
+    expect(requests('DELETE', '/annotations/ann-a')[0][0]).toBe('/api/projects/proj-1/parts/part-all-a/annotations/ann-a');
+    await waitFor(() => expect(screen.getByTestId('annotation-list')).not.toHaveTextContent('alpha scratch'));
+    expect(screen.getByTestId('annotation-list')).toHaveTextContent('beta dent');
+  });
+
+  test('saves an Other annotation to the selected image\'s part', async () => {
+    await renderAllImages();
+    fireEvent.click(screen.getByAltText('beta-top.png view'));
+    const fullscreenClose = screen.queryByRole('button', { name: /close/i });
+    if (fullscreenClose) fireEvent.click(fullscreenClose);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('title', 'Saved to part Part B'));
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    fireEvent.change(screen.getByLabelText('Annotation defect type'), { target: { value: 'Other' } });
+    fireEvent.change(screen.getByPlaceholderText('annotation modality'), { target: { value: 'optical' } });
+    fireEvent.change(screen.getByPlaceholderText('annotation comment'), { target: { value: 'beta note' } });
+    fireEvent.click(screen.getByRole('button', { name: /save annotation/i }));
+    await waitFor(() => expect(requests('POST', '/annotations')).toHaveLength(1));
+    expect(requests('POST', '/annotations')[0][0]).toBe('/api/projects/proj-1/parts/part-all-b/annotations');
+    await waitFor(() => expect(screen.getByTestId('annotation-list')).toHaveTextContent('beta note'));
   });
 });

@@ -81,6 +81,7 @@ import { AnnotationsPane } from '../features/inspectionWorkbench/AnnotationsPane
 import { AnnotationEditModal } from '../features/inspectionWorkbench/AnnotationEditModal';
 import { WorkbenchUtilityModal } from '../features/inspectionWorkbench/WorkbenchUtilityModal';
 import { OtherAnnotationModal } from '../features/inspectionWorkbench/OtherAnnotationModal';
+import useAnnotationTargetParts from '../features/inspectionWorkbench/useAnnotationTargetParts';
 import { useFullscreenAnnotationPointer } from '../features/inspectionWorkbench/useFullscreenAnnotationPointer';
 import { useFullscreenAnnotationTools } from '../features/inspectionWorkbench/useFullscreenAnnotationTools';
 import { useMprAnnotationPointer } from '../features/inspectionWorkbench/useMprAnnotationPointer';
@@ -348,6 +349,7 @@ function InspectionWorkbenchPanel({
 
   const {
     activePartMutationGeneration,
+    activePartMutationScope,
     isActivePartMutation,
     mutateAnnotation,
   } = useAnnotationMutation({
@@ -410,6 +412,10 @@ function InspectionWorkbenchPanel({
   } = useInspectionImageSelection({
     selectedPartImageRefs,
   });
+  const annotationTargets = useAnnotationTargetParts({
+    isAllImagesSelection, projectType, selectedPart, parts, imageRefs: selectedPartImageRefs, selectedImageRef,
+  });
+  const { resolveAnnotationPart } = annotationTargets;
 
   useInspectionLaunchFilters({
     appliedLaunchFiltersSignatureRef,
@@ -590,6 +596,8 @@ function InspectionWorkbenchPanel({
   });
 
   useInspectionAnnotationSync({
+    allImagesParts: filteredParts,
+    setPartIdByAnnotationId: annotationTargets.setPartIdByAnnotationId,
     annotations, annotationsMutationRevisionRef,
     fullscreenBoundsEditAnnotationId: fullscreenSession.fullscreenBoundsEditAnnotationId,
     inspectionAnnotationItems, isAllImagesSelection, projectId, selectedAnnotationId,
@@ -650,7 +658,8 @@ function InspectionWorkbenchPanel({
     cancelAnnotationDraft,
     setAnnotations,
     setSelectedAnnotationId,
-    selectedPart,
+    resolveAnnotationPart,
+    recordAnnotationPart: annotationTargets.recordAnnotationPart,
     annotationDraft,
     customDefectTypeDraft,
     enabledModalities,
@@ -664,6 +673,7 @@ function InspectionWorkbenchPanel({
     annotations,
     fullscreenSession,
     activePartMutationGeneration,
+    activePartMutationScope,
     deleteSegmentationSegment: segmentationWorkbench.deleteSegment,
     isActivePartMutation,
     annotationEditDraft,
@@ -674,7 +684,7 @@ function InspectionWorkbenchPanel({
   });
   const { createCropChildImage, cropBoxAnnotation, updateCropChildSubtitle } = useInspectionCropActions({
     readOnly,
-    selectedPart,
+    resolveAnnotationPart,
     projectImageLookup,
     setError,
     projectId,
@@ -687,10 +697,10 @@ function InspectionWorkbenchPanel({
   });
 
   const { setInspectionItemVisibility } = useInspectionItemVisibility({
-    isAllImagesSelection,
-    selectedPart,
+    resolveAnnotationPart,
     projectId,
     activePartMutationGeneration,
+    activePartMutationScope,
     readOnly,
     setAnnotations,
     segmentVisibility: segmentationWorkbench.segmentVisibility,
@@ -856,7 +866,10 @@ function InspectionWorkbenchPanel({
     inspectionHierarchy, openInspectionItemConfigModal, openOtherAnnotationModal, projectId,
     projectImageLookup, projectType, readOnly, selectInspectionAnnotationItem, selectedInspectionItem,
     selectedPart, setAnnotationsVisible, setInspectionItemVisibility, setTileAnnotationMode,
-    selectedImageAnnotationItems,
+    selectedImageAnnotationItems, isAllImagesSelection,
+    annotationToolsAvailable: annotationTargets.annotationToolsAvailable,
+    otherAnnotationTargetPart: annotationTargets.otherAnnotationTargetPart,
+    getAnnotationPartLabel: annotationTargets.getAnnotationPartLabel,
   });
   const annotationEditModalProps = buildAnnotationEditModalProps({
     annotationEditDraft, annotationEditModalVisible, annotations, closeAnnotationEditModal,
@@ -1023,7 +1036,7 @@ function InspectionWorkbenchPanel({
         annotationDraft={annotationDraft}
         setAnnotationDraft={setAnnotationDraft}
         configuredDefectTypes={configuredDefectTypes}
-        selectedPart={selectedPart}
+        selectedPart={annotationTargets.otherAnnotationTargetPart}
         createAnnotation={createAnnotation}
       />
       <AnnotationEditModal {...annotationEditModalProps} />

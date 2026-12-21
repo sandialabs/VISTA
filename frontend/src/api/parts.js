@@ -16,6 +16,11 @@ export function fetchPartAnnotations(projectId, partId, options = {}) {
   return apiJson(projectPartPath(projectId, partId, '/annotations'), options);
 }
 
+// Every part's annotations in one request (View All Images): { parts: [{ part_id, annotations }] }.
+export function fetchProjectAnnotations(projectId, options = {}) {
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/annotations`, options);
+}
+
 // Every Pass / Reset / Reject state change of a part, newest first.
 export function fetchPartReviewHistory(projectId, partId, options = {}) {
   return apiJson(projectPartPath(projectId, partId, '/review-history'), options);

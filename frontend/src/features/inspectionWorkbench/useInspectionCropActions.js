@@ -18,12 +18,14 @@ import {
 
 /**
  * Crop child-image creation from a box, cropping an existing bounding-box
- * annotation, and crop subtitle edits. Uses no React hooks.
+ * annotation, and crop subtitle edits. Uses no React hooks. The crop goes to
+ * `resolveAnnotationPart(hints)`: the selected part on View Parts, the part of
+ * the cropped tile on View All Images.
  */
 export function useInspectionCropActions({
   readOnly,
   projectId,
-  selectedPart,
+  resolveAnnotationPart,
   projectImageLookup,
   setProjectImageLookup,
   setParts,
@@ -33,7 +35,7 @@ export function useInspectionCropActions({
   ensureEnabledModality,
   getAnnotationSourceImageIdForImage,
 }) {
-  const uploadCropChildImage = async ({ parent, cropBox, cropAnnotationId }) => {
+  const uploadCropChildImage = async ({ parent, cropBox, cropAnnotationId, selectedPart }) => {
     const { blob, naturalWidth, naturalHeight } = await renderCropImageBlob(parent.canonicalParentImageId, cropBox);
     const metadata = buildCropMetadata({ parent, cropAnnotationId, cropBox, naturalWidth, naturalHeight, selectedPart });
     const formData = new FormData();
@@ -48,13 +50,18 @@ export function useInspectionCropActions({
     return { createdImage, cropBbox: metadata.crop_bbox };
   };
 
-  const createCropChildImage = async ({ parentImageId, cropBox, cropAnnotationId = '', title = '' }) => {
+  const createCropChildImage = async ({
+    parentImageId, cropBox, cropAnnotationId = '', title = '', targetPart = null,
+  }) => {
     if (readOnly) return null;
+    const selectedPart = targetPart || resolveAnnotationPart({ imageId: parentImageId });
     if (!selectedPart?.id || !parentImageId || !isFiniteAnnotationBox(cropBox)) return null;
     const parent = resolveCropParent({ parentImageId, cropBox, title, selectedPart, projectImageLookup });
     setError(null);
     try {
-      const { createdImage, cropBbox } = await uploadCropChildImage({ parent, cropBox, cropAnnotationId });
+      const { createdImage, cropBbox } = await uploadCropChildImage({
+        parent, cropBox, cropAnnotationId, selectedPart,
+      });
       const sourceEntry = buildCropSourceEntry({ createdImage, parent, cropAnnotationId, cropBbox });
       setProjectImageLookup((prev) => upsertProjectImageRecord(prev, createdImage));
       setParts((prev) => appendCropSourceEntry(prev, selectedPart.id, sourceEntry));
@@ -69,10 +76,12 @@ export function useInspectionCropActions({
 
   const cropBoxAnnotation = async (annotation) => {
     if (readOnly) return;
-    if (!selectedPart?.id || !annotation?.id || !isBoundingBoxAnnotation(annotation)) return;
+    if (!annotation?.id || !isBoundingBoxAnnotation(annotation)) return;
     const cropBox = getAnnotationCropBox(annotation);
     if (!cropBox) return;
     const annotationImageId = getAnnotationSourceImageIdForImage(annotation.image_id || annotation.imageId || annotation?.geometry?.image_id);
+    const targetPart = resolveAnnotationPart({ annotationId: annotation.id, imageId: annotationImageId });
+    if (!targetPart?.id) return;
     if (!annotationImageId) throw new Error('Annotation source image is unavailable for crop');
     setCroppingAnnotationId(annotation.id);
     try {
@@ -80,6 +89,7 @@ export function useInspectionCropActions({
         parentImageId: annotationImageId,
         cropBox,
         cropAnnotationId: annotation.id,
+        targetPart,
         title: getCropImageTitle(annotation, (projectImageLookup[annotationImageId] || {}).filename || annotationImageId || 'image'),
       });
     } finally {
@@ -89,6 +99,7 @@ export function useInspectionCropActions({
 
   const updateCropChildSubtitle = async (entry, subtitle) => {
     if (readOnly) return;
+    const selectedPart = resolveAnnotationPart({ entry, imageId: entry?.imageId });
     if (!selectedPart?.id || !entry?.cropChild) return;
     const imageKey = String(entry.imageId || entry.imageRef || entry.filename || '');
     setParts((prev) => applyCropSubtitle(prev, selectedPart.id, imageKey, subtitle));

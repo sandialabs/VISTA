@@ -39,17 +39,20 @@ export default function useAnnotationMutation({
   );
 
   /**
-   * Create (no annotationId) or update (annotationId) an annotation on the
-   * selected part. Returns the saved annotation, `null` when rejected by a guard
-   * or when the request fails. `onSuccess(saved, partId)` runs only when the
-   * response still belongs to the active part; errors are reported through
-   * `setError` under the same condition.
+   * Create (no annotationId) or update (annotationId) an annotation on
+   * `targetPart` (View All Images passes the part that owns the tile or
+   * annotation), else on the selected part. Returns the saved annotation,
+   * `null` when rejected by a guard or when the request fails.
+   * `onSuccess(saved, partId)` runs only when the response still belongs to the
+   * view that sent it (same selection scope and generation); errors are
+   * reported through `setError` under the same condition.
    */
-  const mutateAnnotation = async ({ payload, annotationId = '', errorLabel, onSuccess }) => {
+  const mutateAnnotation = async ({ payload, annotationId = '', errorLabel, onSuccess, targetPart = null }) => {
     if (readOnly) return null;
-    if (!selectedPart?.id || String(selectedPart.id) === ALL_PARTS_ID) return null;
-    const mutationPartId = String(selectedPart.id);
-    const mutationScope = `${projectId}:${mutationPartId}`;
+    const part = targetPart || selectedPart;
+    if (!part?.id || String(part.id) === ALL_PARTS_ID) return null;
+    const mutationPartId = String(part.id);
+    const mutationScope = activePartMutationScope;
     const mutationGeneration = activePartMutationGeneration;
     try {
       const saved = await savePartAnnotation(projectId, mutationPartId, payload, annotationId, { readOnly, errorLabel });
@@ -63,5 +66,7 @@ export default function useAnnotationMutation({
     }
   };
 
-  return { activePartMutationGeneration, isActivePartMutation, mutateAnnotation };
+  return {
+    activePartMutationGeneration, activePartMutationScope, isActivePartMutation, mutateAnnotation,
+  };
 }

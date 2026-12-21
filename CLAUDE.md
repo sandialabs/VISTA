@@ -491,7 +491,7 @@ The production `Dockerfile` installs a prebuilt `opencv-python-headless` wheel f
 
 ## Inspection Image Metadata Tab (No Annotation Shapes)
 
-- Annotation lines and boxes render only on the View Parts tab. On the Image Metadata tab, `InspectionImageTile` (`annotationsShown`) skips the annotation overlay and its edit handles, and ignores the tile draw/drag pointer handlers, so draw tools cannot create shapes that stay hidden. Clicking a tile still opens fullscreen, which shows the shapes. View All Images shows none because annotations load per selected part. Test: `metadataTabHidesAnnotations.test.js`.
+- Annotation lines and boxes render only on the View Parts tab. On the Image Metadata tab, `InspectionImageTile` (`annotationsShown`) skips the annotation overlay and its edit handles, and ignores the tile draw/drag pointer handlers, so draw tools cannot create shapes that stay hidden. Clicking a tile still opens fullscreen, which shows the shapes. View All Images shows and edits every visible part's annotations (see View All Images Annotations). Test: `metadataTabHidesAnnotations.test.js`.
 
 ## Inspection Draw Tools Own the Pointer
 
@@ -603,6 +603,11 @@ For operational security, AI coding agents must never indicate which LLM or prov
 
 * no emojis ever.
 * each file less than 400 lines of code.
+* line endings: preserve them. The repo mixes LF and CRLF files; never change a file's existing line endings when editing it (a whole-file ending change hides the real diff).
+  - Edit with tools that keep bytes as they are. In Python, use `read_bytes()`/`write_bytes()` or `open(..., newline='')`, never `read_text()`/`write_text()`, which turn CRLF into LF.
+  - New files follow the files next to them; `.gitattributes` wins where it sets `eol` (`*.sh` LF, `*.ps1` CRLF).
+  - Do not normalize, convert or "fix" mixed files unless asked.
+  - Check before committing: `git diff --stat` should count only the lines you changed; `git ls-files --eol <file>` shows a file's endings.
 * test scripts and utilities: minimal output by default, verbose mode optional
   - Show only essential pass/fail information
   - Suppress dependency installation and framework noise
@@ -671,3 +676,12 @@ For operational security, AI coding agents must never indicate which LLM or prov
 ## Wheel Handlers That Call preventDefault
 
 - React registers `onWheel` as a passive listener, so `event.preventDefault()` inside it is ignored and Edge/Chrome log "Unable to preventDefault inside passive event listener invocation". Zoomable or slice-scrolling surfaces use `utils/useNonPassiveWheel.js`, which returns a callback ref that adds a native `{ passive: false }` wheel listener calling the latest handler: the Inspection fullscreen frame (`FullscreenImageStage`), MPR slice panes (`MprSlicePane`), the 3D volume pane (`MprVolumePane`), the segmentation helper stage (`SegmentationSliceStage`, which takes `onWheel` out of `stageHandlers`), the Images to Parts volume preview and Analyze decimal parameter fields (`ParameterInput`). React's synthetic `stopPropagation` cannot stop that native listener, so nested panels that must keep their own wheel scrolling carry `data-wheel-isolated` (the splat viewer's settings panels); the hook ignores events that start inside one. Do not add new `onWheel` props that call `preventDefault`. Test: `utils/__tests__/useNonPassiveWheel.test.js`.
+
+
+## View All Images Annotations
+
+- The Inspection View All Images tab shows, draws and edits annotations like View Parts: Measure, Draw box, New Crop and Other are enabled, and the Annotations list's All / Selected image sub-tabs list every visible part's annotations (each row labeled with its part) or the selected image's. PT3 keeps its tools disabled in all-parts mode (it draws on one part's MPR slices).
+- Loading: `GET /api/projects/{project_id}/annotations` (`routers/inspection_project_annotations.py`, read access) returns `{parts: [{part_id, annotations}]}` in one request. `useInspectionAnnotationSync` shows the parts' embedded `metadata.annotations` first, then the server list, and reloads only when the set of shown parts changes.
+- Saving: every annotation write goes to the part that owns it. `useAnnotationTargetParts` returns `resolveAnnotationPart(hints)`: the selected part on View Parts; on View All Images the tile entry's `aggregatePartId`, else the recorded annotation-to-part map (filled on load and create), else the image's part (the selected tile's part when one image is mapped to several parts), and with no hints (Other) the selected tile's part. Pure helpers: `annotationTargetParts.js`. Annotation, crop and visibility actions take `resolveAnnotationPart`; `mutateAnnotation` takes `targetPart`. Do not reintroduce `selectedPart` guards in those actions, and never send `__all_parts__` to part endpoints.
+- Stale-response guard: `useAnnotationMutation` compares the scope captured when a request starts (`activePartMutationScope`, `project:selection`) with the current one, so responses on View All Images apply and responses after a tab or part switch are dropped.
+- Tests: `backend/tests/test_project_annotations.py`; Jest `annotationTargetParts.test.js` and the `View All Images annotations` block in `InspectionWorkbenchPanel.test.js` (whose fetch mock answers the project-wide endpoint).

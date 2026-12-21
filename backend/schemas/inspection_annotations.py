@@ -178,3 +178,9 @@ class InspectionAnnotation(InspectionAnnotationBase):
 class InspectionAnnotationListResponse(BaseModel):
     part_id: uuid.UUID
     annotations: list[InspectionAnnotation]
+
+
+class InspectionProjectAnnotationsResponse(BaseModel):
+    """Every part's annotations in one response (Inspection View All Images)."""
+
+    parts: list[InspectionAnnotationListResponse]

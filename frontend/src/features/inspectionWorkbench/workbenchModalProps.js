@@ -23,6 +23,10 @@ export const buildAnnotationsPaneProps = (input) => ({
   cropBoxAnnotation: input.cropBoxAnnotation,
   openInspectionItemConfigModal: input.openInspectionItemConfigModal,
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
+  isAllImagesSelection: input.isAllImagesSelection,
+  annotationToolsAvailable: input.annotationToolsAvailable,
+  otherAnnotationTargetPart: input.otherAnnotationTargetPart,
+  getAnnotationPartLabel: input.getAnnotationPartLabel,
 });
 
 export const buildAnnotationEditModalProps = (input) => ({
