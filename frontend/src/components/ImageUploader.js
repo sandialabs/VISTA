@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, useReducer } from 'react';
-import FilenameMetadataExtractor from './FilenameMetadataExtractor';
+import FilenameDecoder from './FilenameDecoder';
 import AssociatedMetadataPanel from './AssociatedMetadataPanel';
+import ProjectBundleImportPanel from './ProjectBundleImportPanel';
 import UploadActionsPanel from './UploadActionsPanel';
 import {
   buildMetadataWithAssociatedReference,
@@ -10,7 +11,11 @@ import {
 } from '../utils/associatedMetadataFile';
 import S3ImportPanel from './S3ImportPanel';
 import ImageUploadDropArea from './ImageUploadDropArea';
-import { buildSavedFilenameExtractorConfig } from '../features/imageUpload/filenameExtractorConfig';
+import {
+  DEFAULT_DECODER_CONFIG,
+  buildFilenameDecoder,
+  countUnmatched,
+} from '../features/imageUpload/filenameDecoder';
 import { normalizeHierarchyMetadata } from '../features/imageUpload/inspectionPartIngest';
 import { formatUploadSize, getTotalUploadSizeBytes } from '../features/imageUpload/uploadFormatting';
 import { useDataOperationGuard } from '../features/imageUpload/useDataOperationGuard';
@@ -31,18 +36,22 @@ import {
 
 
 const S3_PICKER_PAGE_SIZE = 100;
-const DEFAULT_EXTRACTOR_INITIAL_CONFIG = { mode: 'simple', pattern: '_', keys: [] };
 
-function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onProjectMetadataLoaded, setError }) {
+function ImageUploader({
+  projectId,
+  projectType = 'PT1',
+  onUploadComplete,
+  onProjectMetadataLoaded,
+  setError,
+  dataCounts = {},
+  onBundleImportComplete,
+}) {
   const [isDragOver, setIsDragOver] = useState(false);
-  // Image projects have no saved filename convention, so the decoder starts
-  // from the session defaults.
-  const savedExtractorConfig = useMemo(
-    () => buildSavedFilenameExtractorConfig({ file_naming_scheme: null }),
-    [],
-  );
-  const [legacyExtractorConfig, setLegacyExtractorConfig] = useState(null);
-  const extractorConfig = legacyExtractorConfig || savedExtractorConfig;
+  // The decoder starts empty: nothing is extracted until a method is set up.
+  const [decoderConfig, setDecoderConfig] = useState(DEFAULT_DECODER_CONFIG);
+  const [decoderSampleName, setDecoderSampleName] = useState('');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [bundleImportBusy, setBundleImportBusy] = useState(false);
   const [uploadQueue, dispatchUploadQueue] = useReducer(uploadQueueReducer, initialUploadQueueState);
   const selectedFiles = uploadQueue.localFiles;
   const uploading = isQueueUploading(uploadQueue, UPLOAD_SOURCES.LOCAL);
@@ -134,6 +143,9 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
     resetAssociatedMetadataState();
     resetS3ListingState();
     setUploadMetadata('');
+    setDecoderConfig(DEFAULT_DECODER_CONFIG);
+    setDecoderSampleName('');
+    setAdvancedOpen(false);
     cancelledRef.current = false;
     finishUploadProgress();
 
@@ -151,13 +163,23 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
     projectId,
   ]);
 
-  const extractorPreviewFiles = useMemo(() => {
-    if (selectedFiles.length > 0) return [selectedFiles[0]];
-    const firstS3Object = s3Objects[0];
-    return firstS3Object
-      ? [{ name: firstS3Object.filename || firstS3Object.key }]
-      : [];
-  }, [s3Objects, selectedFiles]);
+  // Filenames to preview: the selected local files, otherwise the listed S3 objects.
+  const decoderSampleNames = useMemo(() => (
+    selectedFiles.length > 0
+      ? selectedFiles.map((file) => file.name)
+      : s3Objects.map((object) => object.filename || object.key)
+  ), [s3Objects, selectedFiles]);
+  const activeDecoderSampleName = decoderSampleNames.includes(decoderSampleName)
+    ? decoderSampleName
+    : (decoderSampleNames[0] || '');
+  const extractorConfig = useMemo(
+    () => buildFilenameDecoder(decoderConfig, { sampleFilenames: decoderSampleNames }),
+    [decoderConfig, decoderSampleNames],
+  );
+  const decoderUnmatchedCount = useMemo(
+    () => countUnmatched(extractorConfig, decoderSampleNames),
+    [extractorConfig, decoderSampleNames],
+  );
   const selectedS3KeySet = useMemo(() => new Set(selectedS3Keys), [selectedS3Keys]);
   const confirmedS3KeySet = useMemo(() => new Set(confirmedS3Keys), [confirmedS3Keys]);
   const globalS3SelectionKeys = useMemo(
@@ -194,10 +216,6 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
       return { reconciled: false, error };
     }
   }, [onUploadComplete]);
-
-  const handleExtractorChange = useCallback((config) => {
-    setLegacyExtractorConfig(config);
-  }, []);
 
   const applySelectedUploadFiles = useCallback(async (files) => {
     const allFiles = Array.from(files || []);
@@ -312,6 +330,22 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
     finishUploadProgress,
   });
 
+  // Advanced Settings opens by itself when anything inside is in use, so no
+  // active setting or warning is ever hidden.
+  const advancedInUse = Boolean(
+    s3Url.trim()
+    || loadingS3Files
+    || s3Objects.length > 0
+    || s3PickerOpen
+    || s3ReconciliationBlock
+    || importingS3Files
+    || associatedMetadataFile
+    || associatedMetadataError
+    || uploadMetadata.trim()
+    || bundleImportBusy
+  );
+  const advancedExpanded = advancedOpen || advancedInUse;
+
   const selectedFilesTotalBytes = getTotalUploadSizeBytes(selectedFiles);
   const selectedS3TotalBytes = getTotalUploadSizeBytes(
     s3Objects.filter((object) => selectedS3KeySet.has(object.key))
@@ -335,70 +369,98 @@ function ImageUploader({ projectId, projectType = 'PT1', onUploadComplete, onPro
             onFileChange={handleFileChange}
           />
 
-          <S3ImportPanel
-            s3Url={s3Url}
-            onS3UrlChange={setS3Url}
-            onLoadFiles={handleLoadS3Files}
-            loading={loadingS3Files}
-            reconciliationBlock={s3ReconciliationBlock}
-            onRetryReconciliation={handleRetryS3Reconciliation}
-            importing={importingS3Files}
-            pickerOpen={s3PickerOpen}
-            objects={s3Objects}
-            visibleObjects={visibleS3Objects}
-            selectedKeySet={selectedS3KeySet}
-            confirmedKeySet={confirmedS3KeySet}
-            selectedCount={selectedS3Keys.length}
-            selectedTotalBytes={selectedS3TotalBytes}
-            globalSelectionCount={globalS3SelectionKeys.length}
-            allGlobalSelected={allGlobalS3SelectionKeysSelected}
-            retryMode={s3RetrySelectionMode}
-            listingTruncated={s3ListingTruncated}
-            onToggleKey={handleToggleS3Key}
-            onToggleAll={handleToggleAllS3Keys}
-            pageIndex={activeS3PageIndex}
-            pageCount={s3PageCount}
-            pageStart={s3PageStart}
-            pageEnd={s3PageEnd}
-            onPageChange={(pageIndex) => dispatchUploadQueue({ type: 's3_page_changed', pageIndex })}
-            onImport={handleImportS3Files}
-            extractorValid={extractorConfig.isValid}
-            onClosePicker={() => dispatchUploadQueue({ type: 's3_picker_closed' })}
-            busy={dataOperationBusy}
-            formatSize={formatUploadSize}
-          />
-
           <div className="filename-decoder-utility">
-            <FilenameMetadataExtractor
-              files={extractorPreviewFiles}
-              onConfigChange={handleExtractorChange}
-              fileNamingScheme={null}
-              initialConfig={DEFAULT_EXTRACTOR_INITIAL_CONFIG}
-              title="Filename Regex & Delimiter Decoder"
+            <FilenameDecoder
+              config={decoderConfig}
+              onChange={setDecoderConfig}
+              decoder={extractorConfig}
+              sampleNames={decoderSampleNames}
+              sampleName={activeDecoderSampleName}
+              onSampleChange={setDecoderSampleName}
+              unmatchedCount={decoderUnmatchedCount}
             />
           </div>
 
-          <AssociatedMetadataPanel
-            busy={dataOperationBusy}
-            associatedMetadataFile={associatedMetadataFile}
-            onFileChange={handleAssociatedMetadataFileChange}
-            onLoadMetadata={handleLoadAssociatedMetadata}
-            parsing={associatedMetadataParsing}
-            saving={associatedMetadataSaving}
-            bundle={associatedMetadataBundle}
-            error={associatedMetadataError}
-            saved={associatedMetadataSaved}
-          />
+          <div className="upload-advanced-settings">
+            <button
+              type="button"
+              className="upload-advanced-toggle"
+              aria-expanded={advancedExpanded}
+              aria-controls="upload-advanced-settings-body"
+              onClick={() => setAdvancedOpen(!advancedExpanded)}
+            >
+              {advancedExpanded ? '▾' : '▸'} Advanced Settings
+            </button>
+            {advancedInUse && !advancedOpen ? (
+              <small className="muted upload-advanced-hint">Kept open because a setting inside is in use.</small>
+            ) : null}
+            {advancedExpanded ? (
+              <div id="upload-advanced-settings-body" className="upload-advanced-settings-body">
+                <S3ImportPanel
+                  s3Url={s3Url}
+                  onS3UrlChange={setS3Url}
+                  onLoadFiles={handleLoadS3Files}
+                  loading={loadingS3Files}
+                  reconciliationBlock={s3ReconciliationBlock}
+                  onRetryReconciliation={handleRetryS3Reconciliation}
+                  importing={importingS3Files}
+                  pickerOpen={s3PickerOpen}
+                  objects={s3Objects}
+                  visibleObjects={visibleS3Objects}
+                  selectedKeySet={selectedS3KeySet}
+                  confirmedKeySet={confirmedS3KeySet}
+                  selectedCount={selectedS3Keys.length}
+                  selectedTotalBytes={selectedS3TotalBytes}
+                  globalSelectionCount={globalS3SelectionKeys.length}
+                  allGlobalSelected={allGlobalS3SelectionKeysSelected}
+                  retryMode={s3RetrySelectionMode}
+                  listingTruncated={s3ListingTruncated}
+                  onToggleKey={handleToggleS3Key}
+                  onToggleAll={handleToggleAllS3Keys}
+                  pageIndex={activeS3PageIndex}
+                  pageCount={s3PageCount}
+                  pageStart={s3PageStart}
+                  pageEnd={s3PageEnd}
+                  onPageChange={(pageIndex) => dispatchUploadQueue({ type: 's3_page_changed', pageIndex })}
+                  onImport={handleImportS3Files}
+                  extractorValid={extractorConfig.isValid}
+                  onClosePicker={() => dispatchUploadQueue({ type: 's3_picker_closed' })}
+                  busy={dataOperationBusy}
+                  formatSize={formatUploadSize}
+                />
 
-          <div className="form-group">
-            <label htmlFor="metadata-input">Metadata (Optional JSON)</label>
-            <textarea
-              id="metadata-input"
-              rows="3"
-              placeholder='{"key": "value"}'
-              value={uploadMetadata}
-              onChange={(e) => setUploadMetadata(e.target.value)}
-            ></textarea>
+                <AssociatedMetadataPanel
+                  busy={dataOperationBusy}
+                  associatedMetadataFile={associatedMetadataFile}
+                  onFileChange={handleAssociatedMetadataFileChange}
+                  onLoadMetadata={handleLoadAssociatedMetadata}
+                  parsing={associatedMetadataParsing}
+                  saving={associatedMetadataSaving}
+                  bundle={associatedMetadataBundle}
+                  error={associatedMetadataError}
+                  saved={associatedMetadataSaved}
+                />
+
+                <div className="form-group">
+                  <label htmlFor="metadata-input">Metadata (Optional JSON)</label>
+                  <textarea
+                    id="metadata-input"
+                    rows="3"
+                    placeholder='{"key": "value"}'
+                    value={uploadMetadata}
+                    onChange={(e) => setUploadMetadata(e.target.value)}
+                  ></textarea>
+                </div>
+
+                <ProjectBundleImportPanel
+                  projectId={projectId}
+                  counts={dataCounts}
+                  setError={setError}
+                  onImportComplete={onBundleImportComplete}
+                  onBusyChange={setBundleImportBusy}
+                />
+              </div>
+            ) : null}
           </div>
 
           <UploadActionsPanel

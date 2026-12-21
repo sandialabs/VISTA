@@ -76,7 +76,7 @@ These guidelines are for AI coding agents (like GitHub Copilot Chat) working in 
 - Follow existing data‑fetching and state patterns:
   - Use the same API paths and payload shapes defined by backend routers/schemas.
   - Reuse helper components instead of duplicating UI logic for images, classes, and analyses.
-  - `FilenameMetadataExtractor.js` provides optional metadata extraction from filenames during upload (simple delimiter or regex mode). It is integrated into `ImageUploader.js` and merges extracted metadata with manually entered JSON (manual values take precedence).
+  - `FilenameDecoder.js` (with `features/imageUpload/filenameDecoder.js`) provides optional metadata extraction from filenames during upload (Simple (delimiter), Pattern or Regex, using the Images to Parts parsers). It is integrated into `ImageUploader.js` and merges extracted metadata with manually entered JSON (manual values take precedence).
 
 ## Production Report
 
@@ -96,7 +96,7 @@ Images can be organized into named groups (e.g., by part or serial number) using
 - List images supports `?group_id=` and `?ungrouped=true` filters.
 - Frontend: `GroupedImagesPage.js` (project groups overview), `GroupGalleryView.js` (gallery for one group), `ImageGroupPanel.js` (sidebar in ImageView).
 - `Project.js` calls `/api/projects/{id}/has-groups` on load; if true, renders `GroupedImagesPage` instead of the flat `ImageGallery`.
-- `ImageUploader.js` shows a "Use as Group Identifier" dropdown for non-PT1 projects when `FilenameMetadataExtractor` keys are configured.
+- `ImageUploader.js` keeps S3 import, Associate Metadata, manual JSON and bundle import in a collapsible Advanced Settings section; export is on the Project Data → Export Data tab.
 - Tests: `backend/tests/test_groups.py`.
 
 ## Proxy-Asserted Group Membership

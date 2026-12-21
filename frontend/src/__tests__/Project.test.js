@@ -71,13 +71,18 @@ jest.mock('../components/ProjectConfigurationPanel', () => {
   });
 });
 
-jest.mock('../components/ImageUploader', () => function MockImageUploader({ onUploadComplete, onProjectMetadataLoaded, setError }) {
+jest.mock('../components/ImageUploader', () => function MockImageUploader({ onUploadComplete, onProjectMetadataLoaded, setError, onBundleImportComplete }) {
   mockLatestUploadComplete = onUploadComplete;
   mockLatestMetadataLoaded = onProjectMetadataLoaded;
   mockLatestUploaderSetError = setError;
+  // Bundle import now lives in Load Images -> Advanced Settings (inside the uploader).
+  mockLatestBundleImportComplete = onBundleImportComplete;
   return (
     <div>
       <div>Image uploader</div>
+      <button type="button" onClick={() => onBundleImportComplete?.({ project: {} })}>
+        Complete mocked bundle import
+      </button>
       <button
         type="button"
         onClick={() => onUploadComplete?.(
@@ -154,14 +159,11 @@ jest.mock('../components/ProjectDataSummaryTab', () => ({ counts, loading }) => 
     {!loading && <div data-testid="project-data-counts">{JSON.stringify(counts)}</div>}
   </div>
 ));
-jest.mock('../components/ProjectDataExportPanel', () => function MockProjectDataExportPanel({ onImportComplete }) {
-  mockLatestBundleImportComplete = onImportComplete;
+jest.mock('../components/ProjectDataExportPanel', () => function MockProjectDataExportPanel({ counts }) {
   return (
     <div>
       <div>Project data export</div>
-      <button type="button" onClick={() => onImportComplete?.({ project: {} })}>
-        Complete mocked bundle import
-      </button>
+      <output data-testid="export-panel-counts">{JSON.stringify(counts || null)}</output>
     </div>
   );
 });
@@ -406,6 +408,36 @@ describe('Project image summary loading', () => {
     fireEvent.click(screen.getByRole('button', { name: /Back to Dashboard/ }));
     expect(mockNavigate).toHaveBeenCalledWith('/?ag=line-group&folder=f-sub');
     expect(JSON.parse(window.localStorage.getItem('vista.dashboard.recents.viewer@example.com.line-group'))).toEqual(['proj-1']);
+  });
+
+  test('Export Data is the last Project Data tab and Load Images no longer shows the export panel', async () => {
+    render(<Project />);
+    await screen.findByTestId('project-data-counts');
+    const tabs = within(screen.getByRole('tablist', { name: 'Project data sections' })).getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs[tabs.length - 1]).toBe('Export Data');
+    expect(screen.getByText('Image uploader')).toBeInTheDocument();
+    expect(screen.queryByText('Project data export')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Export Data' }));
+    expect(screen.getByRole('tabpanel', { name: 'Export Data' })).toHaveTextContent('Project data export');
+    expect(screen.getByTestId('export-panel-counts')).toHaveTextContent('"rawImages":2345');
+    expect(screen.queryByText('Image uploader')).not.toBeInTheDocument();
+    expect(global.fetch.mock.calls.some(([url]) => url === '/api/projects/proj-1/parts')).toBe(false);
+  });
+
+  test('archived projects still show Export Data but hide the uploader (and its import)', async () => {
+    const defaultFetch = global.fetch.getMockImplementation();
+    global.fetch.mockImplementation((url, options) => {
+      if (url === '/api/projects/proj-1') {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 'proj-1', name: 'Locked', project_type: 'PT1', is_archived: true }) });
+      }
+      return defaultFetch(url, options);
+    });
+    render(<Project />);
+    await screen.findByTestId('project-data-counts');
+    expect(screen.queryByText('Image uploader')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Export Data' }));
+    expect(screen.getByText('Project data export')).toBeInTheDocument();
   });
 
   test('loads lightweight project counts without fetching parts, exports, or image collections', async () => {

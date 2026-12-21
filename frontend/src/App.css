@@ -1866,8 +1866,34 @@ ul li:hover {
 }
 
 .project-data-upload-first {
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+}
+
+/* Export Data tab: same card look as the old side panel, width-limited. */
+.project-data-export-tab {
+  max-width: 760px;
+}
+
+.project-data-export-tab .card {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xl);
+}
+
+.project-data-export-tab .card-header {
+  background: linear-gradient(135deg, #0f172a 0%, #1f2937 100%);
+  color: white;
+  border-bottom: none;
+}
+
+.project-data-export-tab .card-header h2 {
+  color: white;
+}
+
+.project-data-export-tab .card-header h2::before {
+  content: "↓";
+  font-size: 1.25rem;
 }
 
 .project-data-upload-first .upload-section {
@@ -2611,6 +2637,105 @@ ul li:hover {
   font-size: 0.8125rem;
   color: var(--danger-color, #dc2626);
   margin-top: var(--space-1);
+}
+
+.filename-decoder .filename-grouping {
+  margin-top: 0;
+}
+
+.filename-decoder-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filename-decoder-piece {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 120px;
+  max-width: 100%;
+  padding: 5px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.filename-decoder-piece.has-key {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.filename-decoder-piece-label {
+  color: #64748b;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.filename-decoder-piece-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.filename-decoder-key {
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+}
+
+.filename-decoder-key.is-fixed {
+  border-style: dashed;
+  background: #f1f5f9;
+  color: #1e3a8a;
+  min-height: 1.6em;
+}
+
+.upload-advanced-settings {
+  margin: var(--space-4) 0;
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.upload-advanced-toggle {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: #0f172a;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.upload-advanced-toggle:hover,
+.upload-advanced-toggle:focus-visible {
+  background: #f8fafc;
+}
+
+.upload-advanced-hint {
+  display: block;
+  padding: 0 12px 6px;
+  font-size: 0.75rem;
+}
+
+.upload-advanced-settings-body {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--border-light, #e2e8f0);
+  padding-top: 12px;
+}
+
+.upload-advanced-settings-body .project-data-import-section {
+  border-top: 1px solid var(--border-light, #e2e8f0);
+  padding-top: 12px;
 }
 
 .filename-extractor-warning {
@@ -8431,6 +8556,7 @@ ul li:hover {
   margin-bottom: var(--space-3);
 }
 
+.project-data-import-section .modal-content,
 .project-data-export-card .modal-content {
   padding: var(--space-6);
 }

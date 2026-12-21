@@ -168,7 +168,7 @@ React application with component-based architecture:
   - `ClassManager.js`: Project-level class management
   - `MetadataManager.js`: Project metadata editor
   - `ImageDeletionControls.js`: Soft/hard deletion UI
-  - `FilenameMetadataExtractor.js`: Extracts key-value metadata from filenames during upload (simple delimiter or regex mode)
+  - `FilenameDecoder.js` + `features/imageUpload/filenameDecoder.js`: upload filename decoder (Simple (delimiter) / Pattern / Regex, shared parsers from `imagesToParts/filenameGrouping.js`); `FilenameMetadataExtractor.js` now only holds filename-convention helpers
   - `ImageUploader.js`: File upload with drag-and-drop, metadata entry, and filename metadata extraction
 
 ### Authentication & Authorization
@@ -322,7 +322,7 @@ Images within a project can be organized into named groups (by part number, seri
 - `ImageGroupPanel.js` -- sidebar panel in `ImageView.js` for viewing/changing group assignment
 - Routes: `/project/:id/group/:groupId` and `/project/:id/ungrouped`
 
-**Upload flow:** `ImageUploader.js` exposes a "Use as Group Identifier" dropdown when `FilenameMetadataExtractor` has keys configured. The selected key's extracted value is sent as `group_identifier` in the upload form, causing the backend to find-or-create the group and assign the image.
+**Upload flow:** `ImageUploader.js` shows the filename decoder, then a collapsible Advanced Settings section (S3 import, Associate Metadata, manual JSON, project bundle import). Images are assigned to parts later in Images to Parts; there is no group-identifier dropdown.
 
 **CRUD:** `utils/crud.py` contains all group CRUD functions including `get_or_create_image_group`, `get_aggregate_review_status_for_group`, and `has_image_groups`.
 

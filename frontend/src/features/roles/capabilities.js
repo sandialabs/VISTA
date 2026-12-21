@@ -54,6 +54,7 @@ const PROJECT_DATA_TAB_CAPABILITIES = {
   metadata: [CAP.METADATA_VIEW],
   remove_images: [CAP.DATA_UNLOAD],
   recently_deleted: [CAP.DATA_UNLOAD],
+  export_data: [CAP.DATA_UPLOAD],
 };
 
 function anyOf(capabilities, needed) {

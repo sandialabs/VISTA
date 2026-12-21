@@ -6,7 +6,7 @@ import { rolesResponse } from '../__fixtures__/rolesResponse';
 const MAIN_TABS = ['project_configuration', 'project_data', 'analyze', 'inspection', 'report'];
 const DATA_TABS = [
   'load_images', 'images_to_parts', 'overlays', 'metadata', 'batches',
-  'remove_images', 'recently_deleted',
+  'remove_images', 'recently_deleted', 'export_data',
 ];
 
 function capsFor(role) {
@@ -27,7 +27,7 @@ test('each role sees the main project tabs the spec allows', () => {
 
 test('Project Data subtabs follow upload, unload and metadata capabilities', () => {
   expect(visibleData('engineer')).toEqual(DATA_TABS);
-  expect(visibleData('technologist')).toEqual(['load_images', 'images_to_parts', 'overlays', 'batches']);
+  expect(visibleData('technologist')).toEqual(['load_images', 'images_to_parts', 'overlays', 'batches', 'export_data']);
   expect(visibleData('viewer')).toEqual(['metadata']);
   expect(visibleData('operator')).toEqual([]);
 });

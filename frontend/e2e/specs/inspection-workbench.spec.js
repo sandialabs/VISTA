@@ -32,7 +32,7 @@ function readMultipartJsonFilePart(bodyBuffer, fieldName) {
 }
 
 test.describe('Project Data load images layout', () => {
-  test('places Images to Parts before Batches and keeps upload left of compact export', async ({ page }) => {
+  test('places Images to Parts before Batches, Export Data last, and upload full width', async ({ page }) => {
     const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT1', scenario: 'basic' });
 
     await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
@@ -53,18 +53,14 @@ test.describe('Project Data load images layout', () => {
         && imagesToPartsTabBox.x < batchesTabBox.x
     ).toBeTruthy();
 
+    const subtabs = page.getByRole('tablist', { name: 'Project data sections' }).getByRole('tab');
+    await expect(subtabs.last()).toHaveText('Export Data');
+
     await expect(page.getByRole('heading', { name: 'Upload Images' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeVisible();
-    await expect(page.getByLabel('Advanced (Regex)')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Export Data' })).toBeVisible();
-    const uploadCardBox = await page.locator('.project-data-upload-first .upload-section').boundingBox();
-    const exportCardBox = await page.locator('.project-data-upload-first .export-section').boundingBox();
-    expect(
-      uploadCardBox
-        && exportCardBox
-        && uploadCardBox.x < exportCardBox.x
-        && uploadCardBox.width > exportCardBox.width
-    ).toBeTruthy();
+    await expect(page.getByRole('combobox', { name: 'Parsing method' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Advanced Settings/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('heading', { name: 'Export Data' })).toHaveCount(0);
 
     await page.locator('.project-data-tab-panel[aria-label="Load Images"]').screenshot({
       path: projectDataLayoutScreenshotPath,
@@ -176,10 +172,11 @@ test.describe('Project Data load images layout', () => {
     }));
     await page.locator('#file-input').setInputFiles(files);
     await expect(page.getByText('205 files selected (205 B)')).toBeVisible();
-    await expect(page.getByLabel('Delimiter')).toHaveValue('_');
-    await expect(page.getByLabel('Keys (comma-separated)')).toHaveValue(
-      'design_number, lot_number, set_number, serial_number, side, modality, overlay',
-    );
+    await page.getByRole('textbox', { name: 'Delimiter' }).fill('_');
+    const hierarchyKeys = ['design_number', 'lot_number', 'set_number', 'serial_number', 'side', 'modality', 'overlay'];
+    for (const [index, key] of hierarchyKeys.entries()) {
+      await page.getByRole('textbox', { name: `Key for Piece ${index + 1}` }).fill(key);
+    }
 
     await page.getByRole('button', { name: 'Upload Images' }).click();
     await expect.poll(() => batchRequests.length).toBe(3);

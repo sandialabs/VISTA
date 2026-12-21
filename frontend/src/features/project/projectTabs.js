@@ -32,6 +32,7 @@ export const PROJECT_DATA_TABS = {
   batches: { label: 'Batches' },
   remove_images: { label: 'Unload Images' },
   recently_deleted: { label: 'Recently Deleted' },
+  export_data: { label: 'Export Data' },
 };
 
 export function emptyProjectDataCounts() {

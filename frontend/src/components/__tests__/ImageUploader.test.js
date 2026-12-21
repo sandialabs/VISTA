@@ -31,14 +31,33 @@ function selectFiles(files) {
   fireEvent.change(input);
 }
 
-function renderUploader(props = {}) {
+// Advanced Settings (S3, Associate Metadata, JSON, Import) is collapsed by default.
+function openAdvancedSettings() {
+  const toggle = screen.getByRole('button', { name: /Advanced Settings/ });
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle);
+}
+
+// Simple decoder: type a delimiter, then a key under each piece (empty = skip).
+function setDelimiterKeys(delimiter, keys = []) {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Delimiter' }), { target: { value: delimiter } });
+  keys.forEach((key, index) => {
+    if (!key) return;
+    fireEvent.change(screen.getByRole('textbox', { name: `Key for Piece ${index + 1}` }), { target: { value: key } });
+  });
+}
+
+const HIERARCHY_KEYS = ['design_number', 'lot_number', 'set_number', 'serial_number', 'side', 'modality', 'overlay'];
+
+function renderUploader(props = {}, { advanced = true } = {}) {
   const defaultProps = {
     projectId: 'proj-1',
     onUploadComplete: jest.fn(),
     setError: jest.fn(),
     ...props,
   };
-  return { ...render(<ImageUploader {...defaultProps} />), props: defaultProps };
+  const view = render(<ImageUploader {...defaultProps} />);
+  if (advanced) openAdvancedSettings();
+  return { ...view, props: defaultProps };
 }
 
 const singleS3HierarchyFilename = 'D1001_LOT01_SET01_SN0001_front_visual_false.jpg';
@@ -71,7 +90,7 @@ async function loadSingleS3HierarchyFile() {
   });
   fireEvent.click(screen.getByRole('button', { name: /load files from s3/i }));
   await screen.findByTestId('s3-file-picker');
-  await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
+  setDelimiterKeys('_', HIERARCHY_KEYS);
   fireEvent.click(screen.getByRole('button', { name: /load selected s3 files/i }));
 }
 
@@ -170,12 +189,7 @@ describe('ImageUploader', () => {
 
       const { props } = renderUploader();
       selectFiles([makeFile('lot1_SN001.png'), makeFile('lot1_SN001.png')]);
-      fireEvent.change(screen.getByLabelText('Delimiter'), {
-        target: { value: '_' },
-      });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'lot, serial' },
-      });
+      setDelimiterKeys('_', ['lot', 'serial']);
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
       });
@@ -277,50 +291,41 @@ describe('ImageUploader', () => {
       });
     });
 
-    test('upload button is disabled when extractor config is invalid', async () => {
+    test('upload button is disabled when two pieces use the same key', async () => {
       renderUploader();
-      const files = [makeFile('a_b_c.png')];
-      selectFiles(files);
-
-      // Configure extractor with a delimiter and mismatched key count to
-      // trigger isValid=false.
-      fireEvent.change(screen.getByLabelText('Delimiter'), {
-        target: { value: '_' },
-      });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'only_one_key' },
-      });
+      selectFiles([makeFile('a_b_c.png')]);
+      setDelimiterKeys('_', ['same', 'same']);
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
       });
+      expect(screen.getByRole('alert')).toHaveTextContent('Each key can only be used once: same');
     });
 
-    test('upload button re-enables when extractor mismatch is resolved', async () => {
+    test('upload button re-enables when the duplicate key is fixed, and unkeyed pieces are allowed', async () => {
       renderUploader();
-      const files = [makeFile('a_b.png')];
-      selectFiles(files);
-
-      fireEvent.change(screen.getByLabelText('Delimiter'), {
-        target: { value: '_' },
-      });
-      // Mismatch: 2 values, 1 key.
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'one' },
-      });
-
+      selectFiles([makeFile('a_b_c.png')]);
+      setDelimiterKeys('_', ['one', 'one']);
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
       });
 
-      // Fix: provide 2 keys to match 2 values.
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'first, second' },
-      });
-
+      // Piece 3 has no key; that is fine (it is skipped).
+      fireEvent.change(screen.getByRole('textbox', { name: 'Key for Piece 2' }), { target: { value: 'two' } });
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
       });
+    });
+
+    test('upload button is disabled for an invalid regex', async () => {
+      renderUploader();
+      selectFiles([makeFile('a_b.png')]);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: 'regex' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Regex' }), { target: { value: '(' } });
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent(/^Invalid regex: /);
     });
   });
 
@@ -384,7 +389,7 @@ describe('ImageUploader', () => {
       fireEvent.click(screen.getByRole('button', { name: /load files from s3/i }));
 
       expect(await screen.findByTestId('s3-file-picker')).toBeInTheDocument();
-      expect(screen.getByText('a.png')).toBeInTheDocument();
+      expect(within(screen.getByTestId('s3-file-picker')).getByText('a.png')).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(/b\.png/i));
       fireEvent.click(screen.getByRole('button', { name: /load selected s3 files/i }));
 
@@ -1401,12 +1406,7 @@ describe('ImageUploader', () => {
       const files = [makeFile('lot1_SN001.png')];
       selectFiles(files);
 
-      fireEvent.change(screen.getByLabelText('Delimiter'), {
-        target: { value: '_' },
-      });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'lot, serial' },
-      });
+      setDelimiterKeys('_', ['lot', 'serial']);
       expect(screen.queryByLabelText('Use as Group Identifier (Optional)')).not.toBeInTheDocument();
 
       // Wait for the config to settle (isValid=true, preview matches).
@@ -1439,8 +1439,8 @@ describe('ImageUploader', () => {
       const { props } = renderUploader();
       selectFiles([makeFile('D1001_LOT01_SET01_SN0001_front_visual_false.jpg')]);
 
+      setDelimiterKeys('_', HIERARCHY_KEYS);
       await waitFor(() => {
-        expect(screen.getByLabelText('Delimiter')).toHaveValue('_');
         expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
       });
       expect(screen.queryByLabelText('Use as Group Identifier (Optional)')).not.toBeInTheDocument();
@@ -1483,12 +1483,7 @@ describe('ImageUploader', () => {
       selectFiles(files);
 
       // Set up extractor: keys "lot" and "serial".
-      fireEvent.change(screen.getByLabelText('Delimiter'), {
-        target: { value: '_' },
-      });
-      fireEvent.change(screen.getByLabelText('Keys (comma-separated)'), {
-        target: { value: 'lot, serial' },
-      });
+      setDelimiterKeys('_', ['lot', 'serial']);
 
       // Manual metadata with an overlapping "lot" key and extra "source" key.
       fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), {
@@ -1718,7 +1713,7 @@ describe('ImageUploader', () => {
         makeFile('D1001_LOT01_SET01_SN0001_back_visual_false.jpg'),
       ]);
 
-      await waitFor(() => expect(screen.getByLabelText('Delimiter')).toHaveValue('_'));
+      setDelimiterKeys('_', HIERARCHY_KEYS);
       fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
 
       await waitFor(() => expect(props.onUploadComplete).toHaveBeenCalledTimes(1));
@@ -2081,6 +2076,7 @@ describe('ImageUploader', () => {
       });
       const setError = jest.fn();
       const { rerender } = render(<ImageUploader projectId="project-a" setError={setError} />);
+      openAdvancedSettings();
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/project-a' },
       });
@@ -2091,6 +2087,9 @@ describe('ImageUploader', () => {
 
       await waitFor(() => expect(capturedSignal.aborted).toBe(true));
       expect(screen.queryByTestId('s3-file-picker')).not.toBeInTheDocument();
+      // Project B starts fresh: Advanced Settings collapsed, S3 URL empty.
+      expect(screen.getByRole('button', { name: /Advanced Settings/ })).toHaveAttribute('aria-expanded', 'false');
+      openAdvancedSettings();
       expect(screen.getByLabelText('S3 URL (Optional)')).toHaveValue('');
       expect(setError).not.toHaveBeenCalled();
     });
@@ -2118,6 +2117,7 @@ describe('ImageUploader', () => {
       const { rerender } = render(
         <ImageUploader projectId="project-a" onUploadComplete={onUploadComplete} setError={setError} />,
       );
+      openAdvancedSettings();
       fireEvent.change(screen.getByLabelText('S3 URL (Optional)'), {
         target: { value: 's3://source-bucket/project-a' },
       });
@@ -2137,5 +2137,129 @@ describe('ImageUploader', () => {
       expect(setError).not.toHaveBeenCalled();
     });
   });
+});
 
+describe('ImageUploader: layout and filename decoder', () => {
+  const okUpload = () => jest.spyOn(global, 'fetch').mockImplementation(async (_url, options) => {
+    const manifest = await batchManifest(options.body);
+    return { ok: true, status: 201, json: async () => batchPayload(manifest.map((entry) => ({ id: `img-${entry.client_index}`, filename: entry.filename }))) };
+  });
+
+  test('decoder is shown; S3, Associate Metadata, JSON and Import are hidden in a collapsed Advanced Settings', () => {
+    renderUploader({}, { advanced: false });
+    expect(screen.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' })).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: /Advanced Settings/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('S3 URL (Optional)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Associate Metadata')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Metadata (Optional JSON)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Import Data' })).not.toBeInTheDocument();
+    // The action buttons are always visible.
+    expect(screen.getByRole('button', { name: /upload images/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /load test data/i })).toBeInTheDocument();
+    // No old radios or comma-separated keys box.
+    expect(screen.queryByLabelText('Advanced (Regex)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Keys (comma-separated)')).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const body = document.getElementById('upload-advanced-settings-body');
+    const order = ['S3 URL (Optional)', 'Associate Metadata', 'Metadata (Optional JSON)', 'Import Data']
+      .map((text) => body.innerHTML.indexOf(text));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The decoder comes before Advanced Settings.
+    const decoder = screen.getByRole('heading', { name: 'Filename Regex & Delimiter Decoder' });
+    expect(decoder.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText('S3 URL (Optional)')).not.toBeInTheDocument();
+  });
+
+  test('Advanced Settings stays open while something inside is in use', () => {
+    renderUploader({}, { advanced: false });
+    fireEvent.click(screen.getByRole('button', { name: /Advanced Settings/ }));
+    fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), { target: { value: '{"a": 1}' } });
+    fireEvent.click(screen.getByRole('button', { name: /Advanced Settings/ }));
+    // Still open because the JSON box has text.
+    expect(screen.getByLabelText('Metadata (Optional JSON)')).toHaveValue('{"a": 1}');
+    expect(screen.getByText('Kept open because a setting inside is in use.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Metadata (Optional JSON)'), { target: { value: '' } });
+    expect(screen.queryByLabelText('Metadata (Optional JSON)')).not.toBeInTheDocument();
+  });
+
+  test('the decoder starts empty and the sample dropdown lists the files being uploaded', () => {
+    renderUploader({}, { advanced: false });
+    expect(screen.getByRole('combobox', { name: 'Parsing method' })).toHaveValue('simple');
+    expect(within(screen.getByRole('combobox', { name: 'Parsing method' })).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Simple (delimiter)', 'Pattern', 'Regex']);
+    expect(screen.getByRole('textbox', { name: 'Delimiter' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Sample filename' })).toBeDisabled();
+
+    selectFiles([makeFile('a_1.png'), makeFile('b_2_x.png')]);
+    const sample = screen.getByRole('combobox', { name: 'Sample filename' });
+    expect(within(sample).getAllByRole('option').map((option) => option.textContent)).toEqual(['a_1.png', 'b_2_x.png']);
+    setDelimiterKeys('_', ['name']);
+    expect(screen.getAllByRole('textbox', { name: /^Key for Piece/ })).toHaveLength(2);
+    fireEvent.change(sample, { target: { value: 'b_2_x.png' } });
+    expect(screen.getAllByRole('textbox', { name: /^Key for Piece/ })).toHaveLength(3);
+    expect(screen.getByText(/Key-Value Preview/).nextSibling).toHaveTextContent('"name": "b"');
+  });
+
+  test('the help is collapsed and explains the selected method with an example', () => {
+    renderUploader({}, { advanced: false });
+    const toggle = screen.getByRole('button', { name: /How does this work\?/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('note')).toHaveTextContent('D1001_LOT01_SN0001_front.png');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: 'pattern' } });
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /How does this work\?/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('MC5007 LOT-06 SN 06001_V1.jpg');
+  });
+
+  test('Pattern: {names} are the keys and upload sends the extracted values', async () => {
+    const fetchSpy = okUpload();
+    const { props } = renderUploader({}, { advanced: false });
+    selectFiles([makeFile('MC5007 LOT-06 SN 06001_V1.jpg')]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: 'pattern' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: '{design_number} LOT-{lot_number} SN {serial_number}_{*}' } });
+    expect(screen.queryByRole('textbox', { name: /^Key for/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
+    await waitForSuccessfulUpload(props);
+    const manifest = await batchManifest(fetchSpy.mock.calls[0][1].body);
+    expect(manifest[0].metadata).toEqual(expect.objectContaining({ design_number: 'MC5007', lot_number: '06', serial_number: '06001' }));
+  });
+
+  test('Regex: named groups pre-fill their keys, unnamed groups need a typed key', async () => {
+    const fetchSpy = okUpload();
+    const { props } = renderUploader({}, { advanced: false });
+    selectFiles([makeFile('scan-serialAB12C-cam3.png')]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: 'regex' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Regex' }), { target: { value: 'serial(?<serial_number>[A-Z0-9]+)-cam(\\d)' } });
+    expect(screen.getByRole('textbox', { name: 'Key for serial_number' })).toHaveValue('serial_number');
+    expect(screen.getByRole('textbox', { name: 'Key for Group 2' })).toHaveValue('');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Key for Group 2' }), { target: { value: 'camera' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
+    await waitForSuccessfulUpload(props);
+    const manifest = await batchManifest(fetchSpy.mock.calls[0][1].body);
+    expect(manifest[0].metadata).toEqual(expect.objectContaining({ serial_number: 'AB12C', camera: '3' }));
+  });
+
+  test('files that do not match still upload, with a warning count', async () => {
+    const fetchSpy = okUpload();
+    const { props } = renderUploader({}, { advanced: false });
+    selectFiles([makeFile('lot-06.png'), makeFile('calibration.png')]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Parsing method' }), { target: { value: 'pattern' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: 'lot-{lot}' } });
+    expect(screen.getByText("1 of 2 files doesn't match and will upload without extracted metadata.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /upload images/i }));
+    await waitForSuccessfulUpload(props);
+    const manifest = await batchManifest(fetchSpy.mock.calls[0][1].body);
+    expect(manifest.map((entry) => entry.metadata)).toEqual([expect.objectContaining({ lot: '06' }), {}]);
+  });
 });

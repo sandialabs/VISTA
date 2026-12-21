@@ -105,15 +105,8 @@ function ProjectDataPanel({
                   onUploadComplete={handleUploadComplete}
                   onProjectMetadataLoaded={handleProjectMetadataLoaded}
                   setError={setActiveProjectError}
-                />
-              </div>
-              <div className="export-section">
-                <ProjectDataExportPanel
-                  projectId={projectId}
-                  projectName={project?.name}
-                  counts={dataCounts}
-                  setError={setActiveProjectError}
-                  onImportComplete={handleBundleImportComplete}
+                  dataCounts={dataCounts}
+                  onBundleImportComplete={handleBundleImportComplete}
                 />
               </div>
             </div>
@@ -122,6 +115,19 @@ function ProjectDataPanel({
             ingestResult={ingestResult}
             onRequestIngestValidation={requestIngestValidation}
           />
+        </div>
+      )}
+
+      {activeProjectDataTab === 'export_data' && (
+        <div className="project-data-tab-panel" role="tabpanel" aria-label="Export Data">
+          <div className="project-data-export-tab">
+            <ProjectDataExportPanel
+              projectId={projectId}
+              projectName={project?.name}
+              counts={dataCounts}
+              setError={setActiveProjectError}
+            />
+          </div>
         </div>
       )}
 
