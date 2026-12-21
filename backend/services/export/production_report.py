@@ -340,9 +340,7 @@ async def collect_production_rows(
                 "part_id": str(part.id),
                 "part_identifier": part_identifier(part),
                 "disposition": disposition_label(part.review_state),
-                "disposition_by": display_actor(
-                    part.review_state_updated_by, usernames
-                )
+                "disposition_by": display_actor(part.review_state_updated_by, usernames)
                 or UNKNOWN_ACTOR,
                 "ncrs": [
                     {
