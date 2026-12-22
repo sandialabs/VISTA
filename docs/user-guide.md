@@ -130,7 +130,19 @@ Add custom key-value metadata to projects in Project Data > Metadata Manager > P
 3. Add changes (set a value, remove or rename a key, or link a parent or child project)
 4. Click "Preview changes", check the result, then "Confirm and apply"
 
-Linking a project as a parent also lists this project as that project's child, and the other way round. You need to be an Engineer or Administrator in the other project's access group, and that project must not be archived or locked.
+Linking a project as a parent also lists this project as that project's child, and the other way round. You need to be an Engineer or Administrator in the other project's access group, and that project must not be archived or locked. A link that would make a project its own ancestor (for example, linking a grandchild as a parent) is rejected.
+
+### Project Genealogy
+
+Project Data > Genealogy shows the projects linked to this one. Pick a visualization at the top; your choice is remembered:
+
+- **Vertical tree:** ancestors above the centered project, descendants below
+- **Horizontal tree:** ancestors on the left, descendants on the right
+- **Ego graph:** the centered project in the middle and every linked project on rings by how many links away it is, including siblings and other relatives
+- **Outline:** collapsible text lists of ancestors and descendants
+- **Link matrix:** parents by children, one cell per link
+
+Use **Center on** to redraw the genealogy around another project and **Depth** to show more or fewer generations. Select any project to see its type, parts, images and direct links, center on it, or open it. A number such as +3 means that project has more links beyond the chosen depth. A dashed link is recorded on one project only; link the projects again in Metadata Manager to repair it. Projects in groups you cannot access appear as Restricted project, without a name.
 
 ### Metadata Manager
 

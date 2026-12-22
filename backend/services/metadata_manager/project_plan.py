@@ -4,7 +4,8 @@ Choosing Parent for project B while editing A adds B to A's
 ``parent_projects`` and A to B's ``child_projects``; Child is the mirror
 image, and unlink removes both sides. A link present on one side only is
 repaired. A linked project the user cannot edit blocks the change, reported
-per link; the token covers both sides' current state.
+per link, and so does a link that would close a loop (a project becoming its
+own ancestor); the token covers both sides' current state.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from schemas import metadata_manager_project as schemas
 from schemas.users import User
 from services.metadata_manager.planning import canonical, diff_metadata
 from services.metadata_manager.project_access import editable_project
+from services.metadata_manager.project_cycles import link_creates_cycle
 from services.metadata_manager.project_values import id_list, load_values
 
 OWN_KEY = {"parent": schemas.PARENT_KEY, "child": schemas.CHILD_KEY}
@@ -76,6 +78,14 @@ def _set_list(values: dict[str, Any], key: str, items: list[str]) -> None:
         values.pop(key, None)
 
 
+def _planned_links(plan: ProjectPlan) -> dict[str, dict[str, Any]]:
+    """Link values already changed in memory, by project ID."""
+    planned = {str(plan.project.id): plan.new}
+    for target_id, linked in plan.linked.items():
+        planned[str(target_id)] = linked.new
+    return planned
+
+
 async def _plan_link(db, user, plan: ProjectPlan, op: schemas.LinkOp) -> None:
     source = str(plan.project.id)
     target_id = str(op.project_id)
@@ -106,6 +116,14 @@ async def _plan_link(db, user, plan: ProjectPlan, op: schemas.LinkOp) -> None:
         preview.error = (
             f"Project {target.name} is already linked as a "
             f"{'child' if op.relation == 'parent' else 'parent'}; unlink it first."
+        )
+        return
+    if op.op == "link" and await link_creates_cycle(
+        db, source, target_id, op.relation, _planned_links(plan)
+    ):
+        preview.error = (
+            f"Linking {target.name} as a {op.relation} would make a project "
+            "its own ancestor."
         )
         return
     if target.id not in plan.linked:

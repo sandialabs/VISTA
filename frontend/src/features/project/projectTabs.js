@@ -29,6 +29,7 @@ export const PROJECT_DATA_TABS = {
   images_to_parts: { label: 'Images to Parts' },
   overlays: { label: 'Overlays' },
   metadata: { label: 'Metadata Manager' },
+  genealogy: { label: 'Genealogy' },
   batches: { label: 'Batches' },
   remove_images: { label: 'Unload Images' },
   recently_deleted: { label: 'Recently Deleted' },
