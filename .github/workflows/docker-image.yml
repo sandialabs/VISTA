@@ -114,6 +114,7 @@ jobs:
       working-directory: backend
       run: ../.venv/bin/python -m pytest -q -m postgres tests/postgres
       env:
+        PYTHONPATH: ${{ github.workspace }}
         VISTA_POSTGRES_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/vista_test
         DEBUG: false
         SKIP_HEADER_CHECK: false
