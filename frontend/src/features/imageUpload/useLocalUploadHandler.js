@@ -1,18 +1,16 @@
 // Local (drag-and-drop/file-picker) image upload submit handler. Builds
-// per-file metadata, runs the batched upload plan, ingests inspection parts
-// for non-PT1 projects, and reconciles project data exactly once per submit.
+// per-file metadata, runs the batched upload plan, and reconciles project data
+// exactly once per submit. Uploaded images stay unassigned until they are
+// assigned to parts in Images to Parts.
 import { useCallback } from 'react';
 import { buildMetadataWithAssociatedReference } from '../../utils/associatedMetadataFile';
-import { runProjectIngest } from '../../api/projects';
 import { runImageUploadPlan } from '../../components/imageUploadBatches';
-import { buildInspectionPartIngestPayload, normalizeHierarchyMetadata } from './inspectionPartIngest';
+import { normalizeHierarchyMetadata } from './inspectionPartIngest';
 import { getTotalUploadSizeBytes, getUploadItemSizeBytes } from './uploadFormatting';
 import { UPLOAD_SOURCES } from './uploadQueueReducer';
 
 export function useLocalUploadHandler({
   projectId,
-  isPt1Project,
-  groupKey,
   extractorConfig,
   selectedFiles,
   uploadMetadata,
@@ -128,9 +126,6 @@ export function useLocalUploadHandler({
           file,
           filename: file.name,
           metadata: metadataForUpload || {},
-          groupIdentifier: !isPt1Project && groupKey && extractedMetadata?.[groupKey]
-            ? String(extractedMetadata[groupKey])
-            : null,
         };
       });
 
@@ -149,13 +144,6 @@ export function useLocalUploadHandler({
       });
       if (!ownsDataOperation(operation)) return;
       const results = uploadResult.successes.map((outcome) => outcome.image);
-      const uploadedRecords = isPt1Project
-        ? []
-        : uploadResult.successes.map((outcome) => ({
-          image: outcome.image,
-          filename: outcome.item.filename,
-          metadata: outcome.item.metadata,
-        }));
       const uploadWasCancelled = () => (
         uploadResult.cancelled || cancelledRef.current || uploadController.signal.aborted
       );
@@ -169,28 +157,6 @@ export function useLocalUploadHandler({
         .filter((outcome) => outcome.code !== 'completion_unknown')
         .map((outcome) => outcome.item.file);
 
-      let ingestError = null;
-      let ingestCompletionUnknown = false;
-      const ingestPayload = buildInspectionPartIngestPayload(uploadedRecords);
-      const partCount = ingestPayload.batches.reduce((acc, batch) => acc + batch.parts.length, 0)
-        + ingestPayload.unassigned_parts.length;
-      if (partCount > 0 && !cancelled) {
-        try {
-          await runProjectIngest(projectId, ingestPayload, {
-            signal: uploadController.signal,
-          }).catch((requestError) => {
-            if (requestError?.name !== 'ApiError') throw requestError;
-            const error = new Error(`HTTP ${requestError.status}`);
-            error.ingestCompletionUnknown = requestError.status >= 500;
-            throw error;
-          });
-        } catch (err) {
-          if (!ownsDataOperation(operation)) return;
-          ingestError = err;
-          ingestCompletionUnknown = err?.ingestCompletionUnknown !== false;
-          console.error('Error ingesting uploaded images as inspection parts:', err);
-        }
-      }
       if (!ownsDataOperation(operation)) return;
       cancelled = uploadWasCancelled();
 
@@ -206,14 +172,12 @@ export function useLocalUploadHandler({
           completionUnknown,
           notStarted,
           cancelled,
-          partsMayHaveChanged: partCount > 0 || completionUnknown > 0 || cancelled || ingestCompletionUnknown,
-          ingestFailed: Boolean(ingestError),
-          ingestCompletionUnknown,
-          requiresAuthoritativeReconciliation: completionUnknown > 0 || cancelled || ingestCompletionUnknown,
+          partsMayHaveChanged: completionUnknown > 0 || cancelled,
+          requiresAuthoritativeReconciliation: completionUnknown > 0 || cancelled,
         });
         if (!ownsDataOperation(operation)) return;
       }
-      const reconciliationMessage = (completionUnknown > 0 || cancelled || ingestCompletionUnknown) && !reconciliationResult.reconciled
+      const reconciliationMessage = (completionUnknown > 0 || cancelled) && !reconciliationResult.reconciled
         ? ' Authoritative project reconciliation failed; reload the project before acting on uncertain files.'
         : ' Project data was refreshed.';
       const uncertainRetryMessage = completionUnknown > 0
@@ -237,10 +201,6 @@ export function useLocalUploadHandler({
           ? ` ${locallyRejected.length} ${locallyRejected.length === 1 ? 'file was' : 'files were'} not sent because upload metadata exceeded a built-in limit or was invalid. First: ${locallyRejected[0].item.filename}: ${locallyRejected[0].detail}.`
           : '';
         setError(`Upload complete: ${results.length} succeeded, ${failed} failed out of ${total}.${rejectionDetail}`);
-      } else if (ingestCompletionUnknown) {
-        setError(`Images uploaded, but part-ingest completion is unknown.${reconciliationMessage}`);
-      } else if (ingestError) {
-        setError('Images uploaded, but parts could not be created from filename metadata.');
       } else {
         setError(null);
       }
@@ -267,8 +227,6 @@ export function useLocalUploadHandler({
     dispatchUploadQueue,
     extractorConfig,
     finishUploadProgress,
-    groupKey,
-    isPt1Project,
     notifyUploadComplete,
     onProjectMetadataLoaded,
     ownsDataOperation,

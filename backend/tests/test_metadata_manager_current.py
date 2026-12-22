@@ -19,8 +19,13 @@ from services.metadata_manager.rows import ImageRow
         ("modality", "user"),
         ("side", "user"),
         ("pixel_dtype", "derived"),
-        ("frame_count", "derived"),
-        ("volume_shape", "derived"),
+        ("width", "derived"),
+        ("height", "derived"),
+        # Retired 3D volume keys are no longer produced by VISTA.
+        ("frame_count", "user"),
+        ("volume_shape", "user"),
+        ("load_mode", "user"),
+        ("voxel_dtype", "user"),
         ("pixel_value_range", "derived"),
         ("text_encoding", "derived"),
         ("line_count", "derived"),
@@ -101,7 +106,6 @@ def project(client):
         json={
             "name": "MM current",
             "meta_group_id": "admin-group",
-            "project_type": "PT2",
         },
     )
     assert response.status_code == 201

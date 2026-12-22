@@ -42,6 +42,14 @@ describe('resolveProjectCollectionReadiness', () => {
     expect(result.projectPartsAvailable).toBe(true);
     expect(result.completeProjectCollectionsReady).toBe(false);
     expect(result.completeProjectCollectionsAvailable).toBe(false);
+    expect(result.completeProjectCollectionsLoaded).toBe(true);
     expect(result.completeProjectCollectionsError).toBe('boom');
+  });
+
+  test('reports complete collections as loaded only once both have loaded', () => {
+    const initial = { loaded: false, loading: true, stale: true, error: null };
+    expect(resolveProjectCollectionReadiness(initial, ready).completeProjectCollectionsLoaded).toBe(false);
+    expect(resolveProjectCollectionReadiness(ready, initial).completeProjectCollectionsLoaded).toBe(false);
+    expect(resolveProjectCollectionReadiness(ready, ready).completeProjectCollectionsLoaded).toBe(true);
   });
 });

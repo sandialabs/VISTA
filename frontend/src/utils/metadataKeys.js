@@ -2,6 +2,8 @@
 // shown to users in dropdowns, filters, or export columns.
 const INTERNAL_METADATA_KEYS = new Set([
   'measurements',
+  // Per-image calibration written by older VISTA versions; this version
+  // ignores it (calibration is set in Project Configuration).
   'calibration_override',
 ]);
 

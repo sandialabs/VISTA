@@ -6,17 +6,17 @@ describe('useInspectionViewTab', () => {
   test('starts on the configured default tab and exposes a setter', () => {
     const { result } = renderHook(() => useInspectionViewTab({
       allImagesTab: 'view_all_images',
-      centerTabs: ['view_parts', 'mpr', 'view_all_images'],
+      centerTabs: ['view_parts', 'image_metadata', 'view_all_images'],
       defaultTab: 'view_parts',
     }));
 
     expect(result.current.activeInspectionViewTab).toBe('view_parts');
 
     act(() => {
-      result.current.setActiveInspectionViewTab('mpr');
+      result.current.setActiveInspectionViewTab('image_metadata');
     });
 
-    expect(result.current.activeInspectionViewTab).toBe('mpr');
+    expect(result.current.activeInspectionViewTab).toBe('image_metadata');
   });
 
   test('falls back to the first available center tab when the active tab is removed', () => {
@@ -25,16 +25,16 @@ describe('useInspectionViewTab', () => {
       {
         initialProps: {
           allImagesTab: 'view_all_images',
-          centerTabs: ['view_parts', 'mpr', 'view_all_images'],
+          centerTabs: ['view_parts', 'image_metadata', 'view_all_images'],
           defaultTab: 'view_parts',
         },
       },
     );
 
     act(() => {
-      result.current.setActiveInspectionViewTab('mpr');
+      result.current.setActiveInspectionViewTab('image_metadata');
     });
-    expect(result.current.activeInspectionViewTab).toBe('mpr');
+    expect(result.current.activeInspectionViewTab).toBe('image_metadata');
 
     rerender({
       allImagesTab: 'view_all_images',

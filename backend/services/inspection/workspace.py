@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from typing import Any
+
+from sqlalchemy import func, select
 
 from core import models
-from core.project_types import DEFAULT_PROJECT_TYPE, normalize_project_type
+from repositories import audit as audit_repository
 from repositories import project_metadata as project_metadata_repository
 from schemas import inspection_workspace as inspection_workspace_schemas
 from schemas import project_metadata as project_metadata_schemas
+from schemas.data_sensitivity import default_data_sensitivity
+from services.inspection import calibration as calibration_service
+from services.inspection import calibration_storage
+from services.inspection.configuration_keys import PROJECT_CONFIGURATION_KEY
 
-PROJECT_CONFIGURATION_KEY = "inspection_workbench.project_configuration"
+CALIBRATION_CONFIGURATION_KEYS = ("calibration", "calibration_settings")
 WORKSPACE_STATE_KEY_PREFIX = "inspection_workbench.workspace_state"
-PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX = (
-    "inspection_workbench.project_type_interface_layout_default"
+ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY = (
+    "inspection_workbench.all_projects_interface_layout_default"
 )
 WORKSPACE_PANEL_LAYOUT_DEFAULTS = {
     "part_list": {
@@ -28,15 +34,8 @@ WORKSPACE_PANEL_LAYOUT_DEFAULTS = {
         "height_px": 420,
         "orientation": "vertical",
     },
-    "mpr_controls": {
-        "is_open": True,
-        "width_px": 360,
-        "height_px": 360,
-        "orientation": "vertical",
-    },
 }
 WORKSPACE_INSPECTOR_DEFAULTS = {
-    "shortcut_help_visible": False,
     "normalization_triage_field": "",
     "image_enabled": True,
     "modalities": [],
@@ -59,7 +58,7 @@ def normalize_panel_dimension(
 
 def normalize_workspace_state(raw_state: object) -> dict:
     """Normalize a raw workspace state payload into a safe, defaulted shape."""
-    safe_state = raw_state.copy() if isinstance(raw_state, dict) else {}
+    safe_state = dict(raw_state) if isinstance(raw_state, dict) else {}
     raw_layout = safe_state.get("panel_layout")
     normalized_layout = {}
     for panel_key, defaults in WORKSPACE_PANEL_LAYOUT_DEFAULTS.items():
@@ -89,12 +88,6 @@ def normalize_workspace_state(raw_state: object) -> dict:
 
     raw_inspector = safe_state.get("inspector")
     inspector_candidate = raw_inspector if isinstance(raw_inspector, dict) else {}
-    shortcut_help_visible = inspector_candidate.get("shortcut_help_visible")
-    normalized_shortcut_help_visible = (
-        shortcut_help_visible
-        if isinstance(shortcut_help_visible, bool)
-        else WORKSPACE_INSPECTOR_DEFAULTS["shortcut_help_visible"]
-    )
     normalization_triage_field = inspector_candidate.get("normalization_triage_field")
     normalized_triage_field = (
         str(normalization_triage_field).strip()
@@ -175,9 +168,14 @@ def normalize_workspace_state(raw_state: object) -> dict:
                     "value": value,
                 }
             )
+    # The retired shortcut-help toggle is dropped from older saved state.
+    inspector_candidate = {
+        key: value
+        for key, value in inspector_candidate.items()
+        if key != "shortcut_help_visible"
+    }
     safe_state["inspector"] = {
         **inspector_candidate,
-        "shortcut_help_visible": normalized_shortcut_help_visible,
         "normalization_triage_field": normalized_triage_field,
         "image_enabled": normalized_image_enabled,
         "modalities": normalized_modalities,
@@ -191,17 +189,11 @@ def normalize_workspace_state(raw_state: object) -> dict:
 DEFAULT_DEFECT_TYPE_COLORS = ("#ef4444", "#f59e0b", "#3b82f6")
 
 
-def normalize_project_type_name(project_type: str | None) -> str:
-    """Return the normalized project type name."""
-    return normalize_project_type(project_type)
-
-
-def default_defect_types(project_type: str | None) -> list[dict]:
-    """Return the default defect types for a project type."""
-    project_type_suffix = normalize_project_type_name(project_type)
+def default_defect_types() -> list[dict]:
+    """Return the default defect types."""
     return [
         {
-            "name": f"DefectType{index + 1}_{project_type_suffix}",
+            "name": f"DefectType{index + 1}",
             "color": color,
             "definition": "",
         }
@@ -214,11 +206,8 @@ def default_ncr_configuration() -> dict:
     return {"failure_codes": [], "disposition_codes": []}
 
 
-def default_project_configuration(
-    project_type: str | None = DEFAULT_PROJECT_TYPE,
-) -> dict:
-    """Return the default inspection project configuration for a project type."""
-    project_type_name = normalize_project_type_name(project_type)
+def default_project_configuration() -> dict:
+    """Return the default inspection project configuration."""
     config = {
         "image_modalities": [
             {
@@ -242,70 +231,16 @@ def default_project_configuration(
                 "source": "manual",
             },
         ],
-        "defect_types": default_defect_types(project_type_name),
-        "process_settings": {
-            "require_disposition_on_submit": True,
-            "require_measurement_for_critical": False,
-            "require_second_reviewer_for_reject": False,
-            "configurable_hotkeys": {
-                "accept_classification": "a",
-                "reject_classification": "r",
-                "toggle_shortcut_help": "h",
-            },
-        },
+        "defect_types": default_defect_types(),
         "display_settings": {
-            "default_colormap": "grayscale",
-            "anomaly_colormap": "viridis",
-            "grayscale_base_image": True,
             "inspection_tile_max_columns": 8,
-            "pt3_3d_guides": {
-                "crosshair_transparency_percent": 50,
-                "crosshair_line_width_px": 1.25,
-                "plane_outline_transparency_percent": 0,
-                "plane_outline_line_width_px": 1.25,
-            },
-        },
-        "phase_settings": {
-            "manual_phase_selection_enabled": False,
-            "manual_phase": "data_ingestion",
-        },
-        "metadata_parsers": {
-            "nsipro": {
-                "parser_id": "default",
-            },
-        },
-        "project_owner": {
-            "name": "",
-            "email": "",
-        },
-        "current_user": {
-            "username": "",
-            "sso_authenticated": False,
         },
         "interface_layout": {
             "default_model": None,
         },
         "ncr_configuration": default_ncr_configuration(),
+        "data_sensitivity": default_data_sensitivity(),
     }
-    if project_type_name != "PT1":
-        config["file_naming_scheme"] = {
-            "use_filename_convention": True,
-            "hierarchy_levels": [
-                {
-                    "id": "drawing_number",
-                    "label": "Drawing Number",
-                    "abbreviation": "D",
-                },
-                {"id": "part_number", "label": "Part Number", "abbreviation": "P"},
-                {"id": "lot_number", "label": "Lot Number", "abbreviation": "L"},
-                {"id": "serial_number", "label": "Serial Number", "abbreviation": "S"},
-                {"id": "revision", "label": "Revision", "abbreviation": "R"},
-            ],
-            "image_descriptors": [
-                {"id": "view", "label": "View", "abbreviation": "V"},
-                {"id": "modality", "label": "Modality", "abbreviation": "M"},
-            ],
-        }
     return config
 
 
@@ -319,10 +254,6 @@ def prune_config_to_source_shape(
         return persisted_config
     pruned = dict(persisted_config)
     for optional_key in (
-        "phase_settings",
-        "metadata_parsers",
-        "project_owner",
-        "current_user",
         "interface_layout",
         "calibration",
     ):
@@ -331,37 +262,72 @@ def prune_config_to_source_shape(
     return pruned
 
 
-def configuration_for_project_type(config: dict, project_type: str | None) -> dict:
-    """Return config with keys not applicable to the project type removed."""
-    resolved = dict(config) if isinstance(config, dict) else {}
-    if normalize_project_type_name(project_type) == "PT1":
-        resolved.pop("file_naming_scheme", None)
-    return resolved
+# Configuration sections that were removed from VISTA. Stored configs and
+# backups created by older versions may still contain them; they are dropped
+# whenever a configuration is read, saved, cloned, or imported.
+RETIRED_CONFIGURATION_KEYS = (
+    "process_settings",
+    "phase_settings",
+    "project_owner",
+    "current_user",
+    "ui_sections",
+    "serial_number_scheme",
+)
+RETIRED_DISPLAY_SETTINGS_KEYS = (
+    "default_colormap",
+    "anomaly_colormap",
+    "grayscale_base_image",
+)
+
+
+def strip_retired_configuration_keys(config: object) -> dict:
+    """Return a shallow copy of config without retired sections."""
+    if not isinstance(config, dict):
+        return {}
+    stripped = {
+        key: value
+        for key, value in config.items()
+        if key not in RETIRED_CONFIGURATION_KEYS
+    }
+    stripped["display_settings"] = _sanitized_display_settings(
+        stripped.get("display_settings")
+    )
+    if not isinstance(stripped.get("ncr_configuration", {}), dict):
+        stripped["ncr_configuration"] = default_ncr_configuration()
+    return stripped
+
+
+DEFAULT_INSPECTION_TILE_MAX_COLUMNS = 8
+
+
+def _sanitized_display_settings(display_settings: object) -> dict:
+    """Drop retired display keys and repair malformed stored values.
+
+    Older versions (or imported archives) may hold non-object display settings
+    or an out-of-range tile column count; those would otherwise fail response
+    validation or be copied by clone.
+    """
+    source = display_settings if isinstance(display_settings, dict) else {}
+    sanitized = {
+        key: value
+        for key, value in source.items()
+        if key not in RETIRED_DISPLAY_SETTINGS_KEYS
+    }
+    columns = sanitized.get("inspection_tile_max_columns")
+    if (
+        isinstance(columns, bool)
+        or not isinstance(columns, int)
+        or not 1 <= columns <= 64
+    ):
+        sanitized["inspection_tile_max_columns"] = DEFAULT_INSPECTION_TILE_MAX_COLUMNS
+    return sanitized
 
 
 def dump_project_configuration_payload(
     config: inspection_workspace_schemas.InspectionProjectConfiguration,
 ) -> dict:
     """Dump an inspection project configuration to a JSON-safe dict."""
-    dumped = config.model_dump(mode="json", exclude_unset=True)
-    metadata_parsers = dumped.get("metadata_parsers")
-    nsipro_dump = (
-        metadata_parsers.get("nsipro") if isinstance(metadata_parsers, dict) else None
-    )
-    nsipro_config = getattr(getattr(config, "metadata_parsers", None), "nsipro", None)
-    fields_set = getattr(nsipro_config, "model_fields_set", set())
-    if isinstance(nsipro_dump, dict):
-        for optional_key, default_value in (
-            ("parser_version", None),
-            ("parser_hash", None),
-            ("strict_version_match", False),
-        ):
-            if (
-                optional_key not in fields_set
-                and nsipro_dump.get(optional_key) == default_value
-            ):
-                nsipro_dump.pop(optional_key, None)
-    return dumped
+    return config.model_dump(mode="json", exclude_unset=True)
 
 
 def strip_optional_default_sections(config: dict) -> dict:
@@ -369,25 +335,9 @@ def strip_optional_default_sections(config: dict) -> dict:
     if not isinstance(config, dict):
         return {}
     pruned = dict(config)
-    if pruned.get("phase_settings") == {
-        "manual_phase_selection_enabled": False,
-        "manual_phase": "data_ingestion",
-    }:
-        pruned.pop("phase_settings", None)
-    if pruned.get("metadata_parsers") == {"nsipro": {"parser_id": "default"}}:
-        pruned.pop("metadata_parsers", None)
-    if pruned.get("project_owner") == {"name": "", "email": ""}:
-        pruned.pop("project_owner", None)
-    if pruned.get("current_user") == {"username": "", "sso_authenticated": False}:
-        pruned.pop("current_user", None)
     if pruned.get("interface_layout") == {"default_model": None}:
         pruned.pop("interface_layout", None)
     return pruned
-
-
-def project_type_interface_layout_metadata_key(project_type: str) -> str:
-    """Return the project-metadata key for a project type's interface-layout default."""
-    return f"{PROJECT_TYPE_INTERFACE_LAYOUT_KEY_PREFIX}:{project_type}"
 
 
 def normalize_layout_model(candidate: object) -> dict:
@@ -440,20 +390,19 @@ async def update_workspace_state(*, db, project_id, user_email: str, state: obje
     }
 
 
-async def resolve_project_type_interface_layout_default(
-    *, db, project_type: str
-) -> dict | None:
-    """Return the most recent project-type interface-layout default."""
-    normalized_project_type = normalize_project_type_name(project_type)
-    metadata_key = project_type_interface_layout_metadata_key(normalized_project_type)
+async def resolve_all_projects_interface_layout_default(*, db) -> dict | None:
+    """Return the most recently saved all-projects interface-layout default.
+
+    A row that was never updated has no ``updated_at``; its ``created_at``
+    counts instead.
+    """
+    saved_at = func.coalesce(
+        models.ProjectMetadata.updated_at, models.ProjectMetadata.created_at
+    )
     stmt = (
         select(models.ProjectMetadata.value)
-        .join(models.Project, models.Project.id == models.ProjectMetadata.project_id)
-        .where(
-            models.Project.project_type == normalized_project_type,
-            models.ProjectMetadata.key == metadata_key,
-        )
-        .order_by(models.ProjectMetadata.updated_at.desc())
+        .where(models.ProjectMetadata.key == ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY)
+        .order_by(saved_at.desc(), models.ProjectMetadata.id)
         .limit(1)
     )
     result = await db.execute(stmt)
@@ -461,36 +410,40 @@ async def resolve_project_type_interface_layout_default(
     return value if isinstance(value, dict) else None
 
 
-async def get_project_configuration(*, db, project_id, project) -> dict:
+async def get_project_configuration(*, db, project_id) -> dict:
     """Return resolved inspection project configuration."""
     metadata = await project_metadata_repository.get_project_metadata_by_key(
         db=db,
         project_id=project_id,
         key=PROJECT_CONFIGURATION_KEY,
     )
-    default_config = default_project_configuration(project.project_type)
+    default_config = default_project_configuration()
     raw_config = (
         metadata.value
         if metadata and isinstance(metadata.value, dict)
         else default_config
     )
-    resolved_config = configuration_for_project_type(raw_config, project.project_type)
+    resolved_config = strip_retired_configuration_keys(raw_config)
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=resolved_config, stored_config=raw_config
+    )
     # Configs stored before NCRs existed lack the section; expose the default
     # so clients always see the code lists.
     if not isinstance(resolved_config.get("ncr_configuration"), dict):
         resolved_config["ncr_configuration"] = default_ncr_configuration()
+    if not isinstance(resolved_config.get("data_sensitivity"), dict):
+        resolved_config["data_sensitivity"] = default_data_sensitivity()
     interface_layout = resolved_config.get("interface_layout")
     has_project_default_layout = isinstance(interface_layout, dict) and isinstance(
         interface_layout.get("default_model"), dict
     )
     if not has_project_default_layout:
-        project_type_default = await resolve_project_type_interface_layout_default(
-            db=db,
-            project_type=project.project_type or "PT1",
+        all_projects_default = await resolve_all_projects_interface_layout_default(
+            db=db
         )
-        if project_type_default:
+        if all_projects_default:
             resolved_config["interface_layout"] = {
-                "default_model": project_type_default
+                "default_model": all_projects_default
             }
     return {
         "project_id": project_id,
@@ -499,26 +452,174 @@ async def get_project_configuration(*, db, project_id, project) -> dict:
     }
 
 
-async def update_project_configuration(
-    *, db, project_id, project, config, user_email: str
-):
-    """Persist and return resolved inspection project configuration."""
-    updated = await project_metadata_repository.create_or_update_project_metadata(
+async def _attach_stored_calibration(
+    *, db, project_id, config: dict, stored_config: Any, for_update: bool = False
+) -> None:
+    """Expose calibration and its settings, composed from shared storage."""
+    calibration, settings = await calibration_storage.load_stored_calibration(
         db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
+        project_id=project_id,
+        stored_config=stored_config,
+        for_update=for_update,
+    )
+    if calibration is not None:
+        config["calibration"] = calibration
+    elif "calibration" in config:
+        config["calibration"] = None
+    config["calibration_settings"] = settings
+
+
+async def _apply_calibration_side_effects(
+    *, db, project_id, previous_config: dict | None, next_config: dict
+) -> dict | None:
+    """Validate rule conflicts and stage a measurement recompute (no commit).
+
+    Only images whose resolved scale changes are recomputed, so unrelated
+    measurements keep their stored values and audit fields.
+    """
+    previous_calibration = (
+        previous_config.get("calibration")
+        if isinstance(previous_config, dict)
+        else None
+    )
+    next_calibration = next_config.get("calibration")
+    if not calibration_service.calibration_changed(
+        previous_calibration, next_calibration
+    ):
+        return None
+    images = await calibration_service.load_project_image_metadata(
+        db=db, project_id=project_id
+    )
+    calibration_service.raise_for_calibration_conflicts(
+        calibration_service.find_new_calibration_conflicts(
+            previous_calibration, next_calibration, images
+        )
+    )
+    changed_image_ids = calibration_service.changed_scale_image_ids(
+        previous_calibration, next_calibration, images
+    )
+    return await calibration_service.recompute_project_measurements(
+        db=db,
+        project_id=project_id,
+        calibration=next_calibration,
+        image_ids=changed_image_ids,
+    )
+
+
+async def _save_project_configuration_with_calibration(
+    *,
+    db,
+    project_id,
+    value: dict,
+    user_email: str,
+    preserve_missing_calibration: bool = False,
+):
+    try:
+        # Lock the stored configuration so concurrent saves compare against
+        # (and recompute from) the value they actually replace.
+        result = await db.execute(
+            select(models.ProjectMetadata)
+            .where(
+                models.ProjectMetadata.project_id == project_id,
+                models.ProjectMetadata.key == PROJECT_CONFIGURATION_KEY,
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        existing = result.scalars().first()
+        stored_previous = (
+            dict(existing.value)
+            if existing and isinstance(existing.value, dict)
+            else None
+        )
+        # The previous calibration as clients see it (simple + shared rules).
+        previous_config = dict(stored_previous or {})
+        await _attach_stored_calibration(
+            db=db,
             project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=configuration_for_project_type(
-                dump_project_configuration_payload(config),
-                project.project_type,
+            config=previous_config,
+            stored_config=stored_previous,
+            for_update=True,
+        )
+        value = dict(value)
+        write_calibration = "calibration" in value
+        write_settings = "calibration_settings" in value
+        if preserve_missing_calibration and stored_previous is not None:
+            # A payload that omits calibration (older clients, partial saves)
+            # keeps the stored calibration; send null to clear it.
+            for key in CALIBRATION_CONFIGURATION_KEYS:
+                if key not in value:
+                    value[key] = previous_config.get(key)
+        recompute_result = await _apply_calibration_side_effects(
+            db=db,
+            project_id=project_id,
+            previous_config=previous_config,
+            next_config=value,
+        )
+        simple = await calibration_storage.stage_calibration_storage(
+            db=db,
+            project_id=project_id,
+            calibration=value.get("calibration"),
+            calibration_settings=value.get("calibration_settings"),
+            write_calibration=write_calibration,
+            write_settings=write_settings,
+            user_email=user_email,
+        )
+        row_value = calibration_storage.strip_for_config_row(value, simple)
+        if not write_calibration and stored_previous is not None:
+            # Keep the stored simple calibration untouched.
+            row_value.pop("calibration", None)
+            if "calibration" in stored_previous:
+                row_value["calibration"] = stored_previous["calibration"]
+        updated = await project_metadata_repository.create_or_update_project_metadata(
+            db=db,
+            metadata=project_metadata_schemas.ProjectMetadataCreate(
+                project_id=project_id,
+                key=PROJECT_CONFIGURATION_KEY,
+                value=row_value,
             ),
+            created_by=user_email,
+            commit=False,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    await db.refresh(updated)
+    audit_repository.log_db_operation(
+        "UPDATE" if existing else "CREATE",
+        "project_metadata",
+        updated.id,
+        user_email or "system",
+        {"key": PROJECT_CONFIGURATION_KEY, "project_id": str(project_id)},
+    )
+    if recompute_result:
+        calibration_service.log_recompute(
+            project_id=project_id,
+            recompute_result=recompute_result,
+            triggered_by=user_email,
+        )
+    return updated
+
+
+async def update_project_configuration(*, db, project_id, config, user_email: str):
+    """Persist and return resolved inspection project configuration."""
+    updated = await _save_project_configuration_with_calibration(
+        db=db,
+        project_id=project_id,
+        value=strip_retired_configuration_keys(
+            dump_project_configuration_payload(config)
         ),
-        created_by=user_email,
+        user_email=user_email,
+        preserve_missing_calibration=True,
     )
     persisted = (
-        configuration_for_project_type(updated.value, project.project_type)
+        strip_retired_configuration_keys(updated.value)
         if isinstance(updated.value, dict)
-        else default_project_configuration(project.project_type)
+        else default_project_configuration()
+    )
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=persisted, stored_config=updated.value
     )
     return {
         "project_id": project_id,
@@ -528,37 +629,60 @@ async def update_project_configuration(
 
 
 async def save_project_default_interface_layout(
-    *, db, project_id, project, layout_model: object, user_email: str
+    *, db, project_id, layout_model: object, user_email: str
 ) -> dict:
     """Persist a project-specific interface-layout default."""
-    metadata = await project_metadata_repository.get_project_metadata_by_key(
-        db=db,
-        project_id=project_id,
-        key=PROJECT_CONFIGURATION_KEY,
-    )
-    default_config = default_project_configuration(project.project_type)
-    raw_config = (
-        metadata.value
-        if metadata and isinstance(metadata.value, dict)
-        else default_config
-    )
-    config = {**default_config, **raw_config}
-    config["interface_layout"] = {
-        "default_model": normalize_layout_model(layout_model),
-    }
-    updated = await project_metadata_repository.create_or_update_project_metadata(
-        db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
-            project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=configuration_for_project_type(config, project.project_type),
-        ),
-        created_by=user_email,
+    normalized_layout = normalize_layout_model(layout_model)
+    try:
+        # Lock and change only interface_layout so a concurrent calibration
+        # save is never overwritten with a stale copy.
+        result = await db.execute(
+            select(models.ProjectMetadata)
+            .where(
+                models.ProjectMetadata.project_id == project_id,
+                models.ProjectMetadata.key == PROJECT_CONFIGURATION_KEY,
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        metadata = result.scalars().first()
+        default_config = default_project_configuration()
+        raw_config = (
+            metadata.value
+            if metadata and isinstance(metadata.value, dict)
+            else default_config
+        )
+        config = {**default_config, **raw_config}
+        config["interface_layout"] = {"default_model": normalized_layout}
+        updated = await project_metadata_repository.create_or_update_project_metadata(
+            db=db,
+            metadata=project_metadata_schemas.ProjectMetadataCreate(
+                project_id=project_id,
+                key=PROJECT_CONFIGURATION_KEY,
+                value=strip_retired_configuration_keys(config),
+            ),
+            created_by=user_email,
+            commit=False,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    await db.refresh(updated)
+    audit_repository.log_db_operation(
+        "UPDATE" if metadata else "CREATE",
+        "project_metadata",
+        updated.id,
+        user_email or "system",
+        {"key": PROJECT_CONFIGURATION_KEY, "project_id": str(project_id)},
     )
     persisted = (
-        configuration_for_project_type(updated.value, project.project_type)
+        strip_retired_configuration_keys(updated.value)
         if isinstance(updated.value, dict)
-        else default_project_configuration(project.project_type)
+        else default_project_configuration()
+    )
+    await _attach_stored_calibration(
+        db=db, project_id=project_id, config=persisted, stored_config=updated.value
     )
     return {
         "project_id": project_id,
@@ -567,18 +691,18 @@ async def save_project_default_interface_layout(
     }
 
 
-async def save_project_type_default_interface_layout(
-    *, db, project_id, project, layout_model: object, user_email: str
+async def save_all_projects_default_interface_layout(
+    *, db, project_id, layout_model: object, user_email: str
 ) -> None:
-    """Persist a project-type interface-layout default."""
-    metadata_key = project_type_interface_layout_metadata_key(
-        project.project_type or "PT1"
-    )
+    """Persist the all-projects interface-layout default on the saving project.
+
+    Projects without a project-specific default use the newest such row.
+    """
     await project_metadata_repository.create_or_update_project_metadata(
         db=db,
         metadata=project_metadata_schemas.ProjectMetadataCreate(
             project_id=project_id,
-            key=metadata_key,
+            key=ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY,
             value=normalize_layout_model(layout_model),
         ),
         created_by=user_email,
@@ -589,8 +713,6 @@ async def clone_project_configuration(
     *,
     db,
     project_id,
-    target_project,
-    source_project,
     source_project_id,
     user_email: str,
 ) -> dict:
@@ -603,24 +725,30 @@ async def clone_project_configuration(
     source_config = (
         source_metadata.value
         if source_metadata and isinstance(source_metadata.value, dict)
-        else default_project_configuration(source_project.project_type)
+        else default_project_configuration()
     )
-    source_config = configuration_for_project_type(
-        source_config,
-        target_project.project_type,
-    )
-    updated = await project_metadata_repository.create_or_update_project_metadata(
+    source_config = strip_retired_configuration_keys(source_config)
+    stored_source = source_metadata.value if source_metadata else None
+    await _attach_stored_calibration(
         db=db,
-        metadata=project_metadata_schemas.ProjectMetadataCreate(
-            project_id=project_id,
-            key=PROJECT_CONFIGURATION_KEY,
-            value=source_config,
-        ),
-        created_by=user_email,
+        project_id=source_project_id,
+        config=source_config,
+        stored_config=stored_source,
     )
+    if source_config.get("calibration") is None and not (
+        isinstance(stored_source, dict) and "calibration" in stored_source
+    ):
+        source_config.pop("calibration", None)
+    updated = await _save_project_configuration_with_calibration(
+        db=db,
+        project_id=project_id,
+        value=source_config,
+        user_email=user_email,
+    )
+    response_config = strip_optional_default_sections(dict(source_config))
     return {
         "project_id": project_id,
         "source_project_id": source_project_id,
-        "config": strip_optional_default_sections(source_config),
+        "config": response_config,
         "updated_at": updated.updated_at,
     }

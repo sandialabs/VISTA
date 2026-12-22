@@ -1,19 +1,15 @@
 // S3 import submit handler and reconciliation retry. Resolves per-file
-// metadata and group identifiers, runs the bounded-concurrency S3 import
-// plan, ingests inspection parts for non-PT1 projects, and reconciles
-// project data exactly once per import.
+// metadata, runs the bounded-concurrency S3 import plan, and reconciles
+// project data exactly once per import. Imported images stay unassigned until
+// they are assigned to parts in Images to Parts.
 import { useCallback } from 'react';
-import { runProjectIngest } from '../../api/projects';
-import { boundApiErrorDetail, formatApiErrorDetail, readApiErrorDetail } from './errorFormatting';
-import { buildInspectionPartIngestPayload } from './inspectionPartIngest';
+import { formatApiErrorDetail } from './errorFormatting';
 import { runS3ImportPlan, S3_IMPORT_BATCH_SIZE } from './s3ImportWorker';
 import { getTotalUploadSizeBytes } from './uploadFormatting';
 import { UPLOAD_SOURCES } from './uploadQueueReducer';
 
 export function useS3ImportHandler({
   projectId,
-  isPt1Project,
-  groupKey,
   extractorConfig,
   parseManualMetadata,
   getMergedMetadataForName,
@@ -85,7 +81,6 @@ export function useS3ImportHandler({
       }
 
       const perFileMetadata = {};
-      const groupIdentifiers = {};
       selectedObjects.forEach((object) => {
         const metadataForUpload = getMergedMetadataForName(
           object.filename,
@@ -94,10 +89,6 @@ export function useS3ImportHandler({
         );
         if (metadataForUpload) {
           perFileMetadata[object.key] = metadataForUpload;
-        }
-        const extractedMetadata = extractorConfig.extractMetadata(object.filename);
-        if (!isPt1Project && groupKey && extractedMetadata && extractedMetadata[groupKey]) {
-          groupIdentifiers[object.key] = extractedMetadata[groupKey];
         }
       });
 
@@ -109,7 +100,6 @@ export function useS3ImportHandler({
         selectedS3Url,
         selectedObjects,
         perFileMetadata,
-        groupIdentifiers,
         signal: operation.controller.signal,
         isCurrent: () => isDataOperationCurrent(operation),
         onProgress: (progress) => setUploadProgressSnapshot(progress),
@@ -137,43 +127,6 @@ export function useS3ImportHandler({
         totalBytes,
       }, { flush: true });
 
-      let ingestError = null;
-      let ingestCompletionUnknown = false;
-      const uploadedRecords = isPt1Project
-        ? []
-        : selectedObjects
-          .map((object) => {
-            const image = importedByKey.get(object.key);
-            if (!image) return null;
-            return {
-              image,
-              filename: object.filename,
-              metadata: perFileMetadata[object.key] || {},
-            };
-          })
-          .filter(Boolean);
-      const ingestPayload = buildInspectionPartIngestPayload(uploadedRecords);
-      const partCount = ingestPayload.batches.reduce((acc, batch) => acc + batch.parts.length, 0)
-        + ingestPayload.unassigned_parts.length;
-      if (partCount > 0) {
-        try {
-          await runProjectIngest(projectId, ingestPayload, {
-            signal: operation.controller.signal,
-          }).catch((requestError) => {
-            if (requestError?.name !== 'ApiError') throw requestError;
-            const error = new Error(readApiErrorDetail(requestError));
-            const status = Number(requestError.status);
-            error.ingestCompletionUnknown = !(status >= 400 && status < 500);
-            throw error;
-          });
-        } catch (err) {
-          if (!isDataOperationCurrent(operation)) return;
-          ingestError = err;
-          ingestCompletionUnknown = err?.ingestCompletionUnknown !== false;
-          console.error('Error ingesting S3-loaded images as inspection parts:', err);
-        }
-      }
-
       const completion = {
         source: 's3_import',
         total: selectedObjects.length,
@@ -182,10 +135,8 @@ export function useS3ImportHandler({
         completionUnknown: completionUnknown.length,
         notStarted: 0,
         cancelled: false,
-        partsMayHaveChanged: partCount > 0 || completionUnknown.length > 0 || ingestCompletionUnknown,
-        ingestFailed: Boolean(ingestError),
-        ingestCompletionUnknown,
-        requiresAuthoritativeReconciliation: completionUnknown.length > 0 || ingestCompletionUnknown,
+        partsMayHaveChanged: completionUnknown.length > 0,
+        requiresAuthoritativeReconciliation: completionUnknown.length > 0,
       };
       // A 5xx, transport failure, or unreadable success response can happen
       // after the server commits. Refresh once instead of retrying and
@@ -193,8 +144,6 @@ export function useS3ImportHandler({
       const reconciliationResult = await notifyUploadComplete(imported, completion);
       let reconciliationBlock = null;
       if (!isDataOperationCurrent(operation)) return;
-      const ingestErrorDetail = boundApiErrorDetail(ingestError?.message) || 'request failed after dispatch';
-      const committedImageSummary = `S3 image import complete: ${imported.length} loaded and committed, ${failed.length} failed out of ${selectedObjects.length}.`;
       const firstConfirmedFailureReason = Array.from(new Set(
         failed
           .map((outcome) => formatApiErrorDetail(outcome.error))
@@ -204,33 +153,19 @@ export function useS3ImportHandler({
         ? ` First confirmed failure: ${firstConfirmedFailureReason}.`
         : '';
       if (completionUnknown.length > 0) {
-        const ingestDetail = ingestError
-          ? (ingestCompletionUnknown
-            ? ` Confirmed image imports are committed; part creation completion is uncertain: ${ingestErrorDetail}.`
-            : ` Confirmed image imports are committed, but part creation failed: ${ingestErrorDetail}.`)
-          : '';
         const retryDetail = ' Confirmed successes and completion-unknown files were removed from the retry selection; completion-unknown files require manual audit and explicit reselection.';
         if (reconciliationResult.reconciled) {
           setError(
-            `S3 load finished with uncertain results: ${imported.length} confirmed succeeded, ${completionUnknown.length} completion unknown, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail} Project data was refreshed.${retryDetail}${ingestDetail}`,
+            `S3 load finished with uncertain results: ${imported.length} confirmed succeeded, ${completionUnknown.length} completion unknown, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail} Project data was refreshed.${retryDetail}`,
           );
         } else {
           reconciliationBlock = { completion };
           setError(
-            `S3 load finished with uncertain results: ${imported.length} confirmed succeeded, ${completionUnknown.length} completion unknown, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail} Authoritative project reconciliation failed, so S3 retry is blocked until reconciliation succeeds.${retryDetail}${ingestDetail}`,
+            `S3 load finished with uncertain results: ${imported.length} confirmed succeeded, ${completionUnknown.length} completion unknown, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail} Authoritative project reconciliation failed, so S3 retry is blocked until reconciliation succeeds.${retryDetail}`,
           );
         }
-      } else if (ingestCompletionUnknown) {
-        setError(reconciliationResult.reconciled
-          ? `${committedImageSummary} Part creation completion is uncertain: ${ingestErrorDetail}. Project data was authoritatively reconciled.`
-          : `${committedImageSummary} Part creation completion is uncertain: ${ingestErrorDetail}. Authoritative project reconciliation failed.`);
       } else if (failed.length > 0) {
-        const ingestDetail = ingestError
-          ? ` Imported images are committed, but part creation failed: ${ingestErrorDetail}.`
-          : '';
-        setError(`S3 load complete: ${imported.length} succeeded, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail}${ingestDetail}`);
-      } else if (ingestError) {
-        setError(`${committedImageSummary} Part creation failed: ${ingestErrorDetail}.`);
+        setError(`S3 load complete: ${imported.length} succeeded, ${failed.length} failed out of ${selectedObjects.length}.${confirmedFailureDetail}`);
       } else {
         setError(null);
       }
@@ -254,9 +189,7 @@ export function useS3ImportHandler({
     extractorConfig,
     finishUploadProgress,
     getMergedMetadataForName,
-    groupKey,
     isDataOperationCurrent,
-    isPt1Project,
     notifyUploadComplete,
     onProjectMetadataLoaded,
     ownsDataOperation,

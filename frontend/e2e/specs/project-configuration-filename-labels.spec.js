@@ -2,38 +2,29 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mockInspectionWorkbenchRoutes } = require('../fixtures/inspectionWorkbenchMocks');
 
-const screenshotPath = path.resolve(__dirname, '../../artifacts/project-configuration-sides-modalities.png');
+// Project configuration has no Filename Convention subtab and no UI
+// Configuration subtab.
+const screenshotPath = path.resolve(__dirname, '../../artifacts/project-configuration-subtabs.png');
 
-test('configures filename side and modality labels together', async ({ page }) => {
-  const { projectId, getSavedConfigurations } = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT2',
-    scenario: 'basic',
-  });
+const IMAGE_SUBTABS = ['General', 'Calibration', 'NCR Configuration'];
 
-  await page.setViewportSize({ width: 1440, height: 1100 });
+async function openConfigurationSubtabs(page, projectId) {
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
-  await page.getByRole('tab', { name: 'Filename Convention' }).click();
+  const subtabs = page.getByRole('tablist', { name: 'Configuration sections' });
+  await expect(subtabs.getByRole('tab', { name: 'General' })).toBeVisible();
+  return subtabs;
+}
 
-  const sides = page.getByRole('region', { name: 'Sides' });
-  const modalities = page.getByRole('region', { name: 'Modalities' });
-  await expect(sides).toContainText('potential side labels');
-  await expect(modalities).toContainText('potential modality labels');
-  await expect(sides).toBeVisible();
-  await expect(modalities).toBeVisible();
+test('project configuration has no Filename Convention or UI Configuration subtab', async ({ page }) => {
+  const { projectId } = await mockInspectionWorkbenchRoutes(page, { scenario: 'basic' });
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const subtabs = await openConfigurationSubtabs(page, projectId);
 
-  await sides.getByRole('button', { name: 'Add Side' }).click();
-  await page.getByLabel('Side label 2').fill('Rear side');
-  await page.getByLabel('Side filename value 2').fill('rear');
-  await modalities.getByRole('button', { name: 'Add Modality' }).click();
-  await page.getByLabel('Modality label 2').fill('Ultraviolet');
-  await page.getByLabel('Modality filename value 2').fill('uv');
-
+  await expect(subtabs.getByRole('tab')).toHaveText(IMAGE_SUBTABS);
+  await expect(subtabs.getByRole('tab', { name: 'Filename Convention' })).toHaveCount(0);
+  await expect(subtabs.getByRole('tab', { name: 'UI Configuration' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Sides' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Modalities' })).toHaveCount(0);
   await page.locator('.project-configuration-panel').screenshot({ path: screenshotPath });
-  await page.getByRole('button', { name: 'Save Configuration' }).click();
-  await expect(page.getByText('Configuration saved.')).toBeVisible();
-  await expect.poll(() => getSavedConfigurations().some(({ payload }) => (
-    payload.config.part_views.some(({ id }) => id === 'rear')
-      && payload.config.image_modalities.some(({ id }) => id === 'uv')
-  ))).toBeTruthy();
 });

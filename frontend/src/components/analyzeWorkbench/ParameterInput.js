@@ -8,6 +8,7 @@ import {
   parseNumericParameterValue,
   roundParameterValue,
 } from '../../features/analyzeWorkbench/workflowParameters';
+import useNonPassiveWheel from '../../utils/useNonPassiveWheel';
 
 function displayIntegrationMode(value) {
   const mode = String(value || '').toLowerCase();
@@ -118,8 +119,9 @@ function NumericOrTextParameter({ id, parameter, value, onChange }) {
       onChange(roundParameterValue(clampParameterValue(currentValue + (direction * increment), parameter)));
     }
     : undefined;
+  const fieldWheelRef = useNonPassiveWheel(handleWheel);
   return (
-    <label className="analyze-field" htmlFor={id} onWheel={handleWheel}>
+    <label className="analyze-field" htmlFor={id} ref={fieldWheelRef}>
       <span>{parameter.label}</span>
       <input
         id={id}

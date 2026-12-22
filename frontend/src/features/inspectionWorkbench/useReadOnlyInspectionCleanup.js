@@ -5,9 +5,7 @@ export default function useReadOnlyInspectionCleanup({
   resetAnnotationDrafts,
   setAnnotationEditModalVisible,
   setAnnotationToolMode,
-  setMprGeometryDragPreview,
   setOtherAnnotationModalVisible,
-  setTileCalibrationPromptImageId,
   setTileGeometryDragPreview,
 }) {
   useEffect(() => {
@@ -17,16 +15,12 @@ export default function useReadOnlyInspectionCleanup({
     setAnnotationEditModalVisible(false);
     resetAnnotationDrafts();
     setTileGeometryDragPreview(null);
-    setMprGeometryDragPreview(null);
-    setTileCalibrationPromptImageId(null);
   }, [
     readOnly,
     resetAnnotationDrafts,
     setAnnotationEditModalVisible,
     setAnnotationToolMode,
-    setMprGeometryDragPreview,
     setOtherAnnotationModalVisible,
-    setTileCalibrationPromptImageId,
     setTileGeometryDragPreview,
   ]);
 }

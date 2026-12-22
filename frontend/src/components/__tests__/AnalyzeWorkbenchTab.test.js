@@ -9,7 +9,7 @@ const toolboxPayload = {
   methods: [
     {
       id: 'source.project_part_images',
-      name: 'Project Part Image Source',
+      name: 'Input Images',
       category: 'Input',
       description: 'Source',
       input_types: ['any'],
@@ -140,8 +140,8 @@ const inputPayload = {
   },
   parts: [{ part_id: 'part-1', serial_number: 'SN-1', display_name: 'Part 1', image_count: 2 }],
   images: [
-    { image_id: 'img-1', filename: 'slice-001.png', part_id: 'part-1', part_serial_number: 'SN-1', slice_index: 1 },
-    { image_id: 'img-2', filename: 'slice-002.png', part_id: 'part-1', part_serial_number: 'SN-1', slice_index: 2 },
+    { image_id: 'img-1', filename: 'slice-001.png', part_id: 'part-1', part_serial_number: 'SN-1' },
+    { image_id: 'img-2', filename: 'slice-002.png', part_id: 'part-1', part_serial_number: 'SN-1' },
   ],
 };
 
@@ -258,13 +258,13 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('loads toolbox methods and renders the default graph', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     expect(await screen.findByRole('heading', { name: 'Pipeline Studio' })).toBeInTheDocument();
     expect(await screen.findByTestId('analyze-source-summary')).toHaveTextContent('1 parts');
     expect(screen.getByLabelText('Analyze Workbench')).not.toBeEmptyDOMElement();
     expect(screen.getByLabelText('Analyze toolbox')).toHaveTextContent('Input');
-    expect(screen.getByTestId('analyze-graph')).toHaveTextContent('Loaded Part Images');
+    expect(screen.getByTestId('analyze-graph')).toHaveTextContent('Input Images');
     expect(screen.getByLabelText('Workflow block settings')).toHaveTextContent('Status');
     expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('2 images');
     expect(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i })).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('shows output artifact options without exposing internal policy fields', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i }));
@@ -285,7 +285,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('edits window level and runs workflow', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -310,7 +310,6 @@ describe('AnalyzeWorkbenchTab', () => {
       invalidation_policy: 'source_workflow_toolbox_model',
       provenance_level: 'full',
       export_policy: 'materialize_on_export',
-      volume_policy: 'recipe_volume_sparse_artifacts',
       preserve_original: true,
       write_detection_metadata: true,
       write_segmentation_overlays: true,
@@ -343,9 +342,9 @@ describe('AnalyzeWorkbenchTab', () => {
       }
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block YOLO/i }));
 
     await waitFor(() => expect(screen.getByLabelText('Checkpoint')).toHaveValue('default-yolo-id'));
@@ -384,9 +383,9 @@ describe('AnalyzeWorkbenchTab', () => {
       }
       return mockFetchFallback(url, options);
     });
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Anomalib/i, 'segmentation.anomalib.placeholder', { clientX: 1040, clientY: 120 });
 
     await waitFor(() => expect(screen.getByLabelText('Checkpoint')).toHaveValue('default-anomalib-id'));
@@ -445,9 +444,9 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('tab', { name: 'Checkpoints' }));
 
     await waitFor(() => expect(screen.getByTestId('checkpoint-status-readout')).toHaveTextContent('/analyze/checkpoints ok'));
@@ -509,9 +508,9 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('tab', { name: 'Checkpoints' }));
     fireEvent.click(await screen.findByRole('button', { name: 'View model diagram for yolo11n-seg.pt' }));
 
@@ -523,7 +522,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('steps float parameters by arrows and adaptive wheel increments', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -551,9 +550,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('shows FastAPI URL only for remote segmentation execution', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: /Workflow block YOLO/i }));
 
     const localRemote = screen.getByLabelText('Local/Remote');
@@ -568,7 +567,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('clicking a toolbox method previews its configuration without adding a workflow block', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const toolboxMethod = await screen.findByRole('button', { name: /^Min-Max Normalization/i });
     fireEvent.click(toolboxMethod);
@@ -583,9 +582,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('adds demo FastAPI segmentation block to workflow', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^FastAPI Segmentation/i, 'segmentation.fastapi.remote', { clientX: 1040, clientY: 120 });
 
     const remoteNode = screen.getByRole('button', { name: /Workflow block FastAPI Segmentation/i });
@@ -611,9 +610,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('uses streamlined FastAPI demo defaults when running an example', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^FastAPI Segmentation/i, 'segmentation.fastapi.remote', { clientX: 1040, clientY: 120 });
 
     const remoteNode = screen.getByRole('button', { name: /Workflow block FastAPI Segmentation/i });
@@ -683,9 +682,9 @@ describe('AnalyzeWorkbenchTab', () => {
       return Promise.resolve({ ok: false, status: 404, json: async () => ({ detail: 'not found' }) });
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
 
     const details = await screen.findByTestId('analyze-status-details');
@@ -740,9 +739,9 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
 
     const details = await screen.findByTestId('analyze-status-details');
@@ -752,9 +751,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('clears the Analyze status panel after a run', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
 
     await waitFor(() => expect(screen.getByTestId('analyze-run-summary')).toHaveTextContent('completed'));
@@ -769,9 +768,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('drops a toolbox block into the middle of an existing chain from the drop position', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 430, clientY: 120 });
 
     expect(screen.getByRole('button', { name: /Workflow block Min-Max Normalization/i })).toHaveStyle({ left: '520px', top: '84px' });
@@ -792,9 +791,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('only appends a toolbox block when it is dropped near the end of a chain', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 1040, clientY: 120 });
 
     expect(screen.getByRole('button', { name: /Workflow block Min-Max Normalization/i })).toHaveStyle({ left: '968px', top: '84px' });
@@ -814,9 +813,9 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('snaps a toolbox block dropped below existing chains to the next empty row', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 320, clientY: 500 });
 
     expect(screen.getByRole('button', { name: /Workflow block Min-Max Normalization/i })).toHaveStyle({ left: '72px', top: '236px' });
@@ -824,19 +823,19 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('chooses an example image and runs only the example through the pipeline', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('heading', { name: 'Pipeline Studio' });
     await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('2 images'));
 
-    fireEvent.click(screen.getByRole('button', { name: /Workflow block Loaded Part Images/i }));
-    expect(screen.getByRole('heading', { name: 'Loaded Part Images' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Loaded Images to Process' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Select Images' }));
-    const dialog = screen.getByRole('dialog', { name: 'Loaded Images to Process' });
+    fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images/i }));
+    expect(screen.getByRole('heading', { name: 'Input Images' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Input Images' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Input Images Settings' }));
+    const dialog = screen.getByRole('dialog', { name: 'Input Images' });
     expect(dialog).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Choose Example'), { target: { value: 'img-2' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close input source chooser' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Input Images settings' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
 
@@ -848,18 +847,120 @@ describe('AnalyzeWorkbenchTab', () => {
     expect(workflow.source.example_image_id).toBe('img-2');
   });
 
+  test('selects input images with a metadata query, saves it and runs only the matches', async () => {
+    const images = [
+      { image_id: 'q-1', filename: 'opt-c-10.png', part_id: 'part-1', part_serial_number: '10', modality: 'optical', side: 'C' },
+      { image_id: 'q-2', filename: 'opt-c-11.png', part_id: 'part-1', part_serial_number: '11', modality: 'optical', side: 'C' },
+      { image_id: 'q-3', filename: 'xray-c-11.png', part_id: 'part-1', part_serial_number: '11', modality: 'xray', side: 'C' },
+      { image_id: 'q-4', filename: 'opt-a-12.png', part_id: 'part-1', part_serial_number: '12', modality: 'optical', side: 'A', image_metadata: { camera: 'alpha' } },
+    ];
+    const queryInput = { ...inputPayload, source: { ...inputPayload.source, image_count: 4 }, images };
+    mockFetch();
+    global.fetch.mockImplementation((url, options = {}) => {
+      if (url === '/api/projects/proj-1/analyze/input-source') return Promise.resolve({ ok: true, json: async () => queryInput });
+      return mockFetchFallback(url, options);
+    });
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('4 images'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images/i }));
+    const inspector = screen.getByLabelText('Workflow block settings');
+    expect(inspector).toHaveTextContent('4 of 4 images selected');
+    expect(inspector).toHaveTextContent('No query (all images)');
+    fireEvent.click(screen.getByRole('button', { name: 'Input Images Settings' }));
+    const dialog = screen.getByRole('dialog', { name: 'Input Images' });
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Query' }), {
+      target: { value: '("modality":"optical" AND "side":"C") NOT "serial":10' },
+    });
+    expect(dialog.querySelector('#analyze-selection-query-feedback')).toHaveTextContent('1 of 4 images match.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply Query' }));
+    expect(within(dialog).getByTestId('analyze-selection-summary')).toHaveTextContent('1 of 4 images selected');
+    expect(within(dialog).getByRole('img', { name: 'Preview of opt-c-11.png' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    expect(inspector).toHaveTextContent('1 of 4 images selected');
+    expect(inspector).toHaveTextContent('("modality":"optical" AND "side":"C") NOT "serial":10');
+    expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('1 process');
+
+    // The query and its result are persisted with the workflow.
+    await waitFor(() => {
+      const puts = global.fetch.mock.calls.filter(([url, o = {}]) => url === '/api/projects/proj-1/metadata/vista.analyze.workflow' && o.method === 'PUT');
+      const saved = JSON.parse(puts[puts.length - 1][1].body).value;
+      expect(saved.selection_query).toBe('("modality":"optical" AND "side":"C") NOT "serial":10');
+      expect(saved.process_image_ids).toEqual(['q-2']);
+      expect(saved.example_image_id).toBe('q-2');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => expect(screen.getByTestId('analyze-run-summary')).toHaveTextContent('completed'));
+    const executeCall = global.fetch.mock.calls.find(([url]) => url === '/api/projects/proj-1/analyze/workflows/execute');
+    const workflow = JSON.parse(executeCall[1].body);
+    expect(workflow.source.kind).toBe('manual_selection');
+    expect(workflow.source.selected_image_ids).toEqual(['q-2']);
+    expect(workflow.source.example_image_id).toBe('q-2');
+  });
+
+  test('restores a saved query and refuses to run when it matches nothing', async () => {
+    const setError = jest.fn();
+    mockFetch();
+    global.fetch.mockImplementation((url, options = {}) => {
+      if (url === '/api/projects/proj-1/metadata/vista.analyze.workflow' && (!options.method || options.method === 'GET')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            key: 'vista.analyze.workflow',
+            value: {
+              nodes: [
+                { id: 'saved-input', method_id: 'source.project_part_images', label: 'Loaded Part Images', chain_id: 'chain-1', parameters: {}, x: 72, y: 84 },
+                { id: 'saved-output', method_id: 'output.versioned_image_artifact', label: 'Output', chain_id: 'chain-1', parameters: {}, x: 296, y: 84 },
+              ],
+              process_image_ids: [],
+              example_image_id: '',
+              selection_query: 'modality:ct',
+            },
+          }),
+        });
+      }
+      return mockFetchFallback(url, options);
+    });
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
+
+    // Legacy label is migrated on load.
+    fireEvent.click(await screen.findByRole('button', { name: /Workflow block Input Images/i }));
+    expect(screen.getByLabelText('Workflow block settings')).toHaveTextContent('0 of 2 images selected');
+    expect(screen.getByLabelText('Workflow block settings')).toHaveTextContent('modality:ct');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => expect(setError).toHaveBeenCalledWith(expect.stringMatching(/No images match the Input Images query/)));
+    expect(global.fetch.mock.calls.some(([url]) => url === '/api/projects/proj-1/analyze/workflows/execute')).toBe(false);
+
+    // Clearing the query in settings selects all images again and allows the run.
+    fireEvent.click(screen.getByRole('button', { name: 'Input Images Settings' }));
+    const dialog = screen.getByRole('dialog', { name: 'Input Images' });
+    expect(within(dialog).getByRole('textbox', { name: 'Query' })).toHaveValue('modality:ct');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear Query' }));
+    expect(within(dialog).getByTestId('analyze-selection-summary')).toHaveTextContent('2 of 2 images selected');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() => expect(screen.getByTestId('analyze-run-summary')).toHaveTextContent('completed'));
+    const workflow = JSON.parse(global.fetch.mock.calls.find(([url]) => url === '/api/projects/proj-1/analyze/workflows/execute')[1].body);
+    expect(workflow.source.kind).toBe('project_parts');
+  });
+
   test('removes images from the process set through the input block modal', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await screen.findByRole('heading', { name: 'Pipeline Studio' });
     await waitFor(() => expect(screen.getByTestId('analyze-source-summary')).toHaveTextContent('2 images'));
-    fireEvent.click(screen.getByRole('button', { name: /Workflow block Loaded Part Images/i }));
-    expect(screen.queryByRole('dialog', { name: 'Loaded Images to Process' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Select Images' }));
-    const dialog = screen.getByRole('dialog', { name: 'Loaded Images to Process' });
+    fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images/i }));
+    expect(screen.queryByRole('dialog', { name: 'Input Images' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Input Images Settings' }));
+    const dialog = screen.getByRole('dialog', { name: 'Input Images' });
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Remove' })[0]);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close input source chooser' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close Input Images settings' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
 
@@ -872,7 +973,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('removes multiple selected workflow blocks from the configuration column', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Workflow block Window \/ Level Normalization/i }));
@@ -903,7 +1004,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={setError} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
 
     await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
@@ -928,7 +1029,7 @@ describe('AnalyzeWorkbenchTab', () => {
       return mockFetchFallback(url, options);
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={setError} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={setError} />);
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Checkpoints' }));
     const fileInput = document.querySelector('input[type="file"]');
@@ -942,7 +1043,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('drags workflow blocks to reposition them on the graph canvas', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const windowNode = await screen.findByRole('button', { name: /Workflow block Window \/ Level Normalization/i });
     expect(windowNode).toHaveStyle({ left: '296px', top: '84px' });
@@ -956,7 +1057,7 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('rewires workflow order when a block is dragged between two blocks', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
     const outputNode = await screen.findByRole('button', { name: /Workflow block Recipe \/ Artifact Output/i });
 
@@ -986,14 +1087,14 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('adds an additional input block as a separate processing chain', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
 
-    dragMethodToGraph(/^Project Part Image Source/i, 'source.project_part_images');
-    expect(screen.getByRole('button', { name: /Workflow block Loaded Part Images 2/i })).toHaveStyle({ left: '72px', top: '236px' });
+    dragMethodToGraph(/^Input Images/i, 'source.project_part_images');
+    expect(screen.getByRole('button', { name: /Workflow block Input Images 2/i })).toHaveStyle({ left: '72px', top: '236px' });
 
-    fireEvent.click(screen.getByRole('button', { name: /Workflow block Loaded Part Images 2/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images 2/i }));
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 380, clientY: 260 });
     expect(screen.getByRole('button', { name: /Workflow block Min-Max Normalization/i })).toHaveStyle({ left: '296px', top: '236px' });
 
@@ -1014,10 +1115,10 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('persists edited workflow graph as project metadata', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
-    dragMethodToGraph(/^Project Part Image Source/i, 'source.project_part_images');
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
+    dragMethodToGraph(/^Input Images/i, 'source.project_part_images');
 
     await waitFor(() => {
       const saveCall = global.fetch.mock.calls.find(([url, options = {}]) => (
@@ -1076,9 +1177,9 @@ describe('AnalyzeWorkbenchTab', () => {
       return Promise.resolve({ ok: false, status: 404, json: async () => ({ detail: 'not found' }) });
     });
 
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    expect(await screen.findByRole('button', { name: /Workflow block Loaded Part Images 2/i })).toHaveStyle({ left: '72px', top: '236px' });
+    expect(await screen.findByRole('button', { name: /Workflow block Input Images 2/i })).toHaveStyle({ left: '72px', top: '236px' });
     fireEvent.click(screen.getByRole('button', { name: 'Run Example' }));
 
     await waitFor(() => expect(screen.getByTestId('analyze-run-summary')).toHaveTextContent('completed'));
@@ -1090,11 +1191,11 @@ describe('AnalyzeWorkbenchTab', () => {
 
   test('snaps a dragged processing block into a nearby chain after the eighty percent threshold', async () => {
     mockFetch();
-    render(<AnalyzeWorkbenchTab projectId="proj-1" projectType="PT3" setError={jest.fn()} />);
+    render(<AnalyzeWorkbenchTab projectId="proj-1" setError={jest.fn()} />);
 
-    await screen.findByRole('button', { name: /Workflow block Loaded Part Images/i });
-    dragMethodToGraph(/^Project Part Image Source/i, 'source.project_part_images');
-    fireEvent.click(screen.getByRole('button', { name: /Workflow block Loaded Part Images 2/i }));
+    await screen.findByRole('button', { name: /Workflow block Input Images/i });
+    dragMethodToGraph(/^Input Images/i, 'source.project_part_images');
+    fireEvent.click(screen.getByRole('button', { name: /Workflow block Input Images 2/i }));
     dragMethodToGraph(/^Min-Max Normalization/i, 'preprocess.minmax_normalization', { clientX: 380, clientY: 260 });
 
     const placeholderNode = screen.getByRole('button', { name: /Workflow block YOLO/i });

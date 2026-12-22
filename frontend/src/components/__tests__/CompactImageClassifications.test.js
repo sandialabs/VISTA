@@ -159,3 +159,46 @@ describe('CompactImageClassifications async route ownership', () => {
     ]);
   });
 });
+
+describe('CompactImageClassifications without hotkeys', () => {
+  const classes = [
+    { id: '1', name: 'Alpha', description: 'First class' },
+    { id: '2', name: 'Beta' }
+  ];
+
+  beforeEach(() => {
+    global.fetch = jest.fn(() => Promise.resolve(jsonResponse([])));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('ignores class letter keys and h, and renders no help toggle or hotkey suffixes', async () => {
+    render(
+      <CompactImageClassifications
+        imageId="image-a"
+        classes={classes}
+        loading={false}
+        setLoading={jest.fn()}
+        setError={jest.fn()}
+        onClassificationsChange={jest.fn()}
+      />
+    );
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      ['a', 'A', 'b', '1', 'h', '?'].forEach((key) => {
+        fireEvent.keyDown(document, { key });
+        fireEvent.keyDown(window, { key });
+      });
+    });
+
+    expect(global.fetch.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
+    expect(screen.queryByRole('button', { name: '?' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/hotkey|shortcut/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('title', 'First class');
+    expect(screen.getByRole('button', { name: 'Beta' })).toHaveAttribute('title', 'Beta');
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+});

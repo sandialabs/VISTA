@@ -130,6 +130,103 @@ kubectl logs alembic-migrate
 kubectl delete pod alembic-migrate
 ```
 
+### Upgrading: retired CT, 3D volume and .nsipro data
+
+This version has a single kind of project: the project type is gone from the
+UI and the API (see [Breaking API changes](#breaking-api-changes) below). It
+also removes the CT (`PT3`) project type, all 3D volume handling (`.npy`,
+`.npz` and `.inspiro` files, multi-frame TIFF stacks, MPR views, segmentation
+runs and 3D segment, slice and cube annotations) and `.nsipro` metadata.
+Migration `20261217_0019` has no safe automatic conversion for that data, so it
+**refuses to run while any of it exists** and changes nothing.
+
+A blocked upgrade fails with an error like:
+
+```text
+RuntimeError: Cannot retire CT (PT3), 3D volume and .nsipro support: 2 project(s) still contain that data.
+Export or delete the listed data with the previous VISTA version, then rerun the migration. Nothing was changed.
+  project 1b6c...: CT (PT3) project
+  project 7f02...: 3D volume image file (.npy); multi-frame TIFF stack
+```
+
+Each affected project is listed by id with the reasons (up to 50 projects,
+then a count of the rest). Blocking data includes:
+
+- projects whose type is `PT3`;
+- images that are `.npy`, `.npz`, `.inspiro` or `.nsipro` files, multi-frame
+  TIFF stacks, carry 3D volume metadata, are Analyze volume overlays, or carry
+  `.nsipro` metadata;
+- inspection parts with CT data (`segmentation_runs`, `mpr`, `volume_shape`,
+  or `pt3_*` keys written by the CT workbench), 3D segment (`vista_segment`)
+  annotations, 3D slice or cube annotations (a slice `axis` on the annotation
+  geometry or its line/box, or `cube` geometry), or `.nsipro` metadata;
+- `.nsipro` project metadata, the PT3 interface layout default, and any rows in
+  `inspection_part_metadata_fields`.
+
+Soft-deleted images still count (reported as "soft-deleted, pending purge");
+only hard-deleted image records are ignored.
+
+To unblock the upgrade:
+
+1. Back up the database (see [Backup & Recovery](#backup--recovery)).
+2. While still running the previous VISTA version, export anything you need to
+   keep from the listed projects (project backup or export bundle).
+3. Delete the listed projects, or the affected images and parts, in the
+   previous version, and hard-delete (purge) deleted images so they no longer
+   count.
+4. Deploy this version and rerun `alembic upgrade head`.
+
+When nothing blocks, the migration:
+
+- sets every project's `project_type` column to `PT1` (the column stays; the
+  application no longer reads it);
+- strips retired settings the application no longer reads: the
+  `metadata_parsers` and `file_naming_scheme` configuration sections, the
+  `display_settings.pt3_3d_guides` display setting and the `mpr` section of
+  saved workspace state;
+- collapses the per-project-type interface layout defaults into one default
+  for all projects: the most recently updated PT1 default is kept under the
+  key `inspection_workbench.all_projects_interface_layout_default` (on the
+  project that saved it) and the other per-type rows (PT2, PT3) are deleted.
+  A project's own default layout still takes precedence;
+- drops the `inspection_part_metadata_fields` table (the `.nsipro` field
+  index).
+
+This version cannot open or import that data again: uploads (single and
+batch) reject `.npy`, `.npz`, `.inspiro` and `.nsipro` files and multi-frame
+TIFF stacks with a validation error, and bundle import rejects image records
+with those filenames.
+
+Downgrading `20261217_0019` recreates `inspection_part_metadata_fields` empty
+and renames the all-projects layout default back to the PT1 per-type key. The
+stripped settings and the original project types are not restored.
+
+#### Breaking API changes
+
+Clients that send or read `project_type` must be updated:
+
+- `POST /api/projects/` and `PUT /api/projects/{project_id}` no longer accept
+  `project_type`. A request that still sends it is accepted and the field is
+  silently ignored (no 422).
+- Project responses (`GET /api/projects/`, `GET /api/projects/{project_id}`),
+  dashboard and folder listings (`GET /api/dashboard/items`), export bundles
+  and backups, and MCP server project output no longer include
+  `project_type`.
+- The `project_type` query parameter of `GET /api/dashboard/items` was
+  removed; it is ignored if sent.
+- `POST /api/projects/{project_id}/configuration/interface-layout/project-type-default`
+  was removed (404). Use
+  `POST /api/projects/{project_id}/configuration/interface-layout/all-projects-default`
+  with the same body (`{"layout_model": {...}}`), permission (administrators)
+  and response. The newest saved all-projects default applies to every
+  project that has no project-specific default.
+- Configuration clone (`POST /api/projects/{project_id}/configuration/clone`)
+  works between any two projects; there is no project-type check.
+- Default defect type names are `DefectType1`, `DefectType2`, ... (no `_PT1`
+  suffix).
+- Export bundles from older versions that contain `project_type` still import;
+  the value is ignored.
+
 ### Creating New Migrations
 
 After modifying models in `backend/core/models.py`:

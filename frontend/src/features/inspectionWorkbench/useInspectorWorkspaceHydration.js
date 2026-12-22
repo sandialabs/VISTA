@@ -25,12 +25,10 @@ export default function useInspectorWorkspaceHydration({
   setNormalizationTriageField,
   setPrimaryImageFilterKey,
   setSecondaryImageFilterKey,
-  setShortcutHelpVisible,
   workspaceHydration,
 }) {
   useEffect(() => {
     const savedInspector = workspaceHydration?.inspector || {};
-    setShortcutHelpVisible(savedInspector.shortcut_help_visible === true);
     setNormalizationTriageField(
       typeof savedInspector.normalization_triage_field === 'string'
         ? savedInspector.normalization_triage_field
@@ -101,6 +99,5 @@ export default function useInspectorWorkspaceHydration({
     setNormalizationTriageField,
     setPrimaryImageFilterKey,
     setSecondaryImageFilterKey,
-    setShortcutHelpVisible,
   ]);
 }

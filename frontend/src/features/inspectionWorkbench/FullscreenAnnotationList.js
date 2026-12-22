@@ -1,10 +1,9 @@
 import { CAP } from '../roles/capabilities';
 import { useProjectCan } from '../roles/RoleContext';
 
-export function FullscreenAnnotationList({ readOnly, projectType, model, tools, annotations, fullscreenHandlers, handlers }) {
+export function FullscreenAnnotationList({ readOnly, model, tools, annotations, fullscreenHandlers, handlers }) {
   const can = useProjectCan();
   const {
-    isMprFullscreen,
     fullscreenAnnotationItems,
   } = model;
   const {
@@ -18,6 +17,7 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
     setFullscreenBoundsEditAnnotationId,
     cropBoxAnnotation,
     deleteMeasurementAnnotation,
+    openInspectionItemConfigModal,
   } = fullscreenHandlers;
   const {
     setInspectionItemVisibility,
@@ -71,7 +71,22 @@ export function FullscreenAnnotationList({ readOnly, projectType, model, tools, 
 	                            {itemVisible ? 'Hide' : 'Show'}
 	                          </button>
 	                        )}
-	                        {!readOnly && projectType !== 'PT3' && annotation.annotationType === 'box' && !isMprFullscreen && (
+	                        {openInspectionItemConfigModal && ['annotation', 'source_image'].includes(inspectionItem?.source?.resource) && (
+	                          <button
+	                            type="button"
+	                            className="inspection-fullscreen-annotation-edit"
+	                            aria-label={`Edit fullscreen ${inspectionItem.source.resource === 'source_image' ? 'overlay' : 'annotation'} ${annotation.title || index + 1}`}
+	                            disabled={readOnly}
+	                            onClick={(event) => {
+	                              event.preventDefault();
+	                              event.stopPropagation();
+	                              openInspectionItemConfigModal(inspectionItem);
+	                            }}
+	                          >
+	                            Edit
+	                          </button>
+	                        )}
+	                        {!readOnly && annotation.annotationType === 'box' && (
 	                          <button
 	                            type="button"
 	                            className="inspection-fullscreen-annotation-crop"

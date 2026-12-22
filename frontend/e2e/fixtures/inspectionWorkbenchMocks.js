@@ -1,6 +1,6 @@
 const { API_REQUEST } = require('./apiRoutes');
 
-const projectId = 'proj-pt1';
+const projectId = 'proj-inspection';
 
 function parseMetadataBoolean(value) {
   if (typeof value === 'boolean') return value;
@@ -50,7 +50,6 @@ const scenarioByUser = {
           defects: [],
           configured_views: ['front', 'back'],
           modalities: ['visual'],
-          volume_shape: { axial: 24, coronal: 20, sagittal: 18 },
           overlay_layers: [{ id: 'voids', label: 'Voids', color: '#f59e0b' }],
         },
       },
@@ -62,13 +61,6 @@ const scenarioByUser = {
       defect_filter: 'critical_only',
       sort_mode: 'serial_asc',
       selected_part_id: 'part-mid-001',
-      mpr: {
-        slice_position: { axial: 12, coronal: 9, sagittal: 7 },
-        viewport_transform: { zoom: 1.25, panX: 15, panY: -10 },
-        contrast_percent: 114,
-        active_overlay_ids: ['segmentation'],
-        cursor_probe: { x: 61, y: 46 },
-      },
     },
     batches: [
       { id: 'batch-mid-a', name: 'Batch Mid A' },
@@ -89,20 +81,9 @@ const scenarioByUser = {
             { filename: 'housing-mid-front.png', side: 'front', modality: 'visual' },
             { filename: 'housing-mid-right.png', side: 'right', modality: 'visual' },
           ],
-          volume_shape: { axial: 64, coronal: 56, sagittal: 40 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'porosity', label: 'Porosity', color: '#8b5cf6' },
-          ],
-          segmentation_runs: [
-            'legacy-seg-entry',
-            {
-              run_id: 'seeded-seg-mid',
-              axis: 'axial',
-              slice_index: 12,
-              status: 'completed',
-              overlay_id: 'segmentation-axial-12',
-            },
           ],
           measurement_runs: [
             {
@@ -123,7 +104,6 @@ const scenarioByUser = {
         metadata: {
           defects: [],
           configured_views: ['top', 'bottom'],
-          volume_shape: { axial: 48, coronal: 42, sagittal: 38 },
         },
       },
     ],
@@ -134,13 +114,6 @@ const scenarioByUser = {
       defect_filter: 'has_defects',
       sort_mode: 'defect_desc',
       selected_part_id: 'part-adv-001',
-      mpr: {
-        slice_position: { axial: 20, coronal: 16, sagittal: 10 },
-        viewport_transform: { zoom: 1.3, panX: 20, panY: -14 },
-        contrast_percent: 109,
-        active_overlay_ids: ['segmentation', 'porosity'],
-        cursor_probe: { x: 58, y: 52 },
-      },
     },
     batches: [
       { id: 'batch-adv-a', name: 'Batch Adv A' },
@@ -161,21 +134,10 @@ const scenarioByUser = {
             { filename: 'housing-adv-front.png', side: 'front', modality: 'visual' },
             { filename: 'housing-adv-top.png', side: 'top', modality: 'visual' },
           ],
-          volume_shape: { axial: 128, coronal: 96, sagittal: 80 },
           overlay_layers: [
             { id: 'segmentation', label: 'Segmentation', color: '#ef4444' },
             { id: 'heatmap', label: 'Heatmap', color: '#10b981' },
             { id: 'porosity', label: 'Porosity', color: '#8b5cf6' },
-          ],
-          segmentation_runs: [
-            'legacy-seg-entry',
-            {
-              run_id: 'seeded-seg-adv',
-              axis: 'coronal',
-              slice_index: 22,
-              status: 'completed',
-              overlay_id: 'segmentation-coronal-22',
-            },
           ],
           measurement_runs: [
             'legacy-measurement-entry',
@@ -196,7 +158,6 @@ const scenarioByUser = {
         review_state: 'in_review',
         metadata: {
           defects: [{ severity: 'major' }],
-          volume_shape: { axial: 180, coronal: 140, sagittal: 120 },
         },
       },
       {
@@ -207,22 +168,14 @@ const scenarioByUser = {
         review_state: 'pass',
         metadata: {
           defects: [],
-          volume_shape: { axial: 220, coronal: 170, sagittal: 130 },
         },
       },
     ],
   },
 };
 
-function createMockData(scenario = 'advanced', type = 'PT1') {
-  const data = scenarioByUser[scenario] || scenarioByUser.advanced;
-  if (type !== 'PT3') return data;
-  // A PT3 part is a volume: explicit 2D source images would be read as its image stack
-  // instead of its volume_shape, so PT3 parts keep none.
-  return {
-    ...data,
-    parts: data.parts.map(({ metadata: { source_images: _sourceImages, ...metadata }, ...part }) => ({ ...part, metadata })),
-  };
+function createMockData(scenario = 'advanced') {
+  return scenarioByUser[scenario] || scenarioByUser.advanced;
 }
 
 function collectMockImageRecords(parts = []) {
@@ -258,17 +211,15 @@ function collectMockImageRecords(parts = []) {
 }
 
 async function mockInspectionWorkbenchRoutes(page, {
-  type = 'PT1',
   scenario = 'advanced',
   images = [],
   mockParts = null,
   mockBatches = null,
   mockConfiguration = null,
   mockWorkspaceState = null,
-  realSplatSegmentIds = null,
   seededAnnotations = null,
 } = {}) {
-  const { batches, parts, workspaceState } = createMockData(scenario, type);
+  const { batches, parts, workspaceState } = createMockData(scenario);
   const responseWorkspaceState = mockWorkspaceState && typeof mockWorkspaceState === 'object'
     ? mockWorkspaceState
     : workspaceState;
@@ -277,51 +228,26 @@ async function mockInspectionWorkbenchRoutes(page, {
     : collectMockImageRecords(Array.isArray(mockParts) ? mockParts : parts);
   let mutableProject = {
     id: projectId,
-    name: `Inspection Workbench ${type}`,
+    name: 'Inspection Workbench',
     description: 'Playwright synthetic project',
     meta_group_id: 'qa-team',
-    project_type: type,
     is_archived: false,
   };
   const configurationByProjectId = {
     [projectId]: {
       image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
-      part_views: [{ id: `${type.toLowerCase()}-${scenario}-front`, label: 'Front', required_modalities: ['visual'], source: 'manual' }],
+      part_views: [{ id: `${scenario}-front`, label: 'Front', required_modalities: ['visual'], source: 'manual' }],
       defect_types: [{ name: `${scenario}-surface`, color: '#ef4444', definition: 'Synthetic defect taxonomy baseline' }],
-      process_settings: {
-        require_disposition_on_submit: true,
-        require_measurement_for_critical: scenario !== 'basic',
-        require_second_reviewer_for_reject: scenario === 'advanced',
-        configurable_hotkeys: {
-          accept_classification: 'a',
-          reject_classification: 'r',
-          toggle_shortcut_help: 'h',
-        },
-      },
       display_settings: {
-        default_colormap: scenario === 'basic' ? 'grayscale' : 'magma',
-        anomaly_colormap: 'viridis',
-        grayscale_base_image: true,
+        inspection_tile_max_columns: 8,
       },
     },
     'proj-copy': {
       image_modalities: [{ id: 'visual', label: 'Copied Visual', calibration_required: true }],
-      part_views: [{ id: `${type.toLowerCase()}-${scenario}-copied-top`, label: 'Top', required_modalities: ['visual'], source: 'auto' }],
+      part_views: [{ id: `${scenario}-copied-top`, label: 'Top', required_modalities: ['visual'], source: 'auto' }],
       defect_types: [{ name: `${scenario}-copied-defect`, color: '#22c55e', definition: 'Copied synthetic defect definition' }],
-      process_settings: {
-        require_disposition_on_submit: true,
-        require_measurement_for_critical: true,
-        require_second_reviewer_for_reject: true,
-        configurable_hotkeys: {
-          accept_classification: 'a',
-          reject_classification: 'r',
-          toggle_shortcut_help: 'h',
-        },
-      },
       display_settings: {
-        default_colormap: 'viridis',
-        anomaly_colormap: 'magma',
-        grayscale_base_image: true,
+        inspection_tile_max_columns: 8,
       },
     },
   };
@@ -347,25 +273,6 @@ async function mockInspectionWorkbenchRoutes(page, {
   const overlayAssignmentRequests = [];
   const projectUpdateRequests = [];
   const savedConfigurations = [];
-  const realSplatRequests = [];
-  let realSplatJob = { status: 'missing', polls: 0 };
-  const canonicalRealSplatAsset = {
-    contract_version: 'pt3_real_3dgs/v1',
-    representation: 'real_3dgs',
-    optimization_method: 'voxel_direct_moment_fit',
-    optimization_domain: 'voxel_field',
-    camera_model: 'none',
-    coordinate_space: 'physical',
-    sh_degree: 0,
-    means: [[1.7, 2.8, 4], [3.4, 3.8, 7], [4.9, 4.6, 10], [3, 5.5, 12]],
-    scales: [[0.8, 0.3, 0.5], [0.7, 0.5, 0.4], [0.6, 0.3, 0.8], [0.5, 0.7, 0.4]],
-    rotations: [[1, 0, 0, 0], [0.966, 0, 0, 0.259], [0.924, 0, 0.383, 0], [0.985, 0.174, 0, 0]],
-    opacities: [0.82, 0.76, 0.88, 0.7],
-    sh_coefficients: [[1.25, 0.35, 1.5], [0.45, 1.2, 1.55], [1.45, 0.7, 0.28], [0.25, 1.4, 0.8]],
-    scalar_values: [192, 168, 224, 148],
-    segment_ids: Array.isArray(realSplatSegmentIds) ? realSplatSegmentIds : [null, null, null, null],
-  };
-
   await page.route(API_REQUEST, async (route) => {
     const url = route.request().url();
     const method = route.request().method();
@@ -398,7 +305,6 @@ async function mockInspectionWorkbenchRoutes(page, {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          project_type: type,
           inspection_profile: {
             scenario,
             required_views: scenario === 'basic' ? ['front', 'back'] : ['front', 'back', 'left', 'right'],
@@ -420,8 +326,8 @@ async function mockInspectionWorkbenchRoutes(page, {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify([
-          { id: projectId, name: `Inspection Workbench ${type}`, project_type: type, is_archived: false },
-          { id: 'proj-copy', name: `Template ${type} ${scenario}`, project_type: type, is_archived: false },
+          { id: projectId, name: 'Inspection Workbench', is_archived: false },
+          { id: 'proj-copy', name: `Template ${scenario}`, is_archived: false },
         ]),
       });
       return;
@@ -520,7 +426,7 @@ async function mockInspectionWorkbenchRoutes(page, {
       return;
     }
     if (url.endsWith(`/api/projects/${projectId}/export-bundle`) && method === 'GET') {
-      exportBundleArchiveRequests.push({ scenario, type });
+      exportBundleArchiveRequests.push({ scenario });
       await route.fulfill({
         status: 200,
         headers: { 'content-type': 'application/zip' },
@@ -528,51 +434,17 @@ async function mockInspectionWorkbenchRoutes(page, {
       });
       return;
     }
-    if (url.endsWith(`/api/projects/${projectId}/report-json?schema_version=3`) && method === 'GET') {
-      const reportParts = mutableParts.map((part) => {
-        const inspectionResult = part.review_state === 'pass'
-          ? 'pass'
-          : ['reject', 'reject_pending', 'reject_confirmed'].includes(part.review_state)
-            ? 'reject'
-            : 'unreviewed';
-        return {
-          part_id: part.id,
-          part_identifier: part.serial_number,
-          inspection_result: inspectionResult,
-        };
-      });
-      const partStatusCounts = {
-        pass: reportParts.filter((part) => part.inspection_result === 'pass').length,
-        reject: reportParts.filter((part) => part.inspection_result === 'reject').length,
-        unreviewed: reportParts.filter((part) => part.inspection_result === 'unreviewed').length,
+    if (url.includes(`/api/projects/${projectId}/production-report?`) && method === 'GET') {
+      const format = new URL(url).searchParams.get('format');
+      const contentTypes = {
+        csv: 'text/csv; charset=utf-8',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        pdf: 'application/pdf',
       };
       await route.fulfill({
         status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          schema_version: 3,
-          project: {
-            id: projectId,
-            name: `${type} inspection workbench project`,
-            project_type: type,
-            meta_group_id: 'qa-team',
-          },
-          summary: {
-            total_parts: reportParts.length,
-            reviewed_parts: partStatusCounts.pass + partStatusCounts.reject,
-            unreviewed_parts: partStatusCounts.unreviewed,
-            part_status_counts: partStatusCounts,
-          },
-          parts: reportParts,
-        }),
-      });
-      return;
-    }
-    if (url.endsWith(`/api/projects/${projectId}/report-pdf?schema_version=3`) && method === 'GET') {
-      await route.fulfill({
-        status: 200,
-        headers: { 'content-type': 'application/pdf' },
-        body: '%PDF-1.4 synthetic',
+        headers: { 'content-type': contentTypes[format] || 'application/octet-stream' },
+        body: format === 'pdf' ? '%PDF-1.4 synthetic' : 'synthetic report',
       });
       return;
     }
@@ -928,103 +800,6 @@ async function mockInspectionWorkbenchRoutes(page, {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(updated) });
       return;
     }
-    if (url.includes('/segmentation-runs') && method === 'POST') {
-      const payload = route.request().postDataJSON() || {};
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          run_id: 'seg-run-1',
-          part_id: mutableParts[0].id,
-          axis: payload.axis || 'axial',
-          slice_index: payload.slice_index || 0,
-          status: 'completed',
-          overlay_id: `segmentation-${payload.axis || 'axial'}-${payload.slice_index || 0}`,
-        }),
-      });
-      return;
-    }
-    if (url.includes('/measurement-runs') && method === 'POST') {
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          run_id: 'measurement-run-1',
-          part_id: mutableParts[0].id,
-          status: 'completed',
-          measurement_profile: 'workbench-default',
-          units: 'mm',
-          values: {
-            crack_length_mm: 14.1,
-            pore_area_mm2: 2.8,
-            edge_offset_mm: 0.46,
-          },
-        }),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets/status') && method === 'GET') {
-      if (realSplatJob.status === 'pending') {
-        realSplatJob.polls += 1;
-        if (realSplatJob.polls === 1) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              status: 'pending',
-              stage: 'Fitting contiguous voxel groups',
-              progress_percent: 37,
-              metadata: { fit_mode: 'voxel_direct', voxel_direct_available: true },
-            }),
-          });
-          return;
-        }
-        realSplatJob = { status: 'ready', polls: realSplatJob.polls };
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(realSplatJob.status === 'ready'
-          ? {
-            status: 'ready',
-            stage: 'Ready',
-            progress_percent: 100,
-            asset_url: `/api/projects/${projectId}/parts/part-adv-001/real-gaussian-splat-assets/mock-voxel-direct.json`,
-            splat_count: canonicalRealSplatAsset.means.length,
-            metadata: { fit_mode: 'voxel_direct', optimization_domain: 'voxel_field' },
-          }
-          : {
-            status: 'missing',
-            progress_percent: 0,
-            metadata: { voxel_direct_available: true, provider_configured: false },
-          }),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets/mock-voxel-direct.json') && method === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(canonicalRealSplatAsset),
-      });
-      return;
-    }
-    if (url.endsWith('/real-gaussian-splat-assets') && method === 'POST') {
-      const payload = route.request().postDataJSON() || {};
-      realSplatRequests.push(payload);
-      realSplatJob = { status: 'pending', polls: 0 };
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'pending',
-          stage: 'Queued voxel-native fit',
-          progress_percent: 0,
-          metadata: { fit_mode: payload.fit_mode || 'voxel_direct' },
-        }),
-      });
-      return;
-    }
     if (url.includes(`/api/projects/${projectId}/parts`)) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mutableParts) });
       return;
@@ -1047,7 +822,6 @@ async function mockInspectionWorkbenchRoutes(page, {
     getProjectUpdateRequests: () => projectUpdateRequests,
     getSavedConfigurations: () => savedConfigurations,
     getAnnotations: () => mutableAnnotations,
-    getRealSplatRequests: () => realSplatRequests,
   };
 }
 

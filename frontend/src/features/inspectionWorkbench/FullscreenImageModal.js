@@ -1,16 +1,15 @@
 import { buildFullscreenModalModel } from './fullscreenModalModel';
 import { FullscreenModalHeader } from './FullscreenModalHeader';
-import { FullscreenCalibrationPrompt } from './FullscreenCalibrationPrompt';
 import { FullscreenImageStage } from './FullscreenImageStage';
 import { FullscreenAnnotationList } from './FullscreenAnnotationList';
+import { CalibrationNoticeBanner } from './CalibrationNoticeBanner';
+import { ImageClassLabels } from './ImageClassLabels';
 
-export function FullscreenImageModal({ readOnly, projectId, projectType, modal, tools, display, annotations, navigation, volume, tileView, selection, fullscreenHandlers, handlers }) {
+export function FullscreenImageModal({ readOnly, modal, tools, display, annotations, tileView, selection, fullscreenHandlers, handlers }) {
   if (!modal.fullscreenBackingImageId) return null;
   const model = buildFullscreenModalModel({
     ...selection,
     ...tileView,
-    ...navigation,
-    ...volume,
     ...display,
     ...annotations,
     ...modal,
@@ -19,11 +18,12 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
     ...fullscreenHandlers,
   });
   const {
-    fullscreenCalibrationPromptVisible,
-  } = modal;
-  const {
     closeFullscreenImageModal,
+    getCalibrationNoticeForImage = () => null,
   } = fullscreenHandlers;
+  const calibrationNotice = getCalibrationNoticeForImage(model.fullscreenAnnotationSourceImageId);
+  const imageClasses = tileView?.imageClasses;
+  const showImageClasses = Boolean(imageClasses?.enabled);
   return (
       <div className="modal inspection-fullscreen-modal" style={{ display: 'flex' }} onClick={closeFullscreenImageModal}>
         <div className="modal-content inspection-fullscreen-modal-content" onClick={(event) => event.stopPropagation()}>
@@ -36,14 +36,11 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
             fullscreenHandlers={fullscreenHandlers}
             handlers={handlers}
           />
-          {fullscreenCalibrationPromptVisible && (
-            <FullscreenCalibrationPrompt
-              readOnly={readOnly}
-              projectId={projectId}
-              model={model}
-              fullscreenHandlers={fullscreenHandlers}
-            />
-          )}
+          <CalibrationNoticeBanner
+            notice={calibrationNotice}
+            imageName={modal.fullscreenImageModal?.label || ''}
+            variant="fullscreen"
+          />
 	          <div className="inspection-fullscreen-stage">
             <div className="inspection-fullscreen-workspace">
               <FullscreenImageStage
@@ -53,19 +50,25 @@ export function FullscreenImageModal({ readOnly, projectId, projectType, modal, 
                 tools={tools}
                 display={display}
                 annotations={annotations}
-                navigation={navigation}
-                volume={volume}
                 fullscreenHandlers={fullscreenHandlers}
               />
-              <FullscreenAnnotationList
-                readOnly={readOnly}
-                projectType={projectType}
-                model={model}
-                tools={tools}
-                annotations={annotations}
-                fullscreenHandlers={fullscreenHandlers}
-                handlers={handlers}
-              />
+              <div className="inspection-fullscreen-sidebar">
+                {showImageClasses && (
+                  <ImageClassLabels
+                    imageId={modal.fullscreenBackingImageId}
+                    imageLabel={String(modal.fullscreenImageModal?.label || '')}
+                    imageClasses={imageClasses}
+                  />
+                )}
+                <FullscreenAnnotationList
+                  readOnly={readOnly}
+                  model={model}
+                  tools={tools}
+                  annotations={annotations}
+                  fullscreenHandlers={fullscreenHandlers}
+                  handlers={handlers}
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,5 @@
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { getPartReviewState, isRejectPartAnnotation, getPartRejectAnnotation } from './useInspectionPartSelection';
-import { getPartImageRefs, isInspectionImageRefLoaded, getPartSummaryModalities } from './partImageRefs';
+import { getPartImageRefs, isInspectionImageRefLoaded, getPartSummaryModalities, getPartLayerAvailability } from './partImageRefs';
 import { REVIEW_LABELS } from './inspectionConstants';
 import { PartSummaryChipRows } from './PartSummaryChipRows';
 
@@ -29,9 +28,6 @@ export function PartSummaryPane({ chipFilters, partRows }) {
     normalizationTriageField,
     normalizationTriageMatchCount,
   } = partRows;
-  const showViewsRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.views_row');
-  const showModalitiesRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.modalities_row');
-  const showLayersRow = isUiSectionEnabled(projectConfiguration, 'inspection.part_summary.layers_row');
   const renderCollapseButton = (partId, label, collapsed) => (
     <button
       type="button"
@@ -66,12 +62,7 @@ export function PartSummaryPane({ chipFilters, partRows }) {
     const rejectAnnotation = isSelected
       ? annotations.find(isRejectPartAnnotation) || getPartRejectAnnotation(part)
       : getPartRejectAnnotation(part);
-    const layerAvailability = {
-      source: partImageRefs.some((entry) => !entry.overlay && !entry.cropChild),
-      overlay: partImageRefs.some((entry) => entry.overlay),
-      annotation: Array.isArray(part.metadata?.annotations) && part.metadata.annotations.length > 0,
-      crop: partImageRefs.some((entry) => entry.cropChild),
-    };
+    const layerAvailability = getPartLayerAvailability(part, partImageRefs);
     return (
       <article
         key={part.id}
@@ -104,9 +95,6 @@ export function PartSummaryPane({ chipFilters, partRows }) {
             imageRefs: partImageRefs,
             modalities: partModalities,
             layerAvailability,
-            showViewsRow,
-            showModalitiesRow,
-            showLayersRow,
             onSelect: () => setSelectedPartId(part.id),
           }} />
           {rejectAnnotation && (

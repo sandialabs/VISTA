@@ -18,9 +18,13 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+// `selectedPart` stands in for the resolver's answer; the hook itself takes
+// `resolveAnnotationPart` and `recordAnnotationPart`.
 function renderMutationHook(initialProps = {}) {
   const scopeRef = { current: '' };
   const setError = jest.fn();
+  const recordAnnotationPart = jest.fn();
+  const resolveAnnotationPart = jest.fn();
   const props = {
     projectId: 'proj-1',
     activeSelectionId: 'part-1',
@@ -29,10 +33,15 @@ function renderMutationHook(initialProps = {}) {
     ...initialProps,
   };
   const hook = renderHook(
-    (hookProps) => useAnnotationMutation({ ...hookProps, setError, scopeRef }),
+    ({ selectedPart, ...hookProps }) => {
+      resolveAnnotationPart.mockImplementation(() => selectedPart);
+      return useAnnotationMutation({
+        ...hookProps, setError, scopeRef, resolveAnnotationPart, recordAnnotationPart,
+      });
+    },
     { initialProps: props },
   );
-  return { ...hook, props, scopeRef, setError };
+  return { ...hook, props, recordAnnotationPart, resolveAnnotationPart, scopeRef, setError };
 }
 
 describe('useAnnotationMutation', () => {
@@ -107,6 +116,41 @@ describe('useAnnotationMutation', () => {
     expect(saved).toBe(created);
     expect(onSuccess).toHaveBeenCalledWith(created, 'part-1');
     expect(setError).not.toHaveBeenCalled();
+  });
+
+  test('resolves the part from the hints and records the saved annotation on it', async () => {
+    savePartAnnotation.mockResolvedValue({ id: 'ann-9' });
+    const { result, recordAnnotationPart, resolveAnnotationPart } = renderMutationHook();
+    const partHints = { annotationId: 'ann-9', imageId: 'img-1' };
+
+    await act(async () => {
+      await result.current.mutateAnnotation({ payload: {}, annotationId: 'ann-9', partHints, errorLabel: 'Failed' });
+    });
+
+    expect(resolveAnnotationPart).toHaveBeenCalledWith(partHints);
+    expect(recordAnnotationPart).toHaveBeenCalledWith('ann-9', 'part-1');
+  });
+
+  test('runPartMutation sends any request to the resolved part', async () => {
+    const { result, setError } = renderMutationHook();
+    const request = jest.fn().mockResolvedValue({ ok: true });
+    const onSuccess = jest.fn();
+
+    let response;
+    await act(async () => {
+      response = await result.current.runPartMutation({ request, errorLabel: 'Failed', onSuccess });
+    });
+
+    expect(request).toHaveBeenCalledWith('part-1');
+    expect(response).toEqual({ ok: true });
+    expect(onSuccess).toHaveBeenCalledWith({ ok: true }, 'part-1');
+
+    request.mockRejectedValueOnce(new Error(''));
+    await act(async () => {
+      response = await result.current.runPartMutation({ request, errorLabel: 'Failed to delete' });
+    });
+    expect(response).toBeNull();
+    expect(setError).toHaveBeenLastCalledWith('Failed to delete');
   });
 
   test('passes the annotation id through for updates', async () => {

@@ -16,7 +16,7 @@ class NcrCodeError(UnprocessableError, ValueError):
 async def configured_codes(*, db, project) -> dict[str, dict[str, str]]:
     """Return configured codes keyed by list name, then casefolded code."""
     resolved = await workspace_service.get_project_configuration(
-        db=db, project_id=project.id, project=project
+        db=db, project_id=project.id
     )
     ncr_config = resolved["config"].get("ncr_configuration")
     ncr_config = ncr_config if isinstance(ncr_config, dict) else {}

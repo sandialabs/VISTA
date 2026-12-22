@@ -1,7 +1,6 @@
 import React from 'react';
 
 export default function CopyConfigurationSection({
-  currentProjectType,
   hasCompatibleCopySources,
   availableProjects,
   copySourceProjectId,
@@ -15,12 +14,7 @@ export default function CopyConfigurationSection({
   return (
     <section className="part-detail-panel" aria-label="Copy configuration">
       <h3>Copy Configuration</h3>
-      <p>
-        Copy settings from another project into this one.
-        {currentProjectType
-          ? ` Only ${currentProjectType} source projects are listed.`
-          : ''}
-      </p>
+      <p>Copy settings from another project into this one.</p>
       {!hasCompatibleCopySources && (
         <p className="muted" data-testid="no-compatible-copy-sources">
           No compatible source projects are available yet.

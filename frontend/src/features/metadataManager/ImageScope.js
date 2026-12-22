@@ -29,7 +29,7 @@ function withoutView({ view_image_id: _view, ...request }) {
  * is the metadata as it will be; confirm to write every staged change as one
  * version.
  */
-export default function ImageScope({ projectId, projectConfiguration, canEdit }) {
+export default function ImageScope({ projectId, canEdit }) {
   const keyListId = useId();
   const keys = useMetadataKeys(projectId);
   const [tree, setTree] = useState(ALL_IMAGES);
@@ -71,9 +71,9 @@ export default function ImageScope({ projectId, projectConfiguration, canEdit })
   }, [requestKey]);
 
   const touchedConvention = useMemo(() => {
-    const reserved = conventionKeys(projectConfiguration);
+    const reserved = conventionKeys();
     return [...changedKeys(staged)].filter((key) => reserved.has(key));
-  }, [staged, projectConfiguration]);
+  }, [staged]);
   const summary = preview.result?.summary;
   const canConfirm = previewCurrent && !preview.stale && summary?.changed > 0 && !applying;
 

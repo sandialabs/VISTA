@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { updatePartImageDisplayOrder } from '../../api/parts';
 import {
-  getConfiguredImageDescriptorFilterKeys,
+  DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
   getDefaultMetadataFilterKeys,
   getImageMetadataFilterOptions,
   getPreferredMetadataFilterKey,
@@ -34,7 +34,6 @@ export default function useInspectionImageSortFilter({
   projectConfiguration,
   projectId,
   projectImageLookup,
-  projectType,
   readOnly,
   renderCategories,
   secondaryImageFilterKey,
@@ -100,13 +99,9 @@ export default function useInspectionImageSortFilter({
     () => getImageMetadataFilterOptions(selectedPartImageRefs, projectImageLookup),
     [projectImageLookup, selectedPartImageRefs],
   );
-  const configuredImageFilterKeys = useMemo(
-    () => getConfiguredImageDescriptorFilterKeys(projectConfiguration),
-    [projectConfiguration],
-  );
   const defaultMetadataFilterKeys = useMemo(
-    () => getDefaultMetadataFilterKeys(metadataFilterOptions, configuredImageFilterKeys),
-    [configuredImageFilterKeys, metadataFilterOptions],
+    () => getDefaultMetadataFilterKeys(metadataFilterOptions, DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS),
+    [metadataFilterOptions],
   );
   const effectivePrimaryImageFilterKey = useMemo(
     () => getPreferredMetadataFilterKey(
@@ -248,7 +243,6 @@ export default function useInspectionImageSortFilter({
     hiddenSecondaryImageFilterValues,
     projectConfiguration,
     projectImageLookup,
-    projectType,
     renderCategories,
     selectedPartImageRefs,
   }), [
@@ -262,13 +256,12 @@ export default function useInspectionImageSortFilter({
     hiddenSecondaryImageFilterValues,
     projectConfiguration,
     projectImageLookup,
-    projectType,
     renderCategories,
     selectedPartImageRefs,
   ]);
   return {
     addImageSortLayer,
-    configuredImageFilterKeys,
+    configuredImageFilterKeys: DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
     effectiveImageSortLayers,
     effectiveModalityImageFilterKey,
     effectivePrimaryImageFilterKey,

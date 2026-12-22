@@ -84,6 +84,30 @@ describe('inspection part selection helpers', () => {
   });
 });
 
+describe('reject annotations', () => {
+  const unannotatedPart = { id: 'part-x', review_state: 'unreviewed', metadata: { annotations: [] } };
+
+  test('a part without a reject annotation keeps its review state', () => {
+    expect(getPartRejectAnnotation(unannotatedPart)).toBeNull();
+    expect(getPartReviewState(unannotatedPart)).toBe('unreviewed');
+    expect(filterInspectionParts({ parts: [unannotatedPart], reviewFilter: 'reject_confirmed' })).toEqual([]);
+  });
+
+  test('a reject annotation produces the reject review state', () => {
+    const rejected = {
+      ...unannotatedPart,
+      metadata: {
+        annotations: [
+          { id: 'box-0', annotation_kind: 'annotation' },
+          { id: 'box-1', annotation_kind: 'annotation', disposition: 'reject_part' },
+        ],
+      },
+    };
+    expect(getPartRejectAnnotation(rejected)?.id).toBe('box-1');
+    expect(getPartReviewState(rejected)).toBe('reject_confirmed');
+  });
+});
+
 describe('useInspectionPartSelection', () => {
   test('selects the requested real part or falls back to the first filtered part', () => {
     const { result, rerender } = renderHook(

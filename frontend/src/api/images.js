@@ -51,6 +51,15 @@ export function createImageClassification(imageId, classId, options = {}) {
   });
 }
 
+// Classifications of many project images in one request (backend caps at 500 ids).
+export function queryProjectImageClassifications(projectId, imageIds, options = {}) {
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/classifications:query`, {
+    ...options,
+    method: 'POST',
+    body: JSON.stringify({ image_ids: (imageIds || []).map(String) }),
+  });
+}
+
 export function deleteImageClassification(classificationId, options = {}) {
   return apiJson(`/api/classifications/${encodePathSegment(classificationId)}`, {
     ...options,
@@ -94,23 +103,6 @@ export function fetchImageContentResponse(imageId, options = {}) {
 export function fetchImageDownloadResponse(imageId, options = {}) {
   const path = `/api/images/${encodePathSegment(imageId)}/download`;
   return apiFetch(path, options);
-}
-
-export function fetchImageVolumeMetadata(imageId, options = {}) {
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-metadata`, options);
-}
-
-export function fetchImageVolumeRenderSummary(imageId, summaryVersion, options = {}) {
-  const query = new URLSearchParams({ summary: summaryVersion });
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-render-summary?${query.toString()}`, options);
-}
-
-export function runImageVolumeConnectedSelection(imageId, payload, options = {}) {
-  return apiJson(`/api/images/${encodePathSegment(imageId)}/volume-connected-selection`, {
-    ...options,
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
 }
 
 export function restoreProjectImage(projectId, imageId, options = {}) {

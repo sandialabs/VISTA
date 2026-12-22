@@ -3,7 +3,7 @@
 // no placeholder values. These tests pin the three examples from the
 // "implicit metadata mapping" issue plus the generalized replacements.
 import {
-  getConfiguredImageDescriptorFilterKeys,
+  DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
   getDefaultMetadataFilterKeys,
   getImageMetadataFilterOptions,
   getImageRefMetadata,
@@ -12,9 +12,7 @@ import {
   getModalities,
   getPartImageRefs,
   getPartSummaryModalities,
-  getShellImageLayers,
 } from '../partImageRefs';
-import { getVolumeOverlayStacks } from '../volumeDescriptors';
 import { buildPartSummaryChipModel } from '../partSummaryChipModel';
 
 const refsFor = (sourceImages, extraMetadata = {}) => getPartImageRefs({
@@ -99,24 +97,17 @@ describe('no implicit mapping of user metadata in the inspection UI', () => {
 });
 
 describe('generalized grouping defaults', () => {
-  test('default grouping key follows the project filename convention descriptors', () => {
-    const projectConfiguration = {
-      file_naming_scheme: {
-        hierarchy_levels: [{ id: 'serial_number', label: 'Serial', abbreviation: 'S' }],
-        image_descriptors: [
-          { id: 'other', label: 'Angle', abbreviation: 'A' },
-          { id: 'channel', label: 'Channel', abbreviation: 'C' },
-        ],
-      },
-    };
-    const configured = getConfiguredImageDescriptorFilterKeys(projectConfiguration);
-    expect(configured).toEqual(['angle', 'channel']);
+  test('default grouping key prefers the default image descriptors ("view" first)', () => {
+    expect(DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS).toEqual(['view', 'modality']);
     const refs = refsFor([
-      { filename: 'a.png', image_id: 'a', angle: 'x', channel: 'R', station: 1 },
-      { filename: 'b.png', image_id: 'b', angle: 'y', channel: 'G', station: 2 },
+      { filename: 'a.png', image_id: 'a', angle: 'x', view: 'front', station: 1 },
+      { filename: 'b.png', image_id: 'b', angle: 'y', view: 'back', station: 2 },
     ]);
-    const defaults = getDefaultMetadataFilterKeys(getImageMetadataFilterOptions(refs, {}), configured);
-    expect(defaults.primary).toBe('angle');
+    const defaults = getDefaultMetadataFilterKeys(
+      getImageMetadataFilterOptions(refs, {}),
+      DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS,
+    );
+    expect(defaults.primary).toBe('view');
     expect(defaults.modality).toBe('');
   });
 
@@ -128,65 +119,25 @@ describe('generalized grouping defaults', () => {
     const defaults = getDefaultMetadataFilterKeys(getImageMetadataFilterOptions(refs, {}), []);
     expect(defaults.primary).toBe('station');
   });
-
-  test('a disabled filename convention contributes no default keys', () => {
-    expect(getConfiguredImageDescriptorFilterKeys({
-      file_naming_scheme: { use_filename_convention: false, image_descriptors: [{ id: 'view' }] },
-    })).toEqual([]);
-  });
 });
 
 describe('explicit-only overlay pairing', () => {
-  const lookup = {
-    base: { id: 'base', filename: 'base.png' },
-    ov: { id: 'ov', filename: 'ov.png' },
-  };
-
-  test('an overlay with no explicit base reference is not attached to a lone base image', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'base.png', image_id: 'base', side: 'front', modality: 'ct' },
-          { filename: 'ov.png', image_id: 'ov', overlay: true, side: 'front', modality: 'ct' },
-        ],
-      },
-    };
-    expect(getVolumeOverlayStacks(part, lookup)).toEqual([]);
+  test('an overlay with no explicit base reference keeps an empty base reference', () => {
+    const [, overlay] = refsFor([
+      { filename: 'base.png', image_id: 'base', side: 'front', modality: 'ct' },
+      { filename: 'ov.png', image_id: 'ov', overlay: true, side: 'front', modality: 'ct' },
+    ]);
+    expect(overlay.overlay).toBe(true);
+    expect(overlay.overlayBaseImageId).toBe('');
+    expect(overlay.overlayBaseFilename).toBe('');
   });
 
-  test('an overlay with an explicit base reference is attached', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'base.png', image_id: 'base' },
-          { filename: 'ov.png', image_id: 'ov', overlay: true, overlay_base_image_id: 'base' },
-        ],
-      },
-    };
-    expect(getVolumeOverlayStacks(part, lookup).map((stack) => stack.id)).toEqual(['ov']);
-  });
-});
-
-describe('MPR fallback projection is not chosen by assumed view names', () => {
-  test('shell layers follow the part image order, excluding overlays and crops', () => {
-    const part = {
-      id: 'p',
-      metadata: {
-        source_images: [
-          { filename: 'z.png', image_id: 'z', side: 'Underside' },
-          { filename: 'top.png', image_id: 't', side: 'top' },
-          { filename: 'mask.png', image_id: 'm', overlay: true, overlay_base_image_id: 'z' },
-        ],
-      },
-    };
-    const lookup = {
-      z: { id: 'z', filename: 'z.png' },
-      t: { id: 't', filename: 'top.png' },
-      m: { id: 'm', filename: 'mask.png' },
-    };
-    expect(getShellImageLayers(part, lookup).map((layer) => layer.id)).toEqual(['z', 't']);
+  test('an overlay with an explicit base reference keeps it verbatim', () => {
+    const [, overlay] = refsFor([
+      { filename: 'base.png', image_id: 'base' },
+      { filename: 'ov.png', image_id: 'ov', overlay: true, overlay_base_image_id: 'base' },
+    ]);
+    expect(overlay.overlayBaseImageId).toBe('base');
   });
 });
 

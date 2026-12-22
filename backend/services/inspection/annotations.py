@@ -18,7 +18,6 @@ from services.inspection.parts import PartNotFoundError, serialize_inspection_pa
 ANNOTATIONS_METADATA_KEY = "annotations"
 REJECT_PART_DISPOSITION = "reject_part"
 INSPECTION_MAX_ANNOTATIONS_PER_PART = 2_048
-INSPECTION_MAX_VISTA_SEGMENTS_PER_PART = 64
 INSPECTION_MAX_ANNOTATIONS_JSON_BYTES = 32 * 1024 * 1024
 
 
@@ -72,31 +71,15 @@ def validate_annotation_collection_limits(
     annotations: list[dict],
     *,
     max_annotations: int = INSPECTION_MAX_ANNOTATIONS_PER_PART,
-    max_vista_segments: int = INSPECTION_MAX_VISTA_SEGMENTS_PER_PART,
     max_json_bytes: int = INSPECTION_MAX_ANNOTATIONS_JSON_BYTES,
 ) -> None:
-    """Validate annotation count, VISTA segment count, and serialized size limits."""
+    """Validate annotation count and serialized size limits."""
     if len(annotations) > max_annotations:
         raise AnnotationLimitError(
             f"A part may contain at most {max_annotations} annotations"
         )
     if any(not isinstance(annotation, dict) for annotation in annotations):
         raise AnnotationLimitError("Part annotations must contain only JSON objects")
-    vista_segment_count = sum(
-        1
-        for annotation in annotations
-        if (
-            annotation.get("annotation_kind") == "vista_segment"
-            or (
-                isinstance(annotation.get("geometry"), dict)
-                and "segment" in annotation["geometry"]
-            )
-        )
-    )
-    if vista_segment_count > max_vista_segments:
-        raise AnnotationLimitError(
-            f"A part may contain at most {max_vista_segments} VISTA segment annotations"
-        )
     try:
         serialized_size = len(
             json.dumps(
@@ -144,7 +127,9 @@ async def _persist_part_annotations(
     if not persisted:
         raise PartNotFoundError("Inspection part not found")
     if annotations_reject_part(annotations):
-        persisted.review_state = "reject_confirmed"
+        inspection_repository.apply_part_review_state(
+            persisted, "reject_confirmed", updated_by, db=db, source="annotation"
+        )
     if commit:
         await db.commit()
         await db.refresh(persisted)
@@ -287,6 +272,7 @@ async def update_part_review_state(
     )
     if not part:
         raise PartNotFoundError("Inspection part not found")
+    requested_state = review_state
     if annotations_reject_part(
         part_annotations(part), reject_disposition=REJECT_PART_DISPOSITION
     ):
@@ -297,6 +283,10 @@ async def update_part_review_state(
         part_id=part_id,
         review_state=review_state,
         updated_by=updated_by,
+        # A forced reject is not this user's decision; only re-record the
+        # actor when the state applied is the one they asked for.
+        record_unchanged=requested_state == review_state,
+        source="button" if requested_state == review_state else "annotation",
     )
     if not updated:
         raise PartNotFoundError("Inspection part not found")

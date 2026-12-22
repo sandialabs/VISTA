@@ -75,7 +75,6 @@ def _setup_project(client):
             "name": "PG NCR",
             "description": "x",
             "meta_group_id": "pg-ncr",
-            "project_type": "PT2",
         },
         headers=headers,
     ).json()["id"]

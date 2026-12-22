@@ -140,7 +140,6 @@ def _project_summary(project, index) -> dict[str, Any]:
         "name": project.name,
         "description": project.description,
         "meta_group_id": project.meta_group_id,
-        "project_type": project.project_type,
         "is_archived": bool(project.is_archived),
         "effective_archived": bool(project.is_archived)
         or (project.folder_id is not None and project.folder_id in locked),
@@ -393,15 +392,33 @@ async def add_image_metadata(
         # Update metadata directly using SQLAlchemy
         from sqlalchemy import update
 
-        current_metadata = image.metadata_json or {}
-        current_metadata[key] = value
+        previous_metadata = dict(image.metadata_json or {})
+        current_metadata = {**previous_metadata, key: value}
 
         await db.execute(
             update(models.DataInstance)
             .where(models.DataInstance.id == iid)
             .values(metadata_json=current_metadata)
         )
+        from services.inspection import calibration as calibration_service
+
+        (
+            recompute_result,
+            _resolution,
+        ) = await calibration_service.stage_image_metadata_recalibration(
+            db=db,
+            project_id=project.id,
+            image_id=iid,
+            previous_metadata=previous_metadata,
+            next_metadata=current_metadata,
+        )
         await db.commit()
+        if recompute_result:
+            calibration_service.log_recompute(
+                project_id=project.id,
+                recompute_result=recompute_result,
+                triggered_by=user.email,
+            )
 
         return {"success": True, "image_id": str(iid), "metadata": current_metadata}
 
@@ -489,7 +506,11 @@ async def add_image_classification(
         if locked:
             return locked
 
-        # Create classification
+        db_class = await image_class_repository.get_image_class(db, cid)
+        if not db_class or db_class.project_id != image.project_id:
+            return {"error": "Image class not found in this project"}
+
+        # Create classification (idempotent when the class is already applied)
         classification_create = image_class_schemas.ImageClassificationCreate(
             image_id=iid, class_id=cid, created_by_id=user.id
         )

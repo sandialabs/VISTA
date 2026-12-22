@@ -5,7 +5,11 @@ from __future__ import annotations
 from sqlalchemy.exc import IntegrityError
 
 from repositories import inspection as inspection_repository
-from services.errors import ConflictError, NotFoundError, ValidationFailedError
+from services.errors import (
+    ConflictError,
+    NotFoundError,
+    ValidationFailedError,
+)
 
 
 class PartBatchMismatchError(ValidationFailedError, ValueError):
@@ -32,6 +36,8 @@ def serialize_inspection_part(part) -> dict:
         "display_name": part.display_name,
         "metadata": part.metadata_json,
         "review_state": part.review_state,
+        "review_state_updated_by": getattr(part, "review_state_updated_by", None),
+        "review_state_updated_at": getattr(part, "review_state_updated_at", None),
         "created_at": part.created_at,
         "updated_at": part.updated_at,
     }

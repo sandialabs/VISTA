@@ -50,7 +50,6 @@ export function createDashboardBackend({
     })),
     projects: projects.map((p) => ({
       description: '',
-      project_type: 'PT1',
       folder_id: null,
       is_archived: false,
       archived_at: null,
@@ -137,7 +136,6 @@ export function createDashboardBackend({
     const order = params.get('order') || 'desc';
     const offset = Number(params.get('offset') || 0);
     const limit = Number(params.get('limit') || 100);
-    const projectType = (params.get('project_type') || '').toUpperCase();
     const createdBy = (params.get('created_by') || '').toLowerCase();
     const recursive = Boolean(q) || params.get('recursive') === 'true';
     const scope = folderId ? descendants(folderId) : null;
@@ -155,7 +153,6 @@ export function createDashboardBackend({
     else pl = pl.filter((p) => (p.folder_id || null) === folderId);
     if (!includeArchived) pl = pl.filter((p) => !projectLocked(p));
     if (q) pl = pl.filter((p) => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
-    if (projectType) pl = pl.filter((p) => p.project_type === projectType);
     if (createdBy) pl = pl.filter((p) => (p.created_by || '').toLowerCase() === createdBy);
     const key = { created: 'created_at', last_activity: 'last_activity_at', archived: 'archived_at', name: 'name' }[sort];
     pl = [...pl].sort((a, b) => {

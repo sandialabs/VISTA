@@ -191,12 +191,12 @@ def test_delete_and_restore_materialize_responses_before_expiring_commit(
     monkeypatch,
 ):
     pid = _create_project(client)
-    metadata_key = "associated:expire-boundary.nsipro"
+    metadata_key = "associated:expire-boundary.json"
     metadata_response = client.post(
         f"/api/projects/{pid}/metadata",
         json={
             "key": metadata_key,
-            "value": {"source_filename": "expire-boundary.nsipro"},
+            "value": {"source_filename": "expire-boundary.json"},
         },
     )
     assert metadata_response.status_code == 201, metadata_response.text
@@ -733,10 +733,10 @@ def test_reference_cleanup_preserves_user_metadata_and_prunes_only_removed_legac
 
 def test_soft_delete_image_removes_unreferenced_associated_project_metadata(client):
     pid = _create_project(client)
-    metadata_key = "associated:file-one.nsipro"
+    metadata_key = "associated:file-one.json"
     meta_r = client.post(
         f"/api/projects/{pid}/metadata",
-        json={"key": metadata_key, "value": {"source_filename": "file-one.nsipro"}},
+        json={"key": metadata_key, "value": {"source_filename": "file-one.json"}},
     )
     assert meta_r.status_code == 201, meta_r.text
     img = _upload_image(
@@ -762,10 +762,10 @@ def test_soft_delete_image_removes_unreferenced_associated_project_metadata(clie
 
 def test_soft_delete_image_keeps_project_metadata_still_used_by_another_image(client):
     pid = _create_project(client)
-    metadata_key = "associated:shared.nsipro"
+    metadata_key = "associated:shared.json"
     meta_r = client.post(
         f"/api/projects/{pid}/metadata",
-        json={"key": metadata_key, "value": {"source_filename": "shared.nsipro"}},
+        json={"key": metadata_key, "value": {"source_filename": "shared.json"}},
     )
     assert meta_r.status_code == 201, meta_r.text
     shared_metadata = {"associated_metadata_refs": [metadata_key]}
@@ -893,7 +893,7 @@ async def test_soft_delete_service_rolls_back_all_late_side_effects(
     db_session,
     monkeypatch,
 ):
-    metadata_key = "associated:atomic-delete.nsipro"
+    metadata_key = "associated:atomic-delete.json"
     user = models.User(email="rollback-delete@example.com")
     project = models.Project(
         name="Rollback deletion",
@@ -917,7 +917,7 @@ async def test_soft_delete_service_rolls_back_all_late_side_effects(
     project_metadata = models.ProjectMetadata(
         project_id=project.id,
         key=metadata_key,
-        value={"source_filename": "atomic-delete.nsipro"},
+        value={"source_filename": "atomic-delete.json"},
     )
     part = models.InspectionPart(
         project_id=project.id,

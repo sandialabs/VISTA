@@ -22,7 +22,6 @@ def test_project_list_includes_loaded_image_and_part_counts_for_dashboard_cards(
             "name": "Dashboard counts project",
             "description": "Regression coverage for project cards",
             "meta_group_id": "dashboard-counts-group",
-            "project_type": "PT1",
         },
         headers=headers,
     )

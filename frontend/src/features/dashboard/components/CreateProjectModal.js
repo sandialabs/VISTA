@@ -1,5 +1,4 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { DEFAULT_PROJECT_TYPE, PROJECT_TYPE_OPTIONS } from '../../../projectTypes';
 
 /**
  * Create a project in the selected access group, inside the current folder.
@@ -16,7 +15,6 @@ const CreateProjectModal = memo(function CreateProjectModal({
 }) {
   const nameInputRef = useRef(null);
   const descriptionInputRef = useRef(null);
-  const projectTypeInputRef = useRef(null);
   const [group, setGroup] = useState(accessGroup || accessGroups[0] || '');
   const inFolder = folder && group === accessGroup ? folder : null;
 
@@ -27,7 +25,6 @@ const CreateProjectModal = memo(function CreateProjectModal({
       name: nameInputRef.current.value,
       description: descriptionInputRef.current.value,
       meta_group_id: group,
-      project_type: projectTypeInputRef.current.value,
     };
     if (inFolder) payload.folder_id = inFolder.id;
     onSubmit(payload);
@@ -102,22 +99,6 @@ const CreateProjectModal = memo(function CreateProjectModal({
               <div className="form-static" data-testid="create-project-folder">
                 {inFolder ? (inFolder.path || [{ name: inFolder.name }]).map((p) => p.name).join(' / ') : 'Top level'}
               </div>
-            </div>
-            <div className="form-group">
-              <label htmlFor="project_type">Project Type *</label>
-              <select
-                id="project_type"
-                ref={projectTypeInputRef}
-                defaultValue={DEFAULT_PROJECT_TYPE}
-                className="form-control"
-              >
-                {PROJECT_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-              <small className="form-text">
-                Select the project workflow mode used by inspection workbench tools
-              </small>
             </div>
           </form>
         </div>

@@ -162,7 +162,7 @@ def _upload(client, project_id, filename, metadata):
 def project(client):
     response = client.post(
         "/api/projects/",
-        json={"name": "MM", "meta_group_id": "admin-group", "project_type": "PT2"},
+        json={"name": "MM", "meta_group_id": "admin-group"},
     )
     assert response.status_code == 201
     project_id = response.json()["id"]

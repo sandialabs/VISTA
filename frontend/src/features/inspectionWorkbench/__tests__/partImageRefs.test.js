@@ -1,8 +1,9 @@
 import {
+  getAggregateLayerAvailability,
   getAggregatePartImageRefs,
+  getPartLayerAvailability,
   getAnnotationSourceImageId,
   getPartImageRefs,
-  getShellImageLayers,
   isInspectionItemForImageEntry,
 } from '../partImageRefs';
 
@@ -79,26 +80,21 @@ describe('annotation image ownership', () => {
   });
 });
 
-describe('shell image layers', () => {
-  const volumePart = {
-    id: 'part-3d',
-    metadata: {
-      source_images: [
-        { image_id: 'volume-npy', filename: 'large-volume.npy' },
-        { image_id: 'volume-tiff', filename: 'stack.tiff', tiff_dimensionality: '3d' },
-        { image_id: 'photo', filename: 'photo.png', side: 'front' },
-      ],
-    },
-  };
-  const lookup = {
-    'volume-npy': { id: 'volume-npy', filename: 'large-volume.npy' },
-    'volume-tiff': { id: 'volume-tiff', filename: 'stack.tiff' },
-    photo: { id: 'photo', filename: 'photo.png' },
+describe('layer availability', () => {
+  const emptyPart = { id: 'empty-part', metadata: { annotations: [] } };
+  const annotatedPart = {
+    id: 'annotated-part',
+    metadata: { annotations: [{ id: 'box-1', annotation_kind: 'annotation' }] },
   };
 
-  test('never include a volume file, whose content URL would download the whole file', () => {
-    const layers = getShellImageLayers(volumePart, lookup);
-    expect(layers.map((layer) => layer.id)).toEqual(['photo']);
-    expect(layers.map((layer) => layer.url)).not.toContain('/api/images/volume-npy/content');
+  test('per-part flag', () => {
+    expect(getPartLayerAvailability(emptyPart, []).annotation).toBe(false);
+    expect(getPartLayerAvailability({ id: 'no-metadata' }, []).annotation).toBe(false);
+    expect(getPartLayerAvailability(annotatedPart, []).annotation).toBe(true);
+  });
+
+  test('aggregate flag', () => {
+    expect(getAggregateLayerAvailability([], [emptyPart]).annotation).toBe(false);
+    expect(getAggregateLayerAvailability([], [emptyPart, annotatedPart]).annotation).toBe(true);
   });
 });

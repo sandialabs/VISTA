@@ -1,5 +1,4 @@
 import { useCallback } from 'react';
-import { MPR_DISPLAY_AXES_BY_VIEW } from './mprConstants';
 import {
   clientPointToSource,
   getContainedImageTransform,
@@ -19,7 +18,6 @@ import { commitDraggedGeometry } from './annotationDragCommit';
 
 export function useFullscreenAnnotationPointer({
   fullscreenSession,
-  mprProjectionMirror,
   annotationDraftsRef,
   moveAnnotationDraft,
   getLineDistanceMm,
@@ -35,12 +33,10 @@ export function useFullscreenAnnotationPointer({
     fullscreenAnnotationDragRef,
     fullscreenBackingImageId,
     fullscreenBoxActive,
-    fullscreenCalibrationPromptVisible,
     fullscreenCropActive,
     fullscreenEditingBoxCorner,
     fullscreenEditingEndpoint,
     fullscreenGeometryDragPreviewRef,
-    fullscreenImageModal,
     fullscreenImageRef,
     fullscreenMeasureActive,
     setFullscreenDragPreview,
@@ -52,16 +48,10 @@ export function useFullscreenAnnotationPointer({
     const isCanvasSurface = surface.tagName === 'CANVAS';
     const naturalWidth = Number(isCanvasSurface ? surface.width : surface.naturalWidth);
     const naturalHeight = Number(isCanvasSurface ? surface.height : surface.naturalHeight);
-    const isMprSurface = fullscreenImageModal?.sourceKind === 'mpr';
-    const displayAxes = isMprSurface
-      ? (MPR_DISPLAY_AXES_BY_VIEW[fullscreenImageModal.axis] || MPR_DISPLAY_AXES_BY_VIEW.axial)
-      : null;
     const transform = getContainedImageTransform({
       elementRect: rect,
       sourceWidth: naturalWidth,
       sourceHeight: naturalHeight,
-      mirrorX: Boolean(displayAxes && mprProjectionMirror[displayAxes.x] === true),
-      mirrorY: Boolean(displayAxes && mprProjectionMirror[displayAxes.y] === true),
     });
     const point = clientPointToSource(transform, event, {
       rejectOutside: !clampToImage,
@@ -82,7 +72,7 @@ export function useFullscreenAnnotationPointer({
       naturalHeight,
       contentRect: transform.contentRect,
     };
-  }, [fullscreenImageModal?.axis, fullscreenImageModal?.sourceKind, fullscreenImageRef, mprProjectionMirror]);
+  }, [fullscreenImageRef]);
 
   const {
     clearFullscreenPan,
@@ -125,7 +115,6 @@ export function useFullscreenAnnotationPointer({
     !fullscreenEditingEndpoint?.lineId
     && !fullscreenEditingBoxCorner?.boxId
     && !fullscreenAnnotationDragRef.current
-    && !fullscreenCalibrationPromptVisible
   );
 
   const handleFullscreenPanMouseDown = (event) => {

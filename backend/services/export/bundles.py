@@ -280,7 +280,6 @@ async def collect_project_bundle_payload(
         project={
             "id": str(db_project.id),
             "name": db_project.name,
-            "project_type": db_project.project_type,
             "meta_group_id": db_project.meta_group_id,
         },
         total_images=image_totals.total_images,
@@ -304,7 +303,6 @@ def build_project_bundle_payload(
     """Build the project export-bundle JSON summary from queried rows."""
     annotations_count = 0
     overlay_layer_count = 0
-    segmentation_run_count = 0
     measurement_run_count = 0
     annotation_records = []
     overlay_records = []
@@ -319,16 +317,12 @@ def build_project_bundle_payload(
         overlay_layers, dropped_overlay_layers = normalize_metadata_dict_list(
             metadata_obj, "overlay_layers"
         )
-        segmentation_runs, dropped_segmentation_runs = normalize_metadata_dict_list(
-            metadata_obj, "segmentation_runs"
-        )
         measurement_runs, dropped_measurement_runs = normalize_metadata_dict_list(
             metadata_obj, "measurement_runs"
         )
 
         annotations_count += len(annotations)
         overlay_layer_count += len(overlay_layers)
-        segmentation_run_count += len(segmentation_runs)
         measurement_run_count += len(measurement_runs)
 
         normalized_records = normalize_part_artifact_records(
@@ -345,15 +339,10 @@ def build_project_bundle_payload(
         incomplete_annotations = normalized_records["incomplete_annotations"]
         missing_measurement_ids = normalized_records["missing_measurement_ids"]
         dropped_metadata_items = (
-            dropped_annotations
-            + dropped_overlay_layers
-            + dropped_segmentation_runs
-            + dropped_measurement_runs
+            dropped_annotations + dropped_overlay_layers + dropped_measurement_runs
         )
 
         discrepancy_codes = []
-        if segmentation_runs and not overlay_layers:
-            discrepancy_codes.append("missing_overlay_layers")
         if incomplete_annotations:
             discrepancy_codes.append("incomplete_annotation_fields")
         if missing_measurement_ids:
@@ -369,7 +358,6 @@ def build_project_bundle_payload(
                 "counts": {
                     "annotations": len(annotations),
                     "overlay_layers": len(overlay_layers),
-                    "segmentation_runs": len(segmentation_runs),
                     "measurement_runs": len(measurement_runs),
                     "incomplete_annotations": incomplete_annotations,
                     "measurement_runs_missing_run_id": missing_measurement_ids,
@@ -401,7 +389,6 @@ def build_project_bundle_payload(
             },
             "overlays": {
                 "configured_layers": overlay_layer_count,
-                "segmentation_runs": segmentation_run_count,
                 "records": overlay_records,
             },
             "measurements": {

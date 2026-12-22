@@ -87,6 +87,13 @@ async def import_project_backup_archive(
             project_paths = export_backup_service.project_backup_paths(
                 manifest, archive
             )
+            # Validate every payload (unsupported volume/.nsipro image files)
+            # before anything is written: each project import commits, so a
+            # late rejection would otherwise leave earlier projects behind.
+            payloads = [
+                export_backup_service.load_project_backup_payload(archive, path)
+                for path in project_paths
+            ]
             folder_map, folders_created = await restore_dashboard_folders(
                 db,
                 export_backup_service.load_dashboard_folders(archive),
@@ -94,10 +101,7 @@ async def import_project_backup_archive(
                 can_access_group=can_access_group,
             )
             imported_projects = []
-            for path in project_paths:
-                payload = export_backup_service.load_project_backup_payload(
-                    archive, path
-                )
+            for payload in payloads:
                 imported_projects.append(
                     await export_import_service.import_project_backup_payload(
                         archive=archive,

@@ -1,16 +1,14 @@
 // Pure builder for the FullscreenImageModal props. It reuses the selection and
-// tile view groups of the center pane and the MPR viewport groups, and adds the
-// fullscreen modal, tool, and handler groups.
+// tile view groups of the center pane and adds the display, annotation, modal,
+// tool, and handler groups.
 
 const buildFullscreenModal = ({ fullscreenPointer, fullscreenSession }) => ({
   fullscreenImageModal: fullscreenSession.fullscreenImageModal,
   fullscreenBackingImageId: fullscreenSession.fullscreenBackingImageId,
-  fullscreenMprSliceKey: fullscreenSession.fullscreenMprSliceKey,
   fullscreenImageRef: fullscreenSession.fullscreenImageRef,
   fullscreenImageZoom: fullscreenPointer.fullscreenImageZoom,
   fullscreenImagePanning: fullscreenPointer.fullscreenImagePanning,
   fullscreenPanDragRef: fullscreenPointer.fullscreenPanDragRef,
-  fullscreenCalibrationPromptVisible: fullscreenSession.fullscreenCalibrationPromptVisible,
 });
 
 const buildFullscreenTools = ({ fullscreenSession, ...input }) => ({
@@ -32,7 +30,6 @@ const buildFullscreenHandlers = ({
 }) => ({
   ...fullscreenTools,
   closeFullscreenImageModal: fullscreenPointer.closeFullscreenImageModal,
-  handleFullscreenCalibrationChange: input.handleFullscreenCalibrationChange,
   handleFullscreenImageWheel: fullscreenPointer.handleFullscreenImageWheel,
   handleFullscreenPanMouseDown: fullscreenPointer.handleFullscreenPanMouseDown,
   handleFullscreenImagePointerMove: fullscreenPointer.handleFullscreenImagePointerMove,
@@ -45,21 +42,30 @@ const buildFullscreenHandlers = ({
   setFullscreenBoundsEditAnnotationId: fullscreenSession.setFullscreenBoundsEditAnnotationId,
   cropBoxAnnotation: input.cropBoxAnnotation,
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
+  openInspectionItemConfigModal: input.openInspectionItemConfigModal,
   getAnnotationSourceImageIdForImage: input.getAnnotationSourceImageIdForImage,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
+  getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,
 });
 
 export const buildFullscreenModalProps = (input) => ({
   readOnly: input.readOnly,
   projectId: input.projectId,
-  projectType: input.projectType,
   selection: input.centerPaneProps.selection,
   tileView: input.centerPaneProps.tileView,
-  navigation: input.mprViewportProps.navigation,
-  volume: input.mprViewportProps.volume,
-  display: input.mprViewportProps.display,
-  annotations: input.mprViewportProps.annotations,
-  handlers: input.mprViewportProps.handlers,
+  display: {
+    annotationOpacityMultiplier: input.annotationOpacityMultiplier,
+    annotationsVisible: input.annotationsVisible,
+  },
+  annotations: {
+    inspectionAnnotationItems: input.inspectionAnnotationItems,
+    selectedAnnotationId: input.selectedAnnotationId,
+  },
+  handlers: {
+    setAnnotationsVisible: input.setAnnotationsVisible,
+    setInspectionItemVisibility: input.setInspectionItemVisibility,
+    resetFullscreenImageZoom: input.fullscreenPointer.resetFullscreenImageZoom,
+  },
   modal: buildFullscreenModal(input),
   tools: buildFullscreenTools(input),
   fullscreenHandlers: buildFullscreenHandlers(input),

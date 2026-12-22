@@ -16,6 +16,16 @@ export function fetchPartAnnotations(projectId, partId, options = {}) {
   return apiJson(projectPartPath(projectId, partId, '/annotations'), options);
 }
 
+// Every part's annotations in one request (View All Images): { parts: [{ part_id, annotations }] }.
+export function fetchProjectAnnotations(projectId, options = {}) {
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/annotations`, options);
+}
+
+// Every Pass / Reset / Reject state change of a part, newest first.
+export function fetchPartReviewHistory(projectId, partId, options = {}) {
+  return apiJson(projectPartPath(projectId, partId, '/review-history'), options);
+}
+
 export function savePartAnnotation(projectId, partId, annotation, annotationId = '', options = {}) {
   const suffix = annotationId
     ? `/annotations/${encodePathSegment(annotationId)}`
@@ -31,14 +41,6 @@ export function deletePartAnnotation(projectId, partId, annotationId, options = 
   return apiJson(projectPartPath(projectId, partId, `/annotations/${encodePathSegment(annotationId)}`), {
     ...options,
     method: 'DELETE',
-  });
-}
-
-export function runPartSliceSegmentation(projectId, partId, payload, options = {}) {
-  return apiJson(projectPartPath(projectId, partId, '/slice-segmentation'), {
-    ...options,
-    method: 'POST',
-    body: JSON.stringify(payload),
   });
 }
 
@@ -87,30 +89,6 @@ export function deleteProjectPart(projectId, partId, options = {}) {
     errorLabel: 'Failed to delete part',
     ...options,
     method: 'DELETE',
-  });
-}
-
-export function fetchPartVolumeSplatAssetStatus(projectId, partId, options = {}) {
-  return apiJson(projectPartPath(projectId, partId, '/volume-splat-assets/status'), options);
-}
-
-export function createPartVolumeSplatAsset(projectId, partId, payload, options = {}) {
-  return apiJson(projectPartPath(projectId, partId, '/volume-splat-assets'), {
-    ...options,
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function fetchPartRealGaussianSplatAssetStatus(projectId, partId, options = {}) {
-  return apiJson(projectPartPath(projectId, partId, '/real-gaussian-splat-assets/status'), options);
-}
-
-export function createPartRealGaussianSplatAsset(projectId, partId, payload, options = {}) {
-  return apiJson(projectPartPath(projectId, partId, '/real-gaussian-splat-assets'), {
-    ...options,
-    method: 'POST',
-    body: JSON.stringify(payload),
   });
 }
 

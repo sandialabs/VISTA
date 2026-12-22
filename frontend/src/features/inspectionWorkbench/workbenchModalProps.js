@@ -1,5 +1,4 @@
-// Pure builders for the annotations pane, annotation edit modal, and the
-// workbench utility modal (parts, metadata, annotations) props.
+// Pure builders for the annotations pane and annotation edit modal props.
 
 export const buildAnnotationsPaneProps = (input) => ({
   inspectionHierarchy: input.inspectionHierarchy,
@@ -9,12 +8,9 @@ export const buildAnnotationsPaneProps = (input) => ({
   readOnly: input.readOnly,
   annotationToolMode: input.annotationToolMode,
   setTileAnnotationMode: input.setTileAnnotationMode,
-  projectType: input.projectType,
   openOtherAnnotationModal: input.openOtherAnnotationModal,
-  tileCalibrationPromptImageId: input.tileCalibrationPromptImageId,
   projectId: input.projectId,
   projectImageLookup: input.projectImageLookup,
-  handleTileCalibrationChange: input.handleTileCalibrationChange,
   annotationsLoading: input.annotationsLoading,
   inspectionAnnotationItems: input.inspectionAnnotationItems,
   selectedImageAnnotationItems: input.selectedImageAnnotationItems,
@@ -25,6 +21,12 @@ export const buildAnnotationsPaneProps = (input) => ({
   cropBoxAnnotation: input.cropBoxAnnotation,
   openInspectionItemConfigModal: input.openInspectionItemConfigModal,
   deleteMeasurementAnnotation: input.deleteMeasurementAnnotation,
+  isAllImagesSelection: input.isAllImagesSelection,
+  drawToolsAvailable: input.drawToolsAvailable,
+  isImageMetadataTab: input.isImageMetadataTab,
+  otherAnnotationTargetPart: input.otherAnnotationTargetPart,
+  otherAnnotationTargetLabel: input.otherAnnotationTargetLabel,
+  getAnnotationPartLabel: input.getAnnotationPartLabel,
 });
 
 export const buildAnnotationEditModalProps = (input) => ({
@@ -39,16 +41,4 @@ export const buildAnnotationEditModalProps = (input) => ({
   readOnly: input.readOnly,
   setAnnotationEditDraft: input.setAnnotationEditDraft,
   updateAnnotationFromModal: input.updateAnnotationFromModal,
-});
-
-export const buildWorkbenchUtilityModalProps = (input) => ({
-  activeWorkbenchModal: input.activeWorkbenchModal,
-  setActiveWorkbenchModal: input.setActiveWorkbenchModal,
-  partPaneProps: input.partPaneProps,
-  metadataModalBodyProps: {
-    selectedPart: input.selectedPart,
-    activeMetadataTab: input.activeMetadataTab,
-    setActiveMetadataTab: input.setActiveMetadataTab,
-  },
-  annotationsPaneProps: input.annotationsPaneProps,
 });

@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
@@ -11,7 +12,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -23,6 +23,10 @@ from sqlalchemy.sql import func
 
 from . import activity as _activity  # noqa: F401  (registers the commit hook)
 from .database import Base
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -212,91 +216,21 @@ class InspectionPart(Base):
     review_state = Column(
         String(50), nullable=False, server_default="unreviewed", index=True
     )
+    # Who last changed ``review_state`` (user email, or "system") and when.
+    # Null for parts whose disposition predates this tracking.
+    review_state_updated_by = Column(String(255), nullable=True)
+    review_state_updated_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     project = relationship("Project", back_populates="inspection_parts")
     batch = relationship("InspectionBatch", back_populates="parts")
-    metadata_fields = relationship(
-        "InspectionPartMetadataField",
-        back_populates="part",
-        cascade="all, delete-orphan",
-    )
 
     __table_args__ = (
         UniqueConstraint(
             "project_id",
             "serial_number",
             name="uix_inspection_parts_project_serial_number",
-        ),
-    )
-
-
-class InspectionPartMetadataField(Base):
-    __tablename__ = "inspection_part_metadata_fields"
-
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("projects.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    part_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("inspection_parts.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    source_ref = Column(String(255), nullable=False)
-    source_filename = Column(String(1024), nullable=True)
-    field_path = Column(Text, nullable=False)
-    field_path_hash = Column(String(64), nullable=False)
-    field_name = Column(Text, nullable=False)
-    ordinal = Column(Integer, nullable=False)
-    value_type = Column(String(16), nullable=False)
-    value_json = Column(JSON, nullable=True)
-    value_text = Column(Text, nullable=True)
-    value_text_hash = Column(String(64), nullable=True)
-    value_number = Column(Numeric, nullable=True)
-    value_boolean = Column(Boolean, nullable=True)
-    created_at = Column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-
-    part = relationship("InspectionPart", back_populates="metadata_fields")
-
-    __table_args__ = (
-        CheckConstraint(
-            "value_type IN ('string', 'integer', 'number', 'boolean', 'null', 'object', 'array')",
-            name="ck_inspection_part_metadata_fields_value_type",
-        ),
-        UniqueConstraint(
-            "part_id",
-            "source_ref",
-            "field_path_hash",
-            name="uix_inspection_part_metadata_fields_part_source_path_hash",
-        ),
-        Index(
-            "ix_inspection_part_metadata_fields_project_path_text",
-            "project_id",
-            "field_path_hash",
-            "value_text_hash",
-        ),
-        Index(
-            "ix_inspection_part_metadata_fields_project_path_number",
-            "project_id",
-            "field_path_hash",
-            "value_number",
-        ),
-        Index(
-            "ix_inspection_part_metadata_fields_project_path_boolean",
-            "project_id",
-            "field_path_hash",
-            "value_boolean",
-        ),
-        Index(
-            "ix_inspection_part_metadata_fields_part_source",
-            "part_id",
-            "source_ref",
         ),
     )
 
@@ -513,8 +447,22 @@ class ImageClass(Base):
     project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id"), nullable=False)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Python-side default gives distinct, ordered timestamps for rows created
+    # in one transaction (or within one second on SQLite); lists sort on it.
+    created_at = Column(
+        DateTime(timezone=True), default=_utc_now, server_default=func.now()
+    )
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # Class names are unique per project, ignoring case (migration 20261206_0015).
+    __table_args__ = (
+        Index(
+            "uix_image_classes_project_lower_name",
+            "project_id",
+            text("lower(name)"),
+            unique=True,
+        ),
+    )
 
     # Relationships
     project = relationship("Project", back_populates="image_classes")
@@ -536,8 +484,17 @@ class ImageClassification(Base):
         UUID(as_uuid=True), ForeignKey("image_classes.id"), nullable=False
     )
     created_by_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    created_at = Column(
+        DateTime(timezone=True), default=_utc_now, server_default=func.now()
+    )
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # A class is applied to an image at most once (migration 20261206_0015).
+    __table_args__ = (
+        UniqueConstraint(
+            "image_id", "class_id", name="uix_image_classifications_image_class"
+        ),
+    )
 
     # Relationships
     image = relationship("DataInstance", back_populates="classifications")
@@ -771,7 +728,19 @@ def _project_search_text(_mapper, _connection, target):
     target.search_text = search_fold(target.name, target.description)
 
 
-# Role assignment models live in their own module; import them so they are part
-# of Base.metadata wherever the models are loaded (Alembic, tests, the app).
-from .role_models import UserRole, UserRoleHistory  # noqa: E402, F401
-from .metadata_history_models import MetadataChangeBatch, MetadataChangeItem  # noqa: E402, F401
+# Role assignment, metadata history and part review models live in their own
+# modules; import them so they are part of Base.metadata wherever the models are
+# loaded (Alembic, tests, the app) and reachable as `models.<Name>`.
+from .role_models import UserRole, UserRoleHistory  # noqa: E402
+from .metadata_history_models import MetadataChangeBatch, MetadataChangeItem  # noqa: E402
+from .part_review_models import InspectionPartReviewEvent  # noqa: E402
+
+# Referencing the re-exports marks the imports as used for static analysis,
+# which ignores `noqa` comments.
+SPLIT_MODULE_MODELS = (
+    UserRole,
+    UserRoleHistory,
+    MetadataChangeBatch,
+    MetadataChangeItem,
+    InspectionPartReviewEvent,
+)

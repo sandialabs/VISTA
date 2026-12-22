@@ -17,12 +17,15 @@ export default function useProjectDataCounts({
     setCountsLoading(true);
   }, []);
 
+  // `countsLoading` is true only until the first counts for a project arrive
+  // (it is re-armed by resetProjectCounts on project change). Later refreshes
+  // keep the previous numbers on screen until the new ones replace them, so the
+  // summary cards never blank out after an upload, assignment, delete or import.
   const refreshProjectCounts = useCallback(async ({
     requestProjectId = projectId,
     signal,
   } = {}) => {
     if (signal?.aborted || !isActiveProject(requestProjectId)) return 'stale';
-    setCountsLoading(true);
     try {
       const payload = await fetchProjectDataSummary(
         requestProjectId,

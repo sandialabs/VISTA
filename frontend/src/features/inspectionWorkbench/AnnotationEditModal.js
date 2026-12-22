@@ -37,7 +37,7 @@ export function AnnotationEditModal(props) {
     transparencyPercent,
   } = model;
   return (
-    <div className="modal" style={{ display: 'flex' }} onClick={closeAnnotationEditModal}>
+    <div className="modal annotation-edit-modal" style={{ display: 'flex' }} onClick={closeAnnotationEditModal}>
       <div className="modal-content workbench-utility-modal" role="dialog" aria-label="Edit annotation" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <h3>Annotation Details</h3>

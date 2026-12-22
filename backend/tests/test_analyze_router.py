@@ -38,7 +38,6 @@ def _create_project_with_part_image(client):
             "name": "Analyze Project",
             "description": "typed toolbox contract",
             "meta_group_id": "analyze-group",
-            "project_type": "PT3",
         },
         headers=headers,
     )
@@ -49,7 +48,7 @@ def _create_project_with_part_image(client):
         f"/api/projects/{project_id}/images",
         files={"file": ("slice-002.png", _png_bytes(), "image/png")},
         data={
-            "metadata": '{"modality":"ct","slice_index":2,"slice_axis":"axial","analysis_inline_image_base64":"'
+            "metadata": '{"modality":"ct","analysis_inline_image_base64":"'
             + base64.b64encode(_png_bytes().getvalue()).decode("ascii")
             + '"}'
         },
@@ -69,8 +68,6 @@ def _create_project_with_part_image(client):
                         "filename": image["filename"],
                         "image_id": image["id"],
                         "modality": "ct",
-                        "slice_axis": "axial",
-                        "slice_index": 2,
                     }
                 ]
             },
@@ -150,7 +147,7 @@ def test_analyze_input_source_defaults_to_loaded_part_images(client):
     assert payload["source"]["image_count"] == 1
     assert payload["parts"][0]["serial_number"] == "AN-001"
     assert payload["images"][0]["image_id"] == image["id"]
-    assert payload["images"][0]["slice_index"] == 2
+    assert "slice_index" not in payload["images"][0]
 
 
 @pytest.mark.smoke
@@ -209,7 +206,6 @@ def test_analyze_workflow_validation_and_execution_use_pydantic_contract(
             "invalidation_policy": "source_workflow_toolbox_model",
             "provenance_level": "full",
             "export_policy": "materialize_on_export",
-            "volume_policy": "recipe_volume_sparse_artifacts",
             "preserve_original": True,
             "write_detection_metadata": True,
             "write_segmentation_overlays": True,
@@ -802,7 +798,6 @@ def test_analyze_input_source_skips_stale_filename_only_sources(client):
             "name": "Analyze Stale Project",
             "description": "stale source refs",
             "meta_group_id": "analyze-stale",
-            "project_type": "PT1",
         },
         headers=headers,
     )

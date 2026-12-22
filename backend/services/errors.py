@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
+
 
 class ServiceError(Exception):
     """Base class for errors with a client-safe detail and an HTTP status."""
@@ -115,3 +117,10 @@ class UpstreamTimeoutError(ServiceError):
 
     status_code = 504
     default_detail = "Upstream request timed out"
+
+
+def storage_read_error(exc: Exception) -> ServiceError:
+    """Map an object-storage failure to a client-safe upstream error."""
+    if isinstance(exc, httpx.TimeoutException) or getattr(exc, "timed_out", False):
+        return UpstreamTimeoutError("Object storage request timed out")
+    return UpstreamError("Unable to retrieve image data from object storage")

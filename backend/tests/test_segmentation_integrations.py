@@ -919,8 +919,11 @@ def test_fastapi_remote_block_forces_fastapi_dispatch(monkeypatch):
     assert calls["jobs_url"] == "http://127.0.0.1:8001/jobs/job-1"
 
 
-def test_fastapi_remote_uploaded_prediction_becomes_overlay_artifact(monkeypatch):
-    """Turn a prediction uploaded by the remote service into an overlay artifact."""
+@pytest.mark.parametrize("volume_prediction", [False, True])
+def test_fastapi_remote_uploaded_prediction_becomes_overlay_artifact(
+    monkeypatch, volume_prediction
+):
+    """Use a 2D uploaded prediction as labels; reject 3D volume predictions."""
     from backend.analyze_toolbox import (
         WorkflowGraph,
         WorkflowImageInput,
@@ -970,8 +973,12 @@ def test_fastapi_remote_uploaded_prediction_becomes_overlay_artifact(monkeypatch
     class FakeS3Client:
         def download_fileobj(self, bucket, key, fileobj):
             assert key == prediction_key
-            prediction = np.zeros((3, 16, 20), dtype=np.uint8)
-            prediction[1, 4:10, 3:8] = 2
+            if volume_prediction:
+                prediction = np.zeros((3, 16, 20), dtype=np.uint8)
+                prediction[1, 4:10, 3:8] = 2
+            else:
+                prediction = np.zeros((16, 20), dtype=np.uint8)
+                prediction[4:10, 3:8] = 2
             np.save(fileobj, prediction)
 
     monkeypatch.setattr(
@@ -1035,20 +1042,20 @@ def test_fastapi_remote_uploaded_prediction_becomes_overlay_artifact(monkeypatch
 
     remote = next(item for item in result.node_results if item.node_id == "remote")
     output = next(item for item in result.node_results if item.node_id == "output")
-    overlay = next(
-        artifact
-        for artifact in output.artifacts
-        if artifact["kind"] == "volume_overlay"
+    assert not any(
+        artifact["kind"] == "volume_overlay" for artifact in output.artifacts
     )
+    if volume_prediction:
+        assert remote.summary["gpu_prediction_overlay"] is False
+        assert (
+            "3D volume predictions are not supported"
+            in (remote.summary["gpu_prediction_overlay_reason"])
+        )
+        return
     assert remote.summary["gpu_prediction_overlay"] is True
+    assert remote.summary["gpu_prediction_overlay_type"] == "image"
     assert remote.summary["gpu_prediction_class_counts"] == {"2": 30}
-    assert overlay["object_key"] == prediction_key
-    assert overlay["metadata"]["load_mode"] == "volume"
-    assert overlay["metadata"]["volume_shape"] == {
-        "axial": 3,
-        "coronal": 16,
-        "sagittal": 20,
-    }
+    assert any(artifact["kind"] == "overlay_image" for artifact in output.artifacts)
 
 
 def test_fastapi_segmentation_can_submit_gpu_inference_job(monkeypatch):

@@ -11,7 +11,7 @@ const annotations = [
 ];
 
 const lookupFor = (projectConfiguration) => (imageId) => resolveMeasurementCalibration(
-  {}, { id: imageId }, projectConfiguration, undefined,
+  { id: imageId }, projectConfiguration,
 );
 
 describe('useInspectionAnnotationItems calibration units', () => {
@@ -44,11 +44,9 @@ describe('useInspectionAnnotationItems calibration units', () => {
         readOnly
         annotationToolMode={null}
         setTileAnnotationMode={() => {}}
-        projectType="PT1"
+       
         openOtherAnnotationModal={() => {}}
-        tileCalibrationPromptImageId={null}
         projectImageLookup={{}}
-        handleTileCalibrationChange={() => {}}
         annotationsLoading={false}
         inspectionAnnotationItems={result.current}
         selectedInspectionItem={null}

@@ -10,11 +10,9 @@ const INSPECTION_FILTER_PARAMS = Object.freeze({
   part: 'selected_part_id',
   review: 'review_filter',
   image: 'selected_image_ref',
-  metadataTab: 'active_metadata_tab',
-  mprPane: 'active_mpr_pane',
 });
 
-const INSPECTION_SHARE_PARAM_KEYS = ['batch', 'part', 'image', 'review', 'metadataTab', 'mprPane', 'overlays'];
+const INSPECTION_SHARE_PARAM_KEYS = ['batch', 'part', 'image', 'review'];
 
 function parseInspectionLaunchFilters(params) {
   const filters = Object.entries(INSPECTION_FILTER_PARAMS).reduce((acc, [queryKey, filterKey]) => {
@@ -22,10 +20,6 @@ function parseInspectionLaunchFilters(params) {
     if (value) acc[filterKey] = value;
     return acc;
   }, {});
-  const overlayParam = params.get('overlays');
-  if (overlayParam) {
-    filters.active_overlay_ids = overlayParam.split(',').map((entry) => entry.trim()).filter(Boolean);
-  }
   return Object.keys(filters).length > 0 ? filters : null;
 }
 

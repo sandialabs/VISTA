@@ -16,13 +16,95 @@ from core import models
 from repositories import users as user_repository
 from services.errors import ForbiddenError
 from services.export import bundles as export_bundle_service
+from services.export import image_class_import as image_class_import_service
 from services.export import ncr_import as ncr_import_service
+from services.export import part_review_events as review_event_service
 from services.export import storage as export_storage_service
+from services.inspection import calibration_storage
+from services.inspection import workspace as workspace_service
 from utils import cache_manager
+
+PROJECT_CONFIGURATION_KEY = workspace_service.PROJECT_CONFIGURATION_KEY
+ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY = (
+    workspace_service.ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
+)
 
 
 class ImportAccessError(ForbiddenError, PermissionError):
     """Raised when the current user cannot import into the target group/project."""
+
+
+def _parse_optional_datetime(value) -> datetime | None:
+    """Parse an ISO timestamp from a backup, returning None when unusable."""
+    parsed = None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value:
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    if parsed is not None and parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+_PART_REVIEW_STATES = {
+    "unreviewed",
+    "in_review",
+    "pass",
+    "reject_pending",
+    "reject_confirmed",
+}
+
+
+def _split_imported_configuration(
+    db: AsyncSession,
+    *,
+    project_id: uuid.UUID,
+    configuration: models.ProjectMetadata | None,
+    has_rules_row: bool,
+    has_settings_row: bool,
+) -> None:
+    """Store calibration from an interim-format backup in shared storage.
+
+    Backups from an interim build kept advanced calibrations and settings inside
+    the configuration. Move them to the rows every VISTA version reads, unless
+    the backup already has those rows.
+    """
+    if configuration is None or not isinstance(configuration.value, dict):
+        return
+    stored, rules, settings = calibration_storage_split(configuration.value)
+    configuration.value = workspace_service.strip_retired_configuration_keys(stored)
+    if rules is not None and not has_rules_row:
+        db.add(
+            models.ProjectMetadata(
+                project_id=project_id,
+                key=calibration_storage.CALIBRATION_RULES_KEY,
+                value=rules,
+            )
+        )
+    if settings is not None and not has_settings_row:
+        db.add(
+            models.ProjectMetadata(
+                project_id=project_id,
+                key=calibration_storage.CALIBRATION_SETTINGS_KEY,
+                value=calibration_storage.normalize_settings(settings),
+            )
+        )
+
+
+def calibration_storage_split(config: dict) -> tuple[dict, list | None, Any]:
+    """Return ``(config_row, stored_rules_or_None, settings_or_None)``."""
+    stored = dict(config)
+    settings = stored.pop("calibration_settings", None)
+    calibration = stored.get("calibration")
+    rules = None
+    if isinstance(calibration, dict) and "rules" in calibration:
+        if isinstance(calibration.get("rules"), list) and calibration["rules"]:
+            rules = calibration_storage.rules_to_storage(calibration["rules"])
+        stored["calibration"] = calibration_storage.simple_calibration(calibration)
+    return stored, rules, settings
 
 
 async def ensure_import_user(
@@ -116,6 +198,7 @@ async def clear_project_import_data(db: AsyncSession, project_id: uuid.UUID) -> 
         delete(models.ImageClass).where(models.ImageClass.project_id == project_id)
     )
     await ncr_import_service.clear_project_ncrs(db, project_id)
+    await review_event_service.clear_project_review_events(db, project_id)
     await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id
@@ -226,7 +309,6 @@ async def import_project_backup_payload(
             name=project_name,
             description=source_project.get("description") or "",
             meta_group_id=target_group,
-            project_type=source_project.get("project_type") or "PT1",
             created_by=current_user.email,
             is_archived=bool(source_project.get("is_archived", False)),
             archived_at=None,
@@ -241,9 +323,6 @@ async def import_project_backup_payload(
         db_project = target_project
         if mode == "overwrite_active":
             await clear_project_import_data(db, db_project.id)
-            db_project.project_type = (
-                source_project.get("project_type") or db_project.project_type
-            )
             db_project.description = (
                 source_project.get("description") or db_project.description
             )
@@ -277,17 +356,31 @@ async def import_project_backup_payload(
         await db.flush()
         group_map[str(source_group.get("id"))] = db_group.id
 
+    # Project metadata (including calibration rows shared with older VISTA
+    # versions) is restored as-is, except the all-projects layout default: it
+    # applies to every project, so a restore must not change it.
+    imported_configuration: models.ProjectMetadata | None = None
+    imported_keys: set[str] = set()
     for source_metadata in payload.get("project_metadata", []):
+        source_key = source_metadata.get("key")
+        if (
+            str(source_key or "").strip().lower()
+            == ALL_PROJECTS_INTERFACE_LAYOUT_DEFAULT_KEY
+        ):
+            continue
+        imported_keys.add(str(source_key))
         key = export_bundle_service.dedupe_import_filename(
-            source_metadata.get("key") or "imported.metadata", metadata_key_counts
+            source_key or "imported.metadata", metadata_key_counts
         )
-        db.add(
-            models.ProjectMetadata(
-                project_id=db_project.id,
-                key=key,
-                value=source_metadata.get("value_json"),
-            )
+        value = source_metadata.get("value_json")
+        db_metadata = models.ProjectMetadata(
+            project_id=db_project.id,
+            key=key,
+            value=value,
         )
+        if key == PROJECT_CONFIGURATION_KEY:
+            imported_configuration = db_metadata
+        db.add(db_metadata)
 
     batch_map: dict[str, uuid.UUID] = {}
     for source_batch in payload.get("batches", []):
@@ -315,7 +408,18 @@ async def import_project_backup_payload(
             batch_id=batch_map.get(str(source_part.get("batch_id"))),
             serial_number=serial_number,
             display_name=source_part.get("display_name") or None,
-            review_state=source_part.get("review_state") or "unreviewed",
+            review_state=source_part.get("review_state")
+            if source_part.get("review_state") in _PART_REVIEW_STATES
+            else "unreviewed",
+            review_state_updated_by=(
+                source_part.get("review_state_updated_by")[:255]
+                if isinstance(source_part.get("review_state_updated_by"), str)
+                and source_part.get("review_state_updated_by")
+                else None
+            ),
+            review_state_updated_at=_parse_optional_datetime(
+                source_part.get("review_state_updated_at")
+            ),
             metadata_json=source_part.get("metadata_json")
             if isinstance(source_part.get("metadata_json"), dict)
             else {},
@@ -328,6 +432,12 @@ async def import_project_backup_payload(
         db,
         project_id=db_project.id,
         records=payload.get("ncrs"),
+        part_map=part_map,
+    )
+    review_events_restored = await review_event_service.restore_project_review_events(
+        db,
+        project_id=db_project.id,
+        records=payload.get("part_review_events"),
         part_map=part_map,
     )
 
@@ -392,33 +502,22 @@ async def import_project_backup_payload(
         db.add(db_image)
         image_map[str(source_image.get("image_id"))] = new_image_id
 
-    class_map: dict[str, uuid.UUID] = {}
-    for source_class in payload.get("image_classes", []):
-        db_class = models.ImageClass(
-            project_id=db_project.id,
-            name=source_class.get("name") or "Imported Class",
-            description=source_class.get("description") or None,
-        )
-        db.add(db_class)
-        await db.flush()
-        class_map[str(source_class.get("id"))] = db_class.id
+    class_map = await image_class_import_service.restore_image_classes(
+        db, db_project.id, payload.get("image_classes")
+    )
 
-    for source_classification in payload.get("classifications", []):
-        image_id = image_map.get(str(source_classification.get("image_id")))
-        class_id = class_map.get(str(source_classification.get("class_id")))
-        if not image_id or not class_id:
-            continue
-        actor = await ensure_import_user(
-            db,
-            source_classification.get("created_by_id"),
-            source_user_by_id,
-            current_user,
+    async def _classification_actor(created_by_id):
+        return await ensure_import_user(
+            db, created_by_id, source_user_by_id, current_user
         )
-        db.add(
-            models.ImageClassification(
-                image_id=image_id, class_id=class_id, created_by_id=actor.id
-            )
-        )
+
+    await image_class_import_service.restore_image_classifications(
+        db,
+        payload.get("classifications"),
+        image_map=image_map,
+        class_map=class_map,
+        resolve_actor=_classification_actor,
+    )
 
     for source_comment in payload.get("comments", []):
         image_id = image_map.get(str(source_comment.get("image_id")))
@@ -495,6 +594,14 @@ async def import_project_backup_payload(
             )
         )
 
+    _split_imported_configuration(
+        db,
+        project_id=db_project.id,
+        configuration=imported_configuration,
+        has_rules_row=calibration_storage.CALIBRATION_RULES_KEY in imported_keys,
+        has_settings_row=calibration_storage.CALIBRATION_SETTINGS_KEY in imported_keys,
+    )
+
     await db.commit()
     cache_manager.invalidate_project_images(db_project.id)
     return {
@@ -505,4 +612,5 @@ async def import_project_backup_payload(
         "files_uploaded": files_uploaded,
         "missing_files": missing_files,
         "ncrs_created": ncrs_restored,
+        "review_events_created": review_events_restored,
     }
