@@ -8,6 +8,7 @@ import BatchesTab from '../../components/BatchesTab';
 import RemoveImagesTab from '../../components/RemoveImagesTab';
 import OverlaysTab from '../../components/OverlaysTab';
 import MetadataManagerTab from '../metadataManager/MetadataManagerTab';
+import GenealogyTab from '../genealogy/GenealogyTab';
 import { IngestValidationPanel, RecentlyDeletedOverlaysPanel } from './ProjectDataActionPanels';
 import { resolveProjectCollectionReadiness } from './projectDataUtils';
 import { LazyProjectDataState } from './projectTabs';
@@ -209,6 +210,10 @@ function ProjectDataPanel({
           onAssociationsChanged={handleMetadataAssociationsChanged}
           setError={setActiveProjectError}
         />
+      )}
+
+      {activeProjectDataTab === 'genealogy' && (
+        <GenealogyTab projectId={projectId} projectName={project?.name} />
       )}
 
       {activeProjectDataTab === 'remove_images' && !completeProjectCollectionsLoaded && (

@@ -189,3 +189,9 @@ export function unarchiveProject(projectId, options = {}) {
     method: 'PATCH',
   });
 }
+
+// Parent / child project links within `depth` hops of a project.
+export function fetchProjectGenealogy(projectId, depth = 3, options = {}) {
+  const query = new URLSearchParams({ depth: String(depth) });
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/genealogy?${query}`, options);
+}
