@@ -153,3 +153,89 @@ export function statusProgressResult(status) {
     }],
   };
 }
+
+// Per-image notices a block raised in a run: it left the image out
+// (``summary.image_skipped``) or passed it on with a warning
+// (``summary.image_warning``, for example Align could not match it and passed
+// it on unaligned).
+function noticeNodes(result) {
+  const nodes = Array.isArray(result?.node_results) ? result.node_results : [];
+  return nodes.filter((node) => node?.summary?.image_skipped || node?.summary?.image_warning);
+}
+
+/** Number of images a block left out of the run or passed on with a warning. */
+export function skippedImageCount(result) {
+  return new Set(noticeNodes(result).map((node) => node.summary.image_id)).size;
+}
+
+/** Run-level sentence for ``skippedImageCount`` images. */
+export function runNoticeText(result) {
+  const nodes = noticeNodes(result);
+  const count = new Set(nodes.map((node) => node.summary.image_id)).size;
+  const plural = count !== 1;
+  const images = `${count} image${plural ? 's' : ''}`;
+  const anySkipped = nodes.some((node) => node.summary.image_skipped);
+  const anyWarning = nodes.some((node) => !node.summary.image_skipped);
+  if (anySkipped && !anyWarning) {
+    return `${images} ${plural ? 'were' : 'was'} left out of the workflow and not passed to the next block. See the details below.`;
+  }
+  if (!anySkipped) {
+    return `${images} had warnings and ${plural ? 'were' : 'was'} passed to the next block as is. See the details below.`;
+  }
+  return `${images} had warnings; some were left out of the workflow. See the details below.`;
+}
+
+/**
+ * Per-image notices of each block in the last run: Map node id -> [{imageId,
+ * filename, warning, kind: 'skipped' | 'warning', label}], one per image.
+ */
+export function skippedImagesByNode(result) {
+  const byNode = new Map();
+  noticeNodes(result).forEach((node) => {
+    const entries = byNode.get(node.node_id) || [];
+    if (!entries.some((entry) => entry.imageId === node.summary.image_id)) {
+      const skipped = Boolean(node.summary.image_skipped);
+      entries.push({
+        imageId: node.summary.image_id,
+        filename: node.summary.filename || node.summary.image_id,
+        warning: (skipped ? node.summary.runtime_warning : node.summary.image_warning) || node.message || '',
+        kind: skipped ? 'skipped' : 'warning',
+        label: node.summary.image_warning_label || '',
+      });
+    }
+    byNode.set(node.node_id, entries);
+  });
+  return byNode;
+}
+
+/** ``skippedImagesByNode`` as Map node id -> {entries, source: 'run'}. */
+export function skippedNoticesFromRun(result) {
+  const notices = new Map();
+  skippedImagesByNode(result).forEach((entries, nodeId) => notices.set(nodeId, { entries, source: 'run' }));
+  return notices;
+}
+
+/**
+ * Short wording for a block's notice entries: ``count`` ("2 images not
+ * aligned", "1 image left out") and ``detail`` (what happens to them).
+ */
+export function noticeWording(entries) {
+  const total = entries.length;
+  const images = `${total} image${total === 1 ? '' : 's'}`;
+  const kinds = new Set(entries.map((entry) => entry.kind || 'skipped'));
+  const labels = new Set(entries.map((entry) => entry.label || ''));
+  if (kinds.size === 1 && kinds.has('skipped')) {
+    return { count: `${images} left out`, detail: 'not passed to the next block' };
+  }
+  if (kinds.size === 1 && kinds.has('failed')) {
+    return { count: `${images} failed`, detail: 'the block fails on them, so a run would fail' };
+  }
+  if (kinds.size === 1) {
+    const [label] = labels;
+    return {
+      count: labels.size === 1 && label ? `${images} ${label}` : `${images} with warnings`,
+      detail: 'passed to the next block as is',
+    };
+  }
+  return { count: `${images} with warnings`, detail: 'hover an image name for its problem' };
+}

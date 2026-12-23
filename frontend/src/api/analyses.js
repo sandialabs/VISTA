@@ -120,3 +120,31 @@ export function startAnalyzeWorkflowResponse(projectId, workflow, runId, options
     workflowRequestOptions(workflow, runId, options),
   );
 }
+
+// One block of ``workflow`` on one image: the block's incoming image and the
+// image it passes to the next block (base64), or ``status: failed`` with
+// ``error`` when the block cannot process that image.
+export function previewAnalyzeBlock(projectId, { workflow, nodeId, imageId, maxSide }, options = {}) {
+  return apiJson(projectAnalyzePath(projectId, '/workflows/preview'), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    body: JSON.stringify({
+      workflow,
+      node_id: nodeId,
+      image_id: imageId,
+      ...(maxSide ? { max_side: maxSide } : {}),
+    }),
+  });
+}
+
+// Pre-run check of one block on every image a run would process: lists the
+// images it would leave out (``status: skipped``) or fail on. Nothing is saved.
+export function checkAnalyzeBlock(projectId, { workflow, nodeId }, options = {}) {
+  return apiJson(projectAnalyzePath(projectId, '/workflows/check'), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    body: JSON.stringify({ workflow, node_id: nodeId }),
+  });
+}

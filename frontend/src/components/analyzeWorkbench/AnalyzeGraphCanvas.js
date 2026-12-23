@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { noticeWording, skippedNoticesFromRun } from '../../features/analyzeWorkbench/runDiagnostics';
 
 function AnalyzeGraphCanvas({
   status,
@@ -25,7 +26,13 @@ function AnalyzeGraphCanvas({
   onEndNodeDrag,
   onNodeClick,
   marquee,
+  skippedByNode,
 }) {
+  // Blocks that will leave images out (pre-run check) or left them out of the
+  // last run, for example images Align cannot match (passed on unaligned),
+  // get a warning badge.
+  const runNotices = useMemo(() => skippedNoticesFromRun(status.result), [status.result]);
+  const notices = skippedByNode || runNotices;
   return (
     <main className="analyze-canvas-panel">
       <div className="analyze-canvas-toolbar">
@@ -86,11 +93,16 @@ function AnalyzeGraphCanvas({
         </svg>
         {nodes.map((node, index) => {
           const method = methodById.get(node.method_id);
+          const notice = notices.get(node.id);
+          const skippedCount = notice?.entries.length || 0;
+          const wording = noticeWording(notice?.entries || []);
+          const skippedText = wording.count;
+          const when = notice?.source === 'run' ? 'in the last run' : 'when run';
           return (
             <button
               key={node.id}
               type="button"
-              className={`analyze-node ${(selectedNodeIds.includes(node.id) || selectedNodeId === node.id) ? 'selected' : ''} ${graphDrag?.id === node.id ? 'dragging' : ''}`}
+              className={`analyze-node ${(selectedNodeIds.includes(node.id) || selectedNodeId === node.id) ? 'selected' : ''} ${graphDrag?.id === node.id ? 'dragging' : ''} ${skippedCount ? 'has-warning' : ''}`}
               style={{ left: node.x, top: node.y }}
               onPointerDown={(event) => onBeginNodeDrag(event, node)}
               onPointerMove={onMoveNodeDrag}
@@ -101,12 +113,20 @@ function AnalyzeGraphCanvas({
               onMouseUp={onEndNodeDrag}
               onMouseLeave={onEndNodeDrag}
               onClick={(event) => onNodeClick(node, event)}
-              aria-label={`Workflow block ${node.label}`}
-              title="Drag to reposition this workflow block"
+              aria-label={`Workflow block ${node.label}${skippedCount ? `, warning: ${skippedText} ${when}` : ''}`}
+              title={skippedCount
+                ? `${skippedText} ${when}: ${wording.detail}. Select the block for details.`
+                : 'Drag to reposition this workflow block'}
             >
               <span className="analyze-node-index">{index + 1}</span>
               <strong>{node.label}</strong>
               <small>{method?.category || 'Method'}</small>
+              {skippedCount > 0 && (
+                <span className="analyze-node-warning" data-testid={`analyze-node-warning-${node.id}`}>
+                  <span aria-hidden="true">!</span>
+                  {skippedText}
+                </span>
+              )}
             </button>
           );
         })}

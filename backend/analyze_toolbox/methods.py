@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from .contracts import MethodParameter, MethodSpec
+from .geometry_methods import GEOMETRY_METHODS
 
 OFF_THE_SHELF_CHECKPOINTS_PATH = Path(__file__).with_name(
     "off_the_shelf_checkpoints.json"
@@ -195,6 +196,7 @@ TOOLBOX_METHODS = [
         tags=["normalization", "intensity"],
         jipipe_origin="ImageJ normalize operation",
     ),
+    *GEOMETRY_METHODS,
     MethodSpec(
         id="measure.region_properties",
         name="Region Properties (placeholder)",

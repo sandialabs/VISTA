@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analyze_toolbox import ToolboxExecutionResult, WorkflowGraph, WorkflowImageInput
+from analyze_toolbox.references import reference_image_ids
 from core import models
 from services.analyze import sources as analyze_source_service
 
@@ -103,46 +104,97 @@ async def load_execution_images(
         image_ids = [image.image_id for image in input_source.images if image.image_id]
 
     image_ids = [image_id for image_id in dict.fromkeys(image_ids) if image_id]
-    if not image_ids:
-        return []
+    loaded = await load_project_images_by_id(
+        db=db,
+        project_id=project_id,
+        image_ids=image_ids,
+        read_object_storage_bytes=read_object_storage_bytes,
+        s3_bucket=s3_bucket,
+        s3_namespace=s3_namespace,
+        to_thread=to_thread,
+    )
+    execution_images: list[WorkflowImageInput] = []
+    for image_id in image_ids:
+        image = loaded.get(image_id)
+        if image is None:
+            raise ValueError(
+                f"Selected image '{image_id}' is not available for Analyze execution."
+            )
+        execution_images.append(image)
+    return execution_images
 
+
+async def load_project_images_by_id(
+    *,
+    db: AsyncSession,
+    project_id: uuid.UUID,
+    image_ids: list[uuid.UUID],
+    read_object_storage_bytes: ObjectStorageReader,
+    s3_bucket: str,
+    s3_namespace: str,
+    to_thread: Callable[..., Awaitable[Any]],
+) -> dict[uuid.UUID, WorkflowImageInput]:
+    """Load the project's non-deleted images with bytes; missing ids are absent."""
+    if not image_ids:
+        return {}
     result = await db.execute(
         select(models.DataInstance)
         .where(models.DataInstance.project_id == project_id)
         .where(models.DataInstance.deleted_at.is_(None))
         .where(models.DataInstance.id.in_(image_ids))
     )
-    images_by_id = {image.id: image for image in result.scalars().all()}
-    execution_images: list[WorkflowImageInput] = []
-    for image_id in image_ids:
-        image = images_by_id.get(image_id)
-        if image is None:
-            raise ValueError(
-                f"Selected image '{image_id}' is not available for Analyze execution."
-            )
+    loaded: dict[uuid.UUID, WorkflowImageInput] = {}
+    for image in result.scalars().all():
         metadata = image.metadata_json if isinstance(image.metadata_json, dict) else {}
         image_bytes = inline_image_bytes_from_metadata(metadata, image.filename)
         if image_bytes is None:
             image_bytes = await to_thread(
                 read_object_storage_bytes, image.object_storage_key
             )
-        execution_images.append(
-            WorkflowImageInput(
-                image_id=image.id,
-                filename=image.filename,
-                content_type=image.content_type,
-                data=image_bytes,
-                metadata={
-                    **metadata,
-                    "filename": image.filename,
-                    "object_storage_key": image.object_storage_key,
-                    "s3_bucket": s3_bucket,
-                    "s3_namespace": s3_namespace,
-                    "s3_uri": f"s3://{s3_bucket}/{image.object_storage_key}",
-                },
-            )
+        loaded[image.id] = WorkflowImageInput(
+            image_id=image.id,
+            filename=image.filename,
+            content_type=image.content_type,
+            data=image_bytes,
+            metadata={
+                **metadata,
+                "filename": image.filename,
+                "object_storage_key": image.object_storage_key,
+                "s3_bucket": s3_bucket,
+                "s3_namespace": s3_namespace,
+                "s3_uri": f"s3://{s3_bucket}/{image.object_storage_key}",
+            },
         )
-    return execution_images
+    return loaded
+
+
+async def load_reference_images(
+    *,
+    db: AsyncSession,
+    project_id: uuid.UUID,
+    workflow: WorkflowGraph,
+    exclude_ids: set[uuid.UUID],
+    read_object_storage_bytes: ObjectStorageReader,
+    s3_bucket: str,
+    s3_namespace: str,
+    to_thread: Callable[..., Awaitable[Any]],
+) -> dict[str, WorkflowImageInput]:
+    """Load Align reference images that are not already being processed."""
+    wanted = [
+        image_id
+        for image_id in (safe_uuid(value) for value in reference_image_ids(workflow))
+        if image_id is not None and image_id not in exclude_ids
+    ]
+    loaded = await load_project_images_by_id(
+        db=db,
+        project_id=project_id,
+        image_ids=wanted,
+        read_object_storage_bytes=read_object_storage_bytes,
+        s3_bucket=s3_bucket,
+        s3_namespace=s3_namespace,
+        to_thread=to_thread,
+    )
+    return {str(image_id): image for image_id, image in loaded.items()}
 
 
 async def execute_workflow_via_model_service(
@@ -152,6 +204,7 @@ async def execute_workflow_via_model_service(
     service_url: str,
     model_service_method_ids: set[str],
     async_client_factory: AsyncClientFactory,
+    reference_images: dict[str, WorkflowImageInput] | None = None,
 ) -> ToolboxExecutionResult | None:
     """Execute a workflow on the configured model service when needed."""
     service_url = service_url.strip().rstrip("/")
@@ -162,6 +215,10 @@ async def execute_workflow_via_model_service(
     payload = {
         "workflow": workflow.model_dump(mode="json"),
         "images": [model_service_image_payload(image) for image in images],
+        "reference_images": [
+            model_service_image_payload(image)
+            for image in (reference_images or {}).values()
+        ],
     }
     async with async_client_factory(timeout=180.0) as client:
         response = await client.post(f"{service_url}/workflows/execute", json=payload)

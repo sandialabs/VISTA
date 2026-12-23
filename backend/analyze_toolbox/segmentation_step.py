@@ -185,7 +185,7 @@ def _apply_uploaded_prediction(
         return {}, []
     uploaded_labels, overlay_summary, artifacts = (
         uploaded_predictions.labels_or_volume_artifact_from_uploaded_prediction(
-            result, state.source_image.size
+            result, state.image.size
         )
     )
     if uploaded_labels is not None:
@@ -229,7 +229,9 @@ def apply_segmentation_component(
     options = _segmentation_options(method, params, callbacks)
     data = _segmentation_input(state, method, params, backend, options)
     result = SegmentationComponent().run(data)
-    state.heatmap = heatmap_from_result(result, state.source_image.size)
+    # Model outputs are in the frame of the image the model saw; the output
+    # block projects them back onto the source image.
+    state.heatmap = heatmap_from_result(result, state.image.size)
     if backend == "anomalib":
         state.anomaly_score = anomaly_score_from_result(result)
     if result.metrics.get("status") == "placeholder":
