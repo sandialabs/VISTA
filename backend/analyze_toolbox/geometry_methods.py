@@ -8,6 +8,7 @@ image (see ``geometry.project_outputs_to_source``).
 from typing import Any
 
 from .alignment import (
+    ALIGNMENT_METHODS,
     FEATURE_DETECTORS,
     TRANSFORM_TYPES,
     AlignmentError,
@@ -16,6 +17,7 @@ from .alignment import (
 from .contracts import MethodParameter, MethodSpec
 from .geometry import compose, crop_matrix, warp_image
 from .image_ops import summarize_image
+from .outline_alignment import PART_POLARITIES
 from .resize_method import RESIZE_METHOD, RESIZE_METHOD_ID, _resize
 from .workflow_state import ImageSkipped, NodeOutput
 
@@ -35,6 +37,29 @@ GEOMETRY_METHODS = [
         ),
         output_types=["image"],
         parameters=[
+            MethodParameter(
+                name="alignment_method",
+                label="Alignment Method",
+                type="select",
+                default="part_outline",
+                options=list(ALIGNMENT_METHODS),
+                description=(
+                    "part_outline (default): align the outline of a part that "
+                    "contrasts with the background (rotation and shift, up to 45 "
+                    "degrees). features: match ORB or SIFT features."
+                ),
+            ),
+            MethodParameter(
+                name="part_polarity",
+                label="Part Polarity",
+                type="select",
+                default="auto",
+                options=list(PART_POLARITIES),
+                description=(
+                    "Part outline only: is the part brighter or darker than the "
+                    "background."
+                ),
+            ),
             MethodParameter(
                 name="reference_image_id",
                 label="Reference Image",
@@ -167,6 +192,8 @@ def _align(state, _method, params, callbacks) -> NodeOutput:
             detector=str(params.get("feature_detector") or "orb"),
             max_features=int(params.get("max_features") or 3000),
             min_matches=int(params.get("min_matches") or 10),
+            method=str(params.get("alignment_method") or "part_outline"),
+            part_polarity=str(params.get("part_polarity") or "auto"),
         )
     except AlignmentError as exc:
         # This image cannot be matched. A missing reference (above) still
@@ -188,7 +215,11 @@ def _align(state, _method, params, callbacks) -> NodeOutput:
     state.image = warp_image(state.image, result.matrix, reference.size)
     compose(state, result.matrix)
     summary = {
-        **result.summary(str(params.get("transform") or "euclidean")),
+        **result.summary(
+            "euclidean"
+            if params.get("alignment_method", "part_outline") != "features"
+            else str(params.get("transform") or "euclidean")
+        ),
         "reference_image_id": reference_id,
         **summarize_image(state.image),
     }

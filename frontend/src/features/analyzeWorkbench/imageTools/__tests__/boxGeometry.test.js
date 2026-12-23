@@ -62,7 +62,7 @@ describe('imageToolMethods', () => {
   test('identifies tool blocks and hides editor-only parameters from the inspector', () => {
     expect(isImageToolMethod('preprocess.align')).toBe(true);
     expect(isImageToolMethod('preprocess.minmax_normalization')).toBe(false);
-    const parameters = ['feature_boxes', 'reference_image_id', 'transform', 'feature_detector', 'max_features', 'min_matches', 'extra']
+    const parameters = ['feature_boxes', 'reference_image_id', 'transform', 'feature_detector', 'max_features', 'min_matches', 'pass_unaligned', 'alignment_method', 'part_polarity', 'extra']
       .map((name) => ({ name }));
     expect(inspectorParameters({ id: 'preprocess.align' }, parameters)).toEqual([{ name: 'extra' }]);
     const resize = ['image_sizes', 'same_size_for_all', 'lock_aspect_ratio', 'width', 'height', 'extra'].map((name) => ({ name }));
@@ -71,10 +71,15 @@ describe('imageToolMethods', () => {
   });
 
   test('summarizes the configured boxes', () => {
-    expect(imageToolSummary('preprocess.align', { feature_boxes: [{}, {}] })).toBe('Euclidean alignment. 2 alignment boxes on the reference image. Images that fail to align are passed on unaligned.');
-    expect(imageToolSummary('preprocess.align', { pass_unaligned: false }))
+    expect(imageToolSummary('preprocess.align', { alignment_method: 'features', feature_boxes: [{}, {}] })).toBe('Euclidean alignment. 2 alignment boxes on the reference image. Images that fail to align are passed on unaligned.');
+    expect(imageToolSummary('preprocess.align', { alignment_method: 'features', pass_unaligned: false }))
       .toBe('Euclidean alignment. No alignment boxes: features are matched across the whole reference image. Images that fail to align are left out.');
-    expect(imageToolSummary('preprocess.align', {})).toMatch(/whole reference image/);
+    // Part outline is the default, also for saved blocks without the setting.
+    expect(imageToolSummary('preprocess.align', {})).toMatch(/^Part outline alignment .* on the largest part\./);
+    expect(imageToolSummary('preprocess.align', { alignment_method: 'part_outline' }))
+      .toBe('Part outline alignment (rotation and shift) on the largest part. Images that fail to align are passed on unaligned.');
+    expect(imageToolSummary('preprocess.align', { alignment_method: 'part_outline', feature_boxes: [{}] }))
+      .toMatch(/on the part marked on the reference image\./);
     expect(imageToolSummary('preprocess.crop', {}))
       .toBe('No default box: images without an override are not cropped. No overrides.');
     expect(imageToolSummary('preprocess.crop', {

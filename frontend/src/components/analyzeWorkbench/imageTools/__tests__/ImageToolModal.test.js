@@ -144,7 +144,7 @@ test('align boxes are edited on the reference image and failures are shown', asy
   previewAnalyzeBlock.mockImplementation((_project, { imageId }) => Promise.resolve(imageId === 'img-2'
     ? { status: 'failed', input: image(200, 100), output: null, error: 'Alignment failed: found 3 matching features.', failed_node_id: 'tool', failure_kind: 'image' }
     : { status: 'completed', input: image(200, 100), output: image(200, 100), summary: {} }));
-  render(<Harness methodId="preprocess.align" parameters={{ feature_boxes: [{ x: 10, y: 10, width: 40, height: 30 }] }} />);
+  render(<Harness methodId="preprocess.align" parameters={{ alignment_method: 'features', feature_boxes: [{ x: 10, y: 10, width: 40, height: 30 }] }} />);
   await screen.findByTestId('analyze-tool-output-image');
   expect(screen.getByText('This is the reference image')).toBeInTheDocument();
   expect(screen.getByTestId('analyze-box-0')).toBeInTheDocument();
@@ -256,4 +256,21 @@ test('Align passes images that fail to align on by default; unchecking leaves th
   expect(screen.getByTestId('analyze-tool-align-pass-unaligned-hint')).toHaveTextContent('is left out of the next blocks');
   // The preview request carries the setting.
   await waitFor(() => expect(lastRequest().workflow.nodes[1].parameters.pass_unaligned).toBe(false));
+});
+
+test('Part outline is the default method; feature matching swaps in its own settings', async () => {
+  render(<Harness methodId="preprocess.align" />);
+  await screen.findByTestId('analyze-tool-output-image');
+  expect(screen.getByLabelText('Method')).toHaveValue('part_outline');
+  expect(screen.queryByLabelText('Feature detector')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Alignment type')).not.toBeInTheDocument();
+  expect(screen.getByTestId('analyze-tool-align-outline-hint')).toHaveTextContent('up to 45 degrees');
+  expect(screen.getByText('Part to align on (optional)')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Part polarity'), { target: { value: 'dark' } });
+  expect(params().part_polarity).toBe('dark');
+  fireEvent.change(screen.getByLabelText('Method'), { target: { value: 'features' } });
+  expect(params().alignment_method).toBe('features');
+  expect(screen.getByLabelText('Feature detector')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Part polarity')).not.toBeInTheDocument();
+  await waitFor(() => expect(lastRequest().workflow.nodes[1].parameters.alignment_method).toBe('features'));
 });

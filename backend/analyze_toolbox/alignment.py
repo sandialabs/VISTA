@@ -6,13 +6,22 @@ fitted with RANSAC. The resulting transform maps the incoming image onto the
 reference image's frame.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import cv2
 import numpy as np
 from PIL import Image
 
+from .outline_alignment import (
+    OutlineError,
+    find_matching_part,
+    find_part_outline,
+    outline_details,
+    outline_transform,
+)
+
+ALIGNMENT_METHODS = ("part_outline", "features")
 TRANSFORM_TYPES = ("euclidean", "affine", "homography")
 FEATURE_DETECTORS = ("orb", "sift")
 _MIN_POINTS = {"euclidean": 2, "affine": 3, "homography": 4}
@@ -29,13 +38,19 @@ class AlignmentResult:
     matrix: np.ndarray  # 3x3, incoming image coordinates -> reference frame
     match_count: int
     inlier_count: int
+    details: dict[str, Any] = field(default_factory=dict)
 
     def summary(self, transform: str) -> dict[str, Any]:
         rotation = float(np.degrees(np.arctan2(self.matrix[1, 0], self.matrix[0, 0])))
+        counts = (
+            {}
+            if self.details.get("method") == "part_outline"
+            else {"match_count": self.match_count, "inlier_count": self.inlier_count}
+        )
         return {
             "transform": transform,
-            "match_count": self.match_count,
-            "inlier_count": self.inlier_count,
+            **counts,
+            **self.details,
             "rotation_deg": round(rotation, 4),
             "translation_px": [
                 round(float(self.matrix[0, 2]), 3),
@@ -45,7 +60,7 @@ class AlignmentResult:
         }
 
 
-def _gray_uint8(image: Image.Image) -> np.ndarray:
+def gray_uint8(image: Image.Image) -> np.ndarray:
     array = np.asarray(
         image.convert("F") if image.mode in {"I", "I;16", "F"} else image.convert("L")
     )
@@ -171,10 +186,16 @@ def align_to_reference(
     detector: str = "orb",
     max_features: int = 3000,
     min_matches: int = 10,
+    method: str = "features",
+    part_polarity: str = "auto",
 ) -> AlignmentResult:
+    if method == "part_outline":
+        return _align_by_outline(image, reference, boxes, part_polarity)
+    if method != "features":
+        raise AlignmentError(f"Unknown alignment method '{method}'.")
     if transform not in TRANSFORM_TYPES:
         raise AlignmentError(f"Unknown alignment transform '{transform}'.")
-    ref_gray, img_gray = _gray_uint8(reference), _gray_uint8(image)
+    ref_gray, img_gray = gray_uint8(reference), gray_uint8(image)
     feature_detector, norm = _detector(detector, max_features)
     ref_boxes = normalize_boxes(boxes, reference.size)
     ref_kp, ref_desc = feature_detector.detectAndCompute(
@@ -209,4 +230,30 @@ def align_to_reference(
     _check_plausible(matrix)
     return AlignmentResult(
         matrix=matrix, match_count=len(matches), inlier_count=inlier_count
+    )
+
+
+def _align_by_outline(image, reference, boxes, polarity: str) -> AlignmentResult:
+    """Rotation and shift that move the part's outline onto the reference's."""
+    ref_boxes = normalize_boxes(boxes, reference.size)
+    try:
+        ref_outline = find_part_outline(gray_uint8(reference), ref_boxes, polarity)
+    except OutlineError as exc:
+        raise AlignmentError(
+            f"Alignment failed on the reference image: {exc}."
+        ) from exc
+    try:
+        img_outline = find_matching_part(gray_uint8(image), ref_outline)
+        matrix = outline_transform(img_outline, ref_outline)
+    except OutlineError as exc:
+        raise AlignmentError(
+            f"Alignment failed: {exc}. Check that the part contrasts with the "
+            "background and is fully in the image."
+        ) from exc
+    _check_plausible(matrix)
+    return AlignmentResult(
+        matrix=matrix,
+        match_count=0,
+        inlier_count=0,
+        details=outline_details(img_outline, ref_outline),
     )

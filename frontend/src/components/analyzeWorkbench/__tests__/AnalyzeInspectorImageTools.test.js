@@ -16,6 +16,8 @@ const ALIGN = {
   name: 'Align',
   description: 'Align the image',
   parameters: [
+    { name: 'alignment_method', label: 'Alignment Method', type: 'select', default: 'features', options: ['features', 'part_outline'] },
+    { name: 'part_polarity', label: 'Part Polarity', type: 'select', default: 'auto', options: ['auto', 'bright', 'dark'] },
     { name: 'reference_image_id', label: 'Reference Image', type: 'string', default: '' },
     { name: 'feature_boxes', label: 'Alignment Boxes', type: 'json', default: [] },
     { name: 'transform', label: 'Transform', type: 'select', default: 'euclidean', options: ['euclidean', 'affine', 'homography'] },
@@ -83,8 +85,8 @@ test('crop blocks open the tool editor instead of showing raw JSON', () => {
 
 test('align settings live only in the Align tool; the inspector shows a summary', () => {
   const node = { id: 'align-1', method_id: ALIGN.id, label: 'Align', parameters: {} };
-  renderInspector({ method: ALIGN, node, values: { transform: 'affine', feature_boxes: [{}] } });
-  ['Transform', 'Feature Detector', 'Max Features', 'Min Matches', 'Alignment Boxes', 'Reference Image', 'Pass Unaligned Images On'].forEach((label) => {
+  renderInspector({ method: ALIGN, node, values: { alignment_method: 'features', transform: 'affine', feature_boxes: [{}] } });
+  ['Transform', 'Feature Detector', 'Max Features', 'Min Matches', 'Alignment Boxes', 'Reference Image', 'Pass Unaligned Images On', 'Alignment Method', 'Part Polarity'].forEach((label) => {
     expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
   });
   expect(screen.queryByText('No parameters')).not.toBeInTheDocument();
@@ -133,7 +135,7 @@ test('the Align block panel lists the images it left out of the last run', () =>
   expect(list.querySelectorAll('li')).toHaveLength(7);
   expect(notice).toHaveTextContent('g.png');
   // The notice comes after the block summary.
-  const summary = screen.getByText(/alignment\. No alignment boxes/);
+  const summary = screen.getByText(/^Part outline alignment/);
   expect(summary.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 

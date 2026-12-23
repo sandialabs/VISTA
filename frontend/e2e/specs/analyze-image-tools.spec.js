@@ -32,6 +32,8 @@ const toolboxPayload = {
       parameters: [{ name: 'example_image_id', label: 'Choose Example', type: 'string', default: '' }],
     },
     preprocessing('preprocess.align', 'Align', [
+      { name: 'alignment_method', label: 'Alignment Method', type: 'select', default: 'part_outline', options: ['part_outline', 'features'] },
+      { name: 'part_polarity', label: 'Part Polarity', type: 'select', default: 'auto', options: ['auto', 'bright', 'dark'] },
       { name: 'reference_image_id', label: 'Reference Image', type: 'string', default: '' },
       { name: 'feature_boxes', label: 'Alignment Boxes', type: 'json', default: [] },
       { name: 'transform', label: 'Transform', type: 'select', default: 'euclidean', options: ['euclidean', 'affine', 'homography'] },
@@ -167,7 +169,7 @@ test('Crop tool uses a default box for all images with per-image overrides', asy
   )).toBeVisible();
 });
 
-test('Align tool places boxes on the reference image, defaults to Euclidean and warns when an image cannot be aligned', async ({ page }) => {
+test('Align tool places boxes on the reference image, defaults to Part outline and warns when an image cannot be aligned', async ({ page }) => {
   const { projectId } = await mockInspectionWorkbenchRoutes(page, { type: 'PT3', scenario: 'basic' });
   const previewRequests = [];
   await mockAnalyze(page, projectId, previewRequests);
@@ -179,6 +181,10 @@ test('Align tool places boxes on the reference image, defaults to Euclidean and 
 
   const dialog = await openTool(page, 'Align');
   await expect(dialog.getByText('This is the reference image')).toBeVisible();
+  await expect(dialog.getByLabel('Method')).toHaveValue('part_outline');
+  await expect(dialog.getByLabel('Part polarity')).toHaveValue('auto');
+  // Feature matching shows its own settings, Euclidean first.
+  await dialog.getByLabel('Method').selectOption('features');
   await expect(dialog.getByLabel('Alignment type')).toHaveValue('euclidean');
   await expect(dialog.getByLabel('Alignment type').locator('option')).toHaveText([
     'Euclidean (rotation and shift)', 'Affine (adds scale and shear)', 'Homography (adds perspective)',

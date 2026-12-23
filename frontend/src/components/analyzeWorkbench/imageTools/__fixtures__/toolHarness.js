@@ -22,6 +22,8 @@ export const METHODS = new Map([
   ['preprocess.align', {
     id: 'preprocess.align',
     parameters: [
+      { name: 'alignment_method', type: 'select', default: 'part_outline', options: ['part_outline', 'features'] },
+      { name: 'part_polarity', type: 'select', default: 'auto', options: ['auto', 'bright', 'dark'] },
       { name: 'reference_image_id', type: 'string', default: '' },
       { name: 'feature_boxes', type: 'json', default: [] },
       { name: 'transform', type: 'select', default: 'euclidean', options: ['euclidean', 'affine', 'homography'] },

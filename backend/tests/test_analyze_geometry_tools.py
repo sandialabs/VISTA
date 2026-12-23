@@ -70,6 +70,7 @@ def _align_node(reference_id, transform="euclidean", boxes=None):
         "id": "align",
         "method_id": "preprocess.align",
         "parameters": {
+            "alignment_method": "features",
             "reference_image_id": str(reference_id) if reference_id else "",
             "transform": transform,
             "feature_boxes": boxes

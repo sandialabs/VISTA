@@ -17,7 +17,7 @@ export const IMAGE_TOOL_LABELS = {
 // Parameters edited only in the image tool editor; the inspector shows a
 // summary instead of a raw JSON or id field.
 const EDITOR_ONLY_PARAMETERS = {
-  [ALIGN_METHOD_ID]: new Set(['feature_boxes', 'reference_image_id', 'transform', 'feature_detector', 'max_features', 'min_matches', 'pass_unaligned']),
+  [ALIGN_METHOD_ID]: new Set(['feature_boxes', 'reference_image_id', 'transform', 'feature_detector', 'max_features', 'min_matches', 'pass_unaligned', 'alignment_method', 'part_polarity']),
   [CROP_METHOD_ID]: new Set(['crop_box', 'crop_boxes']),
   [RESIZE_METHOD_ID]: new Set(['default_size', 'image_sizes', 'same_size_for_all', 'lock_aspect_ratio', 'width', 'height']),
 };
@@ -40,6 +40,10 @@ export function imageToolSummary(methodId, parameters = {}) {
     const failed = parameters.pass_unaligned === false
       ? ' Images that fail to align are left out.'
       : ' Images that fail to align are passed on unaligned.';
+    if (parameters.alignment_method !== 'features') {
+      const part = count === 0 ? 'the largest part' : 'the part marked on the reference image';
+      return `Part outline alignment (rotation and shift) on ${part}.${failed}`;
+    }
     if (count === 0) return `${type} alignment. No alignment boxes: features are matched across the whole reference image.${failed}`;
     return `${type} alignment. ${count} alignment box${count === 1 ? '' : 'es'} on the reference image.${failed}`;
   }
