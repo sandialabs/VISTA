@@ -1,0 +1,273 @@
+.analyze-tool-backdrop {
+  z-index: 1000;
+}
+
+.modal-content.analyze-tool-modal {
+  width: min(1400px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+
+.analyze-tool-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.analyze-tool-nav [data-testid='analyze-tool-image-position'] {
+  min-width: 220px;
+  font-weight: 600;
+}
+
+.analyze-tool-reference-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.analyze-tool-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-hover);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.analyze-tool-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 300px);
+  gap: 16px;
+  align-items: start;
+}
+
+.analyze-tool-pane {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.analyze-tool-pane figcaption {
+  font-weight: 600;
+}
+
+.analyze-tool-preview-frame {
+  position: relative;
+}
+
+.analyze-tool-preview-frame.has-image .analyze-tool-warning {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  margin: 0;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.analyze-tool-preview-image,
+.analyze-box-canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 62vh;
+  object-fit: contain;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+/* The container takes the image's full-size aspect ratio, so the SVG layer
+   (viewBox in full-size pixels) always lines up with the displayed image. */
+.analyze-box-canvas {
+  position: relative;
+  user-select: none;
+}
+
+.analyze-box-canvas img,
+.analyze-box-canvas-empty {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: fill;
+}
+
+.analyze-box-canvas-empty {
+  background: var(--bg-tertiary);
+}
+
+.analyze-box-canvas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.analyze-box-canvas svg.editable {
+  cursor: crosshair;
+}
+
+.analyze-box-canvas svg:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.analyze-box {
+  fill: rgba(37, 99, 235, 0.12);
+  stroke: #2563eb;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+}
+
+.analyze-box.drawing {
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.analyze-box-canvas g.selected .analyze-box {
+  fill: rgba(245, 158, 11, 0.16);
+  stroke: #d97706;
+}
+
+.analyze-box-handle {
+  fill: #ffffff;
+  stroke: #d97706;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.analyze-tool-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.analyze-tool-edge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.analyze-tool-actions,
+.analyze-tool-box-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.analyze-tool-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.analyze-tool-box-row.selected button:first-child {
+  border-color: #d97706;
+}
+
+.analyze-tool-open {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1000px) {
+  .analyze-tool-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Crop: default box dashed, this image's own box solid in another colour. */
+.analyze-box.default {
+  stroke-dasharray: 8 5;
+}
+
+.analyze-box.own {
+  fill: rgba(217, 119, 6, 0.12);
+  stroke: #d97706;
+}
+
+.analyze-crop-mode,
+.analyze-crop-edges {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.analyze-crop-mode legend,
+.analyze-crop-edges legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.analyze-crop-edges[disabled] {
+  opacity: 0.55;
+}
+
+.analyze-crop-edges {
+  display: grid;
+  gap: 10px;
+}
+
+.analyze-crop-edges .analyze-tool-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+}
+
+.analyze-crop-edges .analyze-tool-actions .btn {
+  justify-content: center;
+  width: 100%;
+}
+
+.analyze-segmented {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.analyze-segmented label {
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  border-right: 1px solid var(--border-light);
+}
+
+.analyze-segmented label:last-child {
+  border-right: 0;
+}
+
+.analyze-segmented label.active {
+  background: var(--analyze-accent, #0f766e);
+  color: #fff;
+}
+
+.analyze-segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.analyze-segmented label:focus-within {
+  outline: 2px solid var(--analyze-accent, #0f766e);
+  outline-offset: -2px;
+}

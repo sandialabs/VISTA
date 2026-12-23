@@ -4,6 +4,7 @@ import AnalyzeToolboxPalette from './analyzeWorkbench/AnalyzeToolboxPalette';
 import AnalyzeGraphCanvas from './analyzeWorkbench/AnalyzeGraphCanvas';
 import AnalyzeInspectorPanel from './analyzeWorkbench/AnalyzeInspectorPanel';
 import InputSelectionModal from './analyzeWorkbench/InputSelectionModal';
+import ImageToolModal from './analyzeWorkbench/imageTools/ImageToolModal';
 import {
   fastapiChecklistItems,
   statusDetailNodes,
@@ -23,6 +24,7 @@ import {
 } from '../features/analyzeWorkbench/workflowParameters';
 import { buildOutputConfig } from '../features/analyzeWorkbench/workflowSerialization';
 import { useAnalyzeCheckpointState } from '../features/analyzeWorkbench/useAnalyzeCheckpointState';
+import useBlockPreflight from '../features/analyzeWorkbench/imageTools/useBlockPreflight';
 
 function groupMethods(methods) {
   return methods.reduce((groups, method) => {
@@ -78,6 +80,7 @@ function AnalyzeWorkbenchTab({ projectId, setError }) {
     stopWorkflow,
   } = useAnalyzeWorkflowEditor({ projectId, setError, nodes, restoreGraph });
   const [inputModalOpen, setInputModalOpen] = useState(false);
+  const [imageToolNodeId, setImageToolNodeId] = useState(null);
   const [collapsedCategories, setCollapsedCategories] = useState({});
   const [toolboxPreview, setToolboxPreview] = useState({ methodId: null, parameters: {} });
   const {
@@ -87,6 +90,9 @@ function AnalyzeWorkbenchTab({ projectId, setError }) {
     refreshCheckpoints,
     activeCheckpoints,
   } = useAnalyzeCheckpointState(projectId);
+  const preflight = useBlockPreflight({
+    projectId, nodes, inputSource, stagedImages, loadedImages, exampleImageId, methodById, runResult: status.result,
+  });
   const graphRef = useRef(null);
   const marqueeRef = useRef(null);
   const [marquee, setMarquee] = useState(null);
@@ -102,6 +108,7 @@ function AnalyzeWorkbenchTab({ projectId, setError }) {
   const selectedMethod = selectedToolboxMethod || (selectedNode ? methodById.get(selectedNode.method_id) : null);
   const selectedParameterValues = selectedToolboxMethod ? toolboxPreview.parameters : (selectedNode?.parameters || {});
   const edges = useMemo(() => chainEdges(nodes), [nodes]);
+  const imageToolNode = imageToolNodeId ? nodes.find((node) => node.id === imageToolNodeId) || null : null;
   const graphBounds = useMemo(() => {
     const maxX = nodes.reduce((value, node) => Math.max(value, node.x + 220), 980);
     const maxY = nodes.reduce((value, node) => Math.max(value, node.y + 140), 540);
@@ -309,6 +316,7 @@ function AnalyzeWorkbenchTab({ projectId, setError }) {
           onEndNodeDrag={endNodeDrag}
           onNodeClick={handleNodeClick}
           marquee={marquee}
+          skippedByNode={preflight.byNode}
         />
 
         <AnalyzeInspectorPanel
@@ -332,8 +340,28 @@ function AnalyzeWorkbenchTab({ projectId, setError }) {
           statusDetailItems={statusDetailItems}
           selectedNodeIds={selectedNodeIds}
           removeSelectedNode={removeSelectedNode}
+          onOpenImageTool={setImageToolNodeId}
+          skippedByNode={preflight.byNode}
+          checkingNodeIds={preflight.checking}
         />
       </div>}
+      {imageToolNode && (
+        <ImageToolModal
+          projectId={projectId}
+          node={imageToolNode}
+          nodes={nodes}
+          methodById={methodById}
+          inputSource={inputSource}
+          images={stagedImages.length > 0 ? stagedImages : loadedImages}
+          exampleImageId={exampleImageId}
+          onChangeParameter={(name, value) => updateParameter(imageToolNode.id, name, value)}
+          onClose={() => {
+            // Close first; the pre-run check (Align only) runs in the background.
+            setImageToolNodeId(null);
+            Promise.resolve().then(() => preflight.checkBlock(imageToolNodeId)).catch(() => {});
+          }}
+        />
+      )}
       {inputModalOpen && (
         <InputSelectionModal
           inputSource={inputSource}

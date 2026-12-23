@@ -24,6 +24,7 @@ from middleware.request_body_limits import InspectionAnnotationBodyLimitMiddlewa
 from middleware.security_headers import SecurityHeadersMiddleware
 from routers import (
     analyze,
+    analyze_preview,
     api_keys,
     comments,
     dashboard_settings,
@@ -84,7 +85,7 @@ def _json_log_value(value):
     try:
         json.dumps(value)
         return value
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         return str(value)
 
 
@@ -382,6 +383,7 @@ def create_app() -> FastAPI:
     api_router.include_router(inspection_review_history.router)
     api_router.include_router(inspection_project_annotations.router)
     api_router.include_router(analyze.router)
+    api_router.include_router(analyze_preview.router)
     api_router.include_router(dashboard_settings.router)
     api_router.include_router(folders.router)
     api_router.include_router(roles.router)

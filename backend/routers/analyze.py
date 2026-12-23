@@ -90,6 +90,7 @@ async def _execute_workflow_with_fallback(
     *,
     cancel_check: Callable[[], bool] | None,
     remote_job_callback: Callable[[str, str], None] | None,
+    reference_images: dict[str, WorkflowImageInput] | None = None,
 ) -> ToolboxExecutionResult:
     model_service_warning = None
     try:
@@ -99,6 +100,7 @@ async def _execute_workflow_with_fallback(
             service_url=str(settings.TOOLBOX_MODEL_SERVICE_URL or ""),
             model_service_method_ids=MODEL_SERVICE_METHOD_IDS,
             async_client_factory=httpx.AsyncClient,
+            reference_images=reference_images,
         )
     except Exception as exc:
         result = None
@@ -110,6 +112,7 @@ async def _execute_workflow_with_fallback(
             images,
             cancel_check=cancel_check,
             remote_job_callback=remote_job_callback,
+            reference_images=reference_images,
         )
         if model_service_warning:
             result = result.model_copy(
@@ -149,11 +152,22 @@ async def _execute_analyze_workflow_body(
         s3_namespace=settings.S3_NAMESPACE,
         to_thread=asyncio.to_thread,
     )
+    reference_images = await analyze_execution_service.load_reference_images(
+        db=db,
+        project_id=project_id,
+        workflow=workflow,
+        exclude_ids={image.image_id for image in images},
+        read_object_storage_bytes=_read_object_storage_bytes,
+        s3_bucket=settings.S3_BUCKET,
+        s3_namespace=settings.S3_NAMESPACE,
+        to_thread=asyncio.to_thread,
+    )
     result = await _execute_workflow_with_fallback(
         workflow,
         images,
         cancel_check=cancel_check,
         remote_job_callback=_remote_job_registrar(run_id) if run_id else None,
+        reference_images=reference_images,
     )
     if cancel_check and cancel_check():
         raise AnalyzeExecutionCancelled(

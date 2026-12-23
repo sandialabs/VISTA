@@ -8,6 +8,8 @@
 from collections.abc import Callable
 from typing import Any
 
+from .geometry import project_outputs_to_source
+from .geometry_methods import GEOMETRY_HANDLERS
 from .image_ops import (
     asphalt_anomaly_heatmap,
     blackhat_crack_heatmap,
@@ -160,6 +162,9 @@ def _versioned_image_artifact(state, _method, params, _callbacks) -> NodeOutput:
             },
             [],
         )
+    # Masks and boxes from blocks after Align/Crop/Resize are in the processed
+    # frame; overlays are stored against the source image.
+    project_outputs_to_source(state)
     artifacts = list(state.artifacts)
     overlay_artifact = analysis_overlay_png(state)
     if overlay_artifact is None:
@@ -185,6 +190,7 @@ METHOD_HANDLERS: dict[str, MethodHandler] = {
     "source.project_part_images": _source_images,
     "preprocess.window_level_normalization": _window_level_normalization,
     "preprocess.minmax_normalization": _minmax_normalization,
+    **GEOMETRY_HANDLERS,
     "threshold.otsu": _otsu,
     "threshold.manual": _manual,
     "segmentation.connected_components": _connected_components,

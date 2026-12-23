@@ -1,7 +1,11 @@
 import {
+  noticeWording,
+  runNoticeText,
   fastapiChecklistItems,
   nodeDiagnosticRows,
   remoteJobDetailNodes,
+  skippedImageCount,
+  skippedImagesByNode,
   statusDetailNodes,
   statusProgressResult,
   workflowHasRemoteFastapi,
@@ -60,3 +64,49 @@ describe('run diagnostics', () => {
       .toEqual(['done', 'pending', 'pending', 'active', 'pending', 'pending']);
   });
 });
+
+test('counts images a block left out of the run', () => {
+  const skipped = (imageId) => ({ node_id: 'align', status: 'skipped', summary: { image_id: imageId, image_skipped: true } });
+  expect(skippedImageCount({ node_results: [skipped('a'), skipped('b'), skipped('a'), { status: 'completed', summary: { image_id: 'c' } }] }))
+    .toBe(2);
+  expect(skippedImageCount(null)).toBe(0);
+  expect(statusDetailNodes({ node_results: [{ ...skipped('a'), summary: { ...skipped('a').summary, runtime_warning: 'left out' } }] }))
+    .toHaveLength(1);
+});
+
+test('groups left-out images by block, once per image', () => {
+  const skipped = (nodeId, imageId) => ({ node_id: nodeId, summary: { image_id: imageId, filename: `${imageId}.png`, image_skipped: true, runtime_warning: 'w' } });
+  const byNode = skippedImagesByNode({ node_results: [skipped('align', 'a'), skipped('align', 'a'), skipped('align', 'b'), skipped('other', 'c')] });
+  expect(byNode.get('align')).toEqual([
+    { imageId: 'a', filename: 'a.png', warning: 'w', kind: 'skipped', label: '' },
+    { imageId: 'b', filename: 'b.png', warning: 'w', kind: 'skipped', label: '' },
+  ]);
+  expect(byNode.get('other')).toHaveLength(1);
+  expect(skippedImagesByNode(undefined).size).toBe(0);
+});
+
+test('images passed on with a warning are listed too, with their label', () => {
+  const unaligned = {
+    node_id: 'align',
+    status: 'completed',
+    summary: { image_id: 'a', filename: 'a.png', image_warning: 'Alignment failed', image_warning_label: 'not aligned', runtime_warning: 'Align on a.png: Alignment failed' },
+  };
+  const result = { node_results: [unaligned] };
+  expect(skippedImagesByNode(result).get('align')).toEqual([
+    { imageId: 'a', filename: 'a.png', warning: 'Alignment failed', kind: 'warning', label: 'not aligned' },
+  ]);
+  expect(skippedImageCount(result)).toBe(1);
+  expect(runNoticeText(result)).toBe('1 image had warnings and was passed to the next block as is. See the details below.');
+  expect(runNoticeText({ node_results: [{ node_id: 'x', summary: { image_id: 'b', image_skipped: true } }] }))
+    .toBe('1 image was left out of the workflow and not passed to the next block. See the details below.');
+});
+
+test('notice wording follows the kind of the entries', () => {
+  const warning = { kind: 'warning', label: 'not aligned' };
+  expect(noticeWording([warning, warning])).toEqual({ count: '2 images not aligned', detail: 'passed to the next block as is' });
+  expect(noticeWording([{ kind: 'warning' }]).count).toBe('1 image with warnings');
+  expect(noticeWording([{ kind: 'skipped' }])).toEqual({ count: '1 image left out', detail: 'not passed to the next block' });
+  expect(noticeWording([warning, { kind: 'skipped' }]).count).toBe('2 images with warnings');
+  expect(noticeWording([{ kind: 'failed' }]).count).toBe('1 image failed');
+});
+

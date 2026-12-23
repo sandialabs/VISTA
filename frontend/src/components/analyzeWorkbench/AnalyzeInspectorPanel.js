@@ -1,9 +1,17 @@
 import React from 'react';
 import { OUTPUT_METHOD_ID, SOURCE_METHOD_ID } from '../../features/analyzeWorkbench/workflowGraph';
 import { visibleMethodParameters } from '../../features/analyzeWorkbench/workflowParameters';
+import {
+  IMAGE_TOOL_LABELS,
+  imageToolSummary,
+  inspectorParameters,
+  isImageToolMethod,
+} from '../../features/analyzeWorkbench/imageTools/imageToolMethods';
 import ExampleImageParameter from './ExampleImageParameter';
 import ParameterInput from './ParameterInput';
 import RunStatusDetails from './RunStatusDetails';
+import { runNoticeText, skippedImageCount, skippedNoticesFromRun } from '../../features/analyzeWorkbench/runDiagnostics';
+import SkippedImagesNotice from './SkippedImagesNotice';
 
 function availableCheckpointLabels(method) {
   const checkpoints = Array.isArray(method?.available_checkpoints) ? method.available_checkpoints : [];
@@ -40,7 +48,14 @@ function AnalyzeInspectorPanel({
   statusDetailItems,
   selectedNodeIds,
   removeSelectedNode,
+  onOpenImageTool,
+  skippedByNode,
+  checkingNodeIds,
 }) {
+  const shownParameters = selectedMethod
+    ? inspectorParameters(selectedMethod, visibleMethodParameters(selectedMethod, selectedParameterValues))
+    : [];
+  const imageTool = selectedMethod && isImageToolMethod(selectedMethod.id);
   return (
     <aside className="analyze-inspector" aria-label="Workflow block settings">
       <div className="analyze-inspector-header">
@@ -67,8 +82,28 @@ function AnalyzeInspectorPanel({
               </code>
             </div>
           )}
-          {visibleMethodParameters(selectedMethod, selectedParameterValues).length === 0 && <p className="muted">No parameters</p>}
-          {visibleMethodParameters(selectedMethod, selectedParameterValues).map((parameter) => {
+          {imageTool && (
+            <div className="analyze-tool-open">
+              {selectedNode ? (
+                <button type="button" className="btn btn-primary" onClick={() => onOpenImageTool?.(selectedNode.id)}>
+                  {`Open ${IMAGE_TOOL_LABELS[selectedMethod.id]} tool`}
+                </button>
+              ) : (
+                <p className="muted">Add this block to the workflow to open its tool with image previews.</p>
+              )}
+              {imageToolSummary(selectedMethod.id, selectedParameterValues) && (
+                <span className="muted">{imageToolSummary(selectedMethod.id, selectedParameterValues)}</span>
+              )}
+              {selectedNode && (
+                <SkippedImagesNotice
+                  {...((skippedByNode || skippedNoticesFromRun(status.result)).get(selectedNode.id) || { entries: [] })}
+                  checking={Boolean(checkingNodeIds?.has(selectedNode.id))}
+                />
+              )}
+            </div>
+          )}
+          {shownParameters.length === 0 && !imageTool && <p className="muted">No parameters</p>}
+          {shownParameters.map((parameter) => {
             if (selectedNode && selectedMethod.id === SOURCE_METHOD_ID && parameter.name === 'example_image_id') {
               return (
                 <ExampleImageParameter
@@ -126,6 +161,11 @@ function AnalyzeInspectorPanel({
             <span>{status.result.status}</span>
             <span>{status.result.node_results?.length || 0} blocks</span>
             <span>{status.result.image_count || 0} images</span>
+          </div>
+        )}
+        {skippedImageCount(status.result) > 0 && (
+          <div className="alert alert-warning" role="status" data-testid="analyze-run-skipped-warning">
+            {runNoticeText(status.result)}
           </div>
         )}
         <RunStatusDetails checklistItems={checklistItems} detailNodes={statusDetailItems} />

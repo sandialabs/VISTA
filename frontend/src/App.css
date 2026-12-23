@@ -4916,6 +4916,90 @@ ul li:hover {
   font-size: 0.72rem;
 }
 
+/* A block that left images out of the last run (for example Align). */
+.analyze-node.has-warning {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.22), 0 12px 22px rgba(23, 32, 42, 0.08);
+}
+
+.analyze-node.has-warning.selected {
+  border-color: var(--analyze-accent);
+}
+
+.analyze-node-warning {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 1px 7px 1px 2px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.analyze-node-warning > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-size: 0.68rem;
+}
+
+.analyze-block-warning {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border: 1px solid #f3c77a;
+  border-left: 3px solid #d97706;
+  border-radius: 4px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.analyze-block-warning strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.analyze-block-warning-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-size: 0.62rem;
+}
+
+.analyze-block-warning ul {
+  max-height: 5.4em;
+  margin: 0;
+  padding: 0 0 0 18px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.analyze-block-checking {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+}
+
 .analyze-inspector-header {
   border-bottom: 1px solid var(--analyze-line);
   margin-bottom: 12px;
