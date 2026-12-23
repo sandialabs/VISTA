@@ -1,17 +1,13 @@
 """Characterization tests for the project load-test-data workflow."""
 
-import io
 from unittest.mock import patch
 
-import numpy as np
-
-from utils import pt3_test_fixtures
+import pytest
 
 UPLOAD_TARGET = "services.inspection.test_fixture_images.upload_file_to_s3"
-RAW_FILENAME = "set1sample5raw_center_cylinder_uint16.npy"
 
 
-def _create_project(client, project_type, suffix, group="fixture-loader"):
+def _create_project(client, suffix, group="fixture-loader"):
     headers = {
         "X-User-Id": f"fixture-{suffix}@example.com",
         "X-User-Groups": f'["{group}"]',
@@ -22,7 +18,6 @@ def _create_project(client, project_type, suffix, group="fixture-loader"):
             "name": f"Fixture {suffix}",
             "description": None,
             "meta_group_id": group,
-            "project_type": project_type,
         },
         headers=headers,
     )
@@ -46,30 +41,32 @@ def _images(client, project_id, headers):
     return response.json()
 
 
-def test_load_test_data_rejects_unknown_fixture(client):
-    project_id, headers = _create_project(client, "PT3", "unknown")
-    response = _load(client, project_id, headers, fixture="no-such-fixture")
+@pytest.mark.parametrize("fixture", ["no-such-fixture", "DEFAULT"])
+def test_load_test_data_rejects_unknown_fixtures(client, fixture):
+    project_id, headers = _create_project(client, f"unknown-{fixture}")
+    with patch(UPLOAD_TARGET, return_value=True) as upload:
+        response = _load(client, project_id, headers, fixture=fixture)
     assert response.status_code == 400
     assert response.json()["detail"] == "Unknown test-data fixture"
+    upload.assert_not_called()
+    assert _images(client, project_id, headers) == []
 
 
-def test_load_test_data_rejects_nist_fixture_outside_pt3(client):
-    project_id, headers = _create_project(client, "PT1", "nist-pt1")
-    response = _load(client, project_id, headers, fixture="nist-cocr")
-    assert response.status_code == 400
-    assert (
-        response.json()["detail"]
-        == "The nist-cocr fixture is only available for PT3 projects"
-    )
+def test_load_test_data_accepts_explicit_default_fixture(client):
+    project_id, headers = _create_project(client, "explicit-default")
+    with patch(UPLOAD_TARGET, return_value=True):
+        response = _load(client, project_id, headers, fixture="default")
+    assert response.status_code == 200, response.text
+    assert response.json()["images_created"] == 20
 
 
 def test_pt1_load_leaves_images_ungrouped_and_unassigned(client):
-    project_id, headers = _create_project(client, "PT1", "pt1-invariant")
+    project_id, headers = _create_project(client, "pt1-invariant")
     with patch(UPLOAD_TARGET, return_value=True):
         response = _load(client, project_id, headers)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["project_type"] == "PT1"
+    assert "project_type" not in body
     assert body["images_created"] == body["images_received"] == 20
     assert body["ingest"]["counters"] == {
         "batches_received": 0,
@@ -92,10 +89,17 @@ def test_pt1_load_leaves_images_ungrouped_and_unassigned(client):
     assert repeat.status_code == 200, repeat.text
     assert repeat.json()["images_created"] == 0
     assert repeat.json()["images_received"] == 20
+    # Fixture loads never batch: reloading still ingests nothing.
+    assert repeat.json()["ingest"]["counters"]["batches_created"] == 0
+    assert repeat.json()["ingest"]["counters"]["parts_created"] == 0
+    assert client.get(f"/api/projects/{project_id}/parts", headers=headers).json() == []
+    assert (
+        client.get(f"/api/projects/{project_id}/batches", headers=headers).json() == []
+    )
 
 
 def test_pt1_upload_failure_returns_500(client):
-    project_id, headers = _create_project(client, "PT1", "pt1-upload-false")
+    project_id, headers = _create_project(client, "pt1-upload-false")
     with patch(UPLOAD_TARGET, return_value=False):
         response = _load(client, project_id, headers)
     assert response.status_code == 500
@@ -103,78 +107,22 @@ def test_pt1_upload_failure_returns_500(client):
 
 
 def test_pt1_upload_exception_returns_500(client):
-    project_id, headers = _create_project(client, "PT1", "pt1-upload-raise")
+    project_id, headers = _create_project(client, "pt1-upload-raise")
     with patch(UPLOAD_TARGET, side_effect=RuntimeError("storage down")):
         response = _load(client, project_id, headers)
     assert response.status_code == 500
     assert response.json()["detail"] == "Failed to upload test data image"
 
 
-def test_pt2_load_builds_batches_from_hierarchy_filenames(client):
-    project_id, headers = _create_project(client, "PT2", "pt2-hierarchy")
-    with patch(UPLOAD_TARGET, return_value=True):
-        response = _load(client, project_id, headers)
-    assert response.status_code == 200, response.text
-    counters = response.json()["ingest"]["counters"]
-    assert counters["parts_created"] == counters["parts_received"] > 0
-    parts = client.get(f"/api/projects/{project_id}/parts", headers=headers).json()
-    for part in parts:
-        metadata = part["metadata"]
-        assert metadata["source"] == "vista-test-data"
-        assert metadata["source_images"]
-        for derived_key in (
-            "configured_views",
-            "modalities",
-            "view_images",
-            "overlay_images",
-        ):
-            assert derived_key not in metadata
-        # Filename tokens are stored exactly as written; no lower-casing.
-        for record in metadata["source_images"]:
-            assert record["filename"].split("_")[4] == record["side"]
-            assert record["filename"].split("_")[5] == record["modality"]
-
-
-def test_nist_load_reports_missing_volumes(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(pt3_test_fixtures, "PT3_TEST_DATA_ROOT", tmp_path)
-    project_id, headers = _create_project(client, "PT3", "nist-missing")
-    response = _load(client, project_id, headers, fixture="nist-cocr")
-    assert response.status_code == 404
-    assert response.json()["detail"] == "NIST CoCr test volumes not found"
-
-
-def test_nist_load_rejects_conflicting_existing_image(client):
-    project_id, headers = _create_project(client, "PT3", "nist-conflict")
-    buffer = io.BytesIO()
-    np.save(buffer, np.zeros((2, 2, 2), dtype=np.uint16), allow_pickle=False)
-    buffer.seek(0)
-    upload = client.post(
-        f"/api/projects/{project_id}/images",
-        files={"file": (RAW_FILENAME, buffer, "application/octet-stream")},
-        headers=headers,
-    )
-    assert upload.status_code == 201, upload.text
-
-    with patch(UPLOAD_TARGET, return_value=False):
-        response = _load(client, project_id, headers, fixture="nist-cocr")
-    assert response.status_code == 409
-    assert response.json()["detail"].startswith(
-        f"Existing image conflicts with built-in NIST fixture {RAW_FILENAME}: "
-    )
-    assert "object_storage_key" in response.json()["detail"]
-
-
 def test_load_test_data_rejects_unreadable_project(client):
-    project_id, _ = _create_project(client, "PT1", "outsider")
+    project_id, _ = _create_project(client, "outsider")
     with patch("utils.dependencies.is_user_in_group", return_value=False):
         response = _load(client, project_id, {"X-User-Id": "outsider@example.com"})
     assert response.status_code == 403
 
 
 def test_load_test_data_rejects_api_key_callers(client):
-    project_id, _ = _create_project(
-        client, "PT1", "api-key", group="project-alpha-group"
-    )
+    project_id, _ = _create_project(client, "api-key", group="project-alpha-group")
     key_response = client.post("/api/api-keys", json={"name": "fixture-loader-key"})
     assert key_response.status_code == 201, key_response.text
     raw_key = key_response.json()["key"]

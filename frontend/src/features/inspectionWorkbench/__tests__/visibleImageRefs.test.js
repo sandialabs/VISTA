@@ -11,7 +11,6 @@ const baseOptions = {
   hiddenSecondaryImageFilterValues: [],
   projectConfiguration: { image_modalities: [{ id: 'visual' }] },
   projectImageLookup: {},
-  projectType: 'PT1',
   renderCategories: ['source', 'crop'],
   selectedPartImageRefs: [],
 };
@@ -55,12 +54,5 @@ describe('getVisibleInspectionImageRefs', () => {
       selectedPartImageRefs: refs,
     });
     expect(ids(visible)).toEqual(['front-overlay', 'back-overlay']);
-  });
-
-  test('keeps PT3 overlays regardless of render categories and hides them with annotations', () => {
-    const refs = [source('volume'), source('mask', { overlay: true, overlayBaseImageId: 'volume-image', modality: 'segmentation' })];
-    const options = { ...baseOptions, projectType: 'PT3', projectConfiguration: {}, enabledModalities: ['visual', 'segmentation'], selectedPartImageRefs: refs };
-    expect(ids(getVisibleInspectionImageRefs(options))).toEqual(['mask']);
-    expect(ids(getVisibleInspectionImageRefs({ ...options, annotationsVisible: false }))).toEqual(['volume']);
   });
 });

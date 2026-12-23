@@ -7,6 +7,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import './App.css';
+import './styles/imageRendering.css';
 import DashboardHome from './features/dashboard/components/DashboardHome';
 import useDashboardData from './features/dashboard/useDashboardData';
 import lazyWithRetry from './utils/lazyWithRetry';

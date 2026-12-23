@@ -2,9 +2,9 @@
 
 # ruff: noqa: D103,D205,E501
 
-import logging
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -12,7 +12,6 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core import models
@@ -20,7 +19,65 @@ from repositories.audit import log_db_operation
 from schemas import inspection_parts as inspection_part_schemas
 from utils.part_image_maps import metadata_with_source_images
 
-logger = logging.getLogger(__name__)
+
+def apply_part_review_state(
+    part: models.InspectionPart,
+    review_state: str,
+    actor: str | None,
+    *,
+    db: AsyncSession,
+    source: str,
+    record_unchanged: bool = False,
+) -> bool:
+    """Set ``part.review_state`` and record who changed it and when.
+
+    The actor/timestamp are recorded when the state actually changes, or
+    always when ``record_unchanged`` is true (an explicit user decision that
+    re-confirms the current state). A real change also stages one append-only
+    review history row (``source`` says how it happened). Returns True when
+    the actor was recorded.
+    """
+    previous = part.review_state
+    changed = previous != review_state
+    part.review_state = review_state
+    if changed:
+        stage_part_review_event(
+            db,
+            part,
+            from_state=previous,
+            to_state=review_state,
+            actor=actor,
+            source=source,
+        )
+    if changed or record_unchanged:
+        part.review_state_updated_by = (actor or "system")[:255]
+        part.review_state_updated_at = datetime.now(UTC)
+        return True
+    return False
+
+
+def stage_part_review_event(
+    db: AsyncSession,
+    part: models.InspectionPart,
+    *,
+    from_state: str | None,
+    to_state: str,
+    actor: str | None,
+    source: str,
+    at: datetime | None = None,
+) -> models.InspectionPartReviewEvent:
+    """Add one review history row for ``part`` to the session (not committed)."""
+    event = models.InspectionPartReviewEvent(
+        part=part,
+        project_id=part.project_id,
+        from_state=from_state,
+        to_state=to_state,
+        source=source,
+        actor=(actor or "system")[:255],
+        at=at or datetime.now(UTC),
+    )
+    db.add(event)
+    return event
 
 
 async def create_inspection_batch(
@@ -161,6 +218,17 @@ async def create_inspection_part(
         project_id=project_id, metadata_json=metadata_payload, **payload
     )
     db.add(db_part)
+    if db_part.review_state and db_part.review_state != "unreviewed":
+        db_part.review_state_updated_by = (created_by or "system")[:255]
+        db_part.review_state_updated_at = datetime.now(UTC)
+        stage_part_review_event(
+            db,
+            db_part,
+            from_state=None,
+            to_state=db_part.review_state,
+            actor=created_by,
+            source="creation",
+        )
     if commit:
         await db.commit()
         await db.refresh(db_part)
@@ -172,49 +240,6 @@ async def create_inspection_part(
             {"project_id": str(project_id), "serial_number": part.serial_number},
         )
     return db_part
-
-
-async def replace_inspection_part_metadata_fields(
-    db: AsyncSession,
-    *,
-    project_id: uuid.UUID,
-    fields_by_part: dict[uuid.UUID, list[dict[str, Any]]],
-) -> None:
-    """Replace derived metadata-field rows for several parts in one transaction.
-
-    The caller owns the surrounding transaction. An empty list is meaningful:
-    it clears all indexed fields for that part.
-    """
-    part_ids = list(fields_by_part)
-    if not part_ids:
-        return
-
-    delete_statement = (
-        delete(models.InspectionPartMetadataField)
-        .where(
-            models.InspectionPartMetadataField.project_id == project_id,
-            models.InspectionPartMetadataField.part_id.in_(part_ids),
-        )
-        .execution_options(synchronize_session=False, autoflush=False)
-    )
-    await db.execute(delete_statement)
-
-    # Assign primary keys client-side so large batched inserts correlate rows
-    # by their supplied UUID sentinel instead of relying on SQLAlchemy's
-    # RETURNING-based sentinel matching, which can misorder rows under
-    # insertmanyvalues.
-    field_rows = [
-        models.InspectionPartMetadataField(
-            id=uuid.uuid4(),
-            project_id=project_id,
-            part_id=part_id,
-            **field_values,
-        )
-        for part_id, part_fields in fields_by_part.items()
-        for field_values in part_fields
-    ]
-    if field_rows:
-        db.add_all(field_rows)
 
 
 async def list_inspection_parts(
@@ -335,12 +360,21 @@ async def update_inspection_part_review_state(
     part_id: uuid.UUID,
     review_state: str,
     updated_by: str | None = None,
+    record_unchanged: bool = True,
+    source: str = "button",
 ) -> models.InspectionPart | None:
     part = await get_inspection_part(db=db, project_id=project_id, part_id=part_id)
     if not part:
         return None
 
-    part.review_state = review_state
+    apply_part_review_state(
+        part,
+        review_state,
+        updated_by,
+        db=db,
+        source=source,
+        record_unchanged=record_unchanged,
+    )
     await db.commit()
     await db.refresh(part)
     log_db_operation(
@@ -515,140 +549,6 @@ async def remove_image_from_inspection_parts(
     return updated_count
 
 
-def _is_missing_inspection_part_metadata_fields_table_error(
-    exc: SQLAlchemyError,
-) -> bool:
-    error_text = str(exc).lower()
-    return "inspection_part_metadata_fields" in error_text and any(
-        marker in error_text
-        for marker in (
-            "does not exist",
-            "no such table",
-            "undefined table",
-            "undefinedtable",
-        )
-    )
-
-
-def _is_missing_inspection_part_metadata_fields_column_error(
-    exc: SQLAlchemyError,
-    column_name: str,
-) -> bool:
-    error_text = str(exc).lower()
-    normalized_column = column_name.lower()
-    return (
-        "inspection_part_metadata_fields" in error_text
-        and normalized_column in error_text
-        and any(
-            marker in error_text
-            for marker in (
-                "does not exist",
-                "no such column",
-                "undefined column",
-                "undefinedcolumn",
-            )
-        )
-    )
-
-
-async def _execute_inspection_part_metadata_field_delete(
-    db: AsyncSession,
-    statement,
-    *,
-    project_id: uuid.UUID,
-    part_id: uuid.UUID | None,
-    fallback_reason: str | None = None,
-) -> bool:
-    try:
-        await db.execute(statement.execution_options(synchronize_session=False))
-        return True
-    except SQLAlchemyError as exc:
-        await db.rollback()
-        if not (
-            _is_missing_inspection_part_metadata_fields_table_error(exc)
-            or _is_missing_inspection_part_metadata_fields_column_error(exc, "part_id")
-        ):
-            raise
-        logger.warning(
-            "Skipping inspection part metadata-field cleanup because the derived table schema is unavailable",
-            exc_info=True,
-            extra={
-                "project_id": str(project_id),
-                "part_id": str(part_id) if part_id else None,
-                "fallback_reason": fallback_reason,
-            },
-        )
-        return False
-
-
-async def _delete_inspection_part_metadata_fields(
-    db: AsyncSession,
-    *,
-    project_id: uuid.UUID,
-    part_id: uuid.UUID | None = None,
-) -> bool:
-    """Clean up derived metadata-field rows before part deletion when available."""
-    statement = delete(models.InspectionPartMetadataField).where(
-        models.InspectionPartMetadataField.project_id == project_id,
-    )
-    if part_id is not None:
-        statement = statement.where(
-            models.InspectionPartMetadataField.part_id == part_id
-        )
-
-    try:
-        await db.execute(statement.execution_options(synchronize_session=False))
-        return True
-    except SQLAlchemyError as exc:
-        await db.rollback()
-        if _is_missing_inspection_part_metadata_fields_table_error(exc):
-            logger.warning(
-                "Skipping inspection part metadata-field cleanup because the table is missing",
-                exc_info=True,
-                extra={
-                    "project_id": str(project_id),
-                    "part_id": str(part_id) if part_id else None,
-                },
-            )
-            return False
-        if _is_missing_inspection_part_metadata_fields_column_error(exc, "part_id"):
-            logger.warning(
-                "Skipping inspection part metadata-field cleanup because the derived table lacks part_id",
-                exc_info=True,
-                extra={
-                    "project_id": str(project_id),
-                    "part_id": str(part_id) if part_id else None,
-                },
-            )
-            return False
-        if not _is_missing_inspection_part_metadata_fields_column_error(
-            exc, "project_id"
-        ):
-            raise
-
-    # Some long-lived development databases may have the optional derived-field
-    # table from an earlier schema draft without project_id. Fall back to part_id
-    # scoped cleanup so legacy projects can still unload parts.
-    if part_id is not None:
-        fallback_statement = delete(models.InspectionPartMetadataField).where(
-            models.InspectionPartMetadataField.part_id == part_id,
-        )
-    else:
-        project_part_ids = select(models.InspectionPart.id).where(
-            models.InspectionPart.project_id == project_id,
-        )
-        fallback_statement = delete(models.InspectionPartMetadataField).where(
-            models.InspectionPartMetadataField.part_id.in_(project_part_ids),
-        )
-    return await _execute_inspection_part_metadata_field_delete(
-        db,
-        fallback_statement,
-        project_id=project_id,
-        part_id=part_id,
-        fallback_reason="missing_project_id_column",
-    )
-
-
 async def _detach_part_ncrs(
     db: AsyncSession, *, project_id: uuid.UUID, part_id: uuid.UUID | None = None
 ) -> None:
@@ -670,6 +570,21 @@ async def _detach_part_ncrs(
     await db.execute(statement)
 
 
+async def delete_part_review_events(
+    db: AsyncSession, *, project_id: uuid.UUID, part_id: uuid.UUID | None = None
+) -> None:
+    """Delete review history rows before their parts are deleted.
+
+    The FK cascades, but not every supported database enforces foreign keys.
+    """
+    statement = delete(models.InspectionPartReviewEvent).where(
+        models.InspectionPartReviewEvent.project_id == project_id
+    )
+    if part_id is not None:
+        statement = statement.where(models.InspectionPartReviewEvent.part_id == part_id)
+    await db.execute(statement)
+
+
 async def delete_inspection_part(
     db: AsyncSession,
     project_id: uuid.UUID,
@@ -680,18 +595,8 @@ async def delete_inspection_part(
     if not part:
         return False
 
-    # Do not rely on the ORM relationship cascade here. The derived metadata
-    # collection is not necessarily loaded and some supported databases do not
-    # enforce the FK's ON DELETE cascade, which can leave the part delete
-    # blocked by its indexed metadata rows. If the derived-field table is absent
-    # because a development database is behind migrations, continue with the
-    # canonical part delete instead of returning a 500 for this optional cleanup.
-    await _delete_inspection_part_metadata_fields(
-        db,
-        project_id=project_id,
-        part_id=part_id,
-    )
     await _detach_part_ncrs(db, project_id=project_id, part_id=part_id)
+    await delete_part_review_events(db, project_id=project_id, part_id=part_id)
     result = await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id,
@@ -716,14 +621,9 @@ async def delete_all_inspection_parts(
     project_id: uuid.UUID,
     deleted_by: str | None = None,
 ) -> int:
-    """Delete every part and its derived metadata rows in one transaction."""
-    # Bulk ORM deletes do not run relationship cascades. Remove derived rows
-    # explicitly so this remains correct on databases that do not enforce
-    # foreign-key cascades (including the SQLite test configuration). If the
-    # derived-field table is absent because migrations have not caught up, keep
-    # the part deletion itself available.
-    await _delete_inspection_part_metadata_fields(db, project_id=project_id)
+    """Delete every part of a project in one transaction."""
     await _detach_part_ncrs(db, project_id=project_id)
+    await delete_part_review_events(db, project_id=project_id)
     result = await db.execute(
         delete(models.InspectionPart).where(
             models.InspectionPart.project_id == project_id,

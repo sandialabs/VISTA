@@ -1,7 +1,7 @@
 import { imageIdFor } from './workflowSerialization';
 
 export const SUPPORTED_ANALYZE_SOURCE_EXTENSIONS = new Set([
-  '.bmp', '.gif', '.inspiro', '.jpeg', '.jpg', '.npy', '.npz', '.png', '.tif', '.tiff', '.webp',
+  '.bmp', '.gif', '.jpeg', '.jpg', '.png', '.tif', '.tiff', '.webp',
 ]);
 
 export function analyzeSourceExtension(image) {
@@ -39,8 +39,7 @@ export function sanitizeAnalyzeInputSource(inputSource) {
 export function imageLabel(image) {
   const filename = image?.filename || 'Image';
   const side = image?.side ? ` / ${image.side}` : '';
-  const slice = image?.slice_index !== null && image?.slice_index !== undefined ? ` / slice ${image.slice_index}` : '';
-  return `${filename}${side}${slice}`;
+  return `${filename}${side}`;
 }
 
 export function partIdFor(part) {

@@ -3,9 +3,9 @@ import { conventionKeys } from '../operations/operationModel';
 import { describeChange } from '../preview/PreviewPanel';
 
 test('lists convention keys', () => {
-  const keys = conventionKeys({ file_naming_scheme: { hierarchy_levels: [{ id: 'other', label: 'Coupon ID' }] } });
+  const keys = conventionKeys();
   expect(keys.has('serial_number')).toBe(true);
-  expect(keys.has('coupon_id')).toBe(true);
+  expect(keys.has('design_number')).toBe(true);
 });
 
 test('describes changes', () => {

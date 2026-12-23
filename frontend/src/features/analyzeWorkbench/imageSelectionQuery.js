@@ -240,13 +240,11 @@ const FIELD_ALIASES = {
   display_name: 'part_display_name',
   file: 'filename',
   file_name: 'filename',
-  axis: 'slice_axis',
-  slice: 'slice_index',
 };
 
 const TOP_LEVEL_FIELDS = [
   'filename', 'part_serial_number', 'part_display_name', 'modality', 'side',
-  'overlay', 'slice_axis', 'slice_index', 'content_type',
+  'overlay', 'content_type',
 ];
 
 // Keys that are bookkeeping, not something users select images by.

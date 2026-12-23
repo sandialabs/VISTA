@@ -11,14 +11,9 @@ function UploadActionsPanel({
   uploading,
   loadingTestData,
   onLoadTestData,
-  showNistButton,
-  loadingNistTestData,
-  onLoadNistTestData,
   onCancel,
   uploadProgress,
   testDataResult,
-  nistTestDataResult,
-  projectType,
 }) {
   return (
     <>
@@ -39,17 +34,6 @@ function UploadActionsPanel({
         >
           {loadingTestData ? 'Loading Test Data...' : 'Load Test Data'}
         </button>
-        {showNistButton && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            style={{ marginLeft: '8px' }}
-            disabled={dataOperationBusy}
-            onClick={onLoadNistTestData}
-          >
-            {loadingNistTestData ? 'Loading NIST CoCr Volume...' : 'Load NIST CoCr Volume'}
-          </button>
-        )}
         {uploading && (
           <button
             type="button"
@@ -90,18 +74,9 @@ function UploadActionsPanel({
       )}
       {testDataResult && (
         <div className="alert alert-success" data-testid="load-test-data-result">
-          Loaded {testDataResult.images_created || 0} new {projectType || 'project'} test images;
+          Loaded {testDataResult.images_created || 0} new test images;
           {' '}
           created {testDataResult.ingest?.counters?.parts_created || 0} parts.
-        </div>
-      )}
-      {nistTestDataResult && (
-        <div className="alert alert-success" data-testid="load-nist-cocr-result">
-          Loaded {nistTestDataResult.images_created || 0} new NIST CoCr test images;
-          {' '}
-          created {nistTestDataResult.ingest?.counters?.parts_created || 0}
-          {' '}
-          {(nistTestDataResult.ingest?.counters?.parts_created || 0) === 1 ? 'part' : 'parts'}.
         </div>
       )}
     </>

@@ -35,7 +35,7 @@ function groupMethods(methods) {
   }, {});
 }
 
-function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
+function AnalyzeWorkbenchTab({ projectId, setError }) {
   const [activeAnalyzeSubtab, setActiveAnalyzeSubtab] = useState('pipeline');
   const {
     nodes,
@@ -240,7 +240,7 @@ function AnalyzeWorkbenchTab({ projectId, projectType, setError }) {
     <section className="analyze-workbench" aria-label="Analyze Workbench">
       <div className="analyze-command-strip">
         <div>
-          <p className="analyze-eyebrow">Analyze / {projectType || 'PT1'}</p>
+          <p className="analyze-eyebrow">Analyze</p>
           <h2>Pipeline Studio</h2>
         </div>
         <div className="analyze-source-stats" data-testid="analyze-source-summary">

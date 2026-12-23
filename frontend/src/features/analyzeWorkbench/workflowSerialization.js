@@ -26,7 +26,6 @@ export function buildOutputConfig(nodes) {
     invalidation_policy: params.invalidation_policy || 'source_workflow_toolbox_model',
     provenance_level: params.provenance_level || 'full',
     export_policy: params.export_policy || 'materialize_on_export',
-    volume_policy: params.volume_policy || 'recipe_volume_sparse_artifacts',
     destination: 'analysis_artifacts',
     preserve_original: params.preserve_original !== false,
     write_detection_metadata: params.write_detection_metadata !== false,

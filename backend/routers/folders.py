@@ -419,7 +419,6 @@ async def list_dashboard_items(
     q: str | None = Query(None, max_length=255),
     recursive: bool = Query(False),
     include_archived: bool = Query(False),
-    project_type: str | None = Query(None, max_length=16),
     created_by: str | None = Query(None, max_length=255),
     archived: Literal["any", "active", "archived"] = Query("any"),
     sort: Literal["created", "last_activity", "archived", "name"] = Query(
@@ -443,7 +442,6 @@ async def list_dashboard_items(
         query=q,
         recursive=recursive,
         include_archived=include_archived,
-        project_type=project_type,
         created_by=created_by,
         archived_filter=None if archived == "any" else archived,
         sort=sort,

@@ -113,7 +113,6 @@ def test_project_bundle_payload_is_json_native():
         project={
             "id": "4f5c1d64-0000-4000-8000-000000000001",
             "name": "Bundle",
-            "project_type": "PT2",
             "meta_group_id": "group",
         },
         total_images=2,

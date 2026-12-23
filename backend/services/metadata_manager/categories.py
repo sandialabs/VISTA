@@ -2,8 +2,8 @@
 
 The Metadata Manager's Current metadata pane groups keys into three sections:
 
-* ``derived``: values VISTA determined by reading the data file at upload or
-  volume inspection (``services/images/metadata.py``, ``services/images/volumes.py``).
+* ``derived``: values VISTA determined by reading the data file at upload
+  (``services/images/metadata.py``, ``services/images/header_metadata.py``).
 * ``internal``: bookkeeping only VISTA uses (storage state, Analyze
   provenance, built-in fixture markers, overlay and part references).
 * ``user``: everything else, such as lot number and modality, whether typed at
@@ -23,29 +23,19 @@ Category = Literal["user", "derived", "internal"]
 
 DERIVED_KEYS = frozenset(
     {
-        # services/images/metadata.py: Pillow and NumPy header inspection
+        # services/images/metadata.py: Pillow header and intensity inspection
         "pixel_dtype",
-        "voxel_dtype",
         "bit_depth",
         "bits_per_sample",
         "signed",
         "channel_count",
         "color_mode",
-        "frame_count",
-        "load_mode",
-        "tiff_dimensionality",
-        "volume_shape",
         "pixel_value_range",
         "value_range",
         "intensity_range",
-        # services/images/volumes.py: volume stack inspection; width and
-        # height also come from services/images/header_metadata.py
-        "source_kind",
-        "interpretation",
-        "image_count",
+        # services/images/header_metadata.py: pixel size
         "height",
         "width",
-        "dimensions",
         # services/images/file_kinds.py: text files (segmentation .txt, CSV)
         "text_encoding",
         "line_count",
@@ -66,9 +56,6 @@ INTERNAL_KEYS = frozenset(
         "builtin_fixture_filename",
         "fixture_id",
         "fixture_role",
-        "volume_stack_id",
-        "axis_labels",
-        "project_type",
         # Part and project metadata source links
         "associated_metadata",
         "associated_metadata_ref",

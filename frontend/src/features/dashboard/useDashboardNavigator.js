@@ -44,7 +44,7 @@ export default function useDashboardNavigator({
   const [loadedKey, setLoadedKey] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [itemsError, setItemsError] = useState(null);
-  const [filters, setFilters] = useState({ projectType: '', createdBy: '', archived: 'any' });
+  const [filters, setFilters] = useState({ createdBy: '', archived: 'any' });
   const [pinnedIds, setPinnedIds] = useState([]);
   const [recentIds, setRecentIds] = useState([]);
   const [pinnedProjects, setPinnedProjects] = useState([]);
@@ -206,7 +206,6 @@ export default function useDashboardNavigator({
     folder_id: folderId || undefined,
     q: query || undefined,
     include_archived: showArchived,
-    project_type: filters.projectType || undefined,
     created_by: filters.createdBy || undefined,
     archived: showArchived ? filters.archived : undefined,
     sort: viewPrefs.sort,
@@ -389,7 +388,6 @@ export default function useDashboardNavigator({
     // Sort/filter params for loading an open folder's contents.
     childParams: {
       include_archived: showArchived,
-      project_type: filters.projectType || undefined,
       created_by: filters.createdBy || undefined,
       archived: showArchived ? filters.archived : undefined,
       sort: viewPrefs.sort,

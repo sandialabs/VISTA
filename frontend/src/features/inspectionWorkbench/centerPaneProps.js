@@ -42,6 +42,7 @@ const buildTileView = (input) => ({
   suppressNextTileClickRef: input.suppressNextTileClickRef,
   getBoxWithDerivedDimensions: input.calibratedGeometry.getBoxWithDerivedDimensions,
   getUnitForImage: input.calibratedGeometry.getUnitForImage,
+  getCalibrationNoticeForImage: input.calibratedGeometry.getCalibrationNoticeForImage,
   // Whole-image class labels (useInspectionImageClasses), used by the single
   // image view; tiles do not show them (see the right-column Classes tab).
   imageClasses: input.imageClasses || null,
@@ -49,7 +50,6 @@ const buildTileView = (input) => ({
 
 export const buildCenterPaneProps = (input) => ({
   readOnly: input.readOnly,
-  mprViewportProps: input.mprViewportProps,
   selection: buildCenterSelection(input),
   tileColumns: {
     tileSizeRangeInputRef: input.tileSizeRangeInputRef,

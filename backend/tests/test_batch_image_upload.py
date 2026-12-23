@@ -5,7 +5,6 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-import numpy as np
 import pytest
 from PIL import Image
 from sqlalchemy import func, select
@@ -20,14 +19,13 @@ from utils import cache_manager
 from utils import dependencies as dependencies_module
 
 
-def _create_project(client, *, name="Batch images", project_type="PT1"):
+def _create_project(client, *, name="Batch images"):
     response = client.post(
         "/api/projects/",
         json={
             "name": name,
             "description": None,
             "meta_group_id": "g",
-            "project_type": project_type,
         },
     )
     assert response.status_code == 201, response.text
@@ -432,30 +430,6 @@ def test_batch_upload_cleans_uploaded_objects_when_database_commit_fails(
     assert response.json()["detail"] == "Unable to save uploaded image records"
     assert "password" not in response.text
     assert sorted(deleted_keys) == sorted(uploaded_keys)
-
-
-def test_pt3_volume_batch_defers_to_legacy_route_and_legacy_upload_still_works(client):
-    project_id = _create_project(client, name="PT3 compatibility", project_type="PT3")
-    volume = io.BytesIO()
-    np.save(volume, np.zeros((2, 3, 4), dtype=np.uint8))
-    payload = volume.getvalue()
-
-    batch = _batch_request(
-        client,
-        project_id,
-        [("volume.npy", payload, "application/octet-stream")],
-        [_manifest_entry(4, "volume.npy")],
-    )
-    assert batch.status_code == 201, batch.text
-    assert batch.json()["uploaded"] == []
-    assert batch.json()["failed"][0]["code"] == "legacy_route_required"
-
-    legacy = client.post(
-        f"/api/projects/{project_id}/images",
-        files={"file": ("volume.npy", payload, "application/octet-stream")},
-    )
-    assert legacy.status_code == 201, legacy.text
-    assert legacy.json()["filename"] == "volume.npy"
 
 
 def test_batch_upload_cache_failure_does_not_turn_committed_upload_into_500(
@@ -880,7 +854,6 @@ def test_concurrent_group_resolution_uses_one_unique_group(tmp_path):
                     id=project_id,
                     name="Concurrent group project",
                     meta_group_id="g",
-                    project_type="PT1",
                 )
             )
             await session.commit()

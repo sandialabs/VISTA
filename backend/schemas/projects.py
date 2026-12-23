@@ -5,8 +5,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from core.project_types import DEFAULT_PROJECT_TYPE, PROJECT_TYPE_PATTERN
-
 
 class ProjectBase(BaseModel):
     """Shared project fields."""
@@ -14,23 +12,12 @@ class ProjectBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: str | None = None
     meta_group_id: str = Field(..., min_length=1, max_length=255)
-    project_type: str = Field(
-        default=DEFAULT_PROJECT_TYPE, pattern=PROJECT_TYPE_PATTERN
-    )
 
     @field_validator("meta_group_id", mode="before")
     @classmethod
     def strip_meta_group_id(cls, v):
         """Membership checks compare trimmed IDs; store them trimmed too."""
         return v.strip() if isinstance(v, str) else v
-
-    @field_validator("project_type", mode="before")
-    @classmethod
-    def normalize_project_type(cls, v: str) -> str:
-        """Normalize project type identifiers."""
-        if isinstance(v, str):
-            return v.strip().upper()
-        return v
 
 
 class ProjectCreate(ProjectBase):
@@ -46,20 +33,11 @@ class ProjectUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
     meta_group_id: str | None = Field(default=None, min_length=1, max_length=255)
-    project_type: str | None = Field(default=None, pattern=PROJECT_TYPE_PATTERN)
 
-    @field_validator("project_type", mode="before")
-    @classmethod
-    def normalize_project_type(cls, v: str | None) -> str | None:
-        """Normalize project type identifiers when provided."""
-        if isinstance(v, str):
-            return v.strip().upper()
-        return v
-
-    @field_validator("name", "project_type")
+    @field_validator("name")
     @classmethod
     def reject_explicit_null(cls, v):
-        """``name``/``project_type`` may be omitted but not set to null."""
+        """``name`` may be omitted but not set to null."""
         if v is None:
             raise ValueError("must not be null")
         return v

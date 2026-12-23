@@ -5,7 +5,6 @@ import {
   deleteImageClassification,
   queryProjectImageClassifications,
 } from '../../api/images';
-import { isUiSectionEnabled } from '../../utils/uiSections';
 import { getImageClassErrorMessage, sanitizeImageClasses } from '../projectConfiguration/imageClasses';
 
 // Backend limit for POST /projects/{id}/classifications:query.
@@ -48,7 +47,7 @@ export default function useInspectionImageClasses({
   imageIds,
   readOnly = false,
 }) {
-  const enabled = isUiSectionEnabled(projectConfiguration || {}, 'inspection.image_classes');
+  const enabled = true;
   const [classes, setClasses] = useState(EMPTY_LIST);
   const [classesLoaded, setClassesLoaded] = useState(false);
   const [classificationsByImageId, setClassificationsByImageId] = useState({});

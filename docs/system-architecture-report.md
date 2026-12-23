@@ -86,7 +86,6 @@ Current output behavior is recipe-first and non-destructive:
 - Simple anomaly or object detection outputs, such as bounding boxes and scores, are represented as metadata.
 - Spatial outputs, such as segmentation masks, label maps, and heatmaps, are represented as overlay artifacts saved alongside the source image context.
 - Fully materialized processed images are not created by default. VISTA may render/cache the selected processing version locally on demand, and can reprocess the stored sequence when a project is reopened.
-- For large 3D volumes, VISTA avoids materializing repeated versions of every slice by default. The configured volume policy stores volume-level recipes with sparse artifacts and materializes selected views only when needed.
 - Executed overlay artifacts are stored as `DataInstance` records, attached to the source part metadata under `source_images` and `analysis_outputs`, and rendered in Inspection as source image plus transparent Analyze overlay.
 
 The Output block intentionally exposes only the choices an operator is likely to change:
@@ -95,7 +94,7 @@ The Output block intentionally exposes only the choices an operator is likely to
 - `export_policy`: default `materialize_on_export`.
 - `materialize_processed_images`: default `false`.
 
-The remaining persistence decisions are built in as VISTA policy: versions use recipe metadata, artifacts are selected automatically by output type, cache is local and on demand, invalidation keys include the source/workflow/toolbox/model, provenance is full, originals are preserved, detection metadata and segmentation overlays are written when produced, measurement tables are retained, and large volume outputs use volume-level recipes with sparse artifacts. These defaults favor reproducibility, rollback safety, and storage efficiency. A user can still configure output behavior to persist overlay artifacts, emit metadata-only results, or materialize processed images when needed for reporting/export.
+The remaining persistence decisions are built in as VISTA policy: versions use recipe metadata, artifacts are selected automatically by output type, cache is local and on demand, invalidation keys include the source/workflow/toolbox/model, provenance is full, originals are preserved, detection metadata and segmentation overlays are written when produced, and measurement tables are retained. These defaults favor reproducibility, rollback safety, and storage efficiency. A user can still configure output behavior to persist overlay artifacts, emit metadata-only results, or materialize processed images when needed for reporting/export.
 
 Current execution support runs the implemented Pillow-backed toolbox methods on actual selected image bytes. YOLOv8 blocks are explicit runtime dependencies: they report a failed node with a clear message until the optional `ultralytics` package and model runner are installed/configured.
 

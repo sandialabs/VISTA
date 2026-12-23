@@ -6,7 +6,7 @@ JPEG, BMP, GIF and WebP, which have no deeper inspection.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from PIL import Image
 
@@ -14,6 +14,22 @@ from PIL import Image
 EIGHT_BIT_MODES = frozenset(
     {"RGB", "RGBA", "RGBX", "CMYK", "LA", "PA", "YCbCr", "LAB", "HSV"}
 )
+
+
+def image_color_layout(
+    image: Image.Image,
+) -> tuple[int, Literal["scalar", "rgb", "rgba"]]:
+    """Return (channel count, color layout) or raise for unsupported modes."""
+    if image.mode == "RGB":
+        return 3, "rgb"
+    if image.mode == "RGBA":
+        return 4, "rgba"
+    if len(image.getbands()) == 1:
+        return 1, "scalar"
+    raise ValueError(
+        f"Unsupported image pixel mode {image.mode!r}: expected a "
+        "single-band scalar, RGB, or RGBA image"
+    )
 
 
 def dtype_from_pillow_mode(image: Image.Image) -> tuple[str | None, int | None, bool]:
@@ -53,8 +69,8 @@ def image_size_metadata(image: Image.Image) -> dict[str, Any]:
 def header_dtype_metadata(image: Image.Image) -> dict[str, Any]:
     """Return dtype and bit depth read from the image mode.
 
-    ``frame_count`` is left out on purpose: callers treat ``frame_count > 1``
-    as a volume, which an animated GIF or WebP is not.
+    Frame counts are not recorded: VISTA stores single 2D images, and an
+    animated GIF or WebP is still shown as one image.
     """
     pixel_dtype, bit_depth, signed = dtype_from_pillow_mode(image)
     if pixel_dtype is None and str(image.mode or "") in EIGHT_BIT_MODES:

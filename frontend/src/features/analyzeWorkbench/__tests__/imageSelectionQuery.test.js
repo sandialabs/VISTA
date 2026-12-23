@@ -233,7 +233,7 @@ describe('evaluateSelectionQuery', () => {
 
 describe('imageSelectionFields', () => {
   test('skips bookkeeping keys, blanks, objects and arrays', () => {
-    const fields = imageSelectionFields(image('k', { slice_index: 0 }, {
+    const fields = imageSelectionFields(image('k', { side: 'front' }, {
       measurements: [{ x: 1 }],
       object_storage_key: 'secret/key',
       calibration_override: 2,
@@ -243,7 +243,7 @@ describe('imageSelectionFields', () => {
       nothing: null,
       kept: 'yes',
     }));
-    expect(fields.get('slice_index')).toBe(0);
+    expect(fields.get('side')).toBe('front');
     expect(fields.get('kept')).toBe('yes');
     ['measurements', 'object_storage_key', 'calibration_override', 'blank', 'nested', 'list', 'nothing', 'image_id', 'part_id']
       .forEach((key) => expect(fields.has(key)).toBe(false));

@@ -24,7 +24,6 @@ def _create_project(client):
             "name": "Analyze Input Selection",
             "description": "source filtering regression",
             "meta_group_id": "analyze-input",
-            "project_type": "PT2",
         },
         headers=headers,
     )
@@ -199,6 +198,21 @@ def test_run_example_source_id_does_not_expand_to_entire_part(client):
     assert validate_resp.status_code == 200, validate_resp.text
     assert validate_resp.json()["image_count"] == 1
 
+# Upload inspection records these from the image header (derived metadata).
+HEADER_METADATA_KEYS = {
+    "width",
+    "height",
+    "pixel_dtype",
+    "bit_depth",
+    "bits_per_sample",
+    "channel_count",
+    "color_mode",
+}
+
+
+def _without_header_keys(metadata):
+    return {k: v for k, v in metadata.items() if k not in HEADER_METADATA_KEYS}
+
 
 def _upload_with_metadata(client, project_id, headers, filename, metadata):
     payload = _image_bytes()
@@ -257,7 +271,7 @@ def test_input_source_exposes_scalar_image_metadata_for_selection_queries(client
     assert resp.status_code == 200, resp.text
     [record] = resp.json()["images"]
     assert record["modality"] == "optical"
-    assert record["image_metadata"] == {
+    assert _without_header_keys(record["image_metadata"]) == {
         "camera": "Alpha 1",
         "layer": 3,
         "exposure": 1.5,
@@ -283,8 +297,12 @@ def test_input_source_image_metadata_defaults_to_empty(client):
         f"/api/projects/{project_id}/analyze/input-source", headers=headers
     )
     assert resp.status_code == 200, resp.text
-    # Only the inline-bytes bookkeeping key was stored, and it is excluded.
-    assert resp.json()["images"][0]["image_metadata"] == {}
+    # No user metadata was supplied, so only the keys VISTA reads from the
+    # image header on upload are selectable; bookkeeping keys are excluded.
+    image_metadata = resp.json()["images"][0]["image_metadata"]
+    assert _without_header_keys(image_metadata) == {}
+    assert image_metadata["width"] == image_metadata["height"] == 12
+    assert image_metadata["color_mode"] == "rgb"
 
 
 def test_toolbox_source_method_is_named_input_images(client):

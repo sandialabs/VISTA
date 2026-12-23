@@ -6,30 +6,6 @@ import {
 } from './annotationOverlayFrame';
 import { MM_PER_INCH } from '../../utils/calibration';
 
-export function makeMprCubeVertices(axis, firstBox, secondBox) {
-  const lowerSlice = Math.min(Number(firstBox.sliceIndex), Number(secondBox.sliceIndex));
-  const upperSlice = Math.max(Number(firstBox.sliceIndex), Number(secondBox.sliceIndex));
-  const x = Math.min(Number(firstBox.x), Number(secondBox.x));
-  const y = Math.min(Number(firstBox.y), Number(secondBox.y));
-  const width = Math.max(Number(firstBox.x) + Number(firstBox.width), Number(secondBox.x) + Number(secondBox.width)) - x;
-  const height = Math.max(Number(firstBox.y) + Number(firstBox.height), Number(secondBox.y) + Number(secondBox.height)) - y;
-  const planeCorners = [
-    { x, y },
-    { x: x + width, y },
-    { x: x + width, y: y + height },
-    { x, y: y + height },
-  ];
-  const toVolumeVertex = (point, slice) => {
-    if (axis === 'coronal') return { x: Number(point.x.toFixed(2)), y: slice, z: Number(point.y.toFixed(2)) };
-    if (axis === 'sagittal') return { x: slice, y: Number(point.x.toFixed(2)), z: Number(point.y.toFixed(2)) };
-    return { x: Number(point.x.toFixed(2)), y: Number(point.y.toFixed(2)), z: slice };
-  };
-  return [
-    ...planeCorners.map((point) => toVolumeVertex(point, lowerSlice)),
-    ...planeCorners.map((point) => toVolumeVertex(point, upperSlice)),
-  ];
-}
-
 export function isFiniteMeasurementLine(line) {
   if (!line || typeof line !== 'object') return false;
   const values = [line.x1, line.y1, line.x2, line.y2, line.imageWidth, line.imageHeight];
@@ -49,11 +25,16 @@ function formatMmValue(mmValue, unit) {
   return `${mmValue.toFixed(2)} mm`;
 }
 
+// `null`/`undefined`/'' mean "not calibrated"; Number(null) would be 0.
+const isPresentFiniteNumber = (value) => (
+  value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+);
+
 export function getMeasurementLineLabel(line, unit = 'mm') {
-  if (Number.isFinite(Number(line?.distanceMm))) {
+  if (isPresentFiniteNumber(line?.distanceMm)) {
     return formatMmValue(Number(line.distanceMm), unit);
   }
-  const distancePx = Number.isFinite(Number(line?.distancePx))
+  const distancePx = isPresentFiniteNumber(line?.distancePx)
     ? Number(line.distancePx)
     : isFiniteMeasurementLine(line)
       ? Math.hypot(Number(line.x2) - Number(line.x1), Number(line.y2) - Number(line.y1))
@@ -62,14 +43,14 @@ export function getMeasurementLineLabel(line, unit = 'mm') {
 }
 
 export function getAnnotationBoxWidthLabel(box, unit = 'mm') {
-  if (Number.isFinite(Number(box?.widthMm))) {
+  if (isPresentFiniteNumber(box?.widthMm)) {
     return `Width ${formatMmValue(Number(box.widthMm), unit)}`;
   }
   return `Width ${Number(box.width).toFixed(1)} px`;
 }
 
 export function getAnnotationBoxHeightLabel(box, unit = 'mm') {
-  if (Number.isFinite(Number(box?.heightMm))) {
+  if (isPresentFiniteNumber(box?.heightMm)) {
     return `Height ${formatMmValue(Number(box.heightMm), unit)}`;
   }
   return `Height ${Number(box.height).toFixed(1)} px`;

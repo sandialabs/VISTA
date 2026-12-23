@@ -8,9 +8,10 @@ import {
 } from '../associatedMetadataFile';
 
 describe('associatedMetadataFile', () => {
-  test('recognizes .json and .nsipro metadata files case-insensitively', () => {
+  test('recognizes only .json metadata files, case-insensitively', () => {
     expect(getFileExtension('Run.JSON')).toBe('.json');
-    expect(isAssociatedMetadataFile({ name: 'scan.nsipro' })).toBe(true);
+    expect(isAssociatedMetadataFile({ name: 'Run.JSON' })).toBe(true);
+    expect(isAssociatedMetadataFile({ name: 'notes.txt' })).toBe(false);
     expect(isAssociatedMetadataFile({ name: 'image.png' })).toBe(false);
   });
 

@@ -1,7 +1,6 @@
 import base64
 import io
 import uuid
-import zipfile
 
 import numpy as np
 import pytest
@@ -117,77 +116,31 @@ def test_loaded_image_placeholder_analysis_produces_inspection_overlay_artifact(
     _assert_overlay_alpha(output, (3, 4, 8, 10), 30)
 
 
-def test_loaded_numpy_volume_analysis_uses_representative_slice_with_default_opencv_options(
-    monkeypatch,
-):
-    monkeypatch.setattr(
-        opencv_backend,
-        "_load_opencv_runtime",
-        lambda: (FakeOpenCVSegmentation, ToolkitSegmentationInput),
-    )
-    volume = np.zeros((3, 16, 20), dtype=np.uint16)
-    volume[1, 4:10, 3:8] = 4000
+def test_decode_workflow_image_reports_numpy_bytes_as_undecodable():
     payload = io.BytesIO()
-    np.save(payload, volume)
-
-    result = execute_image_workflow(
-        _opencv_workflow(),
-        [
+    np.save(payload, np.zeros((2, 4, 4), dtype=np.uint8))
+    with pytest.raises(ValueError, match="could not be decoded"):
+        decode_workflow_image(
             WorkflowImageInput(
                 image_id=uuid.uuid4(),
-                filename="loaded.npy",
-                content_type="application/octet-stream",
+                filename="disguised.png",
+                content_type="image/png",
                 data=payload.getvalue(),
             )
-        ],
+        )
+
+
+def test_decode_workflow_image_uses_first_frame_of_multi_frame_tiff():
+    frames = [Image.new("L", (4, 4), color=value) for value in (10, 20, 30)]
+    payload = io.BytesIO()
+    frames[0].save(payload, format="TIFF", save_all=True, append_images=frames[1:])
+    decoded = decode_workflow_image(
+        WorkflowImageInput(
+            image_id=uuid.uuid4(),
+            filename="stack.tif",
+            content_type="image/tiff",
+            data=payload.getvalue(),
+        )
     )
-
-    segment = next(node for node in result.node_results if node.node_id == "segment")
-    output = next(node for node in result.node_results if node.node_id == "output")
-    assert result.status == "completed"
-    assert segment.summary["metrics"]["runtime"] == "analysis_toolkit.opencv"
-    assert segment.summary["detections"][0]["bbox"] == {
-        "x": 3.0,
-        "y": 4.0,
-        "width": 5.0,
-        "height": 6.0,
-    }
-    _assert_overlay_alpha(output, (3, 4, 8, 10), 30)
-
-
-def test_loaded_inspiro_volume_analysis_uses_first_array_member(monkeypatch):
-    monkeypatch.setattr(
-        opencv_backend,
-        "_load_opencv_runtime",
-        lambda: (FakeOpenCVSegmentation, ToolkitSegmentationInput),
-    )
-    volume = np.zeros((3, 16, 20, 3), dtype=np.uint8)
-    volume[1, 4:10, 3:8, :] = 255
-    npy_payload = io.BytesIO()
-    np.save(npy_payload, volume)
-    archive_payload = io.BytesIO()
-    with zipfile.ZipFile(
-        archive_payload, mode="w", compression=zipfile.ZIP_DEFLATED
-    ) as archive:
-        archive.writestr("nested/volume.npy", npy_payload.getvalue())
-
-    result = execute_image_workflow(
-        _opencv_workflow({"options": {"min_peak_distance_px": 1}}),
-        [
-            WorkflowImageInput(
-                image_id=uuid.uuid4(),
-                filename="loaded.inspiro",
-                content_type="application/octet-stream",
-                data=archive_payload.getvalue(),
-            )
-        ],
-    )
-
-    segment = next(node for node in result.node_results if node.node_id == "segment")
-    assert result.status == "completed"
-    assert segment.summary["detections"][0]["bbox"] == {
-        "x": 3.0,
-        "y": 4.0,
-        "width": 5.0,
-        "height": 6.0,
-    }
+    assert decoded.mode == "RGB"
+    assert decoded.getpixel((0, 0)) == (10, 10, 10)

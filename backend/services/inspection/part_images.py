@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 from typing import Any
 
 from repositories import images as image_repository
@@ -15,17 +14,11 @@ from utils.metadata_values import parse_metadata_boolean
 from utils.part_image_maps import user_image_descriptor_fields
 
 ASSIGNED_SOURCE_IMAGE_METADATA_FIELDS = (
-    "load_mode",
-    "tiff_dimensionality",
-    "frame_count",
-    "volume_shape",
     "pixel_dtype",
-    "voxel_dtype",
     "bit_depth",
     "bits_per_sample",
     "pixel_value_range",
     "data_value_range",
-    "voxel_value_range",
     "scalar_range",
     "value_range",
     "intensity_range",
@@ -42,8 +35,6 @@ ASSIGNED_SOURCE_IMAGE_RECORD_FIELDS = (
     "modality",
     "overlay",
     "content_type",
-    "slice_axis",
-    "slice_index",
     *ASSIGNED_SOURCE_IMAGE_METADATA_FIELDS,
 )
 
@@ -113,7 +104,7 @@ def replace_source_image_record(
 
 
 def assigned_source_image_metadata(image_metadata: dict) -> dict:
-    """Keep persisted volume/layout fields self-contained on part assignments."""
+    """Keep persisted pixel-layout fields self-contained on part assignments."""
     copied = {
         key: image_metadata[key]
         for key in ASSIGNED_SOURCE_IMAGE_METADATA_FIELDS
@@ -135,8 +126,6 @@ def metadata_for_overlay_assignment(image: Any) -> dict:
         **user_image_descriptor_fields(image_metadata),
         "overlay": True,
         "content_type": image.content_type,
-        "slice_axis": image_metadata.get("slice_axis"),
-        "slice_index": image_metadata.get("slice_index"),
         **assigned_source_image_metadata(image_metadata),
     }
 
@@ -152,8 +141,6 @@ def metadata_for_source_assignment(image: Any) -> dict:
         **user_image_descriptor_fields(image_metadata),
         "overlay": parse_metadata_boolean(image_metadata.get("overlay")),
         "content_type": image.content_type,
-        "slice_axis": image_metadata.get("slice_axis"),
-        "slice_index": image_metadata.get("slice_index"),
     }
     for metadata_key in (
         "crop_child_image",
@@ -201,13 +188,6 @@ def refresh_assigned_source_image_record(
     else:
         refreshed.pop("metadata", None)
     return refreshed
-
-
-def safe_stack_filename(filename: object, index: int) -> str:
-    """Return a safe materialized name from the authoritative image record."""
-    raw_name = str(filename or f"slice-{index:04d}.png").strip()
-    name = Path(raw_name).name or f"slice-{index:04d}.png"
-    return f"{index:04d}-{name}"
 
 
 async def _resolve_assignment_image(*, db, project_id: uuid.UUID, payload) -> Any:

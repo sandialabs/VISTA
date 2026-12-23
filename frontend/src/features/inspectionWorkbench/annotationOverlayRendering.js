@@ -17,6 +17,7 @@ import {
 } from './annotationOverlayFrame';
 import { DEFAULT_ANNOTATION_FILL_OPACITY } from './inspectionAnnotationDisplay';
 import { AnchorCenterDot, anchorRingProps } from './annotationAnchorHandle';
+import { clampFinite } from '../../utils/numbers';
 
 // White outline drawn behind the label text so it stays readable over the
 // image and any nearby annotation strokes.
@@ -26,6 +27,15 @@ export const measurementLabelHaloProps = (fontSize) => ({
   strokeLinejoin: 'round',
   paintOrder: 'stroke',
 });
+
+// Rendered opacity of a measurement line: the global annotation opacity times the
+// line's own opacity (1 - transparency from Annotation Details). Tiles, MPR panes
+// and the fullscreen view all use this so a transparency edit shows everywhere.
+export function getAnnotationLineOpacity(line, opacityMultiplier = 1) {
+  const visualOpacity = Math.min(1, Math.max(0, Number(opacityMultiplier) || 0));
+  const lineOpacity = clampFinite(line?.opacity, 0, 1, 1);
+  return visualOpacity * lineOpacity;
+}
 
 export function renderAnnotationOverlay({
   measurementLines = [],
@@ -44,9 +54,8 @@ export function renderAnnotationOverlay({
         const labelPosition = getMeasurementLabelViewBoxPosition(line, fontSize, frame, labelText);
         const projected = projectAnnotationLine(line, frame);
         const isSelected = String(selectedAnnotationId || '') === String(line.id || '');
-        const lineOpacity = Number.isFinite(Number(line.opacity)) ? Math.min(1, Math.max(0, Number(line.opacity))) : 1;
         return (
-          <g key={`line-${line.id}`} className={isSelected ? 'inspection-annotation-selected' : ''} opacity={visualOpacity * lineOpacity}>
+          <g key={`line-${line.id}`} className={isSelected ? 'inspection-annotation-selected' : ''} opacity={getAnnotationLineOpacity(line, visualOpacity)}>
             {isSelected && <line {...projected} stroke="#ffffff" strokeWidth="10" />}
             <line {...projected} stroke={line.color} strokeWidth={isSelected ? '6' : '3'} />
             <text

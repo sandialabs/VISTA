@@ -44,7 +44,8 @@ def _clean_description(value: str | None) -> str | None:
     cleaned = value.strip()
     if len(cleaned) > IMAGE_CLASS_DESCRIPTION_MAX_LENGTH:
         raise ValueError(
-            f"Definition must be at most {IMAGE_CLASS_DESCRIPTION_MAX_LENGTH} characters"
+            "Definition must be at most "
+            f"{IMAGE_CLASS_DESCRIPTION_MAX_LENGTH} characters"
         )
     if _has_control_characters(cleaned, allow_newlines=True):
         raise ValueError("Definition must not contain control characters")
@@ -155,6 +156,4 @@ class ImageClassificationQuery(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    image_ids: list[uuid.UUID] = Field(
-        ..., max_length=CLASSIFICATION_QUERY_MAX_IMAGES
-    )
+    image_ids: list[uuid.UUID] = Field(..., max_length=CLASSIFICATION_QUERY_MAX_IMAGES)

@@ -3,10 +3,7 @@ import {
   fetchProjectExportBundleSummary,
   estimateProjectExportBundle,
   exportProjectBundleToS3,
-  fetchProjectExcelExportResponse,
-  fetchProjectReport,
-  fetchProjectReportPdfResponse,
-  fetchProjectReportWithImagesPdfResponse,
+  fetchProductionReportResponse,
   fetchProjectExportBundleResponse,
   importProjectBundle,
   importProjectBundleFromS3,
@@ -29,32 +26,6 @@ describe('export API helpers', () => {
     await expect(fetchProjectExportBundleSummary('project 1')).resolves.toEqual({ bundle_summary: { images: 1 } });
 
     expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%201/export-bundle-json', {});
-  });
-
-  test('fetches a v3 project report by default', async () => {
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => ({ schema_version: 3 }),
-    }));
-
-    await expect(fetchProjectReport('project 1')).resolves.toEqual({ schema_version: 3 });
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%201/report-json?schema_version=3', {});
-  });
-
-  test('throws ApiError with status and payload when a report fetch fails', async () => {
-    global.fetch = jest.fn(() => Promise.resolve({
-      ok: false,
-      status: 404,
-      json: async () => ({ detail: 'Project not found' }),
-    }));
-
-    await expect(fetchProjectReport('project 1')).rejects.toMatchObject({
-      name: 'ApiError',
-      status: 404,
-      payload: { detail: 'Project not found' },
-    });
   });
 
   test('fetches a raw export bundle archive response', async () => {
@@ -124,37 +95,32 @@ describe('export API helpers', () => {
     ]);
   });
 
-  test('fetches raw PDF report responses', async () => {
+  test('fetches a production report with format and ordered columns', async () => {
     const response = { ok: true, status: 200 };
     global.fetch = jest.fn(() => Promise.resolve(response));
 
-    await expect(fetchProjectReportPdfResponse('project 1')).resolves.toBe(response);
-    await expect(fetchProjectReportWithImagesPdfResponse('project 1')).resolves.toBe(response);
+    await expect(fetchProductionReportResponse('project 1', {
+      format: 'xlsx',
+      columns: ['part_identifier', '', 'images'],
+    })).resolves.toBe(response);
+    await fetchProductionReportResponse('project 1');
 
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
-      '/api/projects/project%201/report-pdf?schema_version=3',
-      '/api/projects/project%201/report-with-images-pdf',
+      '/api/projects/project%201/production-report?format=xlsx&columns=part_identifier%2Cimages',
+      '/api/projects/project%201/production-report?format=csv',
     ]);
   });
 
-  test('fetches a raw Excel export response', async () => {
-    const response = { ok: true, status: 200 };
-    global.fetch = jest.fn(() => Promise.resolve(response));
-
-    await expect(fetchProjectExcelExportResponse('project 1')).resolves.toBe(response);
-
-    expect(global.fetch).toHaveBeenCalledWith('/api/projects/project%201/export-excel');
-  });
-
-  test('supports raw Excel export request timeouts', async () => {
+  test('supports production report request timeouts', async () => {
     jest.useFakeTimers();
     const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
     global.fetch = jest.fn(() => Promise.reject(new Error('network down')));
 
-    await expect(fetchProjectExcelExportResponse('project/id', { timeoutMs: 1000 })).rejects.toThrow('network down');
+    await expect(fetchProductionReportResponse('project/id', { format: 'pdf' }, { timeoutMs: 1000 }))
+      .rejects.toThrow('network down');
 
     expect(global.fetch).toHaveBeenCalledWith(
-      '/api/projects/project%2Fid/export-excel',
+      '/api/projects/project%2Fid/production-report?format=pdf',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(global.fetch.mock.calls[0][1]).not.toHaveProperty('timeoutMs');

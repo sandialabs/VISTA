@@ -18,12 +18,11 @@ def test_user_schema_optional_groups():
 def test_project_schema_validation():
     p = ProjectCreate(name="N", description=None, meta_group_id="g")
     assert p.meta_group_id == "g"
-    assert p.project_type == "PT1"
+    assert "project_type" not in p.model_dump()
 
-    p2 = ProjectCreate(
-        name="N2", description=None, meta_group_id="g", project_type="pt2"
-    )
-    assert p2.project_type == "PT2"
+    # Old clients may still send a project type; it is ignored.
+    legacy = ProjectCreate(name="N3", meta_group_id="g", project_type="pt3")
+    assert "project_type" not in legacy.model_dump()
 
 
 def test_data_instance_metadata_validator_handles_str_json():

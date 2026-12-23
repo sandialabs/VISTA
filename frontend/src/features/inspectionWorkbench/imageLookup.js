@@ -1,6 +1,4 @@
 import { buildActiveImageCatalog, getCanonicalImageId, parseMetadataBoolean } from '../../utils/imageIdentity';
-import { metadataKeyFromFilenameEntry } from '../../components/FilenameMetadataExtractor';
-import { normalizeConfigurationSection } from '../projectConfiguration/configurationSchema';
 import { DEFAULT_SECONDARY_IMAGE_FILTER_KEY, MODALITY_METADATA_KEY } from './inspectionConstants';
 import { formatMetadataValue } from './metadataHelpers';
 
@@ -180,8 +178,6 @@ export const SYSTEM_METADATA_FILTER_KEYS = new Set([
   'crop_title',
   'crop_subtitle',
   'crop_bbox',
-  'slice_axis',
-  'slice_index',
   'analysis_output',
   'analysis_source_image_id',
   'analysis_source_filename',
@@ -203,26 +199,9 @@ export function getPreferredMetadataFilterKey(options, preferredKey, fallbackKey
   return allowAnyKey ? (keys[0] || '') : '';
 }
 
-// Ordered metadata keys for the project's configured per-image descriptors
-// (Project Configuration > Filename Convention > image descriptors). These are
-// the project's own grouping keys; VISTA does not assume any particular name.
-// Uses the project's effective filename convention (the same one uploads use
-// to name metadata keys).
-export function getConfiguredImageDescriptorFilterKeys(projectConfiguration = null) {
-  const scheme = normalizeConfigurationSection('file_naming_scheme', {
-    file_naming_scheme: projectConfiguration?.file_naming_scheme,
-  });
-  if (!scheme || scheme.use_filename_convention === false) return [];
-  const overlayKey = String(scheme.overlay_indicator?.field_key || 'overlay');
-  const seen = new Set();
-  return (Array.isArray(scheme.image_descriptors) ? scheme.image_descriptors : [])
-    .map((descriptor) => metadataKeyFromFilenameEntry(descriptor))
-    .filter((key) => {
-      if (!key || key === overlayKey || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-}
+// Ordered per-image descriptor keys preferred for the primary metadata filter
+// row when the images carry them ("view" first, then "modality").
+export const DEFAULT_IMAGE_DESCRIPTOR_FILTER_KEYS = Object.freeze(['view', 'modality']);
 
 // Default keys for the two user-metadata filter rows.
 // - The modality row drives VISTA's modality-visibility toggles (tied to the

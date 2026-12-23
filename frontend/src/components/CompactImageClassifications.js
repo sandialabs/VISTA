@@ -8,7 +8,6 @@ import useRouteRequestOwnership, { isAbortError } from '../utils/useRouteRequest
 
 function CompactImageClassifications({ imageId, classes, loading, setLoading, setError, onClassificationsChange, readOnly = false }) {
   const [imageClassifications, setImageClassifications] = useState([]);
-  const [showHelp, setShowHelp] = useState(false);
   const imageIdStr = imageId == null ? '' : String(imageId);
   const classificationsRef = useRef([]);
   const pendingMutationsRef = useRef(new Map());
@@ -64,60 +63,6 @@ function CompactImageClassifications({ imageId, classes, loading, setLoading, se
     }
     releaseRequest(request);
   }, [isCurrent, releaseRequest]);
-
-  // Generate hotkey mapping for classes
-  const generateHotkeys = useCallback((classList) => {
-    const usedKeys = new Set();
-    const hotkeyMap = new Map();
-    const priorityKeys = ['a', 's', 'd', 'f', 'q', 'w', 'e', 'r']; // Home row + top row
-    const allKeys = 'abcdefghijklmnopqrstuvwxyz1234567890'.split('');
-
-    // Reserve 'h' for help functionality
-    usedKeys.add('h');
-
-    // First pass: try first letter of class name
-    classList.forEach(cls => {
-      const firstLetter = cls.name.toLowerCase().charAt(0);
-      if (!usedKeys.has(firstLetter) && allKeys.includes(firstLetter)) {
-        hotkeyMap.set(cls.id, firstLetter);
-        usedKeys.add(firstLetter);
-      }
-    });
-    
-    // Second pass: assign priority keys to unassigned classes
-    let priorityIndex = 0;
-    classList.forEach(cls => {
-      if (!hotkeyMap.has(cls.id)) {
-        while (priorityIndex < priorityKeys.length && usedKeys.has(priorityKeys[priorityIndex])) {
-          priorityIndex++;
-        }
-        if (priorityIndex < priorityKeys.length) {
-          hotkeyMap.set(cls.id, priorityKeys[priorityIndex]);
-          usedKeys.add(priorityKeys[priorityIndex]);
-          priorityIndex++;
-        }
-      }
-    });
-    
-    // Third pass: assign any remaining keys
-    let keyIndex = 0;
-    classList.forEach(cls => {
-      if (!hotkeyMap.has(cls.id)) {
-        while (keyIndex < allKeys.length && usedKeys.has(allKeys[keyIndex])) {
-          keyIndex++;
-        }
-        if (keyIndex < allKeys.length) {
-          hotkeyMap.set(cls.id, allKeys[keyIndex]);
-          usedKeys.add(allKeys[keyIndex]);
-          keyIndex++;
-        }
-      }
-    });
-    
-    return hotkeyMap;
-  }, []);
-
-  const hotkeyMap = generateHotkeys(classes);
 
   // Load classifications for the image
   useEffect(() => {
@@ -241,52 +186,11 @@ function CompactImageClassifications({ imageId, classes, loading, setLoading, se
     );
   };
 
-  // Handle keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Ignore if project is archived or user is typing in an input field
-      if (readOnly) return;
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
-        return;
-      }
-      
-      // Find class by hotkey
-      for (const [classId, hotkey] of hotkeyMap) {
-        if (e.key.toLowerCase() === hotkey) {
-          e.preventDefault();
-          handleClassifyImage(classId);
-          
-          // Visual feedback - highlight the button briefly
-          const button = document.querySelector(`[data-class-id="${classId}"]`);
-          if (button) {
-            button.classList.add('hotkey-pressed');
-            setTimeout(() => {
-              button.classList.remove('hotkey-pressed');
-            }, 200);
-          }
-          break;
-        }
-      }
-      
-      // Toggle help with 'h' key
-      if (e.key.toLowerCase() === 'h') {
-        e.preventDefault();
-        setShowHelp(!showHelp);
-      }
-    };
-    
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [hotkeyMap, handleClassifyImage, showHelp, readOnly]);
-
   return (
     <div className="compact-classifications">
       <div className="compact-classifications-header">
         <div className="classifications-buttons">
           {classes.map(cls => {
-            const hotkey = hotkeyMap.get(cls.id);
             const selected = isClassSelected(cls.id);
             return (
               <button
@@ -296,63 +200,14 @@ function CompactImageClassifications({ imageId, classes, loading, setLoading, se
                 onClick={() => { if (!readOnly) handleClassifyImage(cls.id); }}
                 disabled={readOnly}
                 data-class-id={cls.id}
-                title={readOnly ? 'Project is archived (read-only)' : `${cls.description || cls.name}${hotkey ? ` - Press '${hotkey}'` : ''}`}
+                title={readOnly ? 'Project is archived (read-only)' : cls.description || cls.name}
               >
-                {cls.name} {hotkey && <span className="hotkey">({hotkey})</span>}
+                {cls.name}
               </button>
             );
           })}
         </div>
-        <div className="compact-help-controls">
-          <button 
-            className="help-toggle-btn"
-            onClick={() => setShowHelp(!showHelp)}
-            title="Show/hide keyboard shortcuts (h)"
-          >
-            ?
-          </button>
-        </div>
       </div>
-      
-      {showHelp && (
-        <div className="compact-help-panel">
-          <div className="help-content">
-            <h4>Quick Labeling Guide</h4>
-            <div className="help-sections">
-              <div className="help-section">
-                <strong>Navigation:</strong>
-                <ul>
-                  <li>← → Arrow keys to navigate between images</li>
-                  <li>Click buttons or use keyboard shortcuts to classify</li>
-                </ul>
-              </div>
-              <div className="help-section">
-                <strong>Classification Shortcuts:</strong>
-                <ul>
-                  {classes.map(cls => {
-                    const hotkey = hotkeyMap.get(cls.id);
-                    if (hotkey) {
-                      return (
-                        <li key={cls.id}>
-                          <kbd>{hotkey}</kbd> - {cls.name}
-                        </li>
-                      );
-                    }
-                    return null;
-                  })}
-                </ul>
-              </div>
-              <div className="help-section">
-                <strong>Other:</strong>
-                <ul>
-                  <li><kbd>h</kbd> - Toggle this help panel</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
     </div>
   );
 }

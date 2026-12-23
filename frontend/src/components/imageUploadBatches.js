@@ -328,9 +328,7 @@ export async function runImageUploadPlan({
         continue;
       }
       const failure = failedByIndex.get(item.clientIndex);
-      if (failure?.code === 'legacy_route_required') {
-        await uploadLegacy(item);
-      } else if (failure) {
+      if (failure) {
         settle(item, {
           ok: false,
           code: failure.code || 'batch_item_failed',

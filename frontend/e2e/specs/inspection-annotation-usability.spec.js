@@ -8,7 +8,9 @@ const { mockInspectionWorkbenchRoutes } = require('../fixtures/inspectionWorkben
 //   second button click turns them off),
 // - anchor handles are transparent rings with a center dot and no shadow,
 // - measurement text never sits under its line,
-// - the selected entry in the single image view Annotations list is clearly highlighted.
+// - the selected entry in the single image view Annotations list is clearly highlighted,
+// - the single image view Annotations list opens the same Annotation Details modal
+//   as the gallery Annotations pane, on top of the fullscreen view.
 
 // Screenshots land in the git-ignored artifacts folder for visual review.
 const shot = (name) => path.resolve(__dirname, `../../artifacts/annotation-usability-${name}.png`);
@@ -39,15 +41,21 @@ async function setup(page) {
     },
   };
   const mocks = await mockInspectionWorkbenchRoutes(page, {
-    type: 'PT1',
     scenario: 'basic',
     images: [{
       id: imageId,
       filename: imageFilename,
       size: imageSvg.length,
-      metadata: { calibration_override: { pixels_per_mm: 10 } },
+      metadata: {},
     }],
     mockParts: [mockPart],
+    // Calibration is configured only in Project Configuration.
+    mockConfiguration: {
+      image_modalities: [{ id: 'visual', label: 'Visual', calibration_required: false }],
+      part_views: [{ id: 'front', label: 'Front', required_modalities: ['visual'], source: 'manual' }],
+      defect_types: [{ name: 'surface', color: '#ef4444', definition: '' }],
+      calibration: { pixels_per_mm: 10, pixels_per_inch: 254, unit: 'mm' },
+    },
   });
   await page.route(`**/api/images/${imageId}/content`, (route) => route.fulfill({
     status: 200, contentType: 'image/svg+xml', body: imageSvg,
@@ -206,6 +214,42 @@ test.describe('Inspection annotation usability', () => {
     }));
     expect(handleStyle).toEqual({ fill: 'transparent', filter: 'none', hasCenterDot: true });
     await modal.screenshot({ path: shot('fullscreen-anchors-and-selected-entry') });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('single image view: Edit opens the shared Annotation Details modal above fullscreen', async ({ page }) => {
+    const { tile, annotations, pageErrors } = await setup(page);
+    await tile.click();
+    const image = page.getByAltText(/fullscreen$/i);
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth)).toBe(1000);
+    const imageBox = await getRenderedImageBox(image);
+
+    const drawBox = page.getByRole('button', { name: 'Draw box', exact: true });
+    await drawBox.click();
+    await drag(page, imageBox, [0.3, 0.3], [0.6, 0.7]);
+    await expect.poll(() => annotations().length).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(drawBox).not.toHaveClass(/active/);
+
+    const list = page.getByTestId('fullscreen-annotation-list');
+    await list.getByRole('button', { name: /^Edit fullscreen annotation/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit annotation' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Annotation Details' })).toBeVisible();
+    // Playwright refuses to interact with elements covered by another layer, so
+    // these actions also prove the modal stacks above the fullscreen view.
+    await dialog.getByLabel('Edit annotation defect type').selectOption('surface');
+    await dialog.getByLabel('Edit annotation disposition').selectOption('accepted');
+    await dialog.getByLabel('Edit annotation comment').fill('Edited in fullscreen');
+    await page.screenshot({ path: shot('fullscreen-edit-modal') });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => annotations()[0]?.comment).toBe('Edited in fullscreen');
+    expect(annotations()[0].disposition).toBe('accepted');
+    expect(annotations()[0].defect_class).toBe('surface');
+    await expect(image).toBeVisible();
+    await expect(list).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
 });

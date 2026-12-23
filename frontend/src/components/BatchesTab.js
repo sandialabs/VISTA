@@ -41,6 +41,9 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
   const [selectionRect, setSelectionRect] = useState(null);
   const [hasDraggedSelection, setHasDraggedSelection] = useState(false);
   const [deletedBatchIds, setDeletedBatchIds] = useState([]);
+  // Saved batch moves shown immediately while parts reload in the background.
+  // An override is dropped once the reloaded parts agree with it.
+  const [batchOverrides, setBatchOverrides] = useState({});
   const partsPaneRef = useRef(null);
   const movingPartIdRef = useRef('');
 
@@ -101,17 +104,40 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
     commitSelectedPartIds([partId], partId);
   };
 
+  useEffect(() => {
+    setBatchOverrides((previous) => {
+      const entries = Object.entries(previous);
+      if (entries.length === 0) return previous;
+      const byId = new Map(parts.map((part) => [String(part?.id), part]));
+      const kept = entries.filter(([partId, batchId]) => {
+        const part = byId.get(partId);
+        return part && (part.batch_id || null) !== batchId;
+      });
+      return kept.length === entries.length ? previous : Object.fromEntries(kept);
+    });
+    // Drop selections for parts that no longer exist.
+    const ids = new Set(parts.map((part) => String(part?.id)));
+    setSelectedPartIds((previous) => {
+      const kept = previous.filter((partId) => ids.has(String(partId)));
+      return kept.length === previous.length ? previous : kept;
+    });
+  }, [parts]);
+
   const partsByBatch = useMemo(() => {
     const grouped = new Map();
     grouped.set('__unbatched__', []);
     parts.forEach((part) => {
-      const key = part?.batch_id && !deletedBatchIds.includes(part.batch_id) ? part.batch_id : '__unbatched__';
+      const overrideKey = String(part?.id);
+      const batchId = Object.prototype.hasOwnProperty.call(batchOverrides, overrideKey)
+        ? batchOverrides[overrideKey]
+        : part?.batch_id;
+      const key = batchId && !deletedBatchIds.includes(batchId) ? batchId : '__unbatched__';
       if (!grouped.has(key)) grouped.set(key, []);
       grouped.get(key).push(part);
     });
     grouped.forEach((entries) => entries.sort((a, b) => String(a.display_name || a.serial_number || '').localeCompare(String(b.display_name || b.serial_number || ''))));
     return grouped;
-  }, [deletedBatchIds, parts]);
+  }, [batchOverrides, deletedBatchIds, parts]);
 
   const currentPartsById = useMemo(() => new Map(
     parts
@@ -145,6 +171,7 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
     try {
       for (const selectedPartId of partIds) {
         await assignPartToBatchRequest(projectId, selectedPartId, toBatchId);
+        setBatchOverrides((previous) => ({ ...previous, [String(selectedPartId)]: toBatchId || null }));
       }
       if (onAssignmentsChanged) await onAssignmentsChanged();
       if (setError) setError(null);
@@ -293,7 +320,7 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
           <div
             className="images-to-parts-column assignment-source-column sticky-assignment-column"
             onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => assignPartToBatch(draggedPartId(event), null)}
+            onDrop={(event) => { event.preventDefault(); assignPartToBatch(draggedPartId(event), null); }}
             data-testid="batch-target-unbatched"
           >
             <h3>Unbatched Parts</h3>
@@ -305,7 +332,7 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
           </div>
 
           <div className="images-to-parts-column parts-column">
-            <article className="images-to-parts-part-card batch-card" data-testid="batch-target-new" onDragOver={(event) => event.preventDefault()} onDrop={async (event) => { try { const partId = draggedPartId(event); if (!partId) return; const created = await createBatch(); await assignPartToBatch(partId, created.id); } catch (err) { if (setError) setError(err.message); } }}><div className="batch-card-header"><h3>New Batch</h3></div><p className="muted">Drag part(s) here to create a new batch.</p></article>
+            <article className="images-to-parts-part-card batch-card" data-testid="batch-target-new" onDragOver={(event) => event.preventDefault()} onDrop={async (event) => { event.preventDefault(); try { const partId = draggedPartId(event); if (!partId) return; const created = await createBatch(); await assignPartToBatch(partId, created.id); } catch (err) { if (setError) setError(err.message); } }}><div className="batch-card-header"><h3>New Batch</h3></div><p className="muted">Drag part(s) here to create a new batch.</p></article>
             {batches.map((batch) => {
               const batchParts = partsByBatch.get(batch.id) || [];
               const summary = summaryForParts(batchParts);
@@ -314,7 +341,7 @@ function BatchesTab({ projectId, parts = [], onAssignmentsChanged, setError, onI
                   key={batch.id}
                   className="images-to-parts-part-card batch-card"
                   onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => assignPartToBatch(draggedPartId(event), batch.id)}
+                  onDrop={(event) => { event.preventDefault(); assignPartToBatch(draggedPartId(event), batch.id); }}
                   data-testid={`batch-target-${batch.id}`}
                 >
                   <div className="batch-card-header">

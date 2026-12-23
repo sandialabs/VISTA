@@ -150,7 +150,7 @@ Every change is recorded under History. Revert a whole version, one image, or go
 Current metadata is shown in three sections:
 
 - **User supplied:** values people entered, such as lot number and modality, whether typed at upload, extracted from filenames, or set in the Metadata Manager
-- **Derived:** values VISTA read from the data file at upload, such as `pixel_dtype`, `bit_depth`, `width`, `height` and, for TIFF and volumes, `frame_count`; text files (for example segmentation `.txt` files) get `text_encoding` and `line_count`. Images uploaded before an inspection was added keep only what was recorded then
+- **Derived:** values VISTA read from the data file at upload, such as `pixel_dtype`, `bit_depth`, `width` and `height`; text files (for example segmentation `.txt` files) get `text_encoding` and `line_count`. Images uploaded before an inspection was added keep only what was recorded then
 - **Internal:** bookkeeping VISTA uses itself, such as `storage_status` and Analyze provenance. This section starts collapsed, and many images have none
 
 The Project metadata view shows the project's own keys the same way, followed by its list of changes (set, remove, rename, link a parent or child project) and its preview.
@@ -191,131 +191,72 @@ Text files stored with the images, such as segmentation `.txt` files (also `.csv
 
 ### Extracting Metadata from Filenames
 
-When images follow a consistent naming convention, VISTA can automatically
-extract metadata key-value pairs from each filename at upload time.
+When images follow a consistent naming convention, the **Metadata extraction
+(optional)** section on **Project Data → Load Images** extracts metadata
+key-value pairs from each filename at upload time. It is optional: until a
+parsing method is set up, upload behaves exactly as before. It uses the same
+parsing as **Images to Parts**.
 
-The extractor panel appears above the **Metadata (Optional JSON)** field.  It
-is entirely optional: if no pattern is entered, upload behaves exactly as
-before.
+Pick a **Parsing method** (Simple (delimiter), Pattern or Regex) and a
+**Sample filename** from the files you are uploading (or the S3 files you
+listed) to preview. **How does this work?** shows short help with an example
+for the selected method.
 
-#### Simple Mode (delimiter-based split)
+#### Simple (delimiter)
 
-Choose **Simple** mode and enter a delimiter character (or string).  The
-filename stem (without extension) is split on that delimiter and the resulting
-values are mapped to the keys you supply.
+Type the delimiter (any character or text, including a space). The sample
+filename (without extension) is split into pieces; type a metadata key under
+each piece you want to keep. Pieces with no key are skipped.
 
-**Example**
-
-Filenames follow the pattern `lot-id_serial-number_side_modality.png`.
-
-| Setting | Value |
-|---------|-------|
-| Mode | Simple |
-| Delimiter | `_` |
-| Keys | `lot, serial_number, side_identifier, modality` |
-
-For the file `123abc_001_front_optical.png` this produces:
+For `123abc_001_front_optical.png` with delimiter `_` and keys `lot`,
+`serial_number`, `side_identifier`, `modality`:
 
 ```json
-{
-  "lot": "123abc",
-  "serial_number": "001",
-  "side_identifier": "front",
-  "modality": "optical"
-}
+{ "lot": "123abc", "serial_number": "001", "side_identifier": "front", "modality": "optical" }
 ```
 
-#### Advanced Mode (regular expression)
+#### Pattern
 
-Choose **Advanced (Regex)** mode and enter a regular expression with capture
-groups.  Each capture group becomes one value, mapped in order to the keys you
-supply.
+Type the filename's shape with `{key}` around each piece that changes, using
+the metadata key as the name. Fixed text must appear as written (spaces and
+capital letters don't have to match exactly). Use `{*}` to skip a piece.
 
-**Example 1 – same naming convention as above**
-
-| Setting | Value |
-|---------|-------|
-| Mode | Advanced (Regex) |
-| Pattern | `(.+)_(.+)_(.+)_(.+)` |
-| Keys | `lot, serial_number, side_identifier, modality` |
-
-For `123abc_001_front_optical.png` this produces the same JSON as the Simple
-example.
-
-**Example 2 – mixed delimiters**
-
-Files are named like `lot123-SN001_front_optical.png`.
-
-| Setting | Value |
-|---------|-------|
-| Mode | Advanced (Regex) |
-| Pattern | `lot(\w+)-SN(\d+)_(\w+)_(\w+)` |
-| Keys | `lot, serial_number, side_identifier, modality` |
-
-For `lot123-SN001_front_optical.png` this produces:
+For `MC5007 LOT-06 SN 06001_V1.jpg`, the pattern
+`{design_number} LOT-{lot_number} SN {serial_number}_{side}` gives:
 
 ```json
-{
-  "lot": "123",
-  "serial_number": "001",
-  "side_identifier": "front",
-  "modality": "optical"
-}
+{ "design_number": "MC5007", "lot_number": "06", "serial_number": "06001", "side": "V1" }
 ```
 
-**Example 3 – extracting a date from the filename**
+#### Regex
 
-Files are named `2024-06-15_sample-42.png`.
+Enter a regular expression. Each capture group gets a key box; named groups
+`(?<key>…)` fill in their key automatically, and you can edit any key. Groups
+with an empty key are skipped. An **Ignore case** option is available.
 
-| Setting | Value |
-|---------|-------|
-| Mode | Advanced (Regex) |
-| Pattern | `(\d{4}-\d{2}-\d{2})_sample-(\d+)` |
-| Keys | `capture_date, sample_id` |
+For `scan-serialAB12C-cam3.png`, `serial(?<serial_number>[A-Z0-9]+)-cam(\d)`
+with `camera` typed under the second group gives
+`{ "serial_number": "AB12C", "camera": "3" }`.
 
-For `2024-06-15_sample-42.png` this produces:
+#### Preview, warnings and upload blocking
 
-```json
-{
-  "capture_date": "2024-06-15",
-  "sample_id": "42"
-}
-```
+- **Key-Value Preview** shows the JSON for the selected sample filename.
+- Upload is blocked if the pattern or regex is invalid, or if the same key is
+  used for two pieces.
+- Files that don't match a Pattern or Regex still upload, without extracted
+  metadata; a warning shows how many files don't match.
 
-#### Live Preview
+#### Advanced Settings
 
-As you type, the panel shows:
+**Load Files from S3**, **Associate Metadata**, **Metadata (Optional JSON)**
+and **Import Data** (project bundle import) are in the collapsible **Advanced
+Settings** menu below Metadata extraction. It opens automatically while one of these
+is in use. **Upload Images** and **Load Test Data** are always visible.
 
-1. **Extracted Values** – the raw array of values split from the first selected
-   filename.
-2. **Key-Value Preview** – the resulting JSON that will be stored with each
-   image.
+Manually entered JSON is merged with extracted metadata; manual values win
+when the same key appears in both.
 
-The preview is always based on the first selected file.  When no files are
-selected yet the preview area is hidden.
-
-#### Warnings and Upload Blocking
-
-- If the number of extracted values does not match the number of keys, a
-  warning is displayed and the **Upload Images** button is disabled.
-- If the regex pattern is syntactically invalid, an error is shown and
-  uploading is blocked.
-- If no pattern is entered, uploading is always allowed (the extractor is
-  simply ignored).
-
-#### Combining with Manual Metadata
-
-You can use both filename extraction and the **Metadata (Optional JSON)** field
-at the same time.  The two sets of key-value pairs are merged before upload,
-with manually entered values taking precedence over extracted values when the
-same key appears in both.
-
-#### Tips
-
-- All filenames in a batch must follow the same naming convention.  If your
-  files use different patterns, upload them in separate batches.
-- The file extension is automatically stripped before the pattern is applied,
-  so you do not need to account for `.png` / `.jpg` in your delimiter or regex.
+Project bundle **export** is on its own **Project Data → Export Data** tab.
 
 ### Viewing Images
 

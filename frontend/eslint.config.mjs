@@ -142,9 +142,4 @@ export default [
       "import/no-webpack-loader-syntax": "error",
     },
   },
-  {
-    // Web worker entry points run with worker globals (self, postMessage, importScripts).
-    files: ['src/**/*.worker.js', 'src/components/pt3SplatWorker.js'],
-    languageOptions: { globals: { ...globals.worker } },
-  },
 ];

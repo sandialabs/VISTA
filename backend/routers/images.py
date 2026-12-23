@@ -10,6 +10,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Response,
     UploadFile,
     status,
 )
@@ -23,7 +24,6 @@ from core.roles import Capability as C
 from repositories import images as image_repository
 from schemas import image_deletion as image_deletion_schemas
 from schemas import images as image_schemas
-from schemas import inspection_volumes as inspection_volume_schemas
 from schemas import project_metadata as project_metadata_schemas
 from schemas import users as user_schemas
 from services import image_deletion as image_deletion_service
@@ -35,8 +35,7 @@ from services.images import s3_imports as image_s3_import_service
 from services.images import storage_limits as image_storage_limit_service
 from services.images import thumbnails as image_thumbnail_service
 from services.images import upload as image_upload_service
-from services.images import volume_serving as image_volume_serving
-from services.images import volume_sources as image_volume_source_service
+from services.inspection import calibration as calibration_service
 from utils import cache_manager
 from utils.boto3_client import (
     delete_file_from_s3,
@@ -326,80 +325,6 @@ async def get_image_download_url(
     )
 
 
-def _volume_source_access() -> image_volume_source_service.VolumeSourceAccess:
-    return image_volume_source_service.VolumeSourceAccess(
-        inline_image_bytes=_inline_image_bytes,
-        get_presigned_download_url=get_presigned_download_url,
-    )
-
-
-@router.get("/images/{image_id}/volume-metadata")
-async def get_image_volume_metadata(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    return await image_volume_serving.get_volume_metadata(
-        db, db_image, _volume_source_access()
-    )
-
-
-@router.get("/images/{image_id}/volume-render-summary")
-async def get_image_volume_render_summary(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    """Return optional, bounded slice hints for sparse NPY RGBA rendering."""
-    return await image_volume_serving.get_volume_render_summary(
-        db_image, _volume_source_access()
-    )
-
-
-@router.get("/images/{image_id}/volume-slice", response_class=StreamingResponse)
-async def get_image_volume_slice(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    axis: str = Query("axial"),
-    index: int = Query(0, ge=0),
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    png, safe_axis = await image_volume_serving.get_volume_slice_png(
-        db_image, _volume_source_access(), axis=axis, index=index
-    )
-    return StreamingResponse(
-        content=io.BytesIO(png),
-        media_type="image/png",
-        headers={
-            "Content-Disposition": get_content_disposition_header(
-                f"{db_image.filename or 'volume'}-{safe_axis}-{index}.png", "inline"
-            ),
-            "Cache-Control": "private, max-age=3600",
-        },
-    )
-
-
-@router.post(
-    "/images/{image_id}/volume-connected-selection",
-    response_model=inspection_volume_schemas.VolumeConnectedSelectionResponse,
-    dependencies=[require_capability(C.INSPECTION_VIEW)],
-)
-async def select_connected_image_volume(
-    image_id: uuid.UUID,
-    db_image: AccessibleImage,
-    payload: inspection_volume_schemas.VolumeConnectedSelectionRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: user_schemas.User = Depends(get_current_user),
-):
-    """Select a guarded 6-connected intensity region from an authorized volume."""
-    return await image_volume_serving.select_connected_volume(
-        db_image, _volume_source_access(), payload
-    )
-
-
 @router.get("/images/{image_id}/content", response_class=StreamingResponse)
 async def get_image_content(
     image_id: uuid.UUID,
@@ -564,6 +489,72 @@ async def list_image_deletion_events(
     return image_deletion_schemas.ImageDeletionEventList(events=events, total=total)
 
 
+CALIBRATION_CONFLICT_HEADER = "X-Calibration-Conflict"
+
+
+async def _persist_image_metadata_with_recalibration(
+    *,
+    db: AsyncSession,
+    db_image: models.DataInstance,
+    image_id: uuid.UUID,
+    project_id: uuid.UUID,
+    previous_metadata: dict,
+    metadata: dict,
+    response: Response,
+    user_email: str,
+):
+    """Persist image metadata and recompute that image's measurements.
+
+    Metadata edits are never rejected for calibration conflicts; a conflict is
+    reported through the ``X-Calibration-Conflict`` response header instead.
+    """
+    staged: dict = {}
+
+    async def stage_recalibration():
+        (
+            staged["recompute"],
+            staged["resolution"],
+        ) = await calibration_service.stage_image_metadata_recalibration(
+            db=db,
+            project_id=project_id,
+            image_id=image_id,
+            previous_metadata=previous_metadata,
+            next_metadata=metadata,
+        )
+
+    persisted = await image_metadata_service.persist_image_metadata(
+        db=db,
+        db_image=db_image,
+        image_id=image_id,
+        project_id=project_id,
+        metadata=metadata,
+        before_commit=stage_recalibration,
+    )
+    if staged.get("recompute"):
+        calibration_service.log_recompute(
+            project_id=project_id,
+            recompute_result=staged["recompute"],
+            triggered_by=user_email,
+        )
+    resolution = staged.get("resolution")
+    if resolution is not None and resolution.source == "conflict":
+        # Rule ids are schema-restricted to [A-Za-z0-9._:-]; filter again so a
+        # legacy or malformed id can never break header encoding after commit.
+        safe_ids = [
+            rule_id
+            for rule_id in resolution.rule_ids
+            if rule_id
+            and rule_id.isascii()
+            and rule_id.replace("-", "")
+            .replace("_", "")
+            .replace(".", "")
+            .replace(":", "")
+            .isalnum()
+        ]
+        response.headers[CALIBRATION_CONFLICT_HEADER] = ",".join(safe_ids) or "1"
+    return persisted
+
+
 @router.put(
     "/images/{image_id}/metadata",
     response_model=image_schemas.DataInstance,
@@ -572,6 +563,7 @@ async def list_image_deletion_events(
 )
 async def update_image_metadata(
     image_id: uuid.UUID,
+    response: Response,
     metadata: image_schemas.MetadataUpdate = Body(...),
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
@@ -583,14 +575,18 @@ async def update_image_metadata(
     db_image = await get_image_or_403_writable(image_id, db, current_user)
     project_id = db_image.project_id
 
-    current_metadata = dict(db_image.metadata_json or {})
+    previous_metadata = dict(db_image.metadata_json or {})
+    current_metadata = dict(previous_metadata)
     current_metadata[metadata.key] = metadata.value
-    return await image_metadata_service.persist_image_metadata(
+    return await _persist_image_metadata_with_recalibration(
         db=db,
         db_image=db_image,
         image_id=image_id,
         project_id=project_id,
+        previous_metadata=previous_metadata,
         metadata=current_metadata,
+        response=response,
+        user_email=current_user.email,
     )
 
 
@@ -603,6 +599,7 @@ async def update_image_metadata(
 async def delete_image_metadata(
     image_id: uuid.UUID,
     key: str,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(get_current_user),
 ):
@@ -613,13 +610,17 @@ async def delete_image_metadata(
     db_image = await get_image_or_403_writable(image_id, db, current_user)
     project_id = db_image.project_id
 
-    current_metadata = dict(db_image.metadata_json or {})
+    previous_metadata = dict(db_image.metadata_json or {})
+    current_metadata = dict(previous_metadata)
     if key in current_metadata:
         del current_metadata[key]
-    return await image_metadata_service.persist_image_metadata(
+    return await _persist_image_metadata_with_recalibration(
         db=db,
         db_image=db_image,
         image_id=image_id,
         project_id=project_id,
+        previous_metadata=previous_metadata,
         metadata=current_metadata,
+        response=response,
+        user_email=current_user.email,
     )

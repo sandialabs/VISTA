@@ -4,7 +4,6 @@ export default function ImageViewHeader({
   currentUser,
   filename,
   onBack,
-  onCopySessionLink,
 }) {
   return (
     <header className="view-header-compact">
@@ -15,12 +14,6 @@ export default function ImageViewHeader({
             onClick={onBack}
           >
             ← Back
-          </button>
-          <button
-            className="btn btn-secondary btn-small"
-            onClick={onCopySessionLink}
-          >
-            Copy link
           </button>
         </div>
         <span className="view-filename">{filename}</span>

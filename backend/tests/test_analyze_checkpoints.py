@@ -61,7 +61,6 @@ def _create_project(client, *, group="checkpoint-group", name="Checkpoint Projec
             "name": name,
             "description": "",
             "meta_group_id": group,
-            "project_type": "PT3",
         },
         headers=_headers(group=group),
     )

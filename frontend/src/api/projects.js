@@ -93,8 +93,8 @@ export function saveProjectInterfaceLayoutDefault(projectId, layoutModel, option
   });
 }
 
-export function saveProjectTypeInterfaceLayoutDefault(projectId, layoutModel, options = {}) {
-  return apiJson(`/api/projects/${encodePathSegment(projectId)}/configuration/interface-layout/project-type-default`, {
+export function saveAllProjectsInterfaceLayoutDefault(projectId, layoutModel, options = {}) {
+  return apiJson(`/api/projects/${encodePathSegment(projectId)}/configuration/interface-layout/all-projects-default`, {
     ...options,
     method: 'POST',
     body: JSON.stringify({ layout_model: layoutModel }),

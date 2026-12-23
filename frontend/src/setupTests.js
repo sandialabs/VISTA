@@ -10,17 +10,6 @@ import { TextDecoder, TextEncoder } from 'util';
 if (typeof global.TextEncoder === 'undefined') global.TextEncoder = TextEncoder;
 if (typeof global.TextDecoder === 'undefined') global.TextDecoder = TextDecoder;
 
-// The real factory uses `new URL(..., import.meta.url)`, which Jest cannot parse.
-// jsdom has no Worker, so this throws and the viewer takes its unavailable path
-// unless a test installs a Worker stub on the global object.
-jest.mock('./components/pt3SplatAssetWorker', () => ({
-  createSplatWorker: () => {
-    const WorkerImpl = global.Worker;
-    if (typeof WorkerImpl !== 'function') throw new Error('Worker is not available');
-    return new WorkerImpl('pt3SplatAsset.worker.js');
-  },
-}));
-
 jest.mock('flexlayout-react', () => {
   const React = require('react');
 

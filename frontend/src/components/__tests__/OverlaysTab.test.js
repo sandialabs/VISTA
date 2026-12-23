@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import OverlaysTab, { buildOverlayBuckets, deriveBaseFilenameFromOverlaySuffix, findAutoassignments } from '../OverlaysTab';
 
 describe('OverlaysTab', () => {
@@ -201,13 +201,13 @@ describe('OverlaysTab', () => {
         id: 'part-1',
         display_name: 'Part 1',
         metadata: { source_images: [
-          { filename: 'scan.npy', image_id: 'scan-base-id', overlay: false },
+          { filename: 'scan.png', image_id: 'scan-base-id', overlay: false },
           { filename: 'camera.png', image_id: 'camera-base-id', overlay: false },
         ] },
       }],
       images: [
-        { id: 'scan-base-id', filename: 'scan.npy' },
-        { id: 'scan-overlay-id', filename: 'scan.npy' },
+        { id: 'scan-base-id', filename: 'scan.png' },
+        { id: 'scan-overlay-id', filename: 'scan.png' },
         { id: 'camera-base-id', filename: 'camera.png' },
         { id: 'camera-overlay-id', filename: 'camera_overlay.png' },
         { id: 'loose-id', filename: 'loose_overlay.png' },
@@ -232,13 +232,13 @@ describe('OverlaysTab', () => {
           id: 'part-1',
           display_name: 'Autoassign Part',
           metadata: { source_images: [
-            { filename: 'scan.npy', image_id: 'scan-base-id', overlay: false },
+            { filename: 'scan.png', image_id: 'scan-base-id', overlay: false },
             { filename: 'camera.png', image_id: 'camera-base-id', overlay: false },
           ] },
         }]}
         images={[
-          { id: 'scan-base-id', filename: 'scan.npy' },
-          { id: 'scan-overlay-id', filename: 'scan.npy' },
+          { id: 'scan-base-id', filename: 'scan.png' },
+          { id: 'scan-overlay-id', filename: 'scan.png' },
           { id: 'camera-base-id', filename: 'camera.png' },
           { id: 'camera-overlay-id', filename: 'camera_overlay.png' },
         ]}
@@ -256,7 +256,7 @@ describe('OverlaysTab', () => {
     }));
     expect(fetchSpy).toHaveBeenNthCalledWith(2, '/api/projects/proj-auto/parts/overlay-assignments', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ overlay_filename: 'scan.npy', overlay_image_id: 'scan-overlay-id', base_filename: 'scan.npy', base_image_id: 'scan-base-id' }),
+      body: JSON.stringify({ overlay_filename: 'scan.png', overlay_image_id: 'scan-overlay-id', base_filename: 'scan.png', base_image_id: 'scan-base-id' }),
     }));
     await waitFor(() => expect(onAssignmentsChanged).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('status')).toHaveTextContent('Autoassigned 2 overlays.');
@@ -267,23 +267,23 @@ describe('OverlaysTab', () => {
 
     render(
       <OverlaysTab
-        projectId="proj-pt3"
+        projectId="proj-1"
         parts={[{
           id: 'part-1',
-          display_name: 'PT3 Part',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'stack-base-id', overlay: false }] },
+          display_name: 'Image Part',
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'stack-base-id', overlay: false }] },
         }]}
-        images={[{ id: 'stack-base-id', filename: 'scan.npy' }, { id: 'stack-overlay-id', filename: 'scan.npy' }]}
+        images={[{ id: 'stack-base-id', filename: 'scan.png' }, { id: 'stack-overlay-id', filename: 'scan.png' }]}
       />
     );
 
-    fireEvent.dragStart(screen.getByRole('button', { name: 'scan (1).npy' }), { dataTransfer: { setData: jest.fn() } });
+    fireEvent.dragStart(screen.getByRole('button', { name: 'scan (1).png' }), { dataTransfer: { setData: jest.fn() } });
     fireEvent.drop(screen.getByTestId('overlay-target-stack-base-id'));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-pt3/parts/overlay-assignments', expect.objectContaining({
+      expect(fetchSpy).toHaveBeenCalledWith('/api/projects/proj-1/parts/overlay-assignments', expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ overlay_filename: 'scan.npy', overlay_image_id: 'stack-overlay-id', base_filename: 'scan.npy', base_image_id: 'stack-base-id' }),
+        body: JSON.stringify({ overlay_filename: 'scan.png', overlay_image_id: 'stack-overlay-id', base_filename: 'scan.png', base_image_id: 'stack-base-id' }),
       }));
     });
   });
@@ -386,17 +386,17 @@ describe('OverlaysTab', () => {
       parts: [
         {
           id: 'part-a',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'base-a', overlay: false }] },
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'base-a', overlay: false }] },
         },
         {
           id: 'part-b',
-          metadata: { source_images: [{ filename: 'scan.npy', image_id: 'base-b', overlay: false }] },
+          metadata: { source_images: [{ filename: 'scan.png', image_id: 'base-b', overlay: false }] },
         },
       ],
       images: [
-        { id: 'base-a', filename: 'scan.npy' },
-        { id: 'base-b', filename: 'scan.npy' },
-        { id: 'candidate', filename: 'scan.npy' },
+        { id: 'base-a', filename: 'scan.png' },
+        { id: 'base-b', filename: 'scan.png' },
+        { id: 'candidate', filename: 'scan.png' },
       ],
     });
     expect(findAutoassignments(exact)).toEqual([]);
@@ -419,5 +419,76 @@ describe('OverlaysTab', () => {
       ],
     });
     expect(findAutoassignments(suffix)).toEqual([]);
+  });
+});
+
+describe('OverlaysTab: Available overlay thumbnail opens the image viewer', () => {
+  const PARTS = [{
+    id: 'part-1',
+    display_name: 'Part 1',
+    metadata: {
+      source_images: [
+        { filename: 'base.png', image_id: 'base-id', overlay: false },
+        { filename: 'assigned.png', image_id: 'assigned-id', overlay: true, overlay_base_image_id: 'base-id' },
+      ],
+    },
+  }];
+  const IMAGES = [
+    { id: 'base-id', filename: 'base.png' },
+    { id: 'assigned-id', filename: 'assigned.png' },
+    { id: 'overlay-id', filename: 'overlay.png' },
+  ];
+  const available = () => within(screen.getByTestId('overlays-unassigned-target'));
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test('clicking an available overlay thumbnail opens the viewer; Escape and close dismiss it', () => {
+    render(<OverlaysTab projectId="p" parts={PARTS} images={IMAGES} />);
+
+    fireEvent.click(screen.getByTestId('view-overlay-thumbnail-overlay-id'));
+    let dialog = screen.getByRole('dialog', { name: 'overlay.png' });
+    expect(within(dialog).getByRole('img', { name: 'overlay.png' })).toHaveAttribute('src', '/api/images/overlay-id/content');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('view-overlay-thumbnail-overlay-id'));
+    dialog = screen.getByRole('dialog', { name: 'overlay.png' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close image viewer' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('view-overlay-thumbnail-overlay-id'));
+    fireEvent.mouseDown(screen.getByRole('dialog', { name: 'overlay.png' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('clicking the filename part of the chip does not open the viewer', () => {
+    render(<OverlaysTab projectId="p" parts={PARTS} images={IMAGES} />);
+    const chip = available().getByRole('button', { name: 'overlay.png' });
+    fireEvent.click(within(chip).getByText('overlay.png'));
+    fireEvent.click(chip);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('only Available overlay images get the viewable thumbnail', () => {
+    const { container } = render(<OverlaysTab projectId="p" parts={PARTS} images={IMAGES} />);
+    expect(container.querySelectorAll('.image-part-chip-thumbnail.is-viewable')).toHaveLength(1);
+    expect(screen.queryByTestId('view-overlay-thumbnail-base-id')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('view-overlay-thumbnail-assigned-id')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('overlay-target-base-id').querySelector('img'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('dragging an available overlay by its thumbnail still assigns it', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) });
+    render(<OverlaysTab projectId="p" parts={PARTS} images={IMAGES} onAssignmentsChanged={jest.fn().mockResolvedValue()} setError={jest.fn()} />);
+
+    fireEvent.dragStart(screen.getByTestId('view-overlay-thumbnail-overlay-id'), { dataTransfer: { setData: jest.fn() } });
+    fireEvent.drop(screen.getByTestId('overlay-target-base-id'));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/projects/p/parts/overlay-assignments', expect.objectContaining({
+      body: JSON.stringify({ overlay_filename: 'overlay.png', overlay_image_id: 'overlay-id', base_filename: 'base.png', base_image_id: 'base-id' }),
+    })));
+    await waitFor(() => expect(available().queryByRole('button', { name: 'overlay.png' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -32,6 +32,10 @@ export function resolveProjectCollectionReadiness(partsState, imagesState) {
     projectPartsAvailable: partsState.loaded,
     projectImagesReady,
     completeProjectCollectionsReady: projectPartsReady && projectImagesReady,
+    // Both collections have loaded at least once. Tabs gated on this stay
+    // mounted (keeping their local UI state) while a background refresh runs
+    // or after one fails; they only show the loading placeholder on first load.
+    completeProjectCollectionsLoaded: partsState.loaded && imagesState.loaded,
     completeProjectCollectionsAvailable: partsState.loaded
       && !partsState.error
       && imagesState.loaded

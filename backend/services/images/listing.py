@@ -20,7 +20,6 @@ from core import models
 from repositories import images as image_repository
 from schemas import images as image_schemas
 from services.errors import ValidationFailedError
-from services.images import metadata as image_metadata_service
 from services.images import pagination as image_pagination_service
 from utils import cache_manager
 from utils.serialization import to_data_instance_schema
@@ -123,17 +122,6 @@ async def list_project_images(
         ]
 
     images = await _fetch_project_images(db, project_id, filters, skip, limit)
-    if images and await image_metadata_service.repair_stale_single_frame_tiff_records(
-        db, images
-    ):
-        cache_manager.invalidate_images(project_id, [image.id for image in images])
-        images = await image_repository.get_data_instances_for_project(
-            db=db,
-            project_id=project_id,
-            skip=skip,
-            limit=limit,
-            **filters.repository_kwargs(),
-        )
 
     response_images = _serialize_listed_images(images or [], filters)
     cache.set(
@@ -189,16 +177,6 @@ async def list_project_image_page(
         db, project_id, filters, limit, decoded_cursor
     )
     page_items = raw_items[:limit]
-    if page_items and (
-        await image_metadata_service.repair_stale_single_frame_tiff_records(
-            db, page_items
-        )
-    ):
-        cache_manager.invalidate_images(project_id, [image.id for image in page_items])
-        raw_items, total = await _fetch_image_page(
-            db, project_id, filters, limit, decoded_cursor
-        )
-        page_items = raw_items[:limit]
     has_more = len(raw_items) > limit
     next_cursor = None
     if has_more and page_items:
@@ -233,19 +211,6 @@ async def get_image_record(
     cached_metadata = cache.get(cache_key)
     if cached_metadata is not None:
         return image_schemas.DataInstance.model_validate(cached_metadata)
-
-    if str(db_image.filename or "").lower().endswith((".tif", ".tiff")):
-        repaired_metadata = image_metadata_service.repaired_single_frame_tiff_metadata(
-            (db_image.metadata_json if isinstance(db_image.metadata_json, dict) else {})
-        )
-        if repaired_metadata is not None:
-            return await image_metadata_service.persist_image_metadata(
-                db=db,
-                db_image=db_image,
-                image_id=db_image.id,
-                project_id=db_image.project_id,
-                metadata=repaired_metadata,
-            )
 
     result = to_data_instance_schema(db_image)
     cache.set(
