@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import DataSensitivityBanner from '../DataSensitivityBanner';
+import HexColorField from './HexColorField';
 import {
   DATA_SENSITIVITY_TEXT_MAX_LENGTH,
-  isValidHexColor,
   normalizeDataSensitivity,
 } from '../../features/dataSensitivity/dataSensitivity';
 
@@ -19,13 +19,6 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
   useEffect(() => {
     if (!textFocusedRef.current) setTextDraft(setting.text);
   }, [setting.text]);
-  // The hex box keeps partial typing locally; only valid colors reach config.
-  const [hexDraft, setHexDraft] = useState(setting.color);
-  useEffect(() => {
-    setHexDraft((draft) => (
-      isValidHexColor(draft) && draft.trim().toUpperCase() === setting.color ? draft : setting.color
-    ));
-  }, [setting.color]);
 
   const update = (patch) => {
     setConfig((previous) => ({
@@ -38,7 +31,6 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
     if (textDraft !== setting.text) update({ text: textDraft });
   };
 
-  const hexInvalid = !isValidHexColor(hexDraft);
   const textMissing = setting.enabled && !setting.text.trim();
   const previewText = textDraft.trim();
 
@@ -84,42 +76,15 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
         </p>
       )}
       <label htmlFor="data-sensitivity-color-hex">Banner color</label>
-      <div className="workbench-controls-row">
-        <input
-          type="color"
-          aria-label="Banner color picker"
-          value={setting.color.toLowerCase()}
-          disabled={disabled}
-          onChange={(event) => {
-            const nextColor = event.target.value.toUpperCase();
-            setHexDraft(nextColor);
-            update({ color: nextColor });
-          }}
-        />
-        <input
-          id="data-sensitivity-color-hex"
-          type="text"
-          value={hexDraft}
-          maxLength={7}
-          spellCheck={false}
-          disabled={disabled}
-          aria-invalid={hexInvalid}
-          aria-describedby={hexInvalid ? 'data-sensitivity-color-error' : undefined}
-          onChange={(event) => {
-            const nextValue = event.target.value;
-            setHexDraft(nextValue);
-            if (isValidHexColor(nextValue)) update({ color: nextValue.trim().toUpperCase() });
-          }}
-          onBlur={() => {
-            if (!isValidHexColor(hexDraft)) setHexDraft(setting.color);
-          }}
-        />
-      </div>
-      {hexInvalid && (
-        <p id="data-sensitivity-color-error" className="data-sensitivity-error" role="alert">
-          Enter a hex color like #RRGGBB.
-        </p>
-      )}
+      <HexColorField
+        value={setting.color}
+        onChange={(color) => update({ color })}
+        disabled={disabled}
+        pickerLabel="Banner color picker"
+        hexId="data-sensitivity-color-hex"
+        errorId="data-sensitivity-color-error"
+        uppercase
+      />
       {previewText && (
         <div className="data-sensitivity-preview" aria-label="Data sensitivity preview">
           <span className="muted">Preview</span>

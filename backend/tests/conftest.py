@@ -252,3 +252,29 @@ def auth_headers():
         "X-User-Id": "test@example.com",
         "X-User-Groups": '["admin-group", "data-scientists"]',
     }
+
+
+@pytest.fixture
+def small_dataset(tmp_path, monkeypatch):
+    """Swap in a 6-file copy of the dataset (both modalities) for fast tests."""
+    from services.inspection import default_dataset
+
+    root = tmp_path / default_dataset.DATASET_NAME
+    source = default_dataset.DATASET_ROOT
+    picks = [
+        "optical_AB/0A1234_17760704_001_A_optical.jpg",
+        "optical_AB/0A1234_17760704_001_B_optical.jpg",
+        "optical_CDEF/0A1234_17760704_002_C_optical.jpg",
+        "acoustic_FIE_AB/0A1234_17760704_001_A_acoustic_FIE.jpg",
+        "acoustic_FIE_CDEF/0A1234_17760704_002_C_acoustic_FIE.jpg",
+        "acoustic_FIE_CDEF/0A1234_17760704_003_F_acoustic_FIE.jpg",
+    ]
+    for relative in picks:
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((source / relative).read_bytes())
+    (root / "regex.txt").write_text((source / "regex.txt").read_text())
+    monkeypatch.setattr(default_dataset, "DATASET_ROOT", root)
+    default_dataset.clear_cache()
+    yield root
+    default_dataset.clear_cache()

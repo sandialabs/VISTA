@@ -4,23 +4,7 @@ exports[`normalizeProjectConfiguration characterization normalizes a missing con
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },
@@ -106,23 +90,7 @@ exports[`normalizeProjectConfiguration characterization normalizes invalid value
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },
@@ -145,23 +113,7 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },
@@ -186,23 +138,7 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
   \\"1\\": 2,
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },
@@ -225,23 +161,7 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },
@@ -264,23 +184,7 @@ exports[`normalizeProjectConfiguration characterization normalizes non-object in
 "{
   \\"image_modalities\\": [],
   \\"part_views\\": [],
-  \\"defect_types\\": [
-    {
-      \\"name\\": \\"DefectType1\\",
-      \\"color\\": \\"#ef4444\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType2\\",
-      \\"color\\": \\"#f59e0b\\",
-      \\"definition\\": \\"\\"
-    },
-    {
-      \\"name\\": \\"DefectType3\\",
-      \\"color\\": \\"#3b82f6\\",
-      \\"definition\\": \\"\\"
-    }
-  ],
+  \\"defect_types\\": [],
   \\"display_settings\\": {
     \\"inspection_tile_max_columns\\": 8
   },

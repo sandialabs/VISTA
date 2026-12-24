@@ -85,6 +85,60 @@ async def list_active_project_images_by_filename(
     return list(result.scalars().all())
 
 
+async def list_active_project_filenames(
+    db: AsyncSession,
+    project_id: uuid.UUID,
+    filenames: list[str],
+) -> set[str]:
+    """Return which of ``filenames`` already exist as non-deleted project images."""
+    if not filenames:
+        return set()
+    result = await db.execute(
+        select(models.DataInstance.filename)
+        .where(
+            models.DataInstance.project_id == project_id,
+            models.DataInstance.filename.in_(filenames),
+            models.DataInstance.deleted_at.is_(None),
+        )
+        .distinct()
+    )
+    return set(result.scalars().all())
+
+
+async def list_project_rows_by_object_keys(
+    db: AsyncSession,
+    project_id: uuid.UUID,
+    object_storage_keys: list[str],
+) -> dict[str, str]:
+    """Map existing ``object_storage_key`` values to their row state.
+
+    States: ``"active"``, ``"deleted"`` (soft-deleted, restorable) or
+    ``"purged"`` (storage removed, not restorable). Deleted rows are included
+    because storage keys stay unique forever.
+    """
+    if not object_storage_keys:
+        return {}
+    result = await db.execute(
+        select(
+            models.DataInstance.object_storage_key,
+            models.DataInstance.deleted_at,
+            models.DataInstance.storage_deleted,
+        ).where(
+            models.DataInstance.project_id == project_id,
+            models.DataInstance.object_storage_key.in_(object_storage_keys),
+        )
+    )
+    states = {}
+    for key, deleted_at, storage_deleted in result.all():
+        if deleted_at is None and not storage_deleted:
+            states[key] = "active"
+        elif storage_deleted:
+            states[key] = "purged"
+        else:
+            states[key] = "deleted"
+    return states
+
+
 # Backwards-compatible alias used by dependencies/get_image_or_403
 async def get_image(
     db: AsyncSession, image_id: uuid.UUID

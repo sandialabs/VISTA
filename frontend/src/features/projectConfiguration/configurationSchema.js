@@ -27,7 +27,6 @@ import {
 export const INSPECTION_TILE_MAX_COLUMNS_MIN = 1;
 export const INSPECTION_TILE_MAX_COLUMNS_MAX = 64;
 const DEFAULT_INSPECTION_TILE_MAX_COLUMNS = 8;
-const DEFAULT_DEFECT_TYPE_COLORS = ['#ef4444', '#f59e0b', '#3b82f6'];
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 // Sections removed from VISTA. Configurations stored or exported by older
@@ -160,12 +159,30 @@ function findDuplicates(values) {
   return values.filter((value, index) => values.indexOf(value) !== index);
 }
 
-function getDefaultDefectTypes() {
-  return DEFAULT_DEFECT_TYPE_COLORS.map((color, index) => ({
-    name: `DefectType${index + 1}`,
-    color,
-    definition: '',
-  }));
+// Distinct colors offered to newly added defect types, in order.
+export const DEFECT_TYPE_COLOR_PALETTE = Object.freeze([
+  '#ef4444', // red
+  '#f59e0b', // amber
+  '#3b82f6', // blue
+  '#10b981', // emerald
+  '#8b5cf6', // violet
+  '#ec4899', // pink
+  '#06b6d4', // cyan
+  '#84cc16', // lime
+  '#f97316', // orange
+  '#6366f1', // indigo
+]);
+
+// Color for a newly added defect type: the first palette color not already
+// used (case-insensitive); once every color is used, cycle through the palette.
+// Users may still pick any color, including one already in use.
+export function getNextDefectTypeColor(defectTypes) {
+  const list = Array.isArray(defectTypes) ? defectTypes : [];
+  const used = new Set(list.map((defectType) => normalizeLower(
+    typeof defectType?.color === 'string' ? defectType.color : '',
+  )));
+  const unused = DEFECT_TYPE_COLOR_PALETTE.find((color) => !used.has(color));
+  return unused || DEFECT_TYPE_COLOR_PALETTE[list.length % DEFECT_TYPE_COLOR_PALETTE.length];
 }
 
 function validateModalities(value) {
@@ -253,7 +270,8 @@ export const CONFIGURATION_SECTIONS = Object.freeze({
   part_views: { default: [], validate: validatePartViews },
   defect_types: {
     default: [],
-    normalize: (value) => (Array.isArray(value) ? value : getDefaultDefectTypes()),
+    // No default defect types: missing or malformed lists become empty.
+    normalize: (value) => (Array.isArray(value) ? value : []),
     validate: validateDefectTypes,
   },
   display_settings: { default: DEFAULT_DISPLAY_SETTINGS, normalize: normalizeDisplaySettings },

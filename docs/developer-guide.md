@@ -277,7 +277,7 @@ User Request → Frontend (React)
 - Header-based authentication via reverse proxy
 - Validates `X-User-Email` and `X-Proxy-Secret` headers
 - Group-based access control for projects
-- Human-only endpoints use `require_authenticated_user`, which rejects `Authorization: Bearer` API keys; this covers API-key and user administration, destructive project operations, database settings, and `POST /api/projects/{project_id}/load-test-data` (fixture seeding)
+- Human-only endpoints use `require_authenticated_user`, which rejects `Authorization: Bearer` API keys; this covers API-key and user administration, destructive project operations, database settings, and `POST /api/projects/{project_id}/load-test-data` (fixture seeding). `GET /api/test-data/manifest` and `GET /api/test-data/download` (the default dataset zip) use `get_current_user`, so any signed-in user, including API keys, can read them without a project
 
 **User Roles:**
 - Each access group member has one role in that group: Administrator, Engineer (the default when no role is assigned), Technologist, Operator or Viewer. Roles map to capabilities in `backend/core/roles.py`; code checks capabilities, never role names.
@@ -925,8 +925,9 @@ must be updated:
   `inspection_workbench.all_projects_interface_layout_default` on the saving
   project, applies to every project; the newest one wins, and a project's own
   default still takes precedence.
-- Configuration clone works between any two projects. Default defect type names
-  are `DefectType1..N`.
+- Configuration clone works between any two projects. Projects start with no
+  defect types (`defect_types: []`); new entries get the next unused color from
+  `DEFECT_TYPE_COLOR_PALETTE` (`configurationSchema.js`).
 - Uploads reject `.npy`, `.npz`, `.inspiro` and `.nsipro` files and multi-frame
   TIFF stacks (`backend/services/images/upload_rules.py`).
 

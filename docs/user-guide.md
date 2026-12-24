@@ -251,12 +251,49 @@ with `camera` typed under the second group gives
 **Load Files from S3**, **Associate Metadata**, **Metadata (Optional JSON)**
 and **Import Data** (project bundle import) are in the collapsible **Advanced
 Settings** menu below Metadata extraction. It opens automatically while one of these
-is in use. **Upload Images** and **Load Test Data** are always visible.
+is in use. **Upload Images**, **Load Test Data** and **Download Test Data (.zip)**
+are always visible.
 
 Manually entered JSON is merged with extracted metadata; manual values win
 when the same key appears in both.
 
 Project bundle **export** is on its own **Project Data → Export Data** tab.
+
+#### Built-in test dataset
+
+VISTA ships a demo inspection dataset, `VISTA_default_dataset`: 1080 JPEG
+images of drawing `0A1234`, lot `17760704`, serials `001`-`090`, sides `A`-`F`,
+in two modalities (optical, and acoustic with scan `FIE`).
+
+- **Load Test Data** adds the whole dataset to the current project. The
+  progress bar under the buttons shows how much has loaded, and **Cancel** stops
+  the load; images already loaded stay. Clicking it again skips images
+  already in the project, so it also finishes an interrupted load. Test images
+  you deleted are not re-created; restore them from **Recently Deleted**
+  (permanently deleted ones stay removed). Every image
+  gets its filename metadata (below). Images are not assigned to parts; use
+  **Images to Parts** for that.
+- **Download Test Data (.zip)** saves `VISTA_default_dataset.zip`. Any signed-in
+  user can download it, without a project. The zip keeps the four folders
+  `optical_AB`, `optical_CDEF`, `acoustic_FIE_AB` and `acoustic_FIE_CDEF`.
+
+Filenames follow `<drawing>_<lot>_<serial>_<side>_<modality>[_<scan>].jpg`:
+
+| Filename | Metadata |
+|---|---|
+| `0A1234_17760704_001_A_optical.jpg` | drawing `0A1234`, lot `17760704`, serial `001`, side `A`, modality `optical` |
+| `0A1234_17760704_001_A_acoustic_FIE.jpg` | the same, with modality `acoustic` and scan `FIE` |
+
+To try metadata extraction yourself, unzip the download and drag the images
+into **Upload Images**. Then, under **Metadata extraction**, choose **Regex**
+and enter:
+
+```text
+^(?<drawing>[^_]+)_(?<lot>[^_]+)_(?<serial>[^_]+)_(?<side>[^_]+)_(?<modality>[^_]+)(?:_(?<scan>[^_]+))?$
+```
+
+Upload then applies the same keys Load Test Data does. The same expression works in the
+Metadata Manager's advanced extract and in Images to Parts grouping.
 
 ### Viewing Images
 

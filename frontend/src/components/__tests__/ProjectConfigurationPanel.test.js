@@ -2,6 +2,13 @@ import React, { createRef } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProjectConfigurationPanel from '../ProjectConfigurationPanel';
 
+// Defect type text fields save when they lose focus, like a user leaving the field.
+function commitText(element, value) {
+  fireEvent.focus(element);
+  fireEvent.change(element, { target: { value } });
+  fireEvent.blur(element);
+}
+
 jest.setTimeout(10000);
 
 const syntheticUsers = ['basic', 'intermediate', 'advanced'];
@@ -825,7 +832,7 @@ describe('ProjectConfigurationPanel', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Defect type definition 1')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Autosaved thermal' } });
+    commitText(screen.getByLabelText('Defect type definition 1'), 'Autosaved thermal');
     expect(screen.getByText('Unsaved changes will autosave shortly.')).toBeInTheDocument();
 
     act(() => {
@@ -844,6 +851,32 @@ describe('ProjectConfigurationPanel', () => {
     expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
   });
 
+  test('does not autosave defect type edits until the field loses focus', async () => {
+    jest.useFakeTimers();
+    const config = makeConfig('basic');
+    mockFetch(config);
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+
+    await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
+    const name = screen.getByLabelText('Defect type name 1');
+    fireEvent.focus(name);
+    fireEvent.change(name, { target: { value: 'Still typing' } });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(screen.queryByText('Unsaved changes will autosave shortly.')).not.toBeInTheDocument();
+    expect(configurationPutCalls()).toHaveLength(0);
+
+    fireEvent.blur(name);
+    expect(screen.getByText('Unsaved changes will autosave shortly.')).toBeInTheDocument();
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    await waitFor(() => expect(configurationPutCalls()).toHaveLength(1));
+    expect(JSON.parse(configurationPutCalls()[0][1].body).config.defect_types[0].name).toBe('Still typing');
+    expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
+  });
+
   test('flushes pending autosave immediately for callers that must wait before leaving the tab', async () => {
     jest.useFakeTimers();
     const config = makeConfig('basic');
@@ -853,9 +886,7 @@ describe('ProjectConfigurationPanel', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Defect type definition 1')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Defect type definition 1'), {
-      target: { value: 'Flush before tab navigation' },
-    });
+    commitText(screen.getByLabelText('Defect type definition 1'), 'Flush before tab navigation');
     expect(autosaveRef.current.hasPendingAutosave()).toBe(true);
 
     let saved = false;
@@ -882,9 +913,9 @@ describe('ProjectConfigurationPanel', () => {
     await waitFor(() => expect(screen.getByTestId('configuration-sections-grid')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Defect type name 1'), { target: { value: 'Crack' } });
-    fireEvent.change(screen.getByLabelText('Defect type color 1'), { target: { value: '#123abc' } });
-    fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'Linear fracture' } });
+    commitText(screen.getByLabelText('Defect type name 1'), 'Crack');
+    commitText(screen.getByLabelText('Defect type color 1'), '#123abc');
+    commitText(screen.getByLabelText('Defect type definition 1'), 'Linear fracture');
 
     fireEvent.change(screen.getByLabelText('Maximum inspection images per row'), { target: { value: '12' } });
 
@@ -958,19 +989,18 @@ describe('ProjectConfigurationPanel', () => {
   });
 
   describe('default defect types', () => {
-    test('prepopulates default defect types when configuration has no defect type list', async () => {
+    test('shows no defect types and only the Add button when configuration has no defect type list', async () => {
       const config = makeConfig('basic');
       delete config.defect_types;
       mockFetch(config);
 
       render(<ProjectConfigurationPanel projectId="proj-1" />);
 
-      await waitFor(() => {
-        expect(screen.getByDisplayValue('DefectType1')).toBeInTheDocument();
-      });
-      expect(screen.getByDisplayValue('DefectType2')).toBeInTheDocument();
-      expect(screen.getByDisplayValue('DefectType3')).toBeInTheDocument();
-      expect(screen.queryByDisplayValue('DefectType1_PT1')).not.toBeInTheDocument();
+      const section = await screen.findByRole('region', { name: 'Defect types' });
+      expect(within(section).getByText('No defect types configured yet.')).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: 'Add Defect Type' })).toBeEnabled();
+      expect(within(section).queryByLabelText('Defect type name 1')).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('DefectType1')).not.toBeInTheDocument();
     });
 
     test('preserves an explicitly empty defect type list', async () => {
@@ -983,6 +1013,34 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.getByText('No defect types configured yet.')).toBeInTheDocument();
       });
       expect(screen.queryByDisplayValue('DefectType1')).not.toBeInTheDocument();
+    });
+
+    test('gives each added defect type the next unused palette color and allows shared colors', async () => {
+      const config = { ...makeConfig('basic'), defect_types: [] };
+      mockFetch(config);
+
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+
+      const addButton = await screen.findByRole('button', { name: 'Add Defect Type' });
+      fireEvent.click(addButton);
+      commitText(screen.getByLabelText('Defect type name 1'), 'Crack');
+      fireEvent.click(addButton);
+      commitText(screen.getByLabelText('Defect type name 2'), 'Dent');
+
+      expect(screen.getByLabelText('Defect type color 1')).toHaveValue('#ef4444');
+      expect(screen.getByLabelText('Defect type color 2')).toHaveValue('#f59e0b');
+      expect(screen.getByLabelText('Defect type color picker 2')).toHaveValue('#f59e0b');
+
+      // Two defect types may share a color.
+      fireEvent.change(screen.getByLabelText('Defect type color picker 2'), { target: { value: '#ef4444' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+
+      await waitFor(() => expect(configurationPutCalls().length).toBeGreaterThan(0));
+      const savedConfig = JSON.parse(configurationPutCalls().at(-1)[1].body).config;
+      expect(savedConfig.defect_types).toEqual([
+        { name: 'Crack', color: '#ef4444', definition: '' },
+        { name: 'Dent', color: '#ef4444', definition: '' },
+      ]);
     });
   });
 
@@ -1023,15 +1081,9 @@ describe('ProjectConfigurationPanel', () => {
         await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
 
         fireEvent.click(screen.getByRole('button', { name: 'Add Defect Type' }));
-        fireEvent.change(screen.getByLabelText(`Defect type name ${config.defect_types.length + 1}`), {
-          target: { value: `Escalated ${syntheticUser}` },
-        });
-        fireEvent.change(screen.getByLabelText(`Defect type color ${config.defect_types.length + 1}`), {
-          target: { value: '#22c55e' },
-        });
-        fireEvent.change(screen.getByLabelText(`Defect type definition ${config.defect_types.length + 1}`), {
-          target: { value: 'Added during synthetic edit workflow' },
-        });
+        commitText(screen.getByLabelText(`Defect type name ${config.defect_types.length + 1}`), `Escalated ${syntheticUser}`);
+        commitText(screen.getByLabelText(`Defect type color ${config.defect_types.length + 1}`), '#22c55e');
+        commitText(screen.getByLabelText(`Defect type definition ${config.defect_types.length + 1}`), 'Added during synthetic edit workflow');
 
         fireEvent.click(screen.getByLabelText('Remove defect type 1'));
         fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
@@ -1051,12 +1103,14 @@ describe('ProjectConfigurationPanel', () => {
       test(`blocks save and shows validation errors for ${syntheticUser} synthetic user`, async () => {
         const config = makeConfig(syntheticUser);
         config.part_views[0].required_modalities = ['nonexistent_modality'];
+        // The color field never writes an invalid color, but a stored one is still rejected.
+        config.defect_types[0].color = 'red';
         mockFetch(config);
 
         render(<ProjectConfigurationPanel projectId="proj-1" />);
 
         await waitFor(() => expect(screen.getByLabelText('Defect type color 1')).toBeInTheDocument());
-        fireEvent.change(screen.getByLabelText('Defect type color 1'), { target: { value: 'red' } });
+        commitText(screen.getByLabelText('Defect type name 1'), 'Renamed');
         const putCallsBefore = global.fetch.mock.calls.filter(
           ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
         ).length;
@@ -1085,12 +1139,8 @@ describe('ProjectConfigurationPanel', () => {
         await waitFor(() => expect(screen.getByLabelText('Defect type name 1')).toBeInTheDocument());
 
         fireEvent.click(screen.getByRole('button', { name: 'Add Defect Type' }));
-        fireEvent.change(screen.getByLabelText(`Defect type name ${config.defect_types.length + 1}`), {
-          target: { value: 'Defect 1' },
-        });
-        fireEvent.change(screen.getByLabelText(`Defect type color ${config.defect_types.length + 1}`), {
-          target: { value: '#22c55e' },
-        });
+        commitText(screen.getByLabelText(`Defect type name ${config.defect_types.length + 1}`), 'Defect 1');
+        commitText(screen.getByLabelText(`Defect type color ${config.defect_types.length + 1}`), '#22c55e');
 
         const putCallsBefore = global.fetch.mock.calls.filter(
           ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
@@ -1365,7 +1415,7 @@ describe('ProjectConfigurationPanel', () => {
         expect(screen.getByRole('tab', { name: 'Calibration' })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: 'NCR Configuration' })).toBeInTheDocument();
 
-        fireEvent.change(screen.getByLabelText('Defect type definition 1'), { target: { value: 'edited after copy' } });
+        commitText(screen.getByLabelText('Defect type definition 1'), 'edited after copy');
         fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
         await waitFor(() => expect(configurationPutCalls().length).toBeGreaterThan(0));
         const savedConfig = JSON.parse(configurationPutCalls().at(-1)[1].body).config;

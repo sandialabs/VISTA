@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import { getNextDefectTypeColor } from './configurationSchema';
+
 // Builds the stable set of defect type mutation callbacks that the
 // configuration panel passes into its subtab markup. Depends only on setConfig,
 // so the returned callbacks keep a stable identity across renders.
@@ -10,7 +12,7 @@ export function useConfigEntryMutations(setConfig) {
         ...previous,
         defect_types: [
           ...previous.defect_types,
-          { name: '', color: '#ef4444', definition: '' },
+          { name: '', color: getNextDefectTypeColor(previous.defect_types), definition: '' },
         ],
       }));
     };

@@ -15,6 +15,8 @@ import {
   importProjectS3ObjectsResponse,
   listProjectS3ObjectsResponse,
   loadProjectTestData,
+  fetchTestDataManifest,
+  fetchTestDataZipResponse,
   fetchProjectReviewStatus,
   runProjectIngest,
   unarchiveProject,
@@ -198,6 +200,29 @@ describe('project API helpers', () => {
     expect(global.fetch).toHaveBeenNthCalledWith(2, '/api/projects/project%2Fid/load-test-data?fixture=nist-cocr', expect.objectContaining({
       method: 'POST',
     }));
+  });
+
+  test('passes test-data batch offset and limit, including offset 0', async () => {
+    global.fetch = jest.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }));
+
+    await loadProjectTestData('p', { offset: 0, limit: 50 });
+    await loadProjectTestData('p', { offset: 100, limit: 50, fixture: 'default' });
+
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/projects/p/load-test-data?offset=0&limit=50');
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/projects/p/load-test-data?fixture=default&offset=100&limit=50');
+  });
+
+  test('fetches the test-data manifest and raw zip response without a project', async () => {
+    const manifest = { total: 2, total_bytes: 10, files: [] };
+    const response = { ok: true, status: 200, json: async () => manifest };
+    global.fetch = jest.fn(() => Promise.resolve(response));
+
+    await expect(fetchTestDataManifest()).resolves.toEqual(manifest);
+    await expect(fetchTestDataZipResponse()).resolves.toBe(response);
+
+    expect(global.fetch.mock.calls[0][0]).toBe('/api/test-data/manifest');
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/test-data/download');
+    expect(global.fetch.mock.calls[1][1]?.method).toBeUndefined();
   });
 
   test('fetches project configuration', async () => {

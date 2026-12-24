@@ -156,17 +156,27 @@ def test_dashboard_listing_has_no_project_type_and_ignores_filter(client):
 # --- Configuration -----------------------------------------------------------
 
 
-def test_default_defect_type_names_have_no_type_suffix(client):
+def test_new_project_has_no_default_defect_types(client):
     project = _create(client, "defect names")
     response = client.get(
         f"/api/projects/{project['id']}/configuration", headers=HEADERS
     )
     assert response.status_code == 200, response.text
-    assert [defect["name"] for defect in response.json()["config"]["defect_types"]] == [
-        "DefectType1",
-        "DefectType2",
-        "DefectType3",
+    assert response.json()["config"]["defect_types"] == []
+
+
+def test_defect_types_may_share_a_color(client):
+    project = _create(client, "shared colors")
+    url = f"/api/projects/{project['id']}/configuration"
+    config = client.get(url, headers=HEADERS).json()["config"]
+    config["defect_types"] = [
+        {"name": "Crack", "color": "#ef4444", "definition": ""},
+        {"name": "Dent", "color": "#ef4444", "definition": ""},
     ]
+    saved = client.put(url, json={"config": config}, headers=HEADERS)
+    assert saved.status_code == 200, saved.text
+    reloaded = client.get(url, headers=HEADERS).json()["config"]
+    assert [d["color"] for d in reloaded["defect_types"]] == ["#ef4444", "#ef4444"]
 
 
 def test_all_projects_layout_default_applies_to_other_projects(client):

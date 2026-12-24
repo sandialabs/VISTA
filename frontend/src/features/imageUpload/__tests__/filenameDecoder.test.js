@@ -87,3 +87,34 @@ describe('buildFilenameDecoder', () => {
     expect(countUnmatched(buildFilenameDecoder(DEFAULT_DECODER_CONFIG), ['a.png'])).toBe(0);
   });
 });
+
+describe('VISTA default dataset filenames (documented in docs/user-guide.md)', () => {
+  // Same expression as test/data/VISTA_default_dataset/regex.txt, in JS named-group syntax.
+  const DATASET_REGEX = '^(?<drawing>[^_]+)_(?<lot>[^_]+)_(?<serial>[^_]+)_(?<side>[^_]+)_(?<modality>[^_]+)(?:_(?<scan>[^_]+))?$';
+  const decoder = buildFilenameDecoder({ ...DEFAULT_DECODER_CONFIG, method: 'regex', regex: DATASET_REGEX });
+
+  test('optical filenames decode without a scan key', () => {
+    expect(decoder.isValid).toBe(true);
+    expect(decoder.extractMetadata('0A1234_17760704_001_A_optical.jpg')).toEqual({
+      drawing: '0A1234', lot: '17760704', serial: '001', side: 'A', modality: 'optical',
+    });
+  });
+
+  test('acoustic filenames decode with scan', () => {
+    expect(decoder.extractMetadata('0A1234_17760704_090_F_acoustic_FIE.jpg')).toEqual({
+      drawing: '0A1234', lot: '17760704', serial: '090', side: 'F', modality: 'acoustic', scan: 'FIE',
+    });
+  });
+
+  test('the documented regex matches the backend regex.txt', () => {
+    // eslint-disable-next-line global-require
+    const fs = require('fs');
+    // eslint-disable-next-line global-require
+    const path = require('path');
+    const backend = fs.readFileSync(
+      path.resolve(__dirname, '../../../../../test/data/VISTA_default_dataset/regex.txt'),
+      'utf8',
+    ).trim();
+    expect(backend.replace(/\(\?P</g, '(?<')).toBe(DATASET_REGEX);
+  });
+});

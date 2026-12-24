@@ -196,6 +196,17 @@ async def _run_ingest_transaction(*, db, project_id, payload, user_email):
     return run
 
 
+def empty_ingest_result(project_id: uuid.UUID) -> dict:
+    """Return the ``bulk_ingest_project_parts`` result for an empty payload."""
+    return {
+        "project_id": project_id,
+        "counters": _initial_counters(
+            inspection_part_schemas.InspectionBulkIngestPayload()
+        ),
+        "discrepancies": [],
+    }
+
+
 async def bulk_ingest_project_parts(
     *,
     db,

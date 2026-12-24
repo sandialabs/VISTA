@@ -53,12 +53,29 @@ export function importProjectS3ObjectsResponse(projectId, payload, options = {})
   });
 }
 
-export function loadProjectTestData(projectId, { fixture } = {}, options = {}) {
-  const query = fixture ? `?fixture=${encodeURIComponent(fixture)}` : '';
+// Loads the built-in default dataset. Pass offset/limit to load one ordered
+// slice of the dataset manifest (see fetchTestDataManifest) so callers can
+// report progress; omit both to load the whole dataset in one request.
+export function loadProjectTestData(projectId, { fixture, offset, limit } = {}, options = {}) {
+  const params = new URLSearchParams();
+  if (fixture) params.set('fixture', fixture);
+  if (offset !== undefined && offset !== null) params.set('offset', String(offset));
+  if (limit !== undefined && limit !== null) params.set('limit', String(limit));
+  const query = params.toString() ? `?${params.toString()}` : '';
   return apiJson(`/api/projects/${encodePathSegment(projectId)}/load-test-data${query}`, {
     ...options,
     method: 'POST',
   });
+}
+
+// Ordered file list and sizes of the built-in default dataset.
+export function fetchTestDataManifest(options = {}) {
+  return apiJson('/api/test-data/manifest', options);
+}
+
+// Raw Response: the caller streams the zip into a Blob for download.
+export function fetchTestDataZipResponse(options = {}) {
+  return apiFetch('/api/test-data/download', options);
 }
 
 export function fetchProjectConfiguration(projectId, options = {}) {

@@ -46,6 +46,7 @@ from routers import (
     projects,
     reviews,
     roles,
+    test_data,
     users,
 )
 from services.errors import ServiceError
@@ -387,6 +388,7 @@ def create_app() -> FastAPI:
     api_router.include_router(dashboard_settings.router)
     api_router.include_router(folders.router)
     api_router.include_router(roles.router)
+    api_router.include_router(test_data.router)
 
     # Add health check endpoint (no auth required)
     @app.get("/api/health")

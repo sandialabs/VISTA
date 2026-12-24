@@ -6,8 +6,11 @@ import asyncio
 import logging
 import mimetypes
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+
+from sqlalchemy.exc import IntegrityError
 
 from core.config import settings
 from repositories import images as image_repository
@@ -80,22 +83,49 @@ async def _upload_fixture_object(
     return bool(uploaded)
 
 
-async def create_test_image_if_missing(
+async def existing_filenames(
+    *, db, project_id: uuid.UUID, filenames: list[str]
+) -> set[str]:
+    """Return which fixture filenames already exist as active project images."""
+    return await image_repository.list_active_project_filenames(
+        db=db, project_id=project_id, filenames=filenames
+    )
+
+
+async def existing_fixture_rows(
+    *, db, project_id: uuid.UUID, object_storage_keys: list[str]
+) -> dict[str, str]:
+    """Map fixture storage keys that already have a row to its state.
+
+    States are ``"active"``, ``"deleted"`` (restorable) and ``"purged"``.
+    """
+    return await image_repository.list_project_rows_by_object_keys(
+        db=db, project_id=project_id, object_storage_keys=object_storage_keys
+    )
+
+
+@dataclass(frozen=True)
+class PreparedTestImage:
+    """A fixture file whose object is uploaded and metadata inspected."""
+
+    file_path: Path
+    object_storage_key: str
+    content_type: str
+    size_bytes: int
+    metadata: dict
+
+
+async def prepare_test_image(
     *,
-    db,
     project_id: uuid.UUID,
     file_path: Path,
     metadata: dict,
-    user_email: str,
     allow_metadata_only: bool = False,
-) -> tuple[object, bool]:
-    """Return ``(image, created)``; reuse an active image with the same name."""
-    matches = await image_repository.list_active_project_images_by_filename(
-        db=db, project_id=project_id, filename=file_path.name
-    )
-    if matches:
-        return matches[0], False
+) -> PreparedTestImage:
+    """Upload one fixture object and inspect it; no database access.
 
+    Safe to run concurrently for different files.
+    """
     object_storage_key = fixture_object_key(project_id, file_path.name)
     content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
     uploaded = await _upload_fixture_object(
@@ -104,17 +134,53 @@ async def create_test_image_if_missing(
     metadata = await with_inspected_metadata(file_path, content_type, metadata)
     if not uploaded:
         metadata = {**metadata, **METADATA_ONLY_PATCH}
-    image = await image_repository.create_data_instance(
+    return PreparedTestImage(
+        file_path=file_path,
+        object_storage_key=object_storage_key,
+        content_type=content_type,
+        size_bytes=file_path.stat().st_size,
+        metadata=metadata,
+    )
+
+
+async def create_prepared_test_image(
+    *, db, project_id: uuid.UUID, prepared: PreparedTestImage, user_email: str
+):
+    """Persist the image row for an uploaded fixture object.
+
+    Returns ``None`` when a concurrent load already created the row: the
+    deterministic ``object_storage_key`` is unique, so the loser of that race
+    gets an ``IntegrityError`` instead of a duplicate image.
+    """
+    try:
+        return await _insert_prepared_image(
+            db=db, project_id=project_id, prepared=prepared, user_email=user_email
+        )
+    except IntegrityError:
+        await db.rollback()
+        rows = await existing_fixture_rows(
+            db=db,
+            project_id=project_id,
+            object_storage_keys=[prepared.object_storage_key],
+        )
+        if rows.get(prepared.object_storage_key) == "active":
+            return None
+        raise
+
+
+async def _insert_prepared_image(
+    *, db, project_id: uuid.UUID, prepared: PreparedTestImage, user_email: str
+):
+    return await image_repository.create_data_instance(
         db=db,
         data_instance=image_schemas.DataInstanceCreate(
             project_id=project_id,
-            filename=file_path.name,
-            object_storage_key=object_storage_key,
-            content_type=content_type,
-            size_bytes=file_path.stat().st_size,
-            metadata=metadata,
+            filename=prepared.file_path.name,
+            object_storage_key=prepared.object_storage_key,
+            content_type=prepared.content_type,
+            size_bytes=prepared.size_bytes,
+            metadata=prepared.metadata,
             uploaded_by_user_id=user_email,
         ),
         created_by=user_email,
     )
-    return image, True

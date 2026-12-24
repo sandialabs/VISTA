@@ -1,0 +1,1 @@
+^(?P<drawing>[^_]+)_(?P<lot>[^_]+)_(?P<serial>[^_]+)_(?P<side>[^_]+)_(?P<modality>[^_]+)(?:_(?P<scan>[^_]+))?$

@@ -493,7 +493,7 @@ describe('ImageUploader', () => {
       expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/metadata'))).toHaveLength(1);
       expect(fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/s3/import'))).toHaveLength(0);
       expect(importButton).toBeDisabled();
-      expect(screen.getByRole('button', { name: /load test data/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^load test data$/i })).toBeDisabled();
       expect(screen.getByRole('button', { name: /upload images/i })).toBeDisabled();
       expect(screen.getByRole('button', { name: /load files from s3/i })).toBeDisabled();
 
@@ -1251,85 +1251,363 @@ describe('ImageUploader', () => {
   });
 
   describe('Load Test Data', () => {
-    test('loads project test data and reports ingest counters', async () => {
-      const imagesCreated = 16;
-      const partsCreated = 0;
-      const payload = {
-        images_created: imagesCreated,
-        ingest: { counters: { parts_created: partsCreated } },
-      };
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => payload,
+    const manifestOf = (count, size = 100) => ({
+      dataset: 'VISTA_default_dataset',
+      total: count,
+      total_bytes: count * size,
+      files: Array.from({ length: count }, (_, index) => ({ path: `optical_AB/f${index}.jpg`, size })),
+    });
+
+    // Routes fetches by URL: manifest -> manifestBody, load-test-data -> batch().
+    function mockTestDataFetch({ manifest = manifestOf(3), batch } = {}) {
+      return jest.spyOn(global, 'fetch').mockImplementation(async (url, init = {}) => {
+        if (String(url).startsWith('/api/test-data/manifest')) {
+          return { ok: true, status: 200, json: async () => manifest };
+        }
+        if (String(url).includes('/load-test-data')) {
+          const params = new URLSearchParams(String(url).split('?')[1] || '');
+          return batch(Number(params.get('offset')), Number(params.get('limit')), init);
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
       });
+    }
+
+    const okBatch = (manifest, createdFor = (n) => n) => async (offset, limit) => {
+      const received = Math.max(0, Math.min(limit, manifest.total - offset));
+      const next = offset + received < manifest.total ? offset + received : null;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          total: manifest.total,
+          offset,
+          next_offset: next,
+          images_received: received,
+          images_created: createdFor(received, offset),
+          bytes_received: received * 100,
+          ingest: { counters: { parts_created: 0 } },
+        }),
+      };
+    };
+
+    test('loads the dataset in manifest batches and reports totals once', async () => {
+      const manifest = manifestOf(120);
+      const fetchSpy = mockTestDataFetch({ manifest, batch: okBatch(manifest) });
       const { props } = renderUploader();
 
-      fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
       expect(screen.getByRole('button', { name: /loading test data/i })).toBeDisabled();
 
-      await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledWith(
-          '/api/projects/proj-1/load-test-data',
-          expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
-        );
+      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent('Loaded 120 new test images.');
+      expect(screen.getByTestId('load-test-data-result')).not.toHaveTextContent('parts');
+      const loadCalls = fetchSpy.mock.calls.filter(([url]) => String(url).includes('/load-test-data'));
+      expect(loadCalls.map(([url]) => url)).toEqual([
+        '/api/projects/proj-1/load-test-data?offset=0&limit=50',
+        '/api/projects/proj-1/load-test-data?offset=50&limit=50',
+        '/api/projects/proj-1/load-test-data?offset=100&limit=50',
+      ]);
+      loadCalls.forEach(([, init]) => {
+        expect(init).toEqual(expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }));
       });
-      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent(
-        `Loaded ${imagesCreated} new test images`
-      );
+      expect(props.onUploadComplete).toHaveBeenCalledTimes(1);
       expect(props.onUploadComplete).toHaveBeenCalledWith(
-        payload,
-        expect.objectContaining({ source: 'test_data', confirmedSucceeded: imagesCreated, payload }),
+        expect.objectContaining({ total: 120, images_received: 120, images_created: 120 }),
+        expect.objectContaining({
+          source: 'test_data',
+          total: 120,
+          confirmedSucceeded: 120,
+          cancelled: false,
+          partsMayHaveChanged: false,
+        }),
       );
       expect(props.setError).toHaveBeenCalledWith(null);
+      await waitFor(() => expect(screen.queryByRole('progressbar', { name: /image upload data progress/i })).not.toBeInTheDocument());
+    });
+
+    test('shows the shared upload progress bar while batches load', async () => {
+      const manifest = manifestOf(100);
+      let releaseSecond;
+      const batch = okBatch(manifest);
+      mockTestDataFetch({
+        manifest,
+        batch: async (offset, limit, init) => {
+          if (offset === 50) await new Promise((resolve) => { releaseSecond = resolve; });
+          return batch(offset, limit, init);
+        },
+      });
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+      const bar = await screen.findByRole('progressbar', { name: /image upload data progress/i });
+      await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '50'));
+      expect(screen.getByText(/4\.88 KB \/ 9\.77 KB uploaded/)).toBeInTheDocument();
+
+      await waitFor(() => expect(releaseSecond).toEqual(expect.any(Function)));
+      releaseSecond();
+      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent('Loaded 100 new test images.');
+    });
+
+    test('reports images already in the project on a repeat load', async () => {
+      const manifest = manifestOf(4);
+      mockTestDataFetch({ manifest, batch: okBatch(manifest, () => 0) });
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+
+      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent(
+        'Loaded 0 new test images (4 already in the project).',
+      );
     });
 
     test('keeps loading state until test data refresh completes', async () => {
-      const payload = {
-        images_created: 16,
-        ingest: { counters: { parts_created: 0 } },
-      };
-      jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        json: async () => payload,
-      });
+      const manifest = manifestOf(3);
+      mockTestDataFetch({ manifest, batch: okBatch(manifest) });
       let resolveRefresh;
       const onUploadComplete = jest.fn(() => new Promise((resolve) => {
         resolveRefresh = resolve;
       }));
 
       renderUploader({ onUploadComplete });
-      fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
 
       await waitFor(() => expect(onUploadComplete).toHaveBeenCalledWith(
-        payload,
-        expect.objectContaining({ source: 'test_data', confirmedSucceeded: 16, payload }),
+        expect.objectContaining({ images_created: 3 }),
+        expect.objectContaining({ source: 'test_data', confirmedSucceeded: 3 }),
       ));
       expect(screen.getByRole('button', { name: /loading test data/i })).toBeDisabled();
 
       resolveRefresh();
 
-      await waitFor(() => expect(screen.getByRole('button', { name: /load test data/i })).not.toBeDisabled());
+      await waitFor(() => expect(screen.getByRole('button', { name: /^load test data$/i })).not.toBeDisabled());
     });
 
-    test('surfaces backend detail when test data loading fails', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+    test('Cancel stops between batches and keeps finished batches', async () => {
+      const manifest = manifestOf(150);
+      const batch = okBatch(manifest);
+      mockTestDataFetch({
+        manifest,
+        batch: (offset, limit, init) => {
+          if (offset === 0) return batch(offset, limit, init);
+          return new Promise((resolve, reject) => {
+            init.signal.addEventListener('abort', () => {
+              const error = new Error('aborted');
+              error.name = 'AbortError';
+              reject(error);
+            });
+          });
+        },
+      });
+      const { props } = renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+      const bar = await screen.findByRole('progressbar', { name: /image upload data progress/i });
+      await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '33'));
+      fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+
+      await waitFor(() => expect(props.setError).toHaveBeenCalledWith(
+        expect.stringMatching(/Test data load cancelled: 50 of 150 images loaded \(50 new\)/),
+      ));
+      expect(props.onUploadComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ images_received: 50 }),
+        expect.objectContaining({ cancelled: true, requiresAuthoritativeReconciliation: true, notStarted: 100 }),
+      );
+      expect(screen.queryByTestId('load-test-data-result')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: /^load test data$/i })).not.toBeDisabled());
+      expect(screen.queryByRole('progressbar', { name: /image upload data progress/i })).not.toBeInTheDocument();
+    });
+
+    test('surfaces backend detail when the manifest is missing', async () => {
+      jest.spyOn(global, 'fetch').mockResolvedValue({
         ok: false,
         status: 404,
         json: async () => ({ detail: 'Image test data not found' }),
       });
 
       const { props } = renderUploader();
-      fireEvent.click(screen.getByRole('button', { name: /load test data/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
 
       await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledWith(
-          '/api/projects/proj-1/load-test-data',
-          expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
-        );
+        expect(props.setError).toHaveBeenCalledWith('Failed to load test data. Image test data not found');
       });
-      expect(props.setError).toHaveBeenCalledWith('Failed to load test data. Image test data not found');
+      expect(props.onUploadComplete).not.toHaveBeenCalled();
     });
 
+    test('reports partial progress when a later batch fails', async () => {
+      const manifest = manifestOf(80);
+      const batch = okBatch(manifest);
+      mockTestDataFetch({
+        manifest,
+        batch: async (offset, limit, init) => (offset === 0
+          ? batch(offset, limit, init)
+          : { ok: false, status: 500, json: async () => ({ detail: 'Failed to upload test data image' }) }),
+      });
+      const { props } = renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+
+      await waitFor(() => expect(props.setError).toHaveBeenCalledWith(
+        'Failed to load test data. Failed to upload test data image 50 of 80 images were loaded; click Load Test Data again to finish.',
+      ));
+      expect(props.onUploadComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ images_received: 50 }),
+        expect.objectContaining({ requiresAuthoritativeReconciliation: true }),
+      );
+      expect(screen.queryByTestId('load-test-data-result')).not.toBeInTheDocument();
+    });
+
+    test('explains deleted test images that were not re-created', async () => {
+      const manifest = manifestOf(5);
+      mockTestDataFetch({
+        manifest,
+        batch: async (offset) => ({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            offset, next_offset: null, images_received: 5, images_created: 1, images_deleted_skipped: 2, images_purged_skipped: 1, bytes_received: 400,
+          }),
+        }),
+      });
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+
+      expect(await screen.findByTestId('load-test-data-result')).toHaveTextContent(
+        'Loaded 1 new test images (1 already in the project). 2 deleted test images were not re-created; restore them from Recently Deleted. 1 permanently deleted test images were not re-created.',
+      );
+    });
+
+    test('unmounting mid-load stops batching and still requests a refresh', async () => {
+      const manifest = manifestOf(150);
+      const batch = okBatch(manifest);
+      let releaseSecond;
+      const fetchSpy = mockTestDataFetch({
+        manifest,
+        batch: async (offset, limit, init) => {
+          if (offset === 50) await new Promise((resolve) => { releaseSecond = resolve; });
+          return batch(offset, limit, init);
+        },
+      });
+      const { props, unmount } = renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+      await waitFor(() => expect(releaseSecond).toEqual(expect.any(Function)));
+      unmount();
+      releaseSecond();
+
+      await waitFor(() => expect(props.onUploadComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ images_received: 100 }),
+        expect.objectContaining({ cancelled: true, requiresAuthoritativeReconciliation: true }),
+      ));
+      expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/load-test-data'))).toHaveLength(2);
+    });
+
+    test('stops when the server reports a non-advancing next_offset', async () => {
+      const manifest = manifestOf(100);
+      const fetchSpy = mockTestDataFetch({
+        manifest,
+        batch: async (offset) => ({
+          ok: true,
+          status: 200,
+          json: async () => ({ offset, next_offset: 0, images_received: 50, images_created: 50, bytes_received: 5000 }),
+        }),
+      });
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /^load test data$/i }));
+
+      await screen.findByTestId('load-test-data-result');
+      expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/load-test-data'))).toHaveLength(1);
+    });
+  });
+
+  describe('Download Test Data', () => {
+    let createObjectURL;
+    let revokeObjectURL;
+    let clickSpy;
+
+    beforeEach(() => {
+      createObjectURL = jest.fn(() => 'blob:dataset');
+      revokeObjectURL = jest.fn();
+      window.URL.createObjectURL = createObjectURL;
+      window.URL.revokeObjectURL = revokeObjectURL;
+      clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      clickSpy.mockRestore();
+    });
+
+    test('downloads the dataset zip with the server filename', async () => {
+      const blob = new Blob(['PK'], { type: 'application/zip' });
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: (name) => (name.toLowerCase() === 'content-disposition'
+          ? 'attachment; filename="VISTA_default_dataset.zip"'
+          : '') },
+        blob: async () => blob,
+      });
+      let downloadName;
+      clickSpy.mockImplementation(function captureClick() { downloadName = this.download; });
+      renderUploader();
+
+      const button = screen.getByRole('button', { name: /download test data \(\.zip\)/i });
+      fireEvent.click(button);
+      expect(screen.getByRole('button', { name: /downloading test data/i })).toBeDisabled();
+
+      await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
+      expect(fetchSpy.mock.calls[0][0]).toBe('/api/test-data/download');
+      expect(createObjectURL).toHaveBeenCalledWith(blob);
+      expect(downloadName).toBe('VISTA_default_dataset.zip');
+      await waitFor(() => expect(screen.getByRole('button', { name: /download test data \(\.zip\)/i })).not.toBeDisabled());
+    });
+
+    test('shows an error when the download fails', async () => {
+      jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: false,
+        status: 404,
+        headers: { get: () => '' },
+        json: async () => ({ detail: 'Image test data not found' }),
+      });
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /download test data \(\.zip\)/i }));
+
+      expect(await screen.findByTestId('download-test-data-error')).toHaveTextContent(
+        'Failed to download test data. Image test data not found',
+      );
+      expect(clickSpy).not.toHaveBeenCalled();
+    });
+
+    test('a double click starts only one download', async () => {
+      let resolveDownload;
+      const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise((resolve) => {
+        resolveDownload = resolve;
+      }));
+      renderUploader();
+
+      const button = screen.getByRole('button', { name: /download test data \(\.zip\)/i });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      resolveDownload({ ok: true, status: 200, headers: { get: () => '' }, blob: async () => new Blob(['PK']) });
+      await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
+    });
+
+    test('download does not take the upload lock', async () => {
+      let resolveDownload;
+      jest.spyOn(global, 'fetch').mockImplementation(() => new Promise((resolve) => {
+        resolveDownload = resolve;
+      }));
+      renderUploader();
+
+      fireEvent.click(screen.getByRole('button', { name: /download test data \(\.zip\)/i }));
+      expect(screen.getByRole('button', { name: /^load test data$/i })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: /upload images/i })).not.toBeDisabled();
+
+      resolveDownload({ ok: true, status: 200, headers: { get: () => '' }, blob: async () => new Blob(['PK']) });
+      await waitFor(() => expect(clickSpy).toHaveBeenCalled());
+    });
   });
 
   describe('Project-level metadata loading', () => {
@@ -2099,7 +2377,7 @@ describe('ImageUploader: layout and filename decoder', () => {
     expect(screen.queryByRole('heading', { name: 'Import Data' })).not.toBeInTheDocument();
     // The action buttons are always visible.
     expect(screen.getByRole('button', { name: /upload images/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /load test data/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^load test data$/i })).toBeInTheDocument();
     // No old radios or comma-separated keys box.
     expect(screen.queryByLabelText('Advanced (Regex)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Keys (comma-separated)')).not.toBeInTheDocument();

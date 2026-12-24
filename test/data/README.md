@@ -1,37 +1,43 @@
-# VISTA hierarchy upload fixtures
+# VISTA default test dataset
 
-The `PT1/` directory (the name is historical; VISTA has a single project kind)
-contains test upload images sourced from the Hugging Face dataset
-`Ryukijano/Pothole-detection-Yolov8`, starting with the upstream image whose
-filename begins with `0001`.
+`VISTA_default_dataset/` is the built-in inspection dataset used by the
+**Load Test Data** and **Download Test Data (.zip)** actions on the Project
+Data > Load Images tab. It contains 1080 JPEG images of one drawing and lot:
+90 serials (`001`-`090`), six sides (`A`-`F`) and two modalities.
 
-The files are renamed into the VISTA inspection hierarchy format:
+| Folder               | Modality            | Sides      | Images |
+|----------------------|---------------------|------------|--------|
+| `optical_AB/`        | `optical`           | A, B       | 180    |
+| `optical_CDEF/`      | `optical`           | C, D, E, F | 360    |
+| `acoustic_FIE_AB/`   | `acoustic`, `FIE`   | A, B       | 180    |
+| `acoustic_FIE_CDEF/` | `acoustic`, `FIE`   | C, D, E, F | 360    |
 
-```text
-design_number_lot_number_set_number_serial_number_side_modality_overlay.jpg
-```
-
-Example:
-
-```text
-D1001_LOT01_SET01_SN0001_front_visual_false.jpg
-```
-
-The Load Test Data flow reads `PT1/regex.txt` and applies it while
-recursively loading files from `test/data/PT1`, matching the regular filename
-metadata extraction path. When these files are selected in the image uploader,
-the filename metadata extractor should auto-apply the delimiter `_` with keys:
+## Filename convention
 
 ```text
-design_number, lot_number, set_number, serial_number, side, modality, overlay
+<drawing>_<lot>_<serial>_<side>_<modality>[_<scan>].jpg
 ```
 
-The upload flow then posts the raw images and creates inspection parts named by
-design, lot, set, and serial number. These fixtures do not assign parts to
-inspection batches; `batch_number` remains available for filenames that should
-create internal VISTA batch groupings.
+| Filename                                 | drawing | lot      | serial | side | modality | scan |
+|------------------------------------------|---------|----------|--------|------|----------|------|
+| `0A1234_17760704_001_A_optical.jpg`      | 0A1234  | 17760704 | 001    | A    | optical  | -    |
+| `0A1234_17760704_001_A_acoustic_FIE.jpg` | 0A1234  | 17760704 | 001    | A    | acoustic | FIE  |
 
+`VISTA_default_dataset/regex.txt` holds the regular expression Load Test Data
+applies to every filename stem. Named groups become image metadata keys
+verbatim (`drawing`, `lot`, `serial`, `side`, `modality`, `scan`); optional
+groups that do not match (for example `scan` on optical images) are omitted.
+Loaded images also carry the internal marker `source: vista-test-data`.
 
-Additional `PT1/*_segmentation_true.txt` files are compact text overlay fixtures loaded by
-the Load Test Data flow alongside the existing visual and heatmap
-modalities.
+The same expression can be pasted into the Upload Images metadata extraction
+(regex mode) or the Metadata Manager after downloading the zip:
+
+```text
+^(?<drawing>[^_]+)_(?<lot>[^_]+)_(?<serial>[^_]+)_(?<side>[^_]+)_(?<modality>[^_]+)(?:_(?<scan>[^_]+))?$
+```
+
+Load Test Data creates images only; it does not assign them to inspection
+parts. Use Images to Parts afterwards to group them.
+
+The zip download (`GET /api/test-data/download`) keeps the four subfolders
+under a top-level `VISTA_default_dataset/` folder and omits `regex.txt`.

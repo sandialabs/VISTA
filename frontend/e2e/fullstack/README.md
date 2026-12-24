@@ -35,6 +35,12 @@ and save screenshots to `frontend/artifacts/dashboard-*.png` for visual review.
    npx playwright test --config=playwright.fullstack.config.js
    ```
 
+`default-dataset.spec.js` (Load Test Data, Download Test Data, upload with
+the dataset regex) writes images, so it needs object storage: run without
+`FAST_TEST_MODE`, with `S3_ENDPOINT` pointing at MinIO or another S3-compatible
+store, and set `E2E_GROUP` to a group in `MOCK_USER_GROUPS_JSON` (default
+`qa-line`). Screenshots go to `artifacts/default-dataset-*.png`.
+
 Each run uses unique names, but folder names such as "Batch 8" repeat; start
 from an empty database (truncate `dashboard_folders` and `projects`) for
 deterministic results.

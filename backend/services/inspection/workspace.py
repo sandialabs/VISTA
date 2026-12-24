@@ -186,21 +186,6 @@ def normalize_workspace_state(raw_state: object) -> dict:
     return safe_state
 
 
-DEFAULT_DEFECT_TYPE_COLORS = ("#ef4444", "#f59e0b", "#3b82f6")
-
-
-def default_defect_types() -> list[dict]:
-    """Return the default defect types."""
-    return [
-        {
-            "name": f"DefectType{index + 1}",
-            "color": color,
-            "definition": "",
-        }
-        for index, color in enumerate(DEFAULT_DEFECT_TYPE_COLORS)
-    ]
-
-
 def default_ncr_configuration() -> dict:
     """Return the default (empty) NCR code lists."""
     return {"failure_codes": [], "disposition_codes": []}
@@ -231,7 +216,8 @@ def default_project_configuration() -> dict:
                 "source": "manual",
             },
         ],
-        "defect_types": default_defect_types(),
+        # New projects start with no defect types; users add their own.
+        "defect_types": [],
         "display_settings": {
             "inspection_tile_max_columns": 8,
         },

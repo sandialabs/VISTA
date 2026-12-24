@@ -85,6 +85,9 @@ function ImageUploader({
     testDataResult,
     resetTestDataState,
     handleLoadTestData,
+    downloadingTestData,
+    downloadError,
+    handleDownloadTestData,
   } = useTestDataLoaders({
     projectId,
     onUploadComplete,
@@ -93,6 +96,10 @@ function ImageUploader({
     ownsDataOperation,
     isDataOperationCurrent,
     releaseDataOperation,
+    beginUploadProgress,
+    setUploadProgressSnapshot,
+    finishUploadProgress,
+    uploadAbortControllerRef,
   });
   const {
     associatedMetadataFile,
@@ -467,6 +474,9 @@ function ImageUploader({
             }}
             uploadProgress={uploadProgress}
             testDataResult={testDataResult}
+            downloadingTestData={downloadingTestData}
+            onDownloadTestData={handleDownloadTestData}
+            downloadError={downloadError}
           />
         </form>
       </div>

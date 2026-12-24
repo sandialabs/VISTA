@@ -222,8 +222,11 @@ Clients that send or read `project_type` must be updated:
   project that has no project-specific default.
 - Configuration clone (`POST /api/projects/{project_id}/configuration/clone`)
   works between any two projects; there is no project-type check.
-- Default defect type names are `DefectType1`, `DefectType2`, ... (no `_PT1`
-  suffix).
+- Projects have no default defect types. A project without saved defect types
+  returns `"defect_types": []`; users add their own under Project
+  Configuration > General. Earlier versions returned `DefectType1`..`DefectType3`
+  by default, and some actions (such as saving a default interface layout)
+  stored them; stored entries are kept and can be removed in the UI.
 - Export bundles from older versions that contain `project_type` still import;
   the value is ignored.
 

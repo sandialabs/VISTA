@@ -1,7 +1,9 @@
 import {
   CONFIGURATION_SECTIONS,
+  DEFECT_TYPE_COLOR_PALETTE,
   EMPTY_CONFIG,
   RETIRED_CONFIGURATION_KEYS,
+  getNextDefectTypeColor,
   normalizeConfigurationSection,
   normalizeInspectionTileMaxColumns,
   normalizeProjectConfiguration,
@@ -80,11 +82,17 @@ describe('normalizeProjectConfiguration characterization', () => {
     expect(serialize(normalizeProjectConfiguration(input))).toMatchSnapshot();
   });
 
-  it('uses default defect type names without a project type suffix', () => {
-    const normalized = normalizeProjectConfiguration(invalidValuesConfig());
-    expect(normalized.defect_types.map((entry) => entry.name)).toEqual([
-      'DefectType1', 'DefectType2', 'DefectType3',
-    ]);
+  it('has no default defect types: missing or malformed lists become empty', () => {
+    expect(normalizeProjectConfiguration(invalidValuesConfig()).defect_types).toEqual([]);
+    expect(normalizeProjectConfiguration({}).defect_types).toEqual([]);
+    expect(normalizeProjectConfiguration(null).defect_types).toEqual([]);
+    expect(normalizeProjectConfiguration({ defect_types: 'Crack' }).defect_types).toEqual([]);
+    expect(EMPTY_CONFIG.defect_types).toEqual([]);
+  });
+
+  it('keeps a stored defect type list unchanged', () => {
+    const stored = [{ name: 'Crack', color: '#123ABC', definition: 'Linear fracture' }];
+    expect(normalizeProjectConfiguration({ defect_types: stored }).defect_types).toBe(stored);
   });
 
   it('does not include retired sections or display settings in EMPTY_CONFIG or the schema', () => {
@@ -220,5 +228,46 @@ describe('advanced calibration validation', () => {
     expect(normalizeProjectConfiguration({
       calibration_settings: { suppress_missing_calibration_warning: 'yes' },
     }).calibration_settings).toEqual({ suppress_missing_calibration_warning: false });
+  });
+});
+
+describe('getNextDefectTypeColor', () => {
+  it('starts with the first palette color', () => {
+    expect(getNextDefectTypeColor([])).toBe(DEFECT_TYPE_COLOR_PALETTE[0]);
+    expect(getNextDefectTypeColor(undefined)).toBe(DEFECT_TYPE_COLOR_PALETTE[0]);
+  });
+
+  it('returns the first palette color not already used (case-insensitive)', () => {
+    const used = [
+      { name: 'A', color: DEFECT_TYPE_COLOR_PALETTE[0].toUpperCase() },
+      { name: 'B', color: DEFECT_TYPE_COLOR_PALETTE[2] },
+    ];
+    expect(getNextDefectTypeColor(used)).toBe(DEFECT_TYPE_COLOR_PALETTE[1]);
+  });
+
+  it('ignores malformed entries and colors', () => {
+    expect(getNextDefectTypeColor([null, 'Crack', { color: 42 }])).toBe(DEFECT_TYPE_COLOR_PALETTE[0]);
+  });
+
+  it('cycles through the palette once every color is used', () => {
+    const all = DEFECT_TYPE_COLOR_PALETTE.map((color, index) => ({ name: `T${index}`, color }));
+    expect(getNextDefectTypeColor(all)).toBe(DEFECT_TYPE_COLOR_PALETTE[0]);
+    expect(getNextDefectTypeColor([...all, { name: 'extra', color: '#000000' }]))
+      .toBe(DEFECT_TYPE_COLOR_PALETTE[1]);
+  });
+
+  it('offers distinct valid hex colors', () => {
+    expect(new Set(DEFECT_TYPE_COLOR_PALETTE).size).toBe(DEFECT_TYPE_COLOR_PALETTE.length);
+    DEFECT_TYPE_COLOR_PALETTE.forEach((color) => expect(color).toMatch(/^#[0-9a-f]{6}$/));
+  });
+
+  it('allows several defect types to share a color', () => {
+    const config = normalizeProjectConfiguration({
+      defect_types: [
+        { name: 'Crack', color: '#ef4444', definition: '' },
+        { name: 'Dent', color: '#EF4444', definition: '' },
+      ],
+    });
+    expect(validateConfiguration(config)).toEqual([]);
   });
 });

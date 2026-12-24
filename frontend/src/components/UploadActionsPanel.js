@@ -1,8 +1,9 @@
 import React from 'react';
 import { progressLabel, progressPercent } from '../features/imageUpload/uploadFormatting';
 
-// Upload/cancel/test-data action buttons, upload progress bar, and the
-// resulting test-data success alerts. State is owned by ImageUploader.
+// Upload/cancel/test-data action buttons, the shared upload progress bar
+// (local uploads, S3 imports and Load Test Data), and the resulting test-data
+// alerts. State is owned by ImageUploader.
 function UploadActionsPanel({
   dataOperationBusy,
   extractorValid,
@@ -14,7 +15,18 @@ function UploadActionsPanel({
   onCancel,
   uploadProgress,
   testDataResult,
+  downloadingTestData = false,
+  onDownloadTestData,
+  downloadError = null,
 }) {
+  const testDataCreated = Number(testDataResult?.images_created) || 0;
+  const testDataDeletedSkipped = Number(testDataResult?.images_deleted_skipped) || 0;
+  const testDataPurgedSkipped = Number(testDataResult?.images_purged_skipped) || 0;
+  const testDataReceived = Math.max(
+    0,
+    (Number(testDataResult?.images_received) || 0) - testDataDeletedSkipped - testDataPurgedSkipped,
+  );
+  const partsCreated = Number(testDataResult?.ingest?.counters?.parts_created) || 0;
   return (
     <>
       <div className="form-group">
@@ -34,7 +46,19 @@ function UploadActionsPanel({
         >
           {loadingTestData ? 'Loading Test Data...' : 'Load Test Data'}
         </button>
-        {uploading && (
+        {onDownloadTestData && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ marginLeft: '8px' }}
+            disabled={downloadingTestData}
+            onClick={onDownloadTestData}
+            title="Download the built-in test dataset as a .zip to try Upload Images and filename metadata extraction"
+          >
+            {downloadingTestData ? 'Downloading Test Data...' : 'Download Test Data (.zip)'}
+          </button>
+        )}
+        {(uploading || loadingTestData) && (
           <button
             type="button"
             className="btn btn-secondary"
@@ -74,9 +98,30 @@ function UploadActionsPanel({
       )}
       {testDataResult && (
         <div className="alert alert-success" data-testid="load-test-data-result">
-          Loaded {testDataResult.images_created || 0} new test images;
-          {' '}
-          created {testDataResult.ingest?.counters?.parts_created || 0} parts.
+          Loaded {testDataCreated} new test images
+          {testDataReceived > testDataCreated
+            ? ` (${testDataReceived - testDataCreated} already in the project)`
+            : ''}
+          {partsCreated > 0 ? `; created ${partsCreated} parts` : ''}.
+          {testDataDeletedSkipped > 0 && (
+            <>
+              {' '}
+              {testDataDeletedSkipped} deleted test images were not re-created; restore them from
+              {' '}
+              Recently Deleted.
+            </>
+          )}
+          {testDataPurgedSkipped > 0 && (
+            <>
+              {' '}
+              {testDataPurgedSkipped} permanently deleted test images were not re-created.
+            </>
+          )}
+        </div>
+      )}
+      {downloadError && (
+        <div className="alert alert-danger" role="alert" data-testid="download-test-data-error">
+          {downloadError}
         </div>
       )}
     </>

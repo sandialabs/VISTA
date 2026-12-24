@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
@@ -53,7 +53,6 @@ WORKSPACE_PANEL_LAYOUT_DEFAULTS = (
     inspection_workspace_service.WORKSPACE_PANEL_LAYOUT_DEFAULTS
 )
 WORKSPACE_INSPECTOR_DEFAULTS = inspection_workspace_service.WORKSPACE_INSPECTOR_DEFAULTS
-DEFAULT_DEFECT_TYPE_COLORS = inspection_workspace_service.DEFAULT_DEFECT_TYPE_COLORS
 
 
 def _workspace_state_metadata_key(user_email: str) -> str:
@@ -737,14 +736,19 @@ async def load_project_test_data(
     project_id: uuid.UUID,
     project: WritableProject,
     fixture: str | None = None,
+    offset: int | None = Query(None, ge=0),
+    limit: int | None = Query(None, ge=1, le=test_fixtures.MAX_BATCH_LIMIT),
     db: AsyncSession = Depends(get_db),
     current_user: user_schemas.User = Depends(require_authenticated_user),
 ):
+    """Load the default dataset, or the ``offset``/``limit`` slice of it."""
     return await test_fixtures.load_project_test_data(
         db=db,
         project_id=project_id,
         fixture=fixture,
         user_email=current_user.email,
+        offset=offset,
+        limit=limit,
     )
 
 

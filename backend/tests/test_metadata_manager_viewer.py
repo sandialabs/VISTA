@@ -1,7 +1,7 @@
-"""Current metadata viewer against a PT1 project loaded with built-in test data.
+"""Current metadata viewer against a project loaded with built-in test data.
 
-Reproduces the browser flow: create a PT1 project, load the built-in test
-data, open Project Data > Metadata Manager. The right pane posts the default
+Reproduces the browser flow: create a project, load the built-in test data,
+open Project Data > Metadata Manager. The right pane posts the default
 selection (all images) to ``selection/metadata``, then one image of the sample.
 """
 
@@ -23,8 +23,8 @@ def _categories(body):
     return {entry["key"]: entry["category"] for entry in body["keys"]}
 
 
-def test_viewer_on_pt1_builtin_test_data(client):
-    project_id, headers = _create_project(client, "PT1", "mm-viewer")
+def test_viewer_on_builtin_test_data(client, small_dataset):
+    project_id, headers = _create_project(client, "default", "mm-viewer")
     with patch(UPLOAD_TARGET, return_value=True):
         loaded = _load(client, project_id, headers)
     assert loaded.status_code == 200, loaded.text
@@ -35,25 +35,22 @@ def test_viewer_on_pt1_builtin_test_data(client):
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["total"] == body["matched"] == 20
+    assert body["total"] == body["matched"] == 6
     assert body["image"] is None
     categories = _categories(body)
-    for key in ("lot_number", "serial_number", "modality", "side"):
+    for key in ("drawing", "lot", "serial", "side", "modality", "scan"):
         assert categories[key] == "user", key
     assert categories["source"] == "internal"
     assert "project_type" not in categories
-    # The loader runs the upload's file inspection: the 16 JPEGs get derived
-    # values; the 4 segmentation text files are read as text, not by Pillow.
+    # The loader runs the upload's file inspection on every JPEG.
     for key in ("pixel_dtype", "bit_depth", "color_mode", "width", "height"):
         assert categories[key] == "derived", key
     dtype = next(entry for entry in body["keys"] if entry["key"] == "pixel_dtype")
-    assert dtype["values"] == [{"value": "uint8", "count": 16}]
-    for key in ("text_encoding", "line_count"):
-        assert categories[key] == "derived", key
-    lines = next(entry for entry in body["keys"] if entry["key"] == "line_count")
-    assert lines["image_count"] == 4
-    lot = next(entry for entry in body["keys"] if entry["key"] == "lot_number")
-    assert lot["image_count"] == 20 and lot["distinct_values"] > 1
+    assert dtype["values"] == [{"value": "uint8", "count": 6}]
+    modality = next(entry for entry in body["keys"] if entry["key"] == "modality")
+    assert modality["image_count"] == 6 and modality["distinct_values"] == 2
+    scan = next(entry for entry in body["keys"] if entry["key"] == "scan")
+    assert scan["image_count"] == 3
 
     sample = client.post(
         f"{base}/selection", json={"selection": ALL}, headers=headers

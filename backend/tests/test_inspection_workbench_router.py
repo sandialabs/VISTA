@@ -1485,11 +1485,7 @@ def test_project_configuration_default_defect_names(client):
     assert config_resp.status_code == 200, config_resp.text
     config = config_resp.json()["config"]
     assert config["image_modalities"][0]["id"] == "visual"
-    assert [defect["name"] for defect in config["defect_types"]] == [
-        "DefectType1",
-        "DefectType2",
-        "DefectType3",
-    ]
+    assert config["defect_types"] == []
 
 
 def test_project_configuration_round_trip_supports_progressive_pt1_users(client):
@@ -1663,23 +1659,7 @@ def test_project_configuration_round_trip_supports_progressive_pt1_users(client)
         assert "image_modalities" in initial_config
         assert "part_views" in initial_config
         assert "defect_types" in initial_config
-        assert initial_config["defect_types"] == [
-            {
-                "name": "DefectType1",
-                "color": "#ef4444",
-                "definition": "",
-            },
-            {
-                "name": "DefectType2",
-                "color": "#f59e0b",
-                "definition": "",
-            },
-            {
-                "name": "DefectType3",
-                "color": "#3b82f6",
-                "definition": "",
-            },
-        ]
+        assert initial_config["defect_types"] == []
 
         save_resp = client.put(
             f"/api/projects/{project_id}/configuration",
@@ -1792,7 +1772,14 @@ def test_project_configuration_clone_between_projects(client):
     )
     assert source_config_resp.status_code == 200, source_config_resp.text
     source_config = source_config_resp.json()["config"]
-    source_config["defect_types"][0]["definition"] = f"{label} same-type clone marker"
+    assert source_config["defect_types"] == []
+    source_config["defect_types"] = [
+        {
+            "name": "Crack",
+            "color": "#ef4444",
+            "definition": f"{label} same-type clone marker",
+        }
+    ]
     save_resp = client.put(
         f"/api/projects/{source_project_id}/configuration",
         json={"config": source_config},
@@ -2008,7 +1995,7 @@ def test_all_projects_interface_layout_default_requires_admin_and_applies_to_oth
     )
 
 
-def test_load_test_data_seeds_pt1_fixture_images(client):
+def test_load_test_data_seeds_default_dataset_images(client, small_dataset):
     label = "PT1"
     headers = {
         "X-User-Id": f"loader-{label.lower()}@example.com",
@@ -2043,7 +2030,7 @@ def test_load_test_data_seeds_pt1_fixture_images(client):
     assert parts_resp.status_code == 200, parts_resp.text
     parts = parts_resp.json()
     assert parts == []
-    assert payload["images_received"] == 20
+    assert payload["images_received"] == 6
     images_resp = client.get(
         f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
         headers=headers,
@@ -2051,17 +2038,15 @@ def test_load_test_data_seeds_pt1_fixture_images(client):
     assert images_resp.status_code == 200, images_resp.text
     images = images_resp.json()
     filenames = {image["filename"] for image in images}
-    assert "D1001_LOT01_SET01_SN0001_front_visual_false.jpg" in filenames
-    assert "D1002_LOT02_SET01_SN0004_back_heatmap_true.jpg" in filenames
-    assert "D1001_LOT01_SET01_SN0001_front_segmentation_true.txt" in filenames
-    assert "D1002_LOT02_SET01_SN0004_back_segmentation_true.txt" in filenames
+    assert "0A1234_17760704_001_A_optical.jpg" in filenames
+    assert "0A1234_17760704_001_A_acoustic_FIE.jpg" in filenames
     first_image_metadata = images[0]["metadata"]
     assert first_image_metadata["source"] == "vista-test-data"
-    assert first_image_metadata["design_number"].startswith("D")
+    assert first_image_metadata["drawing"] == "0A1234"
     assert all("source_images" not in image["metadata"] for image in images)
 
 
-def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
+def test_load_test_data_invalidates_cached_empty_image_list(client, small_dataset):
     headers = {
         "X-User-Id": "loader-pt1-cache@example.com",
         "X-User-Groups": '["pt1-loader-cache"]',
@@ -2093,7 +2078,7 @@ def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
         )
 
     assert load_resp.status_code == 200, load_resp.text
-    assert load_resp.json()["images_received"] == 20
+    assert load_resp.json()["images_received"] == 6
 
     images_resp = client.get(
         f"/api/projects/{project_id}/images?include_deleted=true&limit=2000",
@@ -2101,7 +2086,7 @@ def test_pt1_load_test_data_invalidates_cached_empty_image_list(client):
     )
     assert images_resp.status_code == 200, images_resp.text
     images = images_resp.json()
-    assert len(images) == 20
+    assert len(images) == 6
     image_ids = {image["id"] for image in images}
 
     parts_resp = client.get(f"/api/projects/{project_id}/parts", headers=headers)

@@ -31,6 +31,70 @@ async function openLoadImages(page) {
 const files = (names) => names.map((name, index) => ({ name, mimeType: 'image/png', buffer: Buffer.from([index + 1]) }));
 
 test.describe('Load Images layout and filename decoder', () => {
+  test('Load Test Data shows upload progress in batches; Download Test Data saves the zip', async ({ page }) => {
+    const { panel, projectId } = await openLoadImages(page);
+    const total = 120;
+    const names = Array.from({ length: total }, (_, index) => {
+      const serial = String(Math.floor(index / 2) + 1).padStart(3, '0');
+      return index % 2 ? `acoustic_FIE_AB/0A1234_17760704_${serial}_A_acoustic_FIE.jpg` : `optical_AB/0A1234_17760704_${serial}_A_optical.jpg`;
+    });
+    await page.route('**/api/test-data/manifest', (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ dataset: 'VISTA_default_dataset', total, total_bytes: total * 16000, files: names.map((p) => ({ path: p, size: 16000 })) }),
+    }));
+    const batches = [];
+    let releaseLast;
+    const lastGate = new Promise((resolve) => { releaseLast = resolve; });
+    await page.route(`**/api/projects/${projectId}/load-test-data**`, async (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get('offset'));
+      const limit = Number(url.searchParams.get('limit'));
+      batches.push({ method: route.request().method(), offset, limit });
+      const received = Math.min(limit, total - offset);
+      if (offset + received >= total) await lastGate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          project_id: projectId, total, offset, images_received: received, images_created: received,
+          bytes_received: received * 16000, next_offset: offset + received < total ? offset + received : null,
+          ingest: { counters: { parts_created: 0 } },
+        }),
+      });
+    });
+
+    await panel.getByRole('button', { name: 'Load Test Data', exact: true }).click();
+    const bar = panel.getByRole('progressbar', { name: 'Image upload data progress' });
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveAttribute('aria-valuenow', '83');
+    await expect(panel.getByText('1.53 MB / 1.83 MB uploaded')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Loading Test Data...' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    await panel.screenshot({ path: artifact('load-test-data-progress.png') });
+
+    releaseLast();
+    await expect(panel.getByTestId('load-test-data-result')).toHaveText('Loaded 120 new test images.');
+    await expect(bar).toHaveCount(0);
+    expect(batches).toEqual([
+      { method: 'POST', offset: 0, limit: 50 },
+      { method: 'POST', offset: 50, limit: 50 },
+      { method: 'POST', offset: 100, limit: 50 },
+    ]);
+    await panel.screenshot({ path: artifact('load-test-data-done.png') });
+
+    await page.route('**/api/test-data/download', (route) => route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="VISTA_default_dataset.zip"' },
+      body: Buffer.from('PK\u0005\u0006' + '\u0000'.repeat(18), 'binary'),
+    }));
+    const downloadPromise = page.waitForEvent('download');
+    await panel.getByRole('button', { name: 'Download Test Data (.zip)' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('VISTA_default_dataset.zip');
+  });
+
   test('Export Data is its own last tab; Advanced Settings hides S3, metadata and import', async ({ page }) => {
     const { panel } = await openLoadImages(page);
     const subtabs = page.getByRole('tablist', { name: 'Project data sections' }).getByRole('tab');
@@ -46,7 +110,8 @@ test.describe('Load Images layout and filename decoder', () => {
     }
     await expect(panel.getByText('Associate Metadata')).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Upload Images' })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Load Test Data' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Load Test Data', exact: true })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Download Test Data (.zip)' })).toBeVisible();
 
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     await panel.screenshot({ path: artifact('load-images-collapsed.png') });
