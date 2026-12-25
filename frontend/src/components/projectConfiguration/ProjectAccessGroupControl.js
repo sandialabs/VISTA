@@ -20,7 +20,7 @@ export default function ProjectAccessGroupControl({ project }) {
       <label htmlFor={valueId}>Access Group</label>
       <input
         id={valueId}
-        className="form-control"
+        className="config-input"
         type="text"
         value={accessGroup}
         readOnly

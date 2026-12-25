@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CALIBRATION_MAX_PIXELS_PER_MM,
   CALIBRATION_MIN_PIXELS_PER_MM,
@@ -13,6 +13,7 @@ import {
   normalizeCalibrationMatchText,
 } from '../../utils/calibration';
 import { isUserMetadataKey } from '../../utils/metadataKeys';
+import { useBlurCommittedDraft } from './useBlurCommittedDraft';
 
 const MAX_OPTIONS = 500;
 const MAX_LISTED_CONFLICT_FILES = 5;
@@ -90,17 +91,84 @@ function parseScale(draft, unit) {
   return { pixels_per_mm: pixelsPerMm, pixels_per_inch: pixelsPerInch };
 }
 
+// Pixels-per-unit box for one advanced calibration. Like every Project
+// Configuration text entry it saves when it loses focus, on Enter, or on
+// unmount (useBlurCommittedDraft). A blank entry clears the scale; an invalid
+// number is never saved: it stays in the box with an error and reports itself
+// invalid, which blocks saving and leaving Configuration until it is fixed.
+function AdvancedScaleInput({
+  inputId,
+  ruleNumber,
+  rule,
+  unit,
+  disabled,
+  describedBy,
+  onCommit,
+  onInvalidChange,
+}) {
+  const storedText = scaleForUnit(rule, unit);
+  const field = useBlurCommittedDraft(storedText, (draft) => {
+    if (String(draft).trim() === '') {
+      onCommit({ pixels_per_mm: null, pixels_per_inch: null });
+      return true;
+    }
+    const scale = parseScale(String(draft).trim(), unit);
+    if (!scale) return false;
+    onCommit(scale);
+    return true;
+  }, {
+    isEqual: (draft, stored) => {
+      const draftText = String(draft).trim();
+      if (draftText === '' || stored === '') return draftText === stored;
+      const next = parseScale(draftText, unit);
+      const current = parseScale(stored, unit);
+      return Boolean(next && current) && next.pixels_per_mm === current.pixels_per_mm;
+    },
+  });
+  const draftText = String(field.draft).trim();
+  const invalid = draftText !== '' && !parseScale(draftText, unit);
+
+  const onInvalidChangeRef = useRef(onInvalidChange);
+  onInvalidChangeRef.current = onInvalidChange;
+  useEffect(() => {
+    onInvalidChangeRef.current(invalid);
+  }, [invalid]);
+  // A removed row (or a hidden subtab) no longer blocks saving.
+  useEffect(() => () => onInvalidChangeRef.current(false), []);
+
+  return (
+    <input
+      id={inputId}
+      className="config-input"
+      aria-label={`Calibration ${ruleNumber} pixels per ${unit === 'inches' ? 'inch' : 'millimeter'}`}
+      aria-invalid={invalid}
+      aria-describedby={invalid ? describedBy : undefined}
+      type="number"
+      inputMode="decimal"
+      min="0"
+      step="any"
+      placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
+      disabled={disabled}
+      {...field.inputProps}
+    />
+  );
+}
+
 export default function AdvancedCalibrationControl({
   id,
   rules = [],
   disabled,
+  // Text and unit fields stay enabled during a save so focus is not lost.
+  inputDisabled = disabled,
   onChange,
+  onValidityChange,
   conflicts = [],
   images = [],
 }) {
-  // Per-row scale drafts keep partially typed or invalid input visible while
-  // the stored rule carries no scale (which blocks autosave until fixed).
-  const [scaleDrafts, setScaleDrafts] = useState({});
+  // Rules whose scale box holds an invalid, unsaved number.
+  const [invalidScaleIds, setInvalidScaleIds] = useState(() => new Set());
+  const rulesRef = useRef(rules);
+  rulesRef.current = rules;
   const metadataOptions = useMemo(() => buildMetadataOptions(images), [images]);
   const duplicateRuleIds = useMemo(() => getDuplicateCalibrationRuleIds(rules), [rules]);
   const conflictRuleIds = useMemo(
@@ -118,8 +186,30 @@ export default function AdvancedCalibrationControl({
     return counts;
   }, [images, rules]);
 
+  const scalesValid = invalidScaleIds.size === 0;
+  const onValidityChangeRef = useRef(onValidityChange);
+  onValidityChangeRef.current = onValidityChange;
+  useEffect(() => {
+    onValidityChangeRef.current?.(scalesValid);
+  }, [scalesValid]);
+  useEffect(() => () => onValidityChangeRef.current?.(true), []);
+
+  const setScaleInvalid = (ruleId, invalid) => {
+    setInvalidScaleIds((current) => {
+      if (current.has(ruleId) === invalid) return current;
+      const next = new Set(current);
+      if (invalid) next.add(ruleId);
+      else next.delete(ruleId);
+      return next;
+    });
+  };
+
+  // Uses the latest rules: a scale box saving as it unmounts must not bring
+  // back a rule that was just removed.
   const updateRule = (ruleId, patch) => {
-    onChange(rules.map((rule) => (String(rule.id) === String(ruleId)
+    const latestRules = rulesRef.current;
+    if (!latestRules.some((rule) => String(rule.id) === String(ruleId))) return;
+    onChange(latestRules.map((rule) => (String(rule.id) === String(ruleId)
       ? { ...rule, ...patch, updated_at: new Date().toISOString() }
       : rule)));
   };
@@ -141,27 +231,11 @@ export default function AdvancedCalibrationControl({
   };
 
   const removeRule = (ruleId) => {
-    setScaleDrafts((drafts) => {
-      const next = { ...drafts };
-      delete next[ruleId];
-      return next;
-    });
-    onChange(rules.filter((rule) => String(rule.id) !== String(ruleId)));
-  };
-
-  const updateScale = (rule, draft) => {
-    setScaleDrafts((drafts) => ({ ...drafts, [rule.id]: draft }));
-    const unit = rule.unit === 'inches' ? 'inches' : 'mm';
-    const scale = parseScale(draft, unit);
-    updateRule(rule.id, scale || { pixels_per_mm: null, pixels_per_inch: null });
+    setScaleInvalid(ruleId, false);
+    onChange(rulesRef.current.filter((rule) => String(rule.id) !== String(ruleId)));
   };
 
   const updateUnit = (rule, unit) => {
-    setScaleDrafts((drafts) => {
-      const next = { ...drafts };
-      delete next[rule.id];
-      return next;
-    });
     updateRule(rule.id, { unit });
   };
 
@@ -202,8 +276,7 @@ export default function AdvancedCalibrationControl({
             const ruleNumber = index + 1;
             const ruleId = String(rule.id);
             const unit = rule.unit === 'inches' ? 'inches' : 'mm';
-            const scaleDraft = scaleDrafts[ruleId] ?? scaleForUnit(rule, unit);
-            const scaleInvalid = scaleDrafts[ruleId] !== undefined && !parseScale(scaleDraft, unit);
+            const scaleInvalid = invalidScaleIds.has(ruleId);
             const keyMissing = !String(rule.metadata_key || '').trim();
             const valueMissing = !String(rule.metadata_value || '').trim();
             const isDuplicate = duplicateRuleIds.has(ruleId);
@@ -244,9 +317,10 @@ export default function AdvancedCalibrationControl({
                   <label htmlFor={`${id}-unit-${ruleId}`}>Unit</label>
                   <select
                     id={`${id}-unit-${ruleId}`}
+                    className="config-input"
                     aria-label={`Calibration ${ruleNumber} unit`}
                     value={unit}
-                    disabled={disabled}
+                    disabled={inputDisabled}
                     onChange={(event) => updateUnit(rule, event.target.value)}
                   >
                     <option value="mm">Millimeters (mm)</option>
@@ -255,18 +329,15 @@ export default function AdvancedCalibrationControl({
 
                   <label htmlFor={`${id}-scale-${ruleId}`}>Pixels per unit</label>
                   <div className="project-calibration-scale-field">
-                    <input
-                      id={`${id}-scale-${ruleId}`}
-                      aria-label={`Calibration ${ruleNumber} pixels per ${unit === 'inches' ? 'inch' : 'millimeter'}`}
-                      aria-invalid={scaleInvalid || (!scaleDraft && scaleDrafts[ruleId] !== undefined)}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="any"
-                      placeholder={unit === 'inches' ? 'e.g. 254' : 'e.g. 10'}
-                      value={scaleDraft}
-                      disabled={disabled}
-                      onChange={(event) => updateScale(rule, event.target.value)}
+                    <AdvancedScaleInput
+                      inputId={`${id}-scale-${ruleId}`}
+                      ruleNumber={ruleNumber}
+                      rule={rule}
+                      unit={unit}
+                      disabled={inputDisabled}
+                      describedBy={errorId}
+                      onCommit={(scale) => updateRule(ruleId, scale)}
+                      onInvalidChange={(invalid) => setScaleInvalid(ruleId, invalid)}
                     />
                     <span>px/{unit === 'inches' ? 'in' : 'mm'}</span>
                   </div>
@@ -274,6 +345,7 @@ export default function AdvancedCalibrationControl({
                   <label htmlFor={`${id}-key-${ruleId}`}>Metadata key</label>
                   <select
                     id={`${id}-key-${ruleId}`}
+                    className="config-input"
                     aria-label={`Calibration ${ruleNumber} metadata key`}
                     aria-invalid={keyMissing || isDuplicate}
                     aria-describedby={ruleErrors.length ? errorId : undefined}
@@ -294,6 +366,7 @@ export default function AdvancedCalibrationControl({
                   <label htmlFor={`${id}-value-${ruleId}`}>Metadata value</label>
                   <select
                     id={`${id}-value-${ruleId}`}
+                    className="config-input"
                     aria-label={`Calibration ${ruleNumber} metadata value`}
                     aria-invalid={valueMissing || isDuplicate}
                     aria-describedby={ruleErrors.length ? errorId : undefined}

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import HexColorField from './HexColorField';
+import { ConfigEntryCard, ConfigEntryHeader, useConfigEntryCards } from './ConfigEntryCards';
 import { useBlurCommittedDraft } from './useBlurCommittedDraft';
 import { normalizeLower } from '../../features/projectConfiguration/configurationSchema';
 
@@ -24,16 +25,7 @@ function getDuplicateNames(defectTypes) {
   return duplicates;
 }
 
-// Buttons and the color swatch act on their own and do not expand the card
-// (expanding while the native color dialog opens would shift the layout).
-const isCardActionTarget = (target) => Boolean(
-  target?.closest?.('[data-defect-card-action], .defect-type-color'),
-);
-
-// One compact sub-card per defect type. The collapsed card is a single row
-// (color swatch, name, expand toggle, remove); focusing or clicking into the
-// card reveals the hex color and definition fields. The details stay mounted
-// (hidden) so typed drafts survive collapsing.
+// One compact sub-card per defect type (see ConfigEntryCards).
 //
 // Text fields (name, hex color, definition) are edited locally and written to
 // config, which triggers validation and autosave, only when the field loses
@@ -42,25 +34,19 @@ const isCardActionTarget = (target) => Boolean(
 function DefectTypeCard({
   defectType,
   index,
-  expanded,
+  cards,
   duplicateName,
   saving,
-  onExpand,
-  onCollapse,
-  onToggle,
+  readOnly,
   updateDefectType,
-  removeDefectType,
+  onRemove,
   nameInputRef,
-  isPointerDown,
 }) {
   const number = index + 1;
   const name = asText(defectType.name);
   const color = asText(defectType.color);
   const definition = asText(defectType.definition);
   const nameMissing = !name.trim();
-  const nameInvalid = nameMissing || duplicateName;
-  const detailsId = `defect-type-details-${index}`;
-  const nameErrorId = `defect-type-name-error-${index}`;
   const accent = HEX_COLOR.test(color.trim()) ? color.trim() : FALLBACK_ACCENT;
   const nameField = useBlurCommittedDraft(name, (nextName) => updateDefectType(index, { name: nextName }));
   const definitionField = useBlurCommittedDraft(
@@ -68,27 +54,24 @@ function DefectTypeCard({
     (nextDefinition) => updateDefectType(index, { definition: nextDefinition }),
     { commitOnEnter: false },
   );
+  let error = '';
+  if (nameMissing) error = 'Enter a name.';
+  else if (duplicateName) error = 'Name is already used by another defect type.';
+  // A fresh, empty entry is removed without asking.
+  const hasContent = Boolean(name.trim() || definition.trim());
 
   return (
-    <li
-      className={`defect-type-card${expanded ? ' is-expanded' : ''}${nameInvalid ? ' is-invalid' : ''}`}
-      style={{ '--defect-type-accent': accent }}
-      data-testid={`defect-type-card-${number}`}
-      onFocus={(event) => {
-        // Mouse users expand on click (after the pointer is released) so the
-        // layout never shifts between mousedown and click.
-        if (!isPointerDown() && !isCardActionTarget(event.target)) onExpand(index);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onCollapse(index);
-      }}
-      onClick={(event) => {
-        if (!isCardActionTarget(event.target)) onExpand(index);
-      }}
-    >
-      <div className="defect-type-card-row">
+    <ConfigEntryCard
+      cardKey={index}
+      noun="defect type"
+      number={number}
+      testId={`defect-type-card-${number}`}
+      cards={cards}
+      accent={accent}
+      leading={(
         <HexColorField
           className="defect-type-color"
+          disabled={readOnly}
           value={color}
           onChange={(nextColor) => updateDefectType(index, { color: nextColor })}
           pickerLabel={`Defect type color picker ${number}`}
@@ -97,122 +80,70 @@ function DefectTypeCard({
           errorId={`defect-type-color-error-${index}`}
           showHex={false}
         />
-        <input
-          ref={nameInputRef}
-          id={`defect-type-name-${index}`}
-          className="defect-type-name"
-          aria-label={`Defect type name ${number}`}
-          type="text"
-          placeholder="Defect type name"
-          maxLength={NAME_MAX_LENGTH}
-          aria-invalid={nameInvalid}
-          aria-describedby={nameInvalid ? nameErrorId : undefined}
-          {...nameField.inputProps}
-        />
-        <button
-          type="button"
-          className="defect-type-icon-button"
-          data-defect-card-action="toggle"
-          aria-label={`${expanded ? 'Hide' : 'Show'} details for defect type ${number}`}
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          title={expanded ? 'Hide details' : 'Show color and definition'}
-          onClick={() => onToggle(index)}
-        >
-          <span className="defect-type-chevron" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="defect-type-icon-button defect-type-remove"
-          data-defect-card-action="remove"
-          aria-label={`Remove defect type ${number}`}
-          title="Remove defect type"
-          onClick={() => removeDefectType(index)}
-          disabled={saving}
-        >
-          <span aria-hidden="true">{'\u00D7'}</span>
-        </button>
-      </div>
-      {nameInvalid && (
-        <p id={nameErrorId} className="defect-type-card-error">
-          {nameMissing ? 'Enter a name.' : 'Name is already used by another defect type.'}
-        </p>
       )}
-      {!expanded && definition.trim() && (
-        <p className="defect-type-definition-preview" title={definition}>{definition}</p>
+      nameInput={{
+        id: `defect-type-name-${index}`,
+        label: `Defect type name ${number}`,
+        placeholder: 'Defect type name',
+        maxLength: NAME_MAX_LENGTH,
+        disabled: readOnly,
+        inputRef: nameInputRef,
+        fieldProps: nameField.inputProps,
+      }}
+      error={error}
+      definitionPreview={definition}
+      canRemove={!readOnly}
+      removeDisabled={saving}
+      confirmMessage={hasContent
+        ? `Remove "${name.trim() || `defect type ${number}`}"? Existing annotations keep this defect type.`
+        : ''}
+      onRemove={() => onRemove(index)}
+      details={(
+        <>
+          <label className="config-entry-field-label" htmlFor={`defect-type-color-${index}`}>Hex color</label>
+          <HexColorField
+            className="defect-type-hex"
+            disabled={readOnly}
+            value={color}
+            onChange={(nextColor) => updateDefectType(index, { color: nextColor })}
+            pickerLabel={`Defect type color picker ${number}`}
+            hexId={`defect-type-color-${index}`}
+            hexLabel={`Defect type color ${number}`}
+            errorId={`defect-type-color-error-${index}`}
+            showPicker={false}
+            commitOnBlur
+          />
+          <label className="config-entry-field-label" htmlFor={`defect-type-definition-${index}`}>Definition</label>
+          <textarea
+            id={`defect-type-definition-${index}`}
+            className="config-input"
+            aria-label={`Defect type definition ${number}`}
+            disabled={readOnly}
+            rows={2}
+            maxLength={DEFINITION_MAX_LENGTH}
+            placeholder="Optional: describe when to use this defect type"
+            {...definitionField.inputProps}
+          />
+        </>
       )}
-      <div id={detailsId} className="defect-type-card-details" hidden={!expanded}>
-        <label className="defect-type-field-label" htmlFor={`defect-type-color-${index}`}>Hex color</label>
-        <HexColorField
-          className="defect-type-hex"
-          value={color}
-          onChange={(nextColor) => updateDefectType(index, { color: nextColor })}
-          pickerLabel={`Defect type color picker ${number}`}
-          hexId={`defect-type-color-${index}`}
-          hexLabel={`Defect type color ${number}`}
-          errorId={`defect-type-color-error-${index}`}
-          showPicker={false}
-          commitOnBlur
-        />
-        <label className="defect-type-field-label" htmlFor={`defect-type-definition-${index}`}>Definition</label>
-        <textarea
-          id={`defect-type-definition-${index}`}
-          aria-label={`Defect type definition ${number}`}
-          rows={2}
-          maxLength={DEFINITION_MAX_LENGTH}
-          placeholder="Optional: describe when to use this defect type"
-          {...definitionField.inputProps}
-        />
-      </div>
-    </li>
+    />
   );
 }
 
 export default function DefectTypesSection({
   config,
   saving,
+  readOnly = false,
   addDefectType,
   updateDefectType,
   removeDefectType,
 }) {
   const defectTypes = Array.isArray(config.defect_types) ? config.defect_types : [];
-  const [expandedIndex, setExpandedIndex] = useState(null);
+  const cards = useConfigEntryCards();
+  const { expandedKey, setExpandedKey, confirmingKey, setConfirmingKey } = cards;
   const pendingFocusIndexRef = useRef(null);
   const nameInputRefs = useRef([]);
   const duplicateNames = getDuplicateNames(defectTypes);
-  const pointerDownRef = useRef(false);
-
-  // Track whether a mouse/touch press is in progress. Collapsing a card while
-  // the pointer is down would move everything below it, so the click would
-  // land on the wrong control; collapses are deferred until after the click.
-  useEffect(() => {
-    const down = () => { pointerDownRef.current = true; };
-    const up = () => { pointerDownRef.current = false; };
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('pointerup', up, true);
-    window.addEventListener('pointercancel', up, true);
-    return () => {
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('pointerup', up, true);
-      window.removeEventListener('pointercancel', up, true);
-    };
-  }, []);
-
-  const collapseCard = (cardIndex) => {
-    const collapse = () => setExpandedIndex((current) => (current === cardIndex ? null : current));
-    if (!pointerDownRef.current) {
-      collapse();
-      return;
-    }
-    const afterClick = () => {
-      window.removeEventListener('pointerup', afterClick, true);
-      window.removeEventListener('pointercancel', afterClick, true);
-      // Runs after the click event that follows pointerup.
-      setTimeout(collapse, 0);
-    };
-    window.addEventListener('pointerup', afterClick, true);
-    window.addEventListener('pointercancel', afterClick, true);
-  };
 
   // Focus the name of a newly added defect type once it renders.
   useEffect(() => {
@@ -225,43 +156,48 @@ export default function DefectTypesSection({
     }
   });
 
-  // Keep the expanded card in range when the list shrinks (remove, clone, reload).
+  // Keep the open / confirming card in range when the list shrinks (clone, reload).
   useEffect(() => {
-    if (expandedIndex !== null && expandedIndex >= defectTypes.length) setExpandedIndex(null);
-  }, [defectTypes.length, expandedIndex]);
+    if (expandedKey !== null && expandedKey >= defectTypes.length) setExpandedKey(null);
+    if (confirmingKey !== null && confirmingKey >= defectTypes.length) setConfirmingKey(null);
+  }, [confirmingKey, defectTypes.length, expandedKey, setConfirmingKey, setExpandedKey]);
 
   const handleAdd = () => {
     pendingFocusIndexRef.current = defectTypes.length;
-    setExpandedIndex(defectTypes.length);
+    setExpandedKey(defectTypes.length);
+    setConfirmingKey(null);
     addDefectType();
   };
 
+  // Cards are keyed by position, so open / confirming cards after the removed
+  // one shift up by one.
+  const shiftAfterRemove = (index) => (current) => {
+    if (current === null || current === index) return null;
+    return current > index ? current - 1 : current;
+  };
+
   const handleRemove = (index) => {
-    setExpandedIndex((current) => {
-      if (current === null || current === index) return null;
-      return current > index ? current - 1 : current;
-    });
+    setExpandedKey(shiftAfterRemove(index));
+    setConfirmingKey(shiftAfterRemove(index));
     removeDefectType(index);
   };
 
   return (
-    <section className="part-detail-panel defect-types-section" aria-label="Defect types">
-      <div className="defect-types-header">
-        <h3>Defect Types</h3>
-        {defectTypes.length > 0 && (
-          <span className="defect-types-count" aria-label={`${defectTypes.length} defect types`}>
-            {defectTypes.length}
-          </span>
-        )}
-        <button className="btn btn-secondary" type="button" onClick={handleAdd} disabled={saving}>
-          Add Defect Type
-        </button>
-      </div>
+    <section className="part-detail-panel config-entry-section defect-types-section" aria-label="Defect types">
+      <ConfigEntryHeader
+        title="Defect Types"
+        count={defectTypes.length}
+        countLabel={`${defectTypes.length} defect types`}
+        addLabel="Add Defect Type"
+        onAdd={handleAdd}
+        addDisabled={saving}
+        showAdd={!readOnly}
+      />
       <p className="muted">Define the defect taxonomy used in annotations and review workflows.</p>
       {defectTypes.length === 0 ? (
-        <p className="defect-types-empty">No defect types configured yet.</p>
+        <p className="config-entry-empty">No defect types configured yet.</p>
       ) : (
-        <ul className="defect-type-list" aria-label="Configured defect types">
+        <ul className="config-entry-list" aria-label="Configured defect types">
           {defectTypes.map((defectType, index) => (
             <DefectTypeCard
               // Entries have no stable id; position is the identity.
@@ -269,15 +205,12 @@ export default function DefectTypesSection({
               key={`defect-type-${index}`}
               defectType={defectType && typeof defectType === 'object' ? defectType : {}}
               index={index}
-              expanded={expandedIndex === index}
+              cards={cards}
               duplicateName={duplicateNames.has(nameKey(defectType))}
               saving={saving}
-              onExpand={setExpandedIndex}
-              onCollapse={collapseCard}
-              isPointerDown={() => pointerDownRef.current}
-              onToggle={(cardIndex) => setExpandedIndex((current) => (current === cardIndex ? null : cardIndex))}
+              readOnly={readOnly}
               updateDefectType={updateDefectType}
-              removeDefectType={handleRemove}
+              onRemove={handleRemove}
               nameInputRef={(element) => { nameInputRefs.current[index] = element; }}
             />
           ))}

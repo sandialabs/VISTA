@@ -75,7 +75,10 @@ test('the data sensitivity marking is configured in General and shown on every p
   // The picker writes the hex value into the text box, and the box drives the picker.
   await card.getByLabel('Banner color picker').fill('#ff8800');
   await expect(card.getByLabel('Banner color', { exact: true })).toHaveValue('#FF8800');
+  // Like every configuration text box, the hex box saves when it loses focus.
   await card.getByLabel('Banner color', { exact: true }).fill('#502B85');
+  await expect(card.getByLabel('Banner color picker')).toHaveValue('#ff8800');
+  await card.getByLabel('Banner color', { exact: true }).press('Enter');
   await expect(card.getByLabel('Banner color picker')).toHaveValue('#502b85');
   await expect(card.getByTestId('data-sensitivity-banner-preview')).toHaveText(MARKING_TEXT);
 

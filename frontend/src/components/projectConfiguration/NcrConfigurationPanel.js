@@ -6,6 +6,7 @@ import {
   foldCode,
   normalizeNcrConfiguration,
 } from '../../features/projectConfiguration/ncrConfiguration';
+import { useBlurCommittedDraft } from './useBlurCommittedDraft';
 
 // Per-row problem for inline display; mirrors validateNcrConfiguration.
 function getRowProblems(entries) {
@@ -33,6 +34,82 @@ function updateNcrList(setConfig, listKey, updateEntries) {
       },
     };
   });
+}
+
+// One code row. Code and description are edited locally and written to the
+// configuration (which triggers validation and autosave) when the field loses
+// focus or on Enter, like the Data Sensitivity marking text. Row problems
+// reflect the committed values.
+function NcrCodeRow({
+  idPrefix,
+  label,
+  singular,
+  entry,
+  index,
+  problem,
+  disabled,
+  updateEntry,
+  removeEntry,
+}) {
+  const codeField = useBlurCommittedDraft(entry.code, (code) => updateEntry(index, { code }));
+  const descriptionField = useBlurCommittedDraft(
+    entry.description,
+    (description) => updateEntry(index, { description }),
+  );
+  const flagged = Boolean(problem && entry.code.trim());
+
+  return (
+    <div className="ncr-code-row-group" role="rowgroup">
+      <div className="ncr-code-row" role="row">
+        <span role="cell">
+          <input
+            id={`${idPrefix}-code-${index}`}
+            aria-label={`${label} code ${index + 1}`}
+            type="text"
+            className={`config-input ncr-code-input${flagged ? ' is-invalid' : ''}`}
+            maxLength={NCR_CODE_MAX_LENGTH}
+            placeholder="e.g. FC-01"
+            disabled={disabled}
+            aria-invalid={problem ? 'true' : 'false'}
+            aria-describedby={problem ? `${idPrefix}-problem-${index}` : undefined}
+            {...codeField.inputProps}
+          />
+        </span>
+        <span role="cell">
+          <input
+            id={`${idPrefix}-description-${index}`}
+            aria-label={`${label} description ${index + 1}`}
+            type="text"
+            className="config-input ncr-code-input"
+            maxLength={NCR_CODE_DESCRIPTION_MAX_LENGTH}
+            placeholder="Optional description"
+            disabled={disabled}
+            {...descriptionField.inputProps}
+          />
+        </span>
+        <span role="cell" className="ncr-code-actions">
+          <button
+            className="btn btn-secondary btn-sm ncr-code-remove"
+            type="button"
+            aria-label={`Remove ${singular} ${index + 1}`}
+            title={`Remove ${singular}`}
+            onClick={() => removeEntry(index)}
+            disabled={disabled}
+          >
+            Remove
+          </button>
+        </span>
+      </div>
+      {problem && (
+        <p
+          id={`${idPrefix}-problem-${index}`}
+          className={`ncr-code-problem${entry.code.trim() ? ' ncr-code-problem-error' : ''}`}
+        >
+          {problem}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function NcrCodeListSection({ list, entries, setConfig, disabled }) {
@@ -78,58 +155,18 @@ function NcrCodeListSection({ list, entries, setConfig, disabled }) {
             <span role="columnheader" className="ncr-code-actions-head"><span className="visually-hidden">Actions</span></span>
           </div>
           {entries.map((entry, index) => (
-            <div className="ncr-code-row-group" role="rowgroup" key={`${idPrefix}-${index}`}>
-              <div className="ncr-code-row" role="row">
-                <span role="cell">
-                  <input
-                    id={`${idPrefix}-code-${index}`}
-                    aria-label={`${label} code ${index + 1}`}
-                    type="text"
-                    className={`form-control ncr-code-input${rowProblems[index] && entry.code.trim() ? ' is-invalid' : ''}`}
-                    maxLength={NCR_CODE_MAX_LENGTH}
-                    placeholder="e.g. FC-01"
-                    value={entry.code}
-                    disabled={disabled}
-                    aria-invalid={rowProblems[index] ? 'true' : 'false'}
-                    aria-describedby={rowProblems[index] ? `${idPrefix}-problem-${index}` : undefined}
-                    onChange={(event) => updateEntry(index, { code: event.target.value })}
-                  />
-                </span>
-                <span role="cell">
-                  <input
-                    id={`${idPrefix}-description-${index}`}
-                    aria-label={`${label} description ${index + 1}`}
-                    type="text"
-                    className="form-control ncr-code-input"
-                    maxLength={NCR_CODE_DESCRIPTION_MAX_LENGTH}
-                    placeholder="Optional description"
-                    value={entry.description}
-                    disabled={disabled}
-                    onChange={(event) => updateEntry(index, { description: event.target.value })}
-                  />
-                </span>
-                <span role="cell" className="ncr-code-actions">
-                  <button
-                    className="btn btn-secondary btn-sm ncr-code-remove"
-                    type="button"
-                    aria-label={`Remove ${singular} ${index + 1}`}
-                    title={`Remove ${singular}`}
-                    onClick={() => removeEntry(index)}
-                    disabled={disabled}
-                  >
-                    Remove
-                  </button>
-                </span>
-              </div>
-              {rowProblems[index] && (
-                <p
-                  id={`${idPrefix}-problem-${index}`}
-                  className={`ncr-code-problem${entry.code.trim() ? ' ncr-code-problem-error' : ''}`}
-                >
-                  {rowProblems[index]}
-                </p>
-              )}
-            </div>
+            <NcrCodeRow
+              key={`${idPrefix}-${index}`}
+              idPrefix={idPrefix}
+              label={label}
+              singular={singular}
+              entry={entry}
+              index={index}
+              problem={rowProblems[index]}
+              disabled={disabled}
+              updateEntry={updateEntry}
+              removeEntry={removeEntry}
+            />
           ))}
         </div>
       )}

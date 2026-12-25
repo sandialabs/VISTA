@@ -7750,28 +7750,220 @@ ul li:hover {
   margin-bottom: 0;
 }
 
-/* Defect Types: compact, color-accented sub-cards. */
-.defect-types-section .defect-types-header {
+/* ------------------------------------------------------------------------
+   Uniform text entry style for Project Configuration (General, Calibration,
+   NCR Configuration): every text box, number box, textarea and dropdown uses
+   .config-input. Compact 32px box; blue focus ring; red when invalid; grey
+   when disabled or read-only. The border width never changes, so states do
+   not shift layout. Scoped to the panel so other forms are unaffected.
+   ------------------------------------------------------------------------ */
+.project-configuration-panel .config-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #fff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.project-configuration-panel .config-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.project-configuration-panel textarea.config-input {
+  height: auto;
+  min-height: 32px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  resize: vertical;
+}
+
+.project-configuration-panel select.config-input {
+  padding-right: 28px;
+  cursor: pointer;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #64748b 50%),
+    linear-gradient(135deg, #64748b 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+.project-configuration-panel .config-input:hover:not(:disabled):not([readonly]) {
+  border-color: #94a3b8;
+}
+
+.project-configuration-panel .config-input:focus,
+.project-configuration-panel .config-input:focus-visible {
+  border-color: var(--primary-color);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.project-configuration-panel .config-input[aria-invalid='true'],
+.project-configuration-panel .config-input.is-invalid,
+.project-configuration-panel .config-input[aria-invalid='true']:hover,
+.project-configuration-panel .config-input.is-invalid:hover {
+  border-color: #dc2626;
+}
+
+.project-configuration-panel .config-input[aria-invalid='true']:focus,
+.project-configuration-panel .config-input.is-invalid:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+}
+
+.project-configuration-panel .config-input:disabled,
+.project-configuration-panel .config-input[readonly] {
+  border-color: #e2e8f0;
+  background-color: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.project-configuration-panel .config-input[readonly]:focus {
+  border-color: #cbd5e1;
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.2);
+}
+
+.project-configuration-panel .config-input-number {
+  width: 6.5em;
+  flex: 0 0 auto;
+}
+
+/* Field labels sit on their own line above the field. */
+.project-configuration-panel .config-field-label {
+  display: block;
+  margin: 10px 0 4px;
+}
+
+.project-configuration-panel .config-checkbox-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin: 4px 0;
 }
 
-.defect-types-section .defect-types-header {
-  flex-wrap: wrap;
-}
-
-.defect-types-section .defect-types-header > h3 {
+.project-configuration-panel .config-checkbox-label > input[type='checkbox'] {
   margin: 0;
+}
+
+/* Inline-edit variant (Defect Type / Image Class names): borderless until
+   hovered or focused; same size, focus, invalid and disabled states. */
+.project-configuration-panel .config-input.config-input-inline {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.project-configuration-panel .config-input.config-input-inline:hover:not(:disabled):not([readonly]) {
+  border-color: #cbd5e1;
+  background-color: #fff;
+}
+
+.project-configuration-panel .config-input.config-input-inline:focus {
+  border-color: var(--primary-color);
+  background-color: #fff;
+}
+
+.project-configuration-panel .config-input.config-input-inline[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.project-configuration-panel .config-input.config-input-inline:disabled {
+  border-color: transparent;
+  background-color: transparent;
+  color: #64748b;
+}
+
+.project-configuration-panel .config-input.config-input-inline[readonly] {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* Rows and cards: let the shared box fill its slot. */
+.project-configuration-panel .workbench-controls-row > .config-input {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.project-configuration-panel .workbench-controls-row > .config-input.config-input-number {
+  flex: 0 0 auto;
+  width: 6.5em;
+}
+
+@media (max-width: 900px) {
+  .project-configuration-panel .workbench-controls-row > .config-input:not(.config-input-number) {
+    flex: 1 1 100%;
+  }
+}
+
+/* Compact entry sub-cards shared by Project Configuration > General sections
+   (Defect Types, Image Classes): one-line cards that expand on focus. */
+/* Title, count and Add button always share one line. */
+.config-entry-section .config-entry-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  container-type: inline-size;
+}
+
+.config-entry-section .config-entry-header > h3 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.defect-types-section .defect-types-header > .btn {
-  margin-left: auto;
+.config-entry-section .config-entry-header > .config-entry-count {
+  flex: 0 0 auto;
 }
 
-.defect-types-count {
+.config-entry-section .config-entry-header > .btn {
+  flex: 0 0 auto;
+  /* Override the small-screen rule that makes every .btn full width. */
+  width: auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* Narrow cards: tighten the button so the full title still fits. */
+@container (max-width: 380px) {
+  .config-entry-section .config-entry-header > .btn {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .config-entry-section .config-entry-header > h3 {
+    font-size: 1.05rem;
+  }
+}
+
+/* Phone-width cards: wrap the title instead of cutting it off; it stays
+   vertically centred on the button. */
+@container (max-width: 310px) {
+  .config-entry-section .config-entry-header > h3 {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+.config-entry-count {
   min-width: 22px;
   padding: 1px 7px;
   border-radius: 999px;
@@ -7782,12 +7974,17 @@ ul li:hover {
   text-align: center;
 }
 
-.defect-types-section > p.muted {
+.project-configuration-panel .config-entry-section > p.muted,
+.config-entry-section > p.muted {
   margin: 0 0 10px;
   font-size: 0.85rem;
 }
 
-.defect-types-empty {
+.config-entry-section > .alert {
+  margin: 0 0 8px;
+}
+
+.config-entry-empty {
   margin: 0;
   padding: 10px 12px;
   border: 1px dashed #cbd5e1;
@@ -7797,7 +7994,7 @@ ul li:hover {
   text-align: center;
 }
 
-.defect-type-list {
+.config-entry-section ul.config-entry-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 6px 8px;
@@ -7807,50 +8004,56 @@ ul li:hover {
   list-style: none;
 }
 
-.defect-types-section ul.defect-type-list > li.defect-type-card {
+/* Selectors are specific enough to override the global `ul li` card style. */
+.config-entry-section ul.config-entry-list > li.config-entry-card {
   min-width: 0;
   margin: 0;
   box-shadow: none;
   transform: none;
   border: 1px solid #e2e8f0;
-  border-left: 4px solid var(--defect-type-accent, #cbd5e1);
+  border-left: 4px solid var(--config-entry-accent, #cbd5e1);
   border-radius: 6px;
   background: #fbfcfe;
   padding: 4px 6px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.defect-types-section ul.defect-type-list > li.defect-type-card:hover {
+.config-entry-section ul.config-entry-list > li.config-entry-card:hover {
   border-color: #cbd5e1;
-  border-left-color: var(--defect-type-accent, #cbd5e1);
+  border-left-color: var(--config-entry-accent, #cbd5e1);
   background: #fbfcfe;
   box-shadow: none;
   transform: none;
 }
 
-.defect-types-section ul.defect-type-list > li.defect-type-card.is-expanded {
+.config-entry-section ul.config-entry-list > li.config-entry-card.is-expanded {
   background: #fff;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
-.defect-types-section ul.defect-type-list > li.defect-type-card.is-invalid {
+.config-entry-section ul.config-entry-list > li.config-entry-card.is-invalid,
+.config-entry-section ul.config-entry-list > li.config-entry-card.is-confirming {
   border-color: #fca5a5;
-  border-left-color: var(--defect-type-accent, #cbd5e1);
+  border-left-color: var(--config-entry-accent, #cbd5e1);
 }
 
-.defect-type-card-row {
+.config-entry-section ul.config-entry-list > li.config-entry-card.is-confirming {
+  background: #fef2f2;
+}
+
+.config-entry-card-row {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.defect-type-color {
+.config-entry-leading {
   display: flex;
   flex: 0 0 auto;
 }
 
-.defect-type-color input[type='color'] {
+.config-entry-leading input[type='color'] {
   width: 26px;
   height: 26px;
   padding: 0;
@@ -7860,28 +8063,14 @@ ul li:hover {
   cursor: pointer;
 }
 
-.part-detail-panel .defect-type-card input.defect-type-name {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  font-weight: 600;
+
+.config-entry-inline-status {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 0.76rem;
 }
 
-.part-detail-panel .defect-type-card input.defect-type-name:hover,
-.part-detail-panel .defect-type-card input.defect-type-name:focus {
-  border-color: #cbd5e1;
-  background: #fff;
-}
-
-.part-detail-panel .defect-type-card input.defect-type-name[aria-invalid='true'] {
-  border-color: #fca5a5;
-}
-
-.defect-type-icon-button {
+.config-entry-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7898,14 +8087,26 @@ ul li:hover {
   cursor: pointer;
 }
 
-.defect-type-icon-button:hover:not(:disabled),
-.defect-type-icon-button:focus-visible {
+.config-entry-icon-button:hover:not(:disabled),
+.config-entry-icon-button:focus-visible {
   border-color: #cbd5e1;
   background: #f1f5f9;
   color: #0f172a;
 }
 
-.defect-type-chevron {
+.config-entry-remove:hover:not(:disabled),
+.config-entry-remove:focus-visible {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.config-entry-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.config-entry-chevron {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -7916,31 +8117,37 @@ ul li:hover {
   transition: transform 0.15s ease;
 }
 
-.defect-type-icon-button[aria-expanded='true'] .defect-type-chevron {
+.config-entry-icon-button[aria-expanded='true'] .config-entry-chevron {
   margin-top: 3px;
   transform: rotate(-135deg);
 }
 
-.defect-type-remove:hover:not(:disabled) {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #b91c1c;
+/* Text under the row lines up with the name (past the leading swatch). */
+.config-entry-card-error,
+.config-entry-definition-preview,
+.config-entry-confirm,
+.config-entry-card-details {
+  margin-left: 32px;
 }
 
-.defect-type-icon-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.config-entry-card.no-leading .config-entry-card-error,
+.config-entry-card.no-leading .config-entry-definition-preview,
+.config-entry-card.no-leading .config-entry-confirm,
+.config-entry-card.no-leading .config-entry-card-details {
+  margin-left: 6px;
 }
 
-.defect-type-card-error {
-  margin: 2px 0 0 32px;
+.config-entry-card-error {
+  margin-top: 2px;
+  margin-bottom: 0;
   color: #b91c1c;
   font-size: 0.74rem;
   font-weight: 700;
 }
 
-.defect-type-definition-preview {
-  margin: 0 0 0 32px;
+.config-entry-definition-preview {
+  margin-top: 0;
+  margin-bottom: 0;
   overflow: hidden;
   color: #64748b;
   font-size: 0.78rem;
@@ -7948,53 +8155,78 @@ ul li:hover {
   white-space: nowrap;
 }
 
-.defect-type-card-details {
+.config-entry-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  margin-bottom: 2px;
+}
+
+.config-entry-confirm-message {
+  flex: 1 1 100%;
+  margin: 0;
+  color: #991b1b;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.config-entry-confirm .btn.btn-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.config-entry-card-details {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 8px;
   align-items: center;
-  margin: 6px 0 2px 32px;
+  margin-top: 6px;
+  margin-bottom: 2px;
 }
 
-.defect-type-card-details[hidden] {
+.config-entry-card-details[hidden] {
   display: none;
 }
 
-.defect-type-card-details > .data-sensitivity-error {
+.config-entry-card-details > .data-sensitivity-error {
   grid-column: 2;
   margin: 0;
 }
 
-.part-detail-panel .defect-type-field-label {
+.part-detail-panel .config-entry-field-label {
   color: #475569;
   font-size: 0.78rem;
   font-weight: 600;
 }
 
-.part-detail-panel .defect-type-hex input.hex-color-field-text {
-  width: 9ch;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.project-configuration-panel .defect-type-hex input.hex-color-field-text {
+  width: 11ch;
 }
 
-.defect-type-card-details textarea {
-  width: 100%;
-  min-height: 2.6em;
-  resize: vertical;
-  font: inherit;
-  font-size: 0.85rem;
+.project-configuration-panel .config-entry-card .config-entry-name {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  font-weight: 600;
 }
 
 @media (max-width: 600px) {
-  .defect-type-list {
+  .config-entry-section ul.config-entry-list {
     grid-template-columns: 1fr;
   }
 
-  .defect-type-card-details {
+  .config-entry-card-details {
     grid-template-columns: 1fr;
+  }
+
+  .config-entry-card .config-entry-card-details {
     margin-left: 0;
   }
 
-  .defect-type-card-details > .data-sensitivity-error {
+  .config-entry-card-details > .data-sensitivity-error {
     grid-column: 1;
   }
 }
@@ -8052,34 +8284,16 @@ ul li:hover {
   font-weight: 700;
 }
 
-.project-configuration-panel .project-calibration-controls select,
-.project-configuration-panel .project-calibration-scale-field input {
-  width: 100%;
-  min-height: 36px;
-  box-sizing: border-box;
-  padding: 7px 9px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #0f172a;
-  font-size: 0.84rem;
-}
-
-.project-configuration-panel .project-calibration-controls select:focus,
-.project-configuration-panel .project-calibration-scale-field input:focus {
-  outline: 2px solid rgba(13, 148, 136, 0.22);
-  outline-offset: 1px;
-  border-color: #0f766e;
-}
-
 .project-configuration-panel .project-calibration-scale-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
 }
 
-.project-configuration-panel .project-calibration-scale-field input {
+.project-configuration-panel .project-calibration-scale-field input.config-input {
   min-width: 0;
-  border-radius: 4px 0 0 4px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -8090,7 +8304,7 @@ ul li:hover {
   padding: 0 8px;
   border: 1px solid #cbd5e1;
   border-left: 0;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 6px 6px 0;
   background: #e2e8f0;
   color: #334155;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
@@ -8445,15 +8659,6 @@ ul li:hover {
   text-overflow: ellipsis;
 }
 
-.project-configuration-panel .project-calibration-rule .project-calibration-controls select:disabled {
-  background: #f1f5f9;
-  color: #94a3b8;
-}
-
-.project-configuration-panel .project-calibration-rule select[aria-invalid='true'] {
-  border-color: #dc2626;
-}
-
 .project-configuration-panel .project-calibration-rule-header .btn,
 .project-configuration-panel .project-calibration-advanced-actions .btn,
 .project-configuration-panel .project-calibration-footer .btn {
@@ -8509,10 +8714,6 @@ ul li:hover {
 
 .project-configuration-panel .project-calibration-rule .project-calibration-controls {
   margin-top: 8px;
-}
-
-.project-configuration-panel .project-calibration-rule input[aria-invalid='true'] {
-  border-color: #dc2626;
 }
 
 .project-configuration-panel .project-calibration-advanced-actions {
@@ -9860,32 +10061,6 @@ ul li:hover {
   width: 74px;
 }
 
-.ncr-code-input.form-control {
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  padding: 4px 8px;
-  font-size: 0.86rem;
-  /* Keep the border width constant so validation states never shift layout. */
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  box-sizing: border-box;
-}
-
-.ncr-code-input.form-control:focus {
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
-
-.ncr-code-input.form-control.is-invalid,
-.ncr-code-input.form-control.is-invalid:focus {
-  border-color: #dc2626;
-}
-
-.ncr-code-input.form-control.is-invalid:focus {
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
-}
-
 .ncr-code-remove.btn {
   width: 74px;
   height: 32px;
@@ -10932,129 +11107,6 @@ ul li:hover {
 
 .dash-breadcrumb .breadcrumb {
   align-items: center;
-}
-
-/* Image Classes: section card in Project Configuration > General.
-   Sized like the other General cards; each entry stacks name + actions
-   over the definition so it fits a single grid column. */
-.configuration-image-classes-section {
-  min-width: 0;
-}
-
-.configuration-image-classes-section > p {
-  margin: 6px 0 10px;
-}
-
-.configuration-image-classes-section .ncr-code-table {
-  max-height: 360px;
-  overflow: auto;
-  padding-right: 2px;
-}
-
-.image-class-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "name actions"
-    "definition definition";
-  gap: 6px;
-  align-items: start;
-}
-
-.image-class-row > [role="cell"] {
-  min-width: 0;
-}
-
-.image-class-row > [role="cell"]:nth-child(1) {
-  grid-area: name;
-}
-
-.image-class-row > [role="cell"]:nth-child(2) {
-  grid-area: definition;
-}
-
-.image-class-row > [role="cell"]:nth-child(3) {
-  grid-area: actions;
-}
-
-/* Column headers don't fit the stacked layout; keep them for screen readers. */
-.image-class-row.ncr-code-row-head {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.image-class-row-group {
-  padding-bottom: 8px;
-  border-bottom: 1px solid #eef2f6;
-}
-
-.image-class-row-group:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.image-class-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.image-class-action.btn {
-  height: 32px;
-  padding: 0 10px;
-  font-size: 0.8rem;
-}
-
-.ncr-code-input.form-control.image-class-definition-input {
-  height: auto;
-  min-height: 32px;
-  resize: vertical;
-  font-family: inherit;
-  line-height: 1.35;
-}
-
-.image-class-status {
-  margin: 4px 0 8px;
-  font-size: 0.82rem;
-  color: #166534;
-}
-
-.image-class-add-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid #e2e8f0;
-}
-
-.image-class-add-field {
-  display: grid;
-  gap: 3px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #64748b;
-}
-
-.image-class-add-field .form-control {
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: 400;
-  color: inherit;
-}
-
-.image-class-add-button.btn {
-  justify-self: start;
-}
-
-.image-class-add-problem {
-  margin: 0;
 }
 
 /* Image Classes: whole-image labels in Inspection */

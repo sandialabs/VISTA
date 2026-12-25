@@ -171,6 +171,7 @@ test('configures NCR codes, then raises, approves, and edits an NCR from Inspect
     await ncrPanel.getByRole('button', { name: 'Add Disposition code' }).click();
     await page.getByLabel(`Disposition Codes code ${index + 1}`).fill(entry.code);
     await page.getByLabel(`Disposition Codes description ${index + 1}`).fill(entry.description);
+    await page.getByLabel(`Disposition Codes description ${index + 1}`).press('Enter');
   }
   await page.locator('.project-configuration-panel').screenshot({ path: path.join(artifactDir, 'ncr-configuration.png') });
   await page.getByRole('button', { name: 'Save Configuration' }).click();

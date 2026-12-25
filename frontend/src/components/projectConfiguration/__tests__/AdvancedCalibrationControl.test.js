@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+
+// Text fields save when they lose focus, like a user leaving the field.
+function commitText(element, value) {
+  fireEvent.focus(element);
+  fireEvent.change(element, { target: { value } });
+  fireEvent.blur(element);
+}
 import ProjectCalibrationControl from '../ProjectCalibrationControl';
 
 const rule = (id, key, value, pixelsPerMm, unit = 'mm') => ({
@@ -11,7 +18,15 @@ const rule = (id, key, value, pixelsPerMm, unit = 'mm') => ({
   unit,
 });
 
-function Harness({ initialCalibration = null, initialSettings, images = [], conflicts = [], onChangeSpy, disabled = false }) {
+function Harness({
+  initialCalibration = null,
+  initialSettings,
+  images = [],
+  conflicts = [],
+  onChangeSpy,
+  onValidityChange = () => {},
+  disabled = false,
+}) {
   const [calibration, setCalibration] = useState(initialCalibration);
   const [settings, setSettings] = useState(initialSettings || { suppress_missing_calibration_warning: false });
   return (
@@ -24,7 +39,7 @@ function Harness({ initialCalibration = null, initialSettings, images = [], conf
         setCalibration(next);
       }}
       onSettingsChange={setSettings}
-      onValidityChange={() => {}}
+      onValidityChange={onValidityChange}
       conflicts={conflicts}
       images={images}
     />
@@ -75,7 +90,7 @@ describe('Advanced Calibration inside Project Calibration', () => {
     expect(within(row).getByLabelText('Calibration 1 metadata value')).toBeDisabled();
 
     fireEvent.change(within(row).getByLabelText('Calibration 1 unit'), { target: { value: 'inches' } });
-    fireEvent.change(within(row).getByLabelText('Calibration 1 pixels per inch'), { target: { value: '127' } });
+    commitText(within(row).getByLabelText('Calibration 1 pixels per inch'), '127');
     fireEvent.change(within(row).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
     fireEvent.change(within(row).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
 
@@ -247,10 +262,10 @@ describe('Advanced Calibration inside Project Calibration', () => {
     expect(onChangeSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ pixels_per_mm: 4 }));
   });
 
-  test('the simple scale stays editable while other controls are disabled for a save', () => {
+  test('text and unit fields stay editable while other controls are disabled for a save', () => {
     render(
       <ProjectCalibrationControl
-        calibration={null}
+        calibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
         calibrationSettings={{}}
         disabled
         scaleInputDisabled={false}
@@ -260,7 +275,12 @@ describe('Advanced Calibration inside Project Calibration', () => {
       />,
     );
     expect(screen.getByLabelText('Pixels per millimeter')).toBeEnabled();
-    expect(screen.getByLabelText('Project calibration unit')).toBeDisabled();
+    expect(screen.getByLabelText('Project calibration unit')).toBeEnabled();
+    expect(screen.getByLabelText('Calibration 1 pixels per millimeter')).toBeEnabled();
+    expect(screen.getByLabelText('Calibration 1 unit')).toBeEnabled();
+    // Buttons and the warning toggle still wait for the save.
+    expect(screen.getByRole('button', { name: 'Add Calibration' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove Calibration 1' })).toBeDisabled();
   });
 
   test('flags duplicate key/value pairs case-insensitively', () => {
@@ -337,14 +357,105 @@ describe('Advanced Calibration inside Project Calibration', () => {
     });
   });
 
-  test('keeps an invalid scale draft visible and clears the stored scale', () => {
+  test('an advanced scale saves only when the field loses focus or on Enter', () => {
     const onChangeSpy = jest.fn();
     render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
     const input = screen.getByLabelText('Calibration 1 pixels per millimeter');
-    fireEvent.change(input, { target: { value: '-3' } });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0].rules[0]).toEqual(expect.objectContaining({ pixels_per_mm: 7, pixels_per_inch: 7 * 25.4 }));
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '8' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChangeSpy).toHaveBeenCalledTimes(2);
+    expect(onChangeSpy.mock.calls[1][0].rules[0].pixels_per_mm).toBe(8);
+
+    // Leaving it unchanged saves nothing.
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(onChangeSpy).toHaveBeenCalledTimes(2);
+  });
+
+  test('an invalid advanced scale stays visible, is never saved, and reports itself invalid', () => {
+    const onChangeSpy = jest.fn();
+    const onValidityChange = jest.fn();
+    render(
+      <Harness
+        onChangeSpy={onChangeSpy}
+        onValidityChange={onValidityChange}
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+      />,
+    );
+    const input = screen.getByLabelText('Calibration 1 pixels per millimeter');
+    commitText(input, '-3');
     expect(input).toHaveValue(-3);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Pixels per unit must be a positive number (at most 1,000,000 px/mm).')).toBeInTheDocument();
-    expect(onChangeSpy.mock.calls.at(-1)[0].rules[0].pixels_per_mm).toBeNull();
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+
+    commitText(input, '6');
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0].rules[0].pixels_per_mm).toBe(6);
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
+  test('blanking an advanced scale clears it', () => {
+    const onChangeSpy = jest.fn();
+    render(<Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />);
+    commitText(screen.getByLabelText('Calibration 1 pixels per millimeter'), '');
+    expect(onChangeSpy.mock.calls.at(-1)[0].rules[0]).toEqual(expect.objectContaining({
+      pixels_per_mm: null,
+      pixels_per_inch: null,
+    }));
+  });
+
+  test('removing a row with an invalid scale stops blocking saves', () => {
+    const onValidityChange = jest.fn();
+    render(
+      <Harness
+        onValidityChange={onValidityChange}
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+      />,
+    );
+    commitText(screen.getByLabelText('Calibration 1 pixels per millimeter'), '-1');
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Calibration 1' }));
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
+  test('the global and advanced scales both have to be valid', () => {
+    const onValidityChange = jest.fn();
+    render(
+      <Harness
+        onValidityChange={onValidityChange}
+        initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }}
+      />,
+    );
+    commitText(screen.getByLabelText('Calibration 1 pixels per millimeter'), '-1');
+    fireEvent.change(screen.getByLabelText('Pixels per millimeter'), { target: { value: '4' } });
+    // The valid global scale does not hide the invalid advanced one.
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    commitText(screen.getByLabelText('Calibration 1 pixels per millimeter'), '5');
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
+  test('an unfinished advanced scale is applied when the control unmounts', () => {
+    const onChangeSpy = jest.fn();
+    const { unmount } = render(
+      <Harness onChangeSpy={onChangeSpy} initialCalibration={{ rules: [rule('a', 'modality', 'optical', 5)] }} />,
+    );
+    const input = screen.getByLabelText('Calibration 1 pixels per millimeter');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '9' } });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    unmount();
+    expect(onChangeSpy).toHaveBeenCalledTimes(1);
+    expect(onChangeSpy.mock.calls[0][0].rules[0].pixels_per_mm).toBe(9);
   });
 
   test('toggles the missing-calibration warning setting', () => {

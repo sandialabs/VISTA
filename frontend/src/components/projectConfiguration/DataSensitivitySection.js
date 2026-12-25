@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 
 import DataSensitivityBanner from '../DataSensitivityBanner';
 import HexColorField from './HexColorField';
+import { useBlurCommittedDraft } from './useBlurCommittedDraft';
 import {
   DATA_SENSITIVITY_TEXT_MAX_LENGTH,
   normalizeDataSensitivity,
@@ -12,14 +13,6 @@ import {
 // editor's saving state: disabling a focused input drops its focus.
 export default function DataSensitivitySection({ config, setConfig, disabled = false }) {
   const setting = normalizeDataSensitivity(config.data_sensitivity);
-  // The marking text is edited locally and written to config (which triggers
-  // validation and autosave) only when the field loses focus or on Enter.
-  const [textDraft, setTextDraft] = useState(setting.text);
-  const textFocusedRef = useRef(false);
-  useEffect(() => {
-    if (!textFocusedRef.current) setTextDraft(setting.text);
-  }, [setting.text]);
-
   const update = (patch) => {
     setConfig((previous) => ({
       ...previous,
@@ -27,9 +20,11 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
     }));
   };
 
-  const commitText = () => {
-    if (textDraft !== setting.text) update({ text: textDraft });
-  };
+  // The marking text is edited locally and written to config (which triggers
+  // validation and autosave) only when the field loses focus or on Enter.
+  // Every Project Configuration text entry uses this same hook.
+  const textField = useBlurCommittedDraft(setting.text, (text) => update({ text }));
+  const textDraft = textField.draft;
 
   const textMissing = setting.enabled && !setting.text.trim();
   const previewText = textDraft.trim();
@@ -40,7 +35,7 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
       <p className="muted">
         When enabled, the marking is shown at the top and bottom of every page of this project.
       </p>
-      <label>
+      <label className="config-checkbox-label">
         <input
           type="checkbox"
           aria-label="Enable data sensitivity marking"
@@ -50,32 +45,24 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
         />
         Enable data sensitivity marking
       </label>
-      <label htmlFor="data-sensitivity-text">Sensitivity marking text</label>
+      <label className="config-field-label" htmlFor="data-sensitivity-text">Sensitivity marking text</label>
       <input
         id="data-sensitivity-text"
+        className="config-input"
         type="text"
-        value={textDraft}
         maxLength={DATA_SENSITIVITY_TEXT_MAX_LENGTH}
         placeholder="For example: CUI // SENSITIVE"
         disabled={disabled}
         aria-invalid={textMissing}
         aria-describedby={textMissing ? 'data-sensitivity-text-error' : undefined}
-        onFocus={() => { textFocusedRef.current = true; }}
-        onChange={(event) => setTextDraft(event.target.value)}
-        onBlur={() => {
-          textFocusedRef.current = false;
-          commitText();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commitText();
-        }}
+        {...textField.inputProps}
       />
       {textMissing && (
         <p id="data-sensitivity-text-error" className="data-sensitivity-error" role="alert">
           Enter the marking text to show.
         </p>
       )}
-      <label htmlFor="data-sensitivity-color-hex">Banner color</label>
+      <label className="config-field-label" htmlFor="data-sensitivity-color-hex">Banner color</label>
       <HexColorField
         value={setting.color}
         onChange={(color) => update({ color })}
@@ -84,6 +71,7 @@ export default function DataSensitivitySection({ config, setConfig, disabled = f
         hexId="data-sensitivity-color-hex"
         errorId="data-sensitivity-color-error"
         uppercase
+        commitOnBlur
       />
       {previewText && (
         <div className="data-sensitivity-preview" aria-label="Data sensitivity preview">

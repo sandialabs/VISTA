@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { isValidHexColor } from '../../features/dataSensitivity/dataSensitivity';
+import { useBlurCommittedDraft } from './useBlurCommittedDraft';
 
 const FALLBACK_PICKER_COLOR = '#000000';
 
@@ -11,16 +12,16 @@ const sameColor = (left, right) => (
 );
 
 // Native color picker paired with a hex text box (used by Data Sensitivity
-// "Banner color" and Defect Types). The hex box keeps partial typing locally;
-// only valid #RRGGBB colors are passed to onChange, and an invalid draft is
-// replaced by the saved color when the box loses focus.
+// "Banner color" and Defect Types). The picker applies its color at once.
+//
+// `commitOnBlur`: the hex box is a Project Configuration text entry and saves
+// like the others (useBlurCommittedDraft): typing stays local and a valid
+// #RRGGBB is passed to onChange on blur, Enter, or unmount. An invalid draft
+// is never saved; it is replaced by the saved color when the box loses focus.
+// Without it, each valid value is passed on as it is typed.
 //
 // `showPicker` / `showHex` let a layout place the two halves separately (two
 // instances bound to the same value stay in sync through `value`).
-//
-// `commitOnBlur` holds typed hex values locally and passes a valid one to
-// onChange only when the box loses focus or on Enter (like the Data
-// Sensitivity marking text); the native picker still applies its color at once.
 //
 // `uppercase` stores colors as upper case (#FF8800); otherwise picker colors
 // are stored lower case and typed colors keep the case the user entered.
@@ -39,22 +40,27 @@ export default function HexColorField({
   className = 'workbench-controls-row',
 }) {
   const savedColor = typeof value === 'string' ? value : '';
-  const [hexDraft, setHexDraft] = useState(savedColor);
-  useEffect(() => {
-    setHexDraft((draft) => (
-      isValidHexColor(draft) && sameColor(draft, savedColor) ? draft : savedColor
-    ));
-  }, [savedColor]);
-
   const formatColor = (color) => {
     const trimmed = color.trim();
     return uppercase ? trimmed.toUpperCase() : trimmed;
   };
-  const commitHexDraft = () => {
-    if (isValidHexColor(hexDraft) && formatColor(hexDraft) !== savedColor) {
-      onChange(formatColor(hexDraft));
-    }
-  };
+
+  // Live mode: the draft keeps partial typing; valid values go out at once.
+  const [liveDraft, setLiveDraft] = useState(savedColor);
+  useEffect(() => {
+    if (commitOnBlur) return;
+    setLiveDraft((draft) => (
+      isValidHexColor(draft) && sameColor(draft, savedColor) ? draft : savedColor
+    ));
+  }, [commitOnBlur, savedColor]);
+
+  // Blur mode.
+  const blurField = useBlurCommittedDraft(savedColor, onChange, {
+    normalize: (draft) => (isValidHexColor(draft) ? { value: formatColor(draft) } : null),
+    isEqual: (next, stored) => next === stored,
+  });
+
+  const hexDraft = commitOnBlur ? blurField.draft : liveDraft;
   const hexInvalid = !isValidHexColor(hexDraft);
   const pickerValue = isValidHexColor(savedColor)
     ? savedColor.trim().toLowerCase()
@@ -68,40 +74,38 @@ export default function HexColorField({
       disabled={disabled}
       onChange={(event) => {
         const nextColor = formatColor(event.target.value);
-        setHexDraft(nextColor);
+        if (commitOnBlur) blurField.setDraft(nextColor);
+        else setLiveDraft(nextColor);
         onChange(nextColor);
       }}
     />
   );
 
+  const liveProps = {
+    value: liveDraft,
+    onChange: (event) => {
+      const nextValue = event.target.value;
+      setLiveDraft(nextValue);
+      if (isValidHexColor(nextValue)) onChange(formatColor(nextValue));
+    },
+    onBlur: () => {
+      if (!isValidHexColor(liveDraft)) setLiveDraft(savedColor);
+    },
+  };
+
   const hexInput = (
     <input
       id={hexId}
       aria-label={hexLabel}
-      className="hex-color-field-text"
+      className="config-input hex-color-field-text"
       type="text"
-      value={hexDraft}
       maxLength={7}
       spellCheck={false}
       autoComplete="off"
       disabled={disabled}
       aria-invalid={hexInvalid}
       aria-describedby={hexInvalid ? errorId : undefined}
-      onChange={(event) => {
-        const nextValue = event.target.value;
-        setHexDraft(nextValue);
-        if (!commitOnBlur && isValidHexColor(nextValue)) onChange(formatColor(nextValue));
-      }}
-      onBlur={() => {
-        if (!isValidHexColor(hexDraft)) {
-          setHexDraft(savedColor);
-          return;
-        }
-        if (commitOnBlur) commitHexDraft();
-      }}
-      onKeyDown={commitOnBlur ? (event) => {
-        if (event.key === 'Enter') commitHexDraft();
-      } : undefined}
+      {...(commitOnBlur ? blurField.inputProps : liveProps)}
     />
   );
 

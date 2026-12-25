@@ -12,6 +12,7 @@ test('Save Configuration shows a transient overlay banner that does not shift th
   await page.goto(`/project/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByRole('tab', { name: 'Project Configuration' }).click();
   await page.getByLabel('Maximum inspection images per row').fill('5');
+  await page.getByLabel('Maximum inspection images per row').press('Enter');
 
   // While a change is pending, the status is shown quietly in the action bar.
   const actionStatus = page.locator('.configuration-action-status');
@@ -63,6 +64,7 @@ test('the banner can be dismissed early and restarts for a new message', async (
   const saveButton = page.getByRole('button', { name: 'Save Configuration' });
 
   await page.getByLabel('Maximum inspection images per row').fill('5');
+  await page.getByLabel('Maximum inspection images per row').press('Enter');
   await saveButton.click();
   const banner = page.getByTestId('transient-status');
   await expect(banner).toBeVisible();

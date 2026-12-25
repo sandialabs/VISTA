@@ -43,6 +43,7 @@ export default function GeneralConfigurationPanel({
       <DefectTypesSection
         config={config}
         saving={saving}
+        readOnly={readOnly}
         addDefectType={addDefectType}
         updateDefectType={updateDefectType}
         removeDefectType={removeDefectType}
@@ -50,7 +51,7 @@ export default function GeneralConfigurationPanel({
 
       <ImageClassesConfigurationPanel projectId={projectId} readOnly={readOnly} />
 
-      <DisplaySettingsSection config={config} setConfig={setConfig} />
+      <DisplaySettingsSection config={config} setConfig={setConfig} readOnly={readOnly} />
 
       <DataSensitivitySection config={config} setConfig={setConfig} disabled={readOnly} />
 

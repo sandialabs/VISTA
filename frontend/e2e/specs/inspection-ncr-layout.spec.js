@@ -276,9 +276,11 @@ test('adding a code row keeps the editor usable through autosave', async ({ page
   // An incomplete row is not sent to the server.
   expect(getSavedConfigurations().length).toBe(savesBefore);
 
+  // Each field saves when it loses focus or on Enter.
   await page.getByLabel('Disposition Codes code 1').fill('RWK');
   await page.getByLabel('Disposition Codes description 1').fill('Rework');
   await page.getByLabel('Failure Codes code 1').fill('FC-01');
+  await page.getByLabel('Failure Codes code 1').press('Enter');
   await expect(panel.getByText('Enter a code.')).toHaveCount(0);
   await expect.poll(() => getSavedConfigurations().some(({ payload }) => (
     payload.config.ncr_configuration?.disposition_codes?.[0]?.code === 'RWK'
@@ -395,6 +397,7 @@ test('NCR code rows are compact, aligned, and do not shift when typing', async (
   expect(await code.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe('rgb(220, 38, 38)');
 
   await code.fill('FC-01');
+  await code.press('Enter');
   const after = await box(code);
   for (const key of ['x', 'y', 'width', 'height']) {
     expect(Math.abs(after[key] - before[key])).toBeLessThan(1);
@@ -403,9 +406,10 @@ test('NCR code rows are compact, aligned, and do not shift when typing', async (
   await failures.getByRole('button', { name: 'Add Failure code' }).click();
   const second = page.getByLabel('Failure Codes code 2');
   await second.fill('fc-01');
+  await second.press('Enter');
   await expect(page.getByText('This code is already in the list.').first()).toBeVisible();
   await expect(second).toHaveClass(/is-invalid/);
-  // .form-control animates border color; poll for the settled value.
+  // The input animates its border color; poll for the settled value.
   await expect.poll(() => second.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(220, 38, 38)');
   expect(Math.abs((await box(page.getByLabel('Failure Codes code 1'))).x - before.x)).toBeLessThan(1);
   await page.locator('.project-configuration-panel').screenshot({

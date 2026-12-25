@@ -2,6 +2,13 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProjectConfigurationPanel from '../ProjectConfigurationPanel';
 
+// Text fields save when they lose focus, like a user leaving the field.
+function commitText(element, value) {
+  fireEvent.focus(element);
+  fireEvent.change(element, { target: { value } });
+  fireEvent.blur(element);
+}
+
 jest.setTimeout(10000);
 
 function baseConfig(overrides = {}) {
@@ -88,11 +95,11 @@ describe('NCR Configuration subtab', () => {
     await openNcrTab();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Failure code' }));
-    fireEvent.change(screen.getByLabelText('Failure Codes code 1'), { target: { value: 'FC-01' } });
-    fireEvent.change(screen.getByLabelText('Failure Codes description 1'), { target: { value: 'Porosity' } });
+    commitText(screen.getByLabelText('Failure Codes code 1'), 'FC-01');
+    commitText(screen.getByLabelText('Failure Codes description 1'), 'Porosity');
     fireEvent.click(screen.getByRole('button', { name: 'Add Disposition code' }));
-    fireEvent.change(screen.getByLabelText('Disposition Codes code 1'), { target: { value: 'RWK' } });
-    fireEvent.change(screen.getByLabelText('Disposition Codes description 1'), { target: { value: 'Rework' } });
+    commitText(screen.getByLabelText('Disposition Codes code 1'), 'RWK');
+    commitText(screen.getByLabelText('Disposition Codes description 1'), 'Rework');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
     await waitFor(() => expect(lastSavedConfig().ncr_configuration).toEqual({
@@ -129,7 +136,7 @@ describe('NCR Configuration subtab', () => {
     }));
     render(<ProjectConfigurationPanel projectId="proj-1" />);
     await openNcrTab();
-    fireEvent.change(screen.getByLabelText('Failure Codes description 1'), { target: { value: 'Porosity' } });
+    commitText(screen.getByLabelText('Failure Codes description 1'), 'Porosity');
     await waitFor(
       () => expect(lastSavedConfig().ncr_configuration.failure_codes).toEqual([
         { code: 'FC-01', description: 'Porosity' },
@@ -161,7 +168,7 @@ describe('NCR Configuration subtab', () => {
     expect(screen.getByText('Unsaved changes will save once the highlighted fields are complete.')).toBeInTheDocument();
     expect(putCount()).toBe(putsBefore);
 
-    fireEvent.change(newCode, { target: { value: 'fc-01' } });
+    commitText(newCode, 'fc-01');
     expect(screen.getAllByText('This code is already in the list.')).toHaveLength(2);
 
     // An explicit save reports the problem above the editor, which stays usable.
@@ -171,10 +178,71 @@ describe('NCR Configuration subtab', () => {
     expect(screen.getByRole('tabpanel', { name: 'NCR configuration' })).toBeInTheDocument();
     expect(putCount()).toBe(putsBefore);
 
-    fireEvent.change(newCode, { target: { value: 'FC-02' } });
+    commitText(newCode, 'FC-02');
     expect(screen.queryByTestId('configuration-validation-error')).not.toBeInTheDocument();
     await waitFor(() => expect(putCount()).toBe(putsBefore + 1), { timeout: 3000 });
     expect(lastSavedConfig().ncr_configuration.failure_codes.map((entry) => entry.code)).toEqual(['FC-01', 'FC-02']);
+  });
+
+  test('code and description edits are not saved until the field loses focus', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch(baseConfig({
+        ncr_configuration: { failure_codes: [{ code: 'FC-01', description: '' }], disposition_codes: [] },
+      }));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openNcrTab();
+      const putCount = () => global.fetch.mock.calls.filter(([, o = {}]) => o.method === 'PUT').length;
+      const code = screen.getByLabelText('Failure Codes code 1');
+      fireEvent.focus(code);
+      fireEvent.change(code, { target: { value: 'FC-0' } });
+      fireEvent.change(code, { target: { value: 'FC-09' } });
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(putCount()).toBe(0);
+      expect(screen.queryByText('Unsaved changes will autosave shortly.')).not.toBeInTheDocument();
+      expect(code).toHaveValue('FC-09');
+
+      fireEvent.keyDown(code, { key: 'Enter' });
+      expect(screen.getByText('Unsaved changes will autosave shortly.')).toBeInTheDocument();
+      act(() => { jest.advanceTimersByTime(500); });
+      await waitFor(() => expect(putCount()).toBe(1));
+      expect(lastSavedConfig().ncr_configuration.failure_codes).toEqual([{ code: 'FC-09', description: '' }]);
+      expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a duplicate code is flagged once it is committed, not while typing', async () => {
+    mockFetch(baseConfig({
+      ncr_configuration: {
+        failure_codes: [{ code: 'FC-01', description: '' }, { code: 'FC-02', description: '' }],
+        disposition_codes: [],
+      },
+    }));
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+    await openNcrTab();
+    const code = screen.getByLabelText('Failure Codes code 2');
+    fireEvent.focus(code);
+    fireEvent.change(code, { target: { value: 'fc-01' } });
+    expect(screen.queryByText('This code is already in the list.')).not.toBeInTheDocument();
+    fireEvent.blur(code);
+    expect(screen.getAllByText('This code is already in the list.')).toHaveLength(2);
+    expect(code).toHaveClass('is-invalid');
+  });
+
+  test('an unsaved code is kept when switching to another configuration subtab', async () => {
+    mockFetch(baseConfig({
+      ncr_configuration: { failure_codes: [{ code: 'FC-01', description: '' }], disposition_codes: [] },
+    }));
+    render(<ProjectConfigurationPanel projectId="proj-1" />);
+    await openNcrTab();
+    const code = screen.getByLabelText('Failure Codes code 1');
+    fireEvent.focus(code);
+    fireEvent.change(code, { target: { value: 'FC-77' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'NCR Configuration' }));
+    expect(screen.getByLabelText('Failure Codes code 1')).toHaveValue('FC-77');
   });
 
   test('limits code and description length in the inputs', async () => {

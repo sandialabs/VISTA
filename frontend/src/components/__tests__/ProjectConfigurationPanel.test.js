@@ -296,6 +296,9 @@ function mockFetch(config, mockOptions = {}) {
     }
 
     if (url.includes('/configuration') && requestOptions.method === 'PUT') {
+      if (mockOptions.putResponsePromise) {
+        return mockOptions.putResponsePromise;
+      }
       if (mockOptions.configurationPutFailure) {
         return Promise.resolve({
           ok: false,
@@ -404,6 +407,88 @@ describe('ProjectConfigurationPanel', () => {
       ),
     );
     expect(configurationPutCalls).toHaveLength(0);
+  });
+
+  test('archived projects disable Defect Types and Display Settings too', async () => {
+    mockFetch(makeConfig('intermediate'));
+    render(
+      <ProjectConfigurationPanel
+        projectId="proj-1"
+        project={{ id: 'proj-1', meta_group_id: 'archived-group', is_archived: true }}
+      />,
+    );
+    const defectTypes = await screen.findByRole('region', { name: 'Defect types' });
+    expect(within(defectTypes).getByLabelText('Defect type name 1')).toBeDisabled();
+    expect(within(defectTypes).getByLabelText('Defect type color 1')).toBeDisabled();
+    expect(within(defectTypes).getByLabelText('Defect type color picker 1')).toBeDisabled();
+    expect(within(defectTypes).getByLabelText('Defect type definition 1')).toBeDisabled();
+    expect(within(defectTypes).queryByRole('button', { name: 'Add Defect Type' })).not.toBeInTheDocument();
+    expect(within(defectTypes).queryByRole('button', { name: /Remove defect type/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Maximum inspection images per row')).toBeDisabled();
+  });
+
+  test('the access group is shown in the grey read-only style', async () => {
+    mockFetch(makeConfig('basic'));
+    render(<ProjectConfigurationPanel projectId="proj-1" project={{ id: 'proj-1', meta_group_id: 'qa-team' }} />);
+    const accessGroup = await screen.findByRole('textbox', { name: 'Access Group' });
+    expect(accessGroup).toHaveValue('qa-team');
+    expect(accessGroup).toHaveAttribute('readonly');
+    expect(accessGroup).toHaveClass('config-input');
+  });
+
+  describe('maximum inspection images per row', () => {
+    const putCalls = () => global.fetch.mock.calls.filter(
+      ([url, options = {}]) => url === '/api/projects/proj-1/configuration' && options.method === 'PUT',
+    );
+    const savedColumns = () => JSON.parse(putCalls().at(-1)[1].body).config.display_settings.inspection_tile_max_columns;
+
+    test('typing is not clamped or saved until the field loses focus', async () => {
+      jest.useFakeTimers();
+      mockFetch(makeConfig('basic'));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const input = await screen.findByLabelText('Maximum inspection images per row');
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '1' } });
+      fireEvent.change(input, { target: { value: '10' } });
+      fireEvent.change(input, { target: { value: '100' } });
+      expect(input).toHaveValue(100);
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(putCalls()).toHaveLength(0);
+
+      fireEvent.blur(input);
+      // Out-of-range values are clamped when committed.
+      expect(input).toHaveValue(64);
+      act(() => { jest.advanceTimersByTime(500); });
+      await waitFor(() => expect(putCalls()).toHaveLength(1));
+      expect(savedColumns()).toBe(64);
+      expect(await screen.findByText('Configuration autosaved.')).toBeInTheDocument();
+    });
+
+    test('zero becomes 1 and an empty field restores the saved value', async () => {
+      mockFetch(makeConfig('basic'));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const input = await screen.findByLabelText('Maximum inspection images per row');
+      commitText(input, '');
+      expect(input).toHaveValue(8);
+      commitText(input, '0');
+      expect(input).toHaveValue(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => expect(putCalls().length).toBeGreaterThan(0));
+      expect(savedColumns()).toBe(1);
+    });
+
+    test('Enter saves a decimal rounded to a whole number', async () => {
+      mockFetch(makeConfig('basic'));
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      const input = await screen.findByLabelText('Maximum inspection images per row');
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '5.6' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(input).toHaveValue(6);
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => expect(putCalls().length).toBeGreaterThan(0));
+      expect(savedColumns()).toBe(6);
+    });
   });
 
   test('disables and guards Copy Configuration when the target becomes archived', async () => {
@@ -917,7 +1002,7 @@ describe('ProjectConfigurationPanel', () => {
     commitText(screen.getByLabelText('Defect type color 1'), '#123abc');
     commitText(screen.getByLabelText('Defect type definition 1'), 'Linear fracture');
 
-    fireEvent.change(screen.getByLabelText('Maximum inspection images per row'), { target: { value: '12' } });
+    commitText(screen.getByLabelText('Maximum inspection images per row'), '12');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
@@ -1086,6 +1171,7 @@ describe('ProjectConfigurationPanel', () => {
         commitText(screen.getByLabelText(`Defect type definition ${config.defect_types.length + 1}`), 'Added during synthetic edit workflow');
 
         fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+        fireEvent.click(screen.getByLabelText('Confirm remove defect type 1'));
         fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
         await waitFor(() => {
@@ -1661,7 +1747,7 @@ describe('ProjectConfigurationPanel', () => {
       expect(await screen.findByRole('tabpanel', { name: 'NCR configuration' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('tab', { name: 'General' }));
-      fireEvent.change(await screen.findByLabelText('Maximum inspection images per row'), { target: { value: '6' } });
+      commitText(await screen.findByLabelText('Maximum inspection images per row'), '6');
       fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
 
       await waitFor(() => expect(configurationPutCalls().length).toBeGreaterThan(0));
@@ -1698,7 +1784,7 @@ describe('ProjectConfigurationPanel', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'optical' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 1 pixels per millimeter'), { target: { value: '8' } });
+      commitText(within(card).getByLabelText('Calibration 1 pixels per millimeter'), '8');
       expect(await within(card).findByText('1 image matched')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
       await waitFor(() => {
@@ -1726,7 +1812,7 @@ describe('ProjectConfigurationPanel', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 2 metadata key'), { target: { value: 'sensor' } });
       fireEvent.change(within(card).getByLabelText('Calibration 2 metadata value'), { target: { value: 'cam-1' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 2 pixels per millimeter'), { target: { value: '3' } });
+      commitText(within(card).getByLabelText('Calibration 2 pixels per millimeter'), '3');
 
       expect(await within(card).findByText(/1 image matches more than one/)).toBeInTheDocument();
       expect(within(card).getByText('both.png')).toBeInTheDocument();
@@ -1757,13 +1843,13 @@ describe('ProjectConfigurationPanel', () => {
       await waitFor(() => expect(putCalls().length).toBeGreaterThan(0));
 
       // Editing a calibration that keeps the same conflict is allowed...
-      fireEvent.change(within(card).getByLabelText('Calibration 2 pixels per millimeter'), { target: { value: '4' } });
+      commitText(within(card).getByLabelText('Calibration 2 pixels per millimeter'), '4');
       expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
       // ...but adding a calibration that creates a new overlap blocks saving.
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 3 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 3 metadata value'), { target: { value: 'optical' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 3 pixels per millimeter'), { target: { value: '7' } });
+      commitText(within(card).getByLabelText('Calibration 3 pixels per millimeter'), '7');
       await waitFor(() => expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled());
     });
 
@@ -1813,12 +1899,65 @@ describe('ProjectConfigurationPanel', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Add Calibration' }));
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata key'), { target: { value: 'modality' } });
       fireEvent.change(within(card).getByLabelText('Calibration 1 metadata value'), { target: { value: 'acoustic' } });
-      fireEvent.change(within(card).getByLabelText('Calibration 1 pixels per millimeter'), { target: { value: '500' } });
+      commitText(within(card).getByLabelText('Calibration 1 pixels per millimeter'), '500');
       fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
       expect(await screen.findByText(/does not support advanced calibration yet/)).toBeInTheDocument();
       expect(screen.getByText(/calibration\.pixels_per_mm: Field required/)).toBeInTheDocument();
       // The editor is still there, with the user's calibration intact.
       expect(within(card).getByLabelText('Calibration 1 metadata value')).toHaveValue('acoustic');
+    });
+
+    test('an invalid advanced scale blocks saving and leaving Configuration until it is fixed', async () => {
+      mockFetch({
+        ...makeConfig('basic'),
+        calibration: { rules: [{ ...rule('r1', 'modality', 'optical', 5), updated_at: null }] },
+      }, { images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }] });
+      const ref = React.createRef();
+      render(<ProjectConfigurationPanel projectId="proj-1" ref={ref} />);
+      await openCalibrationSubtab();
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      const scale = within(card).getByLabelText('Calibration 1 pixels per millimeter');
+      commitText(scale, '-2');
+      expect(scale).toHaveValue(-2);
+      expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();
+      expect(ref.current.hasPendingAutosave()).toBe(true);
+      let flushed;
+      await act(async () => { flushed = await ref.current.flushPendingAutosave(); });
+      expect(flushed).toBe(false);
+      expect(screen.getByText('Enter a valid project calibration before saving or leaving Configuration.')).toBeInTheDocument();
+      expect(putCalls()).toHaveLength(0);
+
+      commitText(scale, '6');
+      expect(screen.getByRole('button', { name: 'Save Configuration' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => expect(putCalls().length).toBeGreaterThan(0));
+      expect(JSON.parse(putCalls().at(-1)[1].body).config.calibration.rules[0].pixels_per_mm).toBe(6);
+    });
+
+    test('advanced scale and unit fields stay enabled while a save is in flight', async () => {
+      let resolvePut;
+      mockFetch({
+        ...makeConfig('basic'),
+        calibration: { rules: [{ ...rule('r1', 'modality', 'optical', 5), updated_at: null }] },
+      }, {
+        images: [{ id: 'img-1', filename: 'a.png', metadata: { modality: 'optical' } }],
+        putResponsePromise: new Promise((resolve) => { resolvePut = resolve; }),
+      });
+      render(<ProjectConfigurationPanel projectId="proj-1" />);
+      await openCalibrationSubtab();
+      const card = (await screen.findByRole('heading', { name: 'Project Calibration' })).closest('section');
+      const scale = within(card).getByLabelText('Calibration 1 pixels per millimeter');
+      commitText(scale, '9');
+      fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Add Calibration' })).toBeDisabled());
+      expect(scale).toBeEnabled();
+      expect(within(card).getByLabelText('Calibration 1 unit')).toBeEnabled();
+      expect(within(card).getByLabelText('Project calibration unit')).toBeEnabled();
+      expect(within(card).getByLabelText('Pixels per millimeter')).toBeEnabled();
+      await act(async () => {
+        resolvePut({ ok: true, json: async () => ({ config: {} }) });
+      });
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Add Calibration' })).toBeEnabled());
     });
 
     test('saves the missing-calibration warning checkbox immediately, even with an unfinished rule', async () => {

@@ -120,6 +120,7 @@ test.describe('Project calibration: simple and advanced', () => {
     await card.getByLabel('Calibration 1 metadata key').selectOption('modality');
     await card.getByLabel('Calibration 1 metadata value').selectOption('optical');
     await card.getByLabel('Calibration 1 pixels per millimeter').fill('8');
+    await card.getByLabel('Calibration 1 pixels per millimeter').press('Enter');
     await expect(card.getByTestId('advanced-calibration-rule-1')).toContainText('1 image matched');
 
     await card.getByRole('button', { name: 'Add Calibration' }).click();
@@ -127,6 +128,7 @@ test.describe('Project calibration: simple and advanced', () => {
     await card.getByLabel('Calibration 2 metadata key').selectOption('modality');
     await card.getByLabel('Calibration 2 metadata value').selectOption('Acoustic');
     await card.getByLabel('Calibration 2 pixels per inch').fill('101.6');
+    await card.getByLabel('Calibration 2 pixels per inch').press('Enter');
     await expect(card.getByTestId('advanced-calibration-rule-2')).toContainText('1 image matched');
 
     // A third rule that also matches the optical image is a conflict.
@@ -134,6 +136,7 @@ test.describe('Project calibration: simple and advanced', () => {
     await card.getByLabel('Calibration 3 metadata key').selectOption('view');
     await card.getByLabel('Calibration 3 metadata value').selectOption('front');
     await card.getByLabel('Calibration 3 pixels per millimeter').fill('3');
+    await card.getByLabel('Calibration 3 pixels per millimeter').press('Enter');
     await expect(card.getByText(/2 images match more than one/)).toBeVisible();
     await expect(card.getByText('CONFLICT', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save Configuration' })).toBeDisabled();

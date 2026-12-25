@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   CALIBRATION_MAX_PIXELS_PER_MM,
   CALIBRATION_MIN_PIXELS_PER_MM,
@@ -29,6 +29,8 @@ export default function ProjectCalibrationControl({
   calibration,
   calibrationSettings,
   disabled,
+  // Text and unit fields stay enabled during a save: disabling a focused
+  // field drops its focus while the user is still editing.
   scaleInputDisabled = disabled,
   onChange,
   onSettingsChange,
@@ -53,6 +55,24 @@ export default function ProjectCalibrationControl({
   ));
   const calibrationIsNull = calibration == null;
 
+  // Saving is blocked while either the global scale or an advanced scale
+  // holds an invalid, unsaved number.
+  const simpleValidRef = useRef(true);
+  const advancedValidRef = useRef(true);
+  const onValidityChangeRef = useRef(onValidityChange);
+  onValidityChangeRef.current = onValidityChange;
+  const reportValidity = useCallback(() => {
+    onValidityChangeRef.current(simpleValidRef.current && advancedValidRef.current);
+  }, []);
+  const setSimpleValid = useCallback((valid) => {
+    simpleValidRef.current = valid;
+    reportValidity();
+  }, [reportValidity]);
+  const setAdvancedValid = useCallback((valid) => {
+    advancedValidRef.current = valid;
+    reportValidity();
+  }, [reportValidity]);
+
   useEffect(() => {
     // Only the simple calibration fields reset the simple draft; editing an
     // advanced calibration must not discard a draft simple scale.
@@ -69,14 +89,14 @@ export default function ProjectCalibrationControl({
       )
       : '');
     setScaleTouched(false);
-    onValidityChange(true);
+    setSimpleValid(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     calibrationIsNull,
     calibration?.pixels_per_inch,
     calibration?.pixels_per_mm,
     calibration?.unit,
-    onValidityChange,
+    setSimpleValid,
   ]);
 
   // Typing only updates the local draft and its validity. The scale is applied
@@ -103,7 +123,7 @@ export default function ProjectCalibrationControl({
   const updateScaleDraft = (nextDraft) => {
     setDraftScale(nextDraft);
     setScaleTouched(true);
-    onValidityChange(evaluateScaleDraft(nextDraft).valid);
+    setSimpleValid(evaluateScaleDraft(nextDraft).valid);
   };
 
   const commitScale = () => {
@@ -146,7 +166,7 @@ export default function ProjectCalibrationControl({
   const updateUnit = (nextUnit) => {
     setUnit(nextUnit);
     setScaleTouched(false);
-    onValidityChange(true);
+    setSimpleValid(true);
     if (!simpleCalibrationIsSet) {
       setDraftScale('');
       return;
@@ -267,9 +287,10 @@ export default function ProjectCalibrationControl({
             <label htmlFor="project-calibration-unit">Calibration unit</label>
             <select
               id="project-calibration-unit"
+              className="config-input"
               aria-label="Project calibration unit"
               value={unit}
-              disabled={disabled}
+              disabled={scaleInputDisabled}
               onChange={(event) => updateUnit(event.target.value)}
             >
               <option value="mm">Millimeters (mm)</option>
@@ -280,6 +301,7 @@ export default function ProjectCalibrationControl({
             <div className="project-calibration-scale-field">
               <input
                 id="project-calibration-scale"
+                className="config-input"
                 aria-label={inputLabel}
                 aria-describedby={`${scaleDescriptionId}${scaleIsInvalid ? ` ${validationMessageId}` : ''}`}
                 aria-invalid={scaleIsInvalid}
@@ -322,7 +344,7 @@ export default function ProjectCalibrationControl({
               disabled={disabled || !simpleCalibrationIsSet}
               onClick={() => {
                 setScaleTouched(false);
-                onValidityChange(true);
+                setSimpleValid(true);
                 onChange(withoutSimpleCalibration(calibration));
               }}
             >
@@ -404,7 +426,9 @@ export default function ProjectCalibrationControl({
           id={advancedRegionId}
           rules={rules}
           disabled={disabled}
+          inputDisabled={scaleInputDisabled}
           onChange={updateRules}
+          onValidityChange={setAdvancedValid}
           conflicts={conflicts}
           images={images}
         />

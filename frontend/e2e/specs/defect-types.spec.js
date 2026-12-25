@@ -80,7 +80,7 @@ test('defect types are compact, color-accented cards that expand to show details
   // Leaving the card collapses it and shows a definition preview.
   await page.getByRole('heading', { name: 'Defect Types' }).click();
   await expect(section.getByLabel('Defect type definition 1')).toBeHidden();
-  await expect(firstCard.locator('.defect-type-definition-preview')).toHaveText('Linear fracture in the surface');
+  await expect(firstCard.locator('.config-entry-definition-preview')).toHaveText('Linear fracture in the surface');
 
   // Duplicate names are flagged on the card.
   await section.getByLabel('Defect type name 3').fill('crack');
@@ -91,6 +91,11 @@ test('defect types are compact, color-accented cards that expand to show details
   await section.getByLabel('Defect type name 3').blur();
 
   await section.getByLabel('Remove defect type 4').click();
+  const confirm = section.getByRole('button', { name: 'Confirm remove defect type 4' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await section.screenshot({ path: artifact('defect-types-confirm-remove.png'), animations: 'disabled' });
+  await confirm.click();
   await expect(section.getByRole('listitem')).toHaveCount(4);
 
   await expect.poll(() => {

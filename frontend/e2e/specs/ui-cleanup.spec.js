@@ -214,6 +214,7 @@ test.describe('Project UI cleanup', () => {
     // Retired keys from the legacy config are not written back on save.
     await mainTabs.getByRole('tab', { name: 'Project Configuration' }).click();
     await page.getByLabel('Maximum inspection images per row').fill('7');
+    await page.getByLabel('Maximum inspection images per row').press('Enter');
     await page.getByRole('button', { name: 'Save Configuration' }).click();
     await expect.poll(() => getSavedConfigurations().length).toBeGreaterThan(0);
     const saved = getSavedConfigurations().at(-1).payload.config;

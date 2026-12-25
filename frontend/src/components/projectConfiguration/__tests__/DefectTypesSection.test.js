@@ -37,7 +37,7 @@ describe('DefectTypesSection', () => {
     expect(screen.getByLabelText('2 defect types')).toHaveTextContent('2');
 
     const card = screen.getByTestId('defect-type-card-1');
-    expect(card.style.getPropertyValue('--defect-type-accent')).toBe('#ef4444');
+    expect(card.style.getPropertyValue('--config-entry-accent')).toBe('#ef4444');
     expect(within(card).getByLabelText('Defect type color picker 1')).toHaveValue('#ef4444');
     expect(within(card).getByLabelText('Defect type name 1')).toHaveValue('Crack');
     expect(within(card).getByLabelText('Remove defect type 1')).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('DefectTypesSection', () => {
     render(<Harness initial={[crack]} />);
     expect(screen.getByLabelText('Defect type definition 1')).not.toBeVisible();
     expect(screen.getByLabelText('Defect type color 1')).not.toBeVisible();
-    expect(screen.getByText('Linear fracture', { selector: '.defect-type-definition-preview' })).toBeVisible();
+    expect(screen.getByText('Linear fracture', { selector: '.config-entry-definition-preview' })).toBeVisible();
     expect(screen.getByLabelText('Show details for defect type 1')).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -102,7 +102,7 @@ describe('DefectTypesSection', () => {
     fireEvent.change(screen.getByLabelText('Defect type color picker 1'), { target: { value: '#00ff88' } });
     expect(latestConfig.defect_types[0].color).toBe('#00ff88');
     expect(screen.getByLabelText('Defect type color 1')).toHaveValue('#00ff88');
-    expect(screen.getByTestId('defect-type-card-1').style.getPropertyValue('--defect-type-accent')).toBe('#00ff88');
+    expect(screen.getByTestId('defect-type-card-1').style.getPropertyValue('--config-entry-accent')).toBe('#00ff88');
 
     const hex = screen.getByLabelText('Defect type color 1');
     fireEvent.focus(hex);
@@ -256,6 +256,7 @@ describe('DefectTypesSection', () => {
   test('removing a card keeps the remaining cards and their colors in order', () => {
     render(<Harness initial={[crack, dent, { name: 'Pit', color: '#10b981', definition: '' }]} />);
     fireEvent.click(screen.getByLabelText('Remove defect type 2'));
+    fireEvent.click(screen.getByLabelText('Confirm remove defect type 2'));
     expect(latestConfig.defect_types.map((entry) => entry.name)).toEqual(['Crack', 'Pit']);
     expect(screen.getByLabelText('Defect type color 2')).toHaveValue('#10b981');
     expect(screen.getByLabelText('Defect type color picker 2')).toHaveValue('#10b981');
@@ -266,6 +267,7 @@ describe('DefectTypesSection', () => {
     fireEvent.click(screen.getByLabelText('Show details for defect type 1'));
     fireEvent.change(screen.getByLabelText('Defect type color 1'), { target: { value: '#ab' } });
     fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+    fireEvent.click(screen.getByLabelText('Confirm remove defect type 1'));
     expect(screen.getByLabelText('Defect type color 1')).toHaveValue('#3b82f6');
   });
 
@@ -273,7 +275,7 @@ describe('DefectTypesSection', () => {
     render(<Harness initial={[null, { name: 42, color: 'red' }, 'Crack']} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByLabelText('Defect type color picker 2')).toHaveValue('#000000');
-    expect(screen.getByTestId('defect-type-card-2').style.getPropertyValue('--defect-type-accent')).toBe('#cbd5e1');
+    expect(screen.getByTestId('defect-type-card-2').style.getPropertyValue('--config-entry-accent')).toBe('#cbd5e1');
   });
 
   test('disables add and remove while saving but keeps fields editable', () => {
@@ -281,5 +283,47 @@ describe('DefectTypesSection', () => {
     expect(screen.getByRole('button', { name: 'Add Defect Type' })).toBeDisabled();
     expect(screen.getByLabelText('Remove defect type 1')).toBeDisabled();
     expect(screen.getByLabelText('Defect type name 1')).toBeEnabled();
+  });
+
+  test('remove asks for a red inline confirmation; Cancel and Escape keep the type', () => {
+    render(<Harness initial={[crack, dent]} />);
+    fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+    const card = screen.getByTestId('defect-type-card-1');
+    expect(card).toHaveClass('is-confirming');
+    expect(within(card).getByRole('alert')).toHaveTextContent('Remove "Crack"?');
+    const confirm = within(card).getByRole('button', { name: 'Confirm remove defect type 1' });
+    expect(confirm).toHaveClass('btn-danger');
+    expect(screen.getByLabelText('Remove defect type 1')).toBeDisabled();
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
+    expect(latestConfig.defect_types).toHaveLength(2);
+
+    fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+    fireEvent.keyDown(within(card).getByRole('button', { name: 'Confirm remove defect type 1' }), { key: 'Escape' });
+    expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+    fireEvent.click(within(card).getByRole('button', { name: 'Confirm remove defect type 1' }));
+    expect(latestConfig.defect_types.map((entry) => entry.name)).toEqual(['Dent']);
+  });
+
+  test('an empty, just-added defect type is removed without asking', () => {
+    render(<Harness initial={[crack]} />);
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add Defect Type' }));
+    });
+    fireEvent.click(screen.getByLabelText('Remove defect type 2'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(latestConfig.defect_types).toEqual([crack]);
+  });
+
+  test('confirming a removal shifts a later open card correctly', () => {
+    render(<Harness initial={[crack, dent, { name: 'Pit', color: '#10b981', definition: 'Hole' }]} />);
+    fireEvent.click(screen.getByLabelText('Remove defect type 1'));
+    fireEvent.click(screen.getByLabelText('Confirm remove defect type 1'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Defect type name 1')).toHaveValue('Dent');
+    expect(screen.getByLabelText('Remove defect type 1')).toBeEnabled();
   });
 });

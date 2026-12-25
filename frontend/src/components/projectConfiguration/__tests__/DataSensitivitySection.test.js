@@ -91,17 +91,44 @@ describe('DataSensitivitySection', () => {
     expect(latestConfig.data_sensitivity.color).toBe('#FF8800');
   });
 
-  test('a valid hex value updates the picker; an invalid one shows an error and is not saved', () => {
+  test('a valid hex value is saved when the box loses focus; an invalid one shows an error and is not saved', () => {
     render(<Harness initial={{ data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } }} />);
     const hexInput = screen.getByLabelText('Banner color');
+    fireEvent.focus(hexInput);
     fireEvent.change(hexInput, { target: { value: '#00f' } });
     expect(screen.getByText('Enter a hex color like #RRGGBB.')).toBeInTheDocument();
     expect(latestConfig.data_sensitivity.color).toBe('#FF0000');
 
     fireEvent.change(hexInput, { target: { value: '#0000ff' } });
     expect(screen.queryByText('Enter a hex color like #RRGGBB.')).not.toBeInTheDocument();
+    // Typing alone does not save.
+    expect(latestConfig.data_sensitivity.color).toBe('#FF0000');
+    fireEvent.blur(hexInput);
     expect(latestConfig.data_sensitivity.color).toBe('#0000FF');
+    expect(hexInput).toHaveValue('#0000FF');
     expect(screen.getByLabelText('Banner color picker')).toHaveValue('#0000ff');
+  });
+
+  test('Enter saves the hex color', () => {
+    render(<Harness initial={{ data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } }} />);
+    const hexInput = screen.getByLabelText('Banner color');
+    fireEvent.focus(hexInput);
+    fireEvent.change(hexInput, { target: { value: '#00aa00' } });
+    fireEvent.keyDown(hexInput, { key: 'Enter' });
+    expect(latestConfig.data_sensitivity.color).toBe('#00AA00');
+  });
+
+  test('an unsaved marking text is saved when the section unmounts', () => {
+    let config = { data_sensitivity: { enabled: true, text: 'CUI', color: '#FF0000' } };
+    const setConfig = jest.fn((update) => { config = update(config); });
+    const { unmount } = render(<DataSensitivitySection config={config} setConfig={setConfig} />);
+    const text = screen.getByLabelText('Sensitivity marking text');
+    fireEvent.focus(text);
+    fireEvent.change(text, { target: { value: 'SECRET' } });
+    expect(setConfig).not.toHaveBeenCalled();
+    unmount();
+    expect(setConfig).toHaveBeenCalledTimes(1);
+    expect(config.data_sensitivity.text).toBe('SECRET');
   });
 
   test('restores the saved color when an invalid hex value loses focus', () => {

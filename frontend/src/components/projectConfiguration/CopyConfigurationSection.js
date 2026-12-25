@@ -22,6 +22,7 @@ export default function CopyConfigurationSection({
       )}
       <div className="workbench-controls-row" aria-busy={copyingConfiguration}>
         <select
+          className="config-input"
           aria-label="Source project"
           value={copySourceProjectId}
           disabled={readOnly || !hasCompatibleCopySources || copyingConfiguration}
